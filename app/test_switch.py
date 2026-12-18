@@ -172,6 +172,18 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(sent, ['hi', 'yo']); self.assertFalse(S.OUTBOX.exists())
 
 class ResumeTests(unittest.TestCase):
+    def test_waits_3_min_and_retries_while_limited(self):
+        import types
+        outs = iter(["You've hit your 5-hour limit", "You've hit your 5-hour limit", 'done'])
+        calls = []; sleeps = []
+        old = (S.subprocess.run, S.time.sleep, S.shutil.which)
+        S.subprocess.run = lambda cmd, **k: (calls.append(cmd), types.SimpleNamespace(stdout=next(outs), stderr=''))[1]
+        S.time.sleep = sleeps.append; S.shutil.which = lambda x: 'claude'
+        try: S.HOME.mkdir(parents=True, exist_ok=True); S._resume_loop({'session': ['abc', None, 'bypassPermissions'], 'text': 'go'})
+        finally: S.subprocess.run, S.time.sleep, S.shutil.which = old
+        self.assertEqual(sleeps, [180, 300, 300]); self.assertEqual(len(calls), 3)
+        self.assertIn('--permission-mode', calls[0])
+
     def test_latest_session_read(self):
         d = tmp / 'proj'; d.mkdir(exist_ok=True)
         old = Path.home; Path.home = staticmethod(lambda: tmp / 'fakehome')

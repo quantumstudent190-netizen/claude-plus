@@ -2,7 +2,7 @@
 files that hold the sign-in while Claude is closed. Values are moved, never read.
 Usage: switch.py list | current | save NAME | switch NAME | add NAME | remove NAME
        [--no-restart]  (skip closing/reopening Claude; for tests and manual use)"""
-import json, os, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 def _find_data():
@@ -151,18 +151,23 @@ def latest_session():
     return _read_session(files[-1]) if files else None
 
 def resume(session, text):
-    """Continue a Claude Code session after the switch (once Claude is back up)."""
-    exe = shutil.which('claude')
-    if not exe or not session: return 'no session resumed'
-    sid, cwd, mode = session
-    for _ in range(60):
-        if app_pids(): break
-        time.sleep(0.5)
-    time.sleep(8)
-    cmd = [exe, '-p', '--resume', sid, text] + (['--permission-mode', mode] if mode in ('bypassPermissions', 'acceptEdits') else [])
-    subprocess.Popen(cmd, cwd=cwd if cwd and os.path.isdir(cwd) else None, stdin=subprocess.DEVNULL,
-                     stdout=open(HOME / 'resume.log', 'a'), stderr=subprocess.STDOUT, creationflags=0x00000008 | 0x00000200 | NO_WIN)
-    return f'resumed session {sid}'
+    """Continue a Claude Code session after a switch or reset: a detached helper waits 3 min (limits can lag),
+    then sends the message, and retries every 5 min (up to 12 h) while Claude still answers with a usage limit."""
+    if not session or not shutil.which('claude'): return 'no session resumed'
+    detach(['_resume', json.dumps({'session': list(session), 'text': text})]); return f'will resume session {session[0]} in 3 min'
+
+def _resume_loop(job):
+    sid, cwd, mode = job['session']; exe = shutil.which('claude')
+    cmd = [exe, '-p', '--resume', sid, job['text']] + (['--permission-mode', mode] if mode in ('bypassPermissions', 'acceptEdits') else [])
+    time.sleep(180)
+    with open(HOME / 'resume.log', 'a', encoding='utf-8') as log:
+        for n in range(144):
+            r = subprocess.run(cmd, cwd=cwd if cwd and os.path.isdir(cwd) else None, stdin=subprocess.DEVNULL,
+                               capture_output=True, text=True, encoding='utf-8', errors='replace', creationflags=NO_WIN)
+            out = (r.stdout + r.stderr)[-2000:]
+            log.write(f'{time.strftime("%H:%M")} {sid} try {n + 1}: {out.strip()[-300:]}\n'); log.flush()
+            if not re.search(r"hit your .*limit|usage limit|rate limit", out, re.I): return
+            time.sleep(300)
 
 def _browsers():
     try:
@@ -191,6 +196,7 @@ def run(cmd, name, restart):
     if cmd == 'auto':
         if name not in ('on', 'off'): raise Fail('auto takes on or off')
         s['autoSwitch'] = name == 'on'; put_state(s); return 'auto switch ' + name
+    if cmd == '_resume': _resume_loop(json.loads(name)); return ''
     if cmd == 'tell':                            # tell SESSION_ID "text": sent once usage is free
         sid, _, text = name.partition(' '); return tell(sid, text or 'Continue the work.')
     if cmd == 'browser':                         # open the current account's browser window (used by a hook)

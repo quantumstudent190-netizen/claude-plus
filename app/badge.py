@@ -74,7 +74,7 @@ def track_usage(buttons, account):
     if not m: return
     try: all_ = json.loads(USAGE.read_text('utf-8'))
     except Exception: all_ = {}
-    new = {'percent': int(m.group(1)), 'window': m.group(2), 'resets': m.group(3), 'seen': D.datetime.now().isoformat(timespec='seconds')}
+    new = {'label': lab, 'percent': int(m.group(1)), 'window': m.group(2), 'resets': m.group(3), 'seen': D.datetime.now().isoformat(timespec='seconds')}
     old = all_.get(account, {})
     if {k: old.get(k) for k in ('percent', 'window', 'resets')} != {k: new[k] for k in ('percent', 'window', 'resets')} or \
        old.get('seen', '')[:16] != new['seen'][:16]:
@@ -228,7 +228,9 @@ class Badge:
     @staticmethod
     def pixel(x, y):
         u = ctypes.windll.user32; g = ctypes.windll.gdi32
-        dc = u.GetDC(0); c = g.GetPixel(dc, x, y); u.ReleaseDC(0, dc)
+        u.GetDC.restype = ctypes.c_void_p; u.ReleaseDC.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
+        g.GetPixel.argtypes = (ctypes.c_void_p, ctypes.c_int, ctypes.c_int); g.GetPixel.restype = ctypes.c_uint32
+        dc = u.GetDC(None); c = g.GetPixel(dc, x, y); u.ReleaseDC(None, dc)
         return (c & 255, (c >> 8) & 255, (c >> 16) & 255) if c >= 0 else (31, 31, 31)
 
     @staticmethod
