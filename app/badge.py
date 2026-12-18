@@ -167,11 +167,13 @@ class Badge:
         with a.UIAutomationInitializerInThread():
             while True:
                 try:
+                    try: check_wait(self.account())     # also while Claude is minimised or closed
+                    except Exception as e: sys.stderr.write(f'wait: {e!r}\n')
                     h = claude_window()
                     if h and not u.IsIconic(h):
                         r = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
                         btns = find_buttons(h); g = gap_in(btns, on_screen)
-                        track_usage(btns, self.account()); check_wait(self.account())
+                        track_usage(btns, self.account())
                         if g:
                             misses = 0
                             if g != gap0 or time.time() - bg_at > 2:     # re-read the bar colour rarely
