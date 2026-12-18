@@ -19,13 +19,25 @@ def gap_in(buttons):
     if not left: return None
     return (max(left), mt, ml, mb)
 
+def shown(a, name, r):
+    """True if the button is really on screen there (a hidden screen kept in memory is not)."""
+    if r.right <= r.left: return False
+    try:
+        c = a.ControlFromPoint((r.left + r.right) // 2, (r.top + r.bottom) // 2)
+        for _ in range(4):
+            if c is None: return False
+            if c.Name == name: return True
+            c = c.GetParentControl()
+    except Exception: pass
+    return False
+
 def find_buttons(hwnd):
     import uiautomation as a
     w = a.ControlFromHandle(hwnd); out = []
     for c, _ in a.WalkControl(w, maxDepth=40):
-        if c.ControlTypeName == 'ButtonControl' and c.Name:
+        if c.ControlTypeName == 'ButtonControl' and c.Name and not c.IsOffscreen:
             r = c.BoundingRectangle
-            if r.right > r.left: out.append((c.Name, r.left, r.top, r.right, r.bottom))
+            if shown(a, c.Name, r): out.append((c.Name, r.left, r.top, r.right, r.bottom))
     return out
 
 class Badge:
@@ -48,7 +60,7 @@ class Badge:
                     u = ctypes.windll.user32
                     self.found = (h, gap_in(find_buttons(h))) if h and not u.IsIconic(h) else None
                 except Exception: self.found = None
-                time.sleep(0.8)
+                time.sleep(1.5)                     # a scan takes ~1 s of UI Automation: keep CPU low
 
     def tick(self):
         try: self.place()

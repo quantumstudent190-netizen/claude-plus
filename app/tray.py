@@ -1,6 +1,11 @@
 """Tray icon: click to open the Accounts window; right-click to switch straight away."""
 import ctypes, subprocess, sys, threading
 from pathlib import Path
+if sys.stdout is None or sys.stderr is None:      # pythonw has no console: keep output in a log, never crash on a print
+    _log = open(Path.home() / '.claude' / 'claude-switch' / 'tray.log', 'a', encoding='utf-8', buffering=1)
+    sys.stdout = sys.stdout or _log; sys.stderr = sys.stderr or _log
+import faulthandler; faulthandler.enable(sys.stderr)
+from pathlib import Path
 import pystray
 from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S

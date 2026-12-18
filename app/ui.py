@@ -34,6 +34,8 @@ class Api:
             return {'ok': True}
         except S.Fail as e:
             return {'ok': False, 'msg': str(e)}
+        except Exception as e:                                   # never fail silently
+            return {'ok': False, 'msg': f'Could not start: {e}'}
     def close(self):
         for w in webview.windows: w.destroy()
 

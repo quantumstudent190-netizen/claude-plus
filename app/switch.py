@@ -157,8 +157,12 @@ def detach(args):
     HOME.mkdir(parents=True, exist_ok=True)
     log = open(HOME / 'switch.log', 'a', encoding='utf-8')
     log.write(time.strftime('%Y-%m-%d %H:%M:%S ') + ' '.join(args) + '\n'); log.flush()
-    subprocess.Popen([sys.executable, '-u', __file__, '--here'] + args, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                     creationflags=0x00000008 | 0x01000000 | 0x00000200 | NO_WIN, close_fds=True)
+    cmd = [sys.executable, '-u', __file__, '--here'] + args
+    flags = 0x00000008 | 0x00000200 | NO_WIN                 # detached, own process group, no window
+    try:   # leave any job object too, so closing Claude cannot stop it
+        subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, creationflags=flags | 0x01000000, close_fds=True)
+    except OSError:    # the job forbids leaving it: start inside it (still detached from Claude's own tree)
+        subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, creationflags=flags, close_fds=True)
 
 def main(argv):
     restart = '--no-restart' not in argv; args = [a for a in argv if a not in ('--no-restart', '--here')]
