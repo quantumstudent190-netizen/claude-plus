@@ -150,14 +150,6 @@ def run(cmd, name, restart):
     if cmd == 'save':
         if restart: close_app()
         save(name)
-        if state().get('syncBrowser'):
-            try:
-                import browser_ext; profs = browser_ext.profiles()
-                if profs:
-                    was = browser_ext.close_browsers({p[1] for p in profs})
-                    try: browser_ext.keep(HOME / 'accounts' / name, profs)
-                    finally: browser_ext.reopen(was)
-            except Exception as e: print('browser extension not saved:', e, file=sys.stderr)
         if restart: open_app()
         return f'saved current sign-in as {name}'
     if restart: close_app()
@@ -169,14 +161,11 @@ def run(cmd, name, restart):
     else: raise Fail(f'unknown command {cmd!r}')
     put_state(s)
     note = ''
-    if s.get('syncBrowser'):                     # the Claude browser extension follows the same account
+    if s.get('syncBrowser'):                     # the Claude browser extension: open its sign-in page
         try:
-            import browser_ext
-            done = browser_ext.switch(HOME / 'accounts' / leaving if leaving and leaving != name else None,
-                                      HOME / 'accounts' / name)
-            if done: note = f'; browser extension switched in {", ".join(done)}'
-        except Exception as e:
-            note = f'; browser extension NOT switched: {e}'
+            import browser_ext; done = browser_ext.open_signin()
+            if done: note = f'; sign the Claude extension in to {name} in the tab opened in {", ".join(done)}'
+        except Exception as e: note = f'; could not open the Claude extension page: {e}'
     if restart: open_app()
     return f'{cmd} {name}: done' + note + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
 

@@ -99,7 +99,7 @@ async function draw(){
   $('addRow').querySelector('.nm').textContent=naming?'Name this account':'Add account'
   $('n').placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
   const b=S.browsers||[];$('syncRow').hidden=!b.length;$('sync').checked=!!S.syncBrowser
-  $('syncSub').textContent=b.length?'Signs the extension in '+b.join(', ')+' into the same account. The browser closes and reopens.':''
+  $('syncSub').textContent=b.length?'After a switch, opens its sign-in in '+b.join(', ')+' so it matches. No browser restart.':''
   hint();(L.querySelector('.row:not([aria-current=true])')||$('addRow')).focus()
 }
 async function go(cmd,name){shown=''

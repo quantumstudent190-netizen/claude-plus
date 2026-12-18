@@ -87,10 +87,10 @@ class Badge:
                             self.found = (h, g, (r.left, r.top), self.pixel(g[0] + 3, (g[1] + g[3]) // 2))
                         else:
                             misses += 1                       # Claude still loading or between screens:
-                            if misses >= 3: self.found = None # keep the name ~0.4 s before hiding, no blink
+                            if misses >= 2: self.found = None # one missed scan is Claude redrawing: no blink
                     else: self.found = None; misses = 0
                 except Exception: self.found = None
-                time.sleep(0.12)
+                time.sleep(0.02)
 
     def tick(self):
         try: self.place()
@@ -117,7 +117,8 @@ class Badge:
         l, r, t, b = l + dx, r + dx, t + dy, b + dy
         hwnd = int(self.top.wm_frame(), 16)
         if self.owner != h:
-            set_owner(hwnd, h, add=0x08000080); self.owner = h  # never takes focus, no taskbar/Alt+Tab of its own
+            set_owner(hwnd, h, add=0x08000080); self.owner = h
+            off = ctypes.c_int(1); ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 3, ctypes.byref(off), 4)  # no fade  # never takes focus, no taskbar/Alt+Tab of its own
         hgt = b - t
         look = (name, bg, hgt)
         if look != self.look:                                # restyle only when something changed

@@ -41,7 +41,7 @@ class Api:
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
 
-from claude_look import claude_logo, own_by_claude
+from claude_look import claude_logo, own_by_claude, claude_window
 
 def logo_data_url():
     """Claude's logo from this PC as a data URL for the header, or None."""
@@ -91,6 +91,8 @@ def on_shown(win):
             h = form.Handle.ToInt64()
             # As Claude's own dialog it has no taskbar button and Alt+Tab shows it as Claude.
             if not own_by_claude(h): drop_taskbar_button(h)
+            off = ctypes.c_int(1)                                     # no fade: appear at once
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(h, 3, ctypes.byref(off), 4)
         form.Invoke(Action(apply))
     except Exception as e:
         sys.stderr.write(f'window setup: {e!r}\n')
@@ -104,7 +106,7 @@ def make_window():
                                 resizable=False, frameless=True, easy_drag=False, on_top=True, hidden=HIDDEN,
                                 background_color='#f9f9f9' if theme == 'light' else '#1f1f1f')
     win.events.shown += lambda: on_shown(win)
-    win.events.loaded += lambda: watch_visible(win)
+    win.events.loaded += lambda: (on_shown(win), watch_visible(win))
     return win
 
 def watch_visible(win):
@@ -116,7 +118,8 @@ def watch_visible(win):
         while True:
             h = u.FindWindowW(None, TITLE); vis = bool(h and u.IsWindowVisible(h))
             if vis and not was:
-                on_shown(win); win.evaluate_js('draw()')
+                if u.GetWindow(h, 4) != claude_window(): on_shown(win)   # Claude restarted: re-own once
+                win.evaluate_js('draw()')
             was = vis; time.sleep(0.05)
     threading.Thread(target=loop, daemon=True).start()
 

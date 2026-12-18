@@ -17,7 +17,7 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 
 ## The Claude browser extension follows too (optional)
 
-Turn on **Switch the Claude extension too** in the account window. Each switch then also signs the Claude extension in your Chromium browsers (Chrome, Comet, Edge, Brave, Vivaldi; every profile that has it) into the same account: the browser closes, the extension's own sign-in folder is swapped like Claude's, and the browser reopens with your tabs. The first time an account is used, the extension starts signed out: sign it in once and it is kept from then on. Its data is moved, never read or sent anywhere.
+Turn on **Switch the Claude extension too** in the account window. After each switch, the Claude extension's own sign-in page opens as a tab in every Chromium browser that has it (Chrome, Comet, Edge, Brave, Vivaldi), so you can sign it in to the same account. No browser restart; nothing of the extension is read.
 
 ## Use it
 
