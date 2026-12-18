@@ -18,15 +18,15 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 
 | Where | What you do |
 |---|---|
+| Click **Account: <name>** under the message box | Opens the account window |
 | **Right-click** anywhere in a Claude Code chat | Pick **Switch to <account>**, or **Accounts…** |
-| Type **`/account`** in a chat | Opens the account window |
 | **Tray icon** (by the clock) | Click to open the window; right-click to switch straight away |
 
 **First time:** open the window and type a name for the account you're signed in to now (for example `Work`), then press Enter.
 **Add another:** type its name, press Enter. Claude reopens signed out: sign in with that account (Google sign-in works as usual).
 **Switch:** click an account. Claude closes and reopens on it in a couple of seconds.
 
-The status line shows which account you are on.
+The button under the message box always shows which account you are on.
 
 ## How it works
 
@@ -51,7 +51,7 @@ Your saved accounts are kept unless you run `uninstall.ps1 -Purge`.
 ## Requirements
 
 Windows 10/11, the Claude desktop app. Python 3.9+ (installed for you via winget if missing).
-The in-chat menu and `/account` need Claude Code's plugin support; the tray icon works without it.
+The in-chat button and menu need Claude Code's plugin support; the tray icon works without it.
 
 ## Develop
 

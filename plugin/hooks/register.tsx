@@ -18,19 +18,25 @@ const refresh = async ($: any) => {
   if (r.exitCode !== 0) return
   const s = JSON.parse(r.stdout)
   await $.store.set('accounts', { accounts: s.accounts, current: s.current })
-  $.ui.status(s.current ? 'Account: ' + s.current : undefined)
 }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'account', description: 'Switch Claude account' })
     void refresh($).catch(() => {})
     return next(e)
   })
 
-  on('command.run', { command: 'account' }, async $ => {
-    const r = await openWindow($)
-    return r.exitCode === 0 ? {} : { text: 'Could not open the account window. Run the installer again.' }
+  // A small clickable "Account: name" under the message box.
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const { current } = await known($)
+    const label = current ? 'Account: ' + current : 'Accounts'
+    if (e.props.maxColumns < label.length) return next(e)
+    const { Client } = $.ui.resolve(e) as any
+    return <Client key="account" module="./label.tsx" props={label} width={label.length} height={1} />
+  })
+  on('ui.message', async ($, e) => {
+    if ((e as any).data === 'open') await openWindow($)
+    return {}
   })
 
   on('ui.render', { component: 'ContextMenu' }, async ($, e) => {

@@ -26,3 +26,12 @@ test('menu: a broken store value does not break the menu', async ($, on) => {
   expect(await ui.find({ key: 'manage' })).toBeDefined()
   await ui.unmount()
 })
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`account button shows the current account on ${surface}`, async ($, on) => {
+    mock.store(on, { accounts: { accounts: ['Ablit', 'Work'], current: 'Work' } })
+    const ui = await $.ui.mount({ plugin: 'account-switcher', surface, component: 'BesidePrompt', props: { maxColumns: 40, floatRows: 0, floatColumns: 40 } as any })
+    expect(JSON.stringify(await ui.find({ key: 'account' }))).toContain('Account: Work')
+    await ui.unmount()
+  })
+}
