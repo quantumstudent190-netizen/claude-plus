@@ -21,7 +21,7 @@ def icon():
     return im
 
 def open_window(*_):
-    subprocess.Popen([PYW, str(HERE / 'ui.py')], creationflags=0x08000000)
+    from claude_look import show_window; show_window()
 
 def go(n):
     try: S.run_checks('switch', n); S.detach(['switch', n])
@@ -37,5 +37,6 @@ def items():
 if __name__ == '__main__':
     try: ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception: pass
+    from claude_look import start_hidden_window; start_hidden_window()
     import badge; threading.Thread(target=lambda: badge.Badge().root.mainloop(), daemon=True).start()
     pystray.Icon('claude-accounts', icon(), 'Claude accounts', menu=pystray.Menu(lambda: items())).run()

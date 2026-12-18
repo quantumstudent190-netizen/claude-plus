@@ -75,3 +75,23 @@ def own_by_claude(hwnd):
     owner = claude_window()
     if owner: set_owner(hwnd, owner, remove=0x40000)        # WS_EX_APPWINDOW would force a button
     return owner
+
+WINDOW_TITLE = 'Claude accounts'
+
+def show_window():
+    """Show the account window at once: the ready hidden one if it runs, else start it."""
+    u = ctypes.windll.user32
+    h = u.FindWindowW(None, WINDOW_TITLE)
+    if h:
+        u.ShowWindow(h, 5); u.SetForegroundWindow(h); return
+    import subprocess, sys
+    from pathlib import Path
+    exe = Path(sys.executable).with_name('pythonw.exe')
+    subprocess.Popen([str(exe if exe.exists() else sys.executable), str(Path(__file__).with_name('ui.py'))], creationflags=0x08000000)
+
+def start_hidden_window():
+    """Keep one account window ready but hidden, so opening it is instant."""
+    import subprocess, sys
+    from pathlib import Path
+    exe = Path(sys.executable).with_name('pythonw.exe')
+    subprocess.Popen([str(exe if exe.exists() else sys.executable), str(Path(__file__).with_name('ui.py')), '--hidden'], creationflags=0x08000000)

@@ -9,7 +9,7 @@ def already_open():
     global _mutex; _mutex = k.CreateMutexW(None, False, 'claude-account-switcher-window')
     if k.GetLastError() != 183: return False                    # ERROR_ALREADY_EXISTS
     h = u.FindWindowW(None, TITLE)
-    if h: u.ShowWindow(h, 9); u.SetForegroundWindow(h)
+    if h and '--hidden' not in sys.argv: u.ShowWindow(h, 5); u.SetForegroundWindow(h)
     return True
 
 if __name__ == '__main__' and already_open(): sys.exit(0)
@@ -19,6 +19,7 @@ import webview
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 
 W, H = 380, 440
+HIDDEN = '--hidden' in sys.argv
 HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
 
 class Api:
@@ -37,7 +38,7 @@ class Api:
         except Exception as e:                                   # never fail silently
             return {'ok': False, 'msg': f'Could not start: {e}'}
     def close(self):
-        for w in webview.windows: w.destroy()
+        for w in webview.windows: w.hide()                     # stay ready: the next open is instant
 
 from claude_look import claude_logo, own_by_claude
 
@@ -99,10 +100,24 @@ def make_window():
     y = (scr.y + (scr.height - H) // 2) if scr else None
     theme = json.loads(S.run('json', '', False)).get('theme', 'system')
     win = webview.create_window(TITLE, html=HTML, js_api=Api(), width=W, height=H, x=x, y=y,
-                                resizable=False, frameless=True, easy_drag=False, on_top=True,
+                                resizable=False, frameless=True, easy_drag=False, on_top=True, hidden=HIDDEN,
                                 background_color='#f9f9f9' if theme == 'light' else '#1f1f1f')
     win.events.shown += lambda: on_shown(win)
+    win.events.loaded += lambda: watch_visible(win)
     return win
+
+def watch_visible(win):
+    """Each time the ready window is shown: centre it, own it by Claude, refresh the list (no reload, no flicker)."""
+    import ctypes, threading, time
+    u = ctypes.windll.user32
+    def loop():
+        was = None
+        while True:
+            h = u.FindWindowW(None, TITLE); vis = bool(h and u.IsWindowVisible(h))
+            if vis and not was:
+                on_shown(win); win.evaluate_js('draw()')
+            was = vis; time.sleep(0.05)
+    threading.Thread(target=loop, daemon=True).start()
 
 if __name__ == '__main__':
     make_window(); webview.start()

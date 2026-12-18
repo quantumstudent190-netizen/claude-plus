@@ -76,8 +76,12 @@ function row(a){
     it.appendChild(x)}
   return it
 }
+let shown=''
 async function draw(){
-  S=await api().state();if(S.logo){const l=document.getElementById('logo');l.src=S.logo;l.hidden=false}document.body.className=S.theme==='light'?'light':''
+  S=await api().state()
+  const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme])
+  if(key===shown){hint();return}                    // nothing changed: keep the list as it is (no flicker)
+  shown=key;document.body.classList.remove('busy');if(S.logo){const l=document.getElementById('logo');l.src=S.logo;l.hidden=false}document.body.className=S.theme==='light'?'light':''
   const L=$('list');L.innerHTML=''
   const names=[...new Set([...(S.current?[S.current]:[]),...S.accounts])]
     names.forEach(a=>L.appendChild(row(a)))
@@ -86,12 +90,12 @@ async function draw(){
   $('n').placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
   hint();(L.querySelector('.row:not([aria-current=true])')||$('addRow')).focus()
 }
-async function go(cmd,name){
+async function go(cmd,name){shown=''
   document.body.classList.add('busy')
   note(cmd==='switch'?'Switching to '+name+'. Claude will close and reopen…':cmd==='save'?'Saving '+name+'. Claude restarts for a moment…':'Adding '+name+'. Claude reopens signed out: sign in there with the new account.')
   const o=await api().act(cmd,name)
   if(!o.ok){document.body.classList.remove('busy');return note(o.msg,1)}
-  setTimeout(close,500)
+  setTimeout(close,200)
 }
 $('addRow').onclick=()=>{$('f').classList.add('open');$('addRow').style.display='none';$('n').focus()}
 $('n').oninput=()=>{const v=$('n').value.trim(),dup=S.accounts.includes(v);$('b').disabled=!v||dup;if(dup)note('You already have an account called '+v+'.',1);else hint()}

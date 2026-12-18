@@ -8,7 +8,7 @@ from ctypes import wintypes
 from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from claude_look import claude_window, set_owner
+from claude_look import claude_window, set_owner, show_window
 STATE = Path.home() / '.claude' / 'claude-switch' / 'state.json'
 
 def gap_in(buttons, shown=lambda b: True):
@@ -65,55 +65,73 @@ class Badge:
         self.root = tk.Tk(); self.root.withdraw()
         self.top = tk.Toplevel(self.root); self.top.title('Claude account badge'); self.top.overrideredirect(True); self.top.withdraw()
         self.lbl = tk.Label(self.top, bd=0, padx=0, pady=0, cursor='hand2'); self.lbl.pack(fill='both', expand=True)
-        self.lbl.bind('<Button-1>', lambda e: subprocess.Popen([sys.executable, str(HERE / 'ui.py')], creationflags=0x08000000))
+        self.lbl.bind('<Button-1>', lambda e: show_window())
         self.lbl.bind('<Enter>', lambda e: self.lbl.config(fg=self.hi)); self.lbl.bind('<Leave>', lambda e: self.lbl.config(fg=self.lo))
         self.hi = self.lo = '#ffffff'; self.found = None; self.owner = 0
+        self._mt = None; self._name = None; self.look = None; self.last = None; self.shown = False; self.w = 0
         threading.Thread(target=self.watch, daemon=True).start()
         self.tick()
 
-    def watch(self):                                   # UI Automation off the drawing thread
+    def watch(self):                                   # UI Automation and screen reads off the drawing thread
         import uiautomation as a
-        u = ctypes.windll.user32
+        u = ctypes.windll.user32; misses = 0
         with a.UIAutomationInitializerInThread():
             while True:
                 try:
                     h = claude_window()
                     if h and not u.IsIconic(h):
                         r = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
-                        self.found = (h, gap_in(find_buttons(h), on_screen), (r.left, r.top))
-                    else: self.found = None
+                        g = gap_in(find_buttons(h), on_screen)
+                        if g:
+                            misses = 0
+                            self.found = (h, g, (r.left, r.top), self.pixel(g[0] + 3, (g[1] + g[3]) // 2))
+                        else:
+                            misses += 1                       # Claude still loading or between screens:
+                            if misses >= 3: self.found = None # keep the name ~0.4 s before hiding, no blink
+                    else: self.found = None; misses = 0
                 except Exception: self.found = None
-                time.sleep(0.15)
+                time.sleep(0.12)
 
     def tick(self):
         try: self.place()
-        except Exception as e: sys.stderr.write(f'badge: {e!r}\n'); self.top.withdraw()
-        self.root.after(30, self.tick)
+        except Exception as e: sys.stderr.write(f'badge: {e!r}\n'); self.hide()
+        self.root.after(15, self.tick)
+
+    def account(self):
+        try:
+            m = STATE.stat().st_mtime
+            if m != self._mt: self._mt = m; self._name = json.loads(STATE.read_text('utf-8')).get('current')
+        except OSError: self._name = None
+        return self._name
+
+    def hide(self):
+        if self.shown: self.top.withdraw(); self.shown = False; self.last = None
 
     def place(self):
-        f = self.found
-        name = json.loads(STATE.read_text('utf-8')).get('current') if STATE.exists() else None
-        if not f or not f[1] or not name: return self.top.withdraw()
-        h, (l, t, r, b), (wx, wy) = f
-        now = wintypes.RECT(); ctypes.windll.user32.GetWindowRect(h, ctypes.byref(now))
+        f = self.found; name = self.account()
+        if not f or not name: return self.hide()
+        h, (l, t, r, b), (wx, wy), bg = f
+        u = ctypes.windll.user32
+        now = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(now))
         dx, dy = now.left - wx, now.top - wy                 # follow a window move at once, between scans
         l, r, t, b = l + dx, r + dx, t + dy, b + dy
         hwnd = int(self.top.wm_frame(), 16)
-        u = ctypes.windll.user32
         if self.owner != h:
             set_owner(hwnd, h, add=0x08000080); self.owner = h  # never takes focus, no taskbar/Alt+Tab of its own
-        bg = self.pixel(l + 3, (t + b) // 2)
-        dark = sum(bg) < 384
-        self.lo = self.mix(bg, (255, 255, 255) if dark else (0, 0, 0), .55)
-        self.hi = self.mix(bg, (255, 255, 255) if dark else (0, 0, 0), .93)
         hgt = b - t
-        self.lbl.config(text=name, bg='#%02x%02x%02x' % bg, font=('Segoe UI', -max(11, round(hgt * .54))))
-        if str(self.lbl.cget('fg')) not in (self.lo, self.hi): self.lbl.config(fg=self.lo)
-        self.top.update_idletasks()
-        w = self.lbl.winfo_reqwidth() + 8
-        if w > (r - l) - 16: return self.top.withdraw()
-        self.top.geometry(f'{w}x{hgt}+{l + (r - l - w) // 2}+{t}')
-        self.top.deiconify()
+        look = (name, bg, hgt)
+        if look != self.look:                                # restyle only when something changed
+            self.look = look
+            dark = sum(bg) < 384; ink = (255, 255, 255) if dark else (0, 0, 0)
+            self.lo, self.hi = self.mix(bg, ink, .55), self.mix(bg, ink, .93)
+            self.lbl.config(text=name, bg='#%02x%02x%02x' % bg, fg=self.lo, font=('Segoe UI', -max(11, round(hgt * .54))))
+            self.top.update_idletasks(); self.w = self.lbl.winfo_reqwidth() + 8
+        if self.w > (r - l) - 16: return self.hide()
+        spot = (l + (r - l - self.w) // 2, t, self.w, hgt)
+        if spot != self.last:                                # move only when the spot changed
+            self.last = spot
+            u.SetWindowPos(hwnd, 0, *spot, 0x0010 | 0x0004)   # SWP_NOACTIVATE | SWP_NOZORDER
+        if not self.shown: self.top.deiconify(); u.SetWindowPos(hwnd, 0, *spot, 0x0010 | 0x0004); self.shown = True
 
     @staticmethod
     def pixel(x, y):
