@@ -89,6 +89,10 @@ class LookTests(unittest.TestCase):
         self.assertEqual(badge.gap_in(b), (804, 1046, 1046, 1070))
         self.assertIsNone(badge.gap_in(b[:2]))
         self.assertIsNone(badge.gap_in(b[2:]))
+        hidden = ('Model: Opus', 1046, 500, 1144, 524)                       # a hidden screen's bar kept in memory
+        self.assertEqual(badge.gap_in([hidden] + b, shown=lambda x: x is not hidden), (804, 1046, 1046, 1070))
+        self.assertEqual(badge.gap_in(b, shown=lambda x: x[0] != 'Branch: master'), (659, 1046, 1046, 1070))
+        self.assertIsNone(badge.gap_in(b, shown=lambda x: False))
     def test_claude_path_only(self):
         from claude_look import is_claude_path as c
         self.assertTrue(c(r'C:\Program Files\WindowsApps\Claude_1.0_x64__abc\app\claude.exe'))

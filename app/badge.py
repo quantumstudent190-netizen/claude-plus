@@ -4,41 +4,61 @@ Windows' UI Automation tells where Claude's bar buttons are; a tiny window owned
 Claude sits in the free gap between the left chips and the model button. Click opens
 the account window."""
 import ctypes, json, os, subprocess, sys, threading, time, tkinter as tk
+from ctypes import wintypes
 from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 from claude_look import claude_window, set_owner
 STATE = Path.home() / '.claude' / 'claude-switch' / 'state.json'
 
-def gap_in(buttons):
-    """buttons: [(name, l, t, r, b)]. The free run left of the Model button on its row, or None."""
-    model = next((b for b in buttons if b[0].startswith('Model:')), None)
-    if not model: return None
-    _, ml, mt, mr, mb = model; cy = (mt + mb) / 2
-    left = [b[3] for b in buttons if b is not model and abs((b[2] + b[4]) / 2 - cy) < 6 and b[3] <= ml]
-    if not left: return None
-    return (max(left), mt, ml, mb)
+def gap_in(buttons, shown=lambda b: True):
+    """buttons: [(name, l, t, r, b)]. The free run left of the Model button on its row, or None.
+    shown(button) says whether it is really on screen (a hidden screen kept in memory is not)."""
+    for model in [b for b in buttons if b[0].startswith('Model:')]:
+        if not shown(model): continue
+        _, ml, mt, mr, mb = model; cy = (mt + mb) / 2
+        left = sorted((b for b in buttons if b is not model and abs((b[2] + b[4]) / 2 - cy) < 6 and b[3] <= ml),
+                      key=lambda b: -b[3])
+        chip = next((b for b in left if shown(b)), None)
+        if chip: return (chip[3], mt, ml, mb)
+    return None
 
-def shown(a, name, r):
-    """True if the button is really on screen there (a hidden screen kept in memory is not)."""
-    if r.right <= r.left: return False
-    try:
-        c = a.ControlFromPoint((r.left + r.right) // 2, (r.top + r.bottom) // 2)
-        for _ in range(4):
-            if c is None: return False
-            if c.Name == name: return True
-            c = c.GetParentControl()
-    except Exception: pass
-    return False
+_UIA = None
+def uia():
+    global _UIA
+    if _UIA is None:
+        import uiautomation.uiautomation as m
+        ui = m._AutomationClient.instance().IUIAutomation
+        cr = ui.CreateCacheRequest()
+        for pid in (30005, 30001, 30022): cr.AddProperty(pid)        # Name, BoundingRectangle, IsOffscreen
+        _UIA = (ui, cr, ui.CreatePropertyCondition(30003, 50000))   # ControlType == Button
+    return _UIA
 
 def find_buttons(hwnd):
-    import uiautomation as a
-    w = a.ControlFromHandle(hwnd); out = []
-    for c, _ in a.WalkControl(w, maxDepth=40):
-        if c.ControlTypeName == 'ButtonControl' and c.Name and not c.IsOffscreen:
-            r = c.BoundingRectangle
-            if shown(a, c.Name, r): out.append((c.Name, r.left, r.top, r.right, r.bottom))
+    """All visible named buttons of the window, in one batched call (~0.1 s)."""
+    ui, cr, cond = uia()
+    arr = ui.ElementFromHandle(hwnd).FindAllBuildCache(4, cond, cr)   # TreeScope_Descendants
+    out = []
+    for i in range(arr.Length):
+        e = arr.GetElement(i); n = e.CachedName
+        if n and not e.CachedIsOffscreen:
+            r = e.CachedBoundingRectangle
+            if r.right > r.left: out.append((n, r.left, r.top, r.right, r.bottom))
     return out
+
+def on_screen(b):
+    """The element Windows finds at the button's centre is that button (or inside it)."""
+    ui = uia()[0]
+    import ctypes.wintypes as W
+    try:
+        pt = W.POINT((b[1] + b[3]) // 2, (b[2] + b[4]) // 2)
+        e = ui.ElementFromPoint(pt); walker = ui.ControlViewWalker
+        for _ in range(4):
+            if e is None: return False
+            if e.CurrentName == b[0]: return True
+            e = walker.GetParentElement(e)
+    except Exception: pass
+    return False
 
 class Badge:
     def __init__(self):
@@ -53,25 +73,31 @@ class Badge:
 
     def watch(self):                                   # UI Automation off the drawing thread
         import uiautomation as a
+        u = ctypes.windll.user32
         with a.UIAutomationInitializerInThread():
             while True:
                 try:
                     h = claude_window()
-                    u = ctypes.windll.user32
-                    self.found = (h, gap_in(find_buttons(h))) if h and not u.IsIconic(h) else None
+                    if h and not u.IsIconic(h):
+                        r = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+                        self.found = (h, gap_in(find_buttons(h), on_screen), (r.left, r.top))
+                    else: self.found = None
                 except Exception: self.found = None
-                time.sleep(1.5)                     # a scan takes ~1 s of UI Automation: keep CPU low
+                time.sleep(0.15)
 
     def tick(self):
         try: self.place()
         except Exception as e: sys.stderr.write(f'badge: {e!r}\n'); self.top.withdraw()
-        self.root.after(250, self.tick)
+        self.root.after(30, self.tick)
 
     def place(self):
         f = self.found
         name = json.loads(STATE.read_text('utf-8')).get('current') if STATE.exists() else None
         if not f or not f[1] or not name: return self.top.withdraw()
-        h, (l, t, r, b) = f
+        h, (l, t, r, b), (wx, wy) = f
+        now = wintypes.RECT(); ctypes.windll.user32.GetWindowRect(h, ctypes.byref(now))
+        dx, dy = now.left - wx, now.top - wy                 # follow a window move at once, between scans
+        l, r, t, b = l + dx, r + dx, t + dy, b + dy
         hwnd = int(self.top.wm_frame(), 16)
         u = ctypes.windll.user32
         if self.owner != h:
