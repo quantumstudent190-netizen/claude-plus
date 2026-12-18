@@ -86,17 +86,68 @@ class BrowserExtTests(unittest.TestCase):
         import shutil, browser_ext as B
         for d in (S.HOME, S.DATA): shutil.rmtree(d, ignore_errors=True)
         self.B = B; root = tmp / 'browsers'; shutil.rmtree(root, ignore_errors=True); os.environ['CLAUDE_SWITCH_BROWSERS'] = str(root)
-        for sub, name, ext in ((r'Perplexity\Comet\User Data', 'Default', 1), (r'Google\Chrome\User Data', 'Profile 2', 1), (r'Google\Chrome\User Data', 'Default', 0)):
-            p = root / sub / name; p.mkdir(parents=True)
-            if ext: (p / 'Extensions' / B.EXT_ID).mkdir(parents=True)
-        self.opened = []; B.open_signin = lambda: self.opened.append(1) or ['Comet']
-    def test_finds_only_profiles_with_the_extension(self):
-        self.assertEqual(sorted((l, p.name) for l, _, p in self.B.profiles()), [('Chrome', 'Profile 2'), ('Comet', 'Default')])
-    def test_page_opens_only_when_on(self):
-        signin('A'); R('save', 'One'); R('add', 'Two'); signin('B')
-        self.assertEqual(R('switch', 'One'), 0); self.assertEqual(self.opened, [])
-        self.assertEqual(R('sync', 'on'), 0); self.assertEqual(R('switch', 'Two'), 0); self.assertEqual(self.opened, [1])
-        self.assertEqual(R('sync', 'maybe'), 1)
+        ext = root / 'Perplexity' / 'Comet' / 'User Data' / 'Default' / 'Extensions' / B.EXT_ID / '1.0_0'; ext.mkdir(parents=True)
+        (ext / 'manifest.json').write_text('{"key":"k"}')
+        prog = tmp / 'comet.exe'; prog.write_text('x')
+        B.BROWSERS = [(r'Perplexity\Comet\User Data', 'comet.exe', 'Comet', [str(prog)])]
+        self.started = []; import types; B.subprocess = types.SimpleNamespace(Popen=lambda cmd, **k: self.started.append(cmd))
+        B.instances = lambda: {}
+    def test_finds_the_extension(self):
+        self.assertEqual(self.B.names(), ['Comet'])
+    def test_each_account_gets_its_own_window(self):
+        signin('A'); R('save', 'One'); R('add', 'Two'); R('sync', 'on'); signin('B')
+        self.assertEqual(R('switch', 'One'), 0)
+        cmd = self.started[-1]
+        self.assertIn(f'--user-data-dir={self.B.data_dir("One")}', cmd)
+        self.assertTrue(any(c.startswith('--load-extension=') for c in cmd))
+        self.assertTrue((self.B.home() / '_extension' / 'manifest.json').exists())
+        R('remove', 'Two'); self.assertFalse(self.B.data_dir('Two').exists())
+    def test_off_opens_nothing(self):
+        signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('switch', 'One')
+        self.assertEqual(self.started, []); self.assertEqual(R('sync', 'maybe'), 1)
+
+class UsageTests(unittest.TestCase):
+    def setUp(self):
+        import shutil, badge
+        shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
+        self.b = badge; badge.USAGE = S.HOME / 'usage.json'; self.switched = []
+        badge.auto_switch = lambda acct, u: self.switched.append(acct)
+    def test_reads_claudes_own_label(self):
+        self.b.track_usage([('Usage: 66% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
+        u = json.loads(self.b.USAGE.read_text())['Q']
+        self.assertEqual((u['percent'], u['window'], u['resets']), (66, '5-hour', '4:40 PM'))
+        self.assertEqual(self.switched, [])
+        self.b.track_usage([('Usage: 100% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
+        self.assertEqual(self.switched, ['Q'])
+        self.b.track_usage([('Model: x', 0, 0, 1, 1)], 'Q')                      # no label: nothing changes
+        self.assertEqual(json.loads(self.b.USAGE.read_text())['Q']['percent'], 100)
+    def test_room_left(self):
+        import datetime as D
+        now = D.datetime.now()
+        self.assertTrue(self.b.free(None)); self.assertTrue(self.b.free({'percent': 99}))
+        past = (now - D.timedelta(minutes=5)); fut = (now + D.timedelta(hours=2))
+        seen = (now - D.timedelta(hours=1)).isoformat()
+        if past.date() == now.date() and (now - D.timedelta(hours=1)).date() == now.date():
+            self.assertTrue(self.b.free({'percent': 100, 'resets': past.strftime('%I:%M %p'), 'seen': seen}))
+        self.assertFalse(self.b.free({'percent': 100, 'resets': fut.strftime('%I:%M %p'), 'seen': now.isoformat()}))
+        self.assertFalse(self.b.free({'percent': 100, 'resets': 'soon', 'seen': now.isoformat()}))  # unknown: never guess free
+
+class ResumeTests(unittest.TestCase):
+    def test_latest_session_read(self):
+        d = tmp / 'proj'; d.mkdir(exist_ok=True)
+        old = Path.home; Path.home = staticmethod(lambda: tmp / 'fakehome')
+        try:
+            p = tmp / 'fakehome' / '.claude' / 'projects' / 'x'; p.mkdir(parents=True, exist_ok=True)
+            (p / 'abc-123.jsonl').write_text(json.dumps({'cwd': str(d), 'permissionMode': 'bypassPermissions'}) + '\n')
+            self.assertEqual(S.latest_session(), ('abc-123', str(d), 'bypassPermissions'))
+        finally: Path.home = old
+
+class HookTests(unittest.TestCase):
+    def test_hook_reacts_only_to_connection_failures(self):
+        import subprocess as sp
+        h = str(Path.home() / '.claude' / 'hooks' / 'ensure_browser.py')
+        ok = sp.run([sys.executable, h], input=json.dumps({'tool_response': 'Clicked on element'}), capture_output=True, text=True)
+        self.assertEqual(ok.stdout, '')
 
 class LookTests(unittest.TestCase):
     def test_gap_between_chips_and_model(self):
@@ -108,8 +159,9 @@ class LookTests(unittest.TestCase):
         self.assertIsNone(badge.gap_in(b[2:]))
         hidden = ('Model: Opus', 1046, 500, 1144, 524)                       # a hidden screen's bar kept in memory
         self.assertEqual(badge.gap_in([hidden] + b, shown=lambda x: x is not hidden), (804, 1046, 1046, 1070))
-        self.assertEqual(badge.gap_in(b, shown=lambda x: x[0] != 'Branch: master'), (659, 1046, 1046, 1070))
-        self.assertIsNone(badge.gap_in(b, shown=lambda x: False))
+        self.assertEqual(badge.gap_in([hidden] + b, shown=lambda x: x is not hidden and x[0] != 'Branch: master'), (659, 1046, 1046, 1070))
+        self.assertIsNone(badge.gap_in([hidden] + b, shown=lambda x: False))
+        self.assertEqual(badge.gap_in(b, shown=lambda x: False), (804, 1046, 1046, 1070))  # one bar: trusted
     def test_claude_path_only(self):
         from claude_look import is_claude_path as c
         self.assertTrue(c(r'C:\Program Files\WindowsApps\Claude_1.0_x64__abc\app\claude.exe'))

@@ -113,6 +113,37 @@ def open_app():
     target = str(squirrel) if 'WindowsApps' not in str(DATA) and squirrel.exists() and DATA.name == 'Claude' else APP
     subprocess.Popen(['explorer.exe', target], creationflags=NO_WIN)
 
+def usage():
+    p = HOME / 'usage.json'
+    try: return json.loads(p.read_text('utf-8'))
+    except Exception: return {}
+
+def latest_session():
+    """(session id, folder, permission mode) of the Claude Code session written to last."""
+    files = sorted((Path.home() / '.claude' / 'projects').glob('*/*.jsonl'), key=lambda p: p.stat().st_mtime)
+    if not files: return None
+    sid = files[-1].stem; cwd = None; mode = None
+    with open(files[-1], 'rb') as f:
+        f.seek(max(0, f.seek(0, 2) - 400000)); tail = f.read().decode('utf-8', 'ignore')
+    import re
+    m = re.findall(r'"cwd":\s*"((?:[^"\\]|\\.)*)"', tail); cwd = json.loads('"' + m[-1] + '"') if m else None
+    m = re.findall(r'"permissionMode":\s*"(\w+)"', tail); mode = m[-1] if m else None
+    return sid, cwd, mode
+
+def resume(session, text):
+    """Continue a Claude Code session after the switch (once Claude is back up)."""
+    exe = shutil.which('claude')
+    if not exe or not session: return 'no session resumed'
+    sid, cwd, mode = session
+    for _ in range(60):
+        if app_pids(): break
+        time.sleep(0.5)
+    time.sleep(8)
+    cmd = [exe, '-p', '--resume', sid, text] + (['--permission-mode', mode] if mode in ('bypassPermissions', 'acceptEdits') else [])
+    subprocess.Popen(cmd, cwd=cwd if cwd and os.path.isdir(cwd) else None, stdin=subprocess.DEVNULL,
+                     stdout=open(HOME / 'resume.log', 'a'), stderr=subprocess.STDOUT, creationflags=0x00000008 | 0x00000200 | NO_WIN)
+    return f'resumed session {sid}'
+
 def _browsers():
     try:
         import browser_ext; return browser_ext.names()
@@ -135,7 +166,13 @@ def run(cmd, name, restart):
     if cmd == 'current': return s['current'] or '(unknown)'
     if cmd == 'json': return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in read_config() for k in KEYS[:2]),
                                          'theme': read_config().get('userThemeMode', 'system'),
-                                         'syncBrowser': bool(s.get('syncBrowser')), 'browsers': _browsers()})
+                                         'syncBrowser': bool(s.get('syncBrowser')), 'browsers': _browsers(),
+                                         'autoSwitch': s.get('autoSwitch', True), 'usage': usage()})
+    if cmd == 'auto':
+        if name not in ('on', 'off'): raise Fail('auto takes on or off')
+        s['autoSwitch'] = name == 'on'; put_state(s); return 'auto switch ' + name
+    if cmd == 'browser':                         # open the current account's browser window (used by a hook)
+        import browser_ext; return browser_ext.open_for(s['current'] or 'default') or 'no browser with the Claude extension'
     if cmd == 'sync':
         if name not in ('on', 'off'): raise Fail('sync takes on or off')
         s['syncBrowser'] = name == 'on'; put_state(s)
@@ -144,6 +181,8 @@ def run(cmd, name, restart):
         check_name(name)
         if name not in accounts(): raise Fail(f'no saved account called {name!r}')
         shutil.rmtree(HOME / 'accounts' / name)
+        try: import browser_ext; browser_ext.forget(name)
+        except Exception: pass
         if s['current'] == name: s['current'] = None; put_state(s)
         return f'removed {name}'
     run_checks(cmd, name)
@@ -161,11 +200,11 @@ def run(cmd, name, restart):
     else: raise Fail(f'unknown command {cmd!r}')
     put_state(s)
     note = ''
-    if s.get('syncBrowser'):                     # the Claude browser extension: open its sign-in page
+    if s.get('syncBrowser'):                     # this account's own browser window, with the Claude extension
         try:
-            import browser_ext; done = browser_ext.open_signin()
-            if done: note = f'; sign the Claude extension in to {name} in the tab opened in {", ".join(done)}'
-        except Exception as e: note = f'; could not open the Claude extension page: {e}'
+            import browser_ext; m = browser_ext.open_for(name, first=cmd == 'add')
+            if m: note = '; ' + m
+        except Exception as e: note = f'; browser window not opened: {e}'
     if restart: open_app()
     return f'{cmd} {name}: done' + note + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
 
@@ -182,14 +221,19 @@ def detach(args):
         subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, creationflags=flags, close_fds=True)
 
 def main(argv):
-    restart = '--no-restart' not in argv; args = [a for a in argv if a not in ('--no-restart', '--here')]
+    restart = '--no-restart' not in argv
+    want = '--resume-latest' in argv
+    args = [a for a in argv if a not in ('--no-restart', '--here', '--resume-latest')]
     if not args: print(__doc__); return 2
     if restart and '--here' not in argv and args[0] in ('switch', 'add', 'save'):
         try: run_checks(args[0], args[1] if len(args) > 1 else '')
         except Fail as e: print('error:', e, file=sys.stderr); return 1
-        detach(args); print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
+        detach(args + (['--resume-latest'] if want else [])); print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
     try:
-        print(run(args[0], args[1] if len(args) > 1 else '', restart)); return 0
+        session = latest_session() if want and '--here' in argv else None   # read before Claude closes
+        print(run(args[0], args[1] if len(args) > 1 else '', restart))
+        if session: print(resume(session, f'Claude account switched to {args[1]} (usage limit reached on the other one). Continue the work where you left off.'))
+        return 0
     except OSError as e:
         print('error: file problem, nothing half-done is kept:', e, file=sys.stderr)
         if restart and '--here' in argv and not app_pids(): open_app()

@@ -18,7 +18,7 @@ from pathlib import Path
 import webview
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 
-W, H = 380, 440
+W, H = 380, 520
 HIDDEN = '--hidden' in sys.argv
 HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
 
@@ -30,6 +30,7 @@ class Api:
         name = str(name).strip()
         try:
             if cmd == 'remove': return {'ok': True, 'msg': S.run('remove', name, False)}
+            if cmd == 'auto': return {'ok': True, 'msg': S.run('auto', name, False)}
             if cmd == 'sync': return {'ok': True, 'msg': S.run('sync', name, False)}
             if cmd not in ('switch', 'add', 'save'): return {'ok': False, 'msg': 'unknown action'}
             S.run_checks(cmd, name); S.detach([cmd, name])

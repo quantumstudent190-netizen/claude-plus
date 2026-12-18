@@ -14,7 +14,9 @@ STATE = Path.home() / '.claude' / 'claude-switch' / 'state.json'
 def gap_in(buttons, shown=lambda b: True):
     """buttons: [(name, l, t, r, b)]. The free run left of the Model button on its row, or None.
     shown(button) says whether it is really on screen (a hidden screen kept in memory is not)."""
-    for model in [b for b in buttons if b[0].startswith('Model:')]:
+    models = [b for b in buttons if b[0].startswith('Model:')]
+    if len(models) == 1: shown = lambda b: True          # one bar: it is the visible one, no hit test needed
+    for model in models:
         if not shown(model): continue
         _, ml, mt, mr, mb = model; cy = (mt + mb) / 2
         left = sorted((b for b in buttons if b is not model and abs((b[2] + b[4]) / 2 - cy) < 6 and b[3] <= ml),
@@ -60,6 +62,48 @@ def on_screen(b):
     except Exception: pass
     return False
 
+USAGE = STATE.with_name('usage.json')
+
+def track_usage(buttons, account):
+    """Claude's own usage label ("Usage: 66% of 5-hour limit, Resets at 4:40 PM") per account; auto switch at 100%."""
+    import re, datetime as D
+    if not account: return
+    lab = next((b[0] for b in buttons if b[0].startswith('Usage:')), None)
+    if not lab: return
+    m = re.search(r'(\d+)% of ([^,]+?) limit(?:, Resets at (.+))?', lab)
+    if not m: return
+    try: all_ = json.loads(USAGE.read_text('utf-8'))
+    except Exception: all_ = {}
+    new = {'percent': int(m.group(1)), 'window': m.group(2), 'resets': m.group(3), 'seen': D.datetime.now().isoformat(timespec='seconds')}
+    old = all_.get(account, {})
+    if {k: old.get(k) for k in ('percent', 'window', 'resets')} != {k: new[k] for k in ('percent', 'window', 'resets')} or \
+       old.get('seen', '')[:16] != new['seen'][:16]:
+        all_[account] = new
+        tmp = USAGE.with_suffix('.tmp'); tmp.write_text(json.dumps(all_)); os.replace(tmp, USAGE)
+    if new['percent'] >= 100: auto_switch(account, all_)
+
+def free(entry):
+    """True if an account's last known usage leaves room now (under 100%, or its reset time has passed)."""
+    import datetime as D
+    if not entry or entry.get('percent', 0) < 100: return True
+    try:
+        seen = D.datetime.fromisoformat(entry['seen']); t = D.datetime.strptime(entry['resets'].strip(), '%I:%M %p').time()
+        reset = D.datetime.combine(seen.date(), t)
+        if reset <= seen: reset += D.timedelta(days=1)
+        return D.datetime.now() >= reset
+    except Exception: return False
+
+_last_auto = [0.0]
+def auto_switch(account, usage):
+    import switch as S
+    s = S.state()
+    if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600: return
+    target = next((a for a in S.accounts() if a != account and free(usage.get(a))), None)
+    if not target: return
+    _last_auto[0] = time.time()
+    try: S.run_checks('switch', target); S.detach(['switch', target, '--resume-latest'])
+    except Exception as e: sys.stderr.write(f'auto switch: {e!r}\n')
+
 class Badge:
     def __init__(self):
         self.root = tk.Tk(); self.root.withdraw()
@@ -74,20 +118,23 @@ class Badge:
 
     def watch(self):                                   # UI Automation and screen reads off the drawing thread
         import uiautomation as a
-        u = ctypes.windll.user32; misses = 0
+        u = ctypes.windll.user32; misses = 0; bg = None; bg_at = 0; gap0 = None
         with a.UIAutomationInitializerInThread():
             while True:
                 try:
                     h = claude_window()
                     if h and not u.IsIconic(h):
                         r = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
-                        g = gap_in(find_buttons(h), on_screen)
+                        btns = find_buttons(h); g = gap_in(btns, on_screen)
+                        track_usage(btns, self.account())
                         if g:
                             misses = 0
-                            self.found = (h, g, (r.left, r.top), self.pixel(g[0] + 3, (g[1] + g[3]) // 2))
+                            if g != gap0 or time.time() - bg_at > 2:     # re-read the bar colour rarely
+                                bg = self.pixel(g[0] + 3, (g[1] + g[3]) // 2); bg_at = time.time(); gap0 = g
+                            self.found = (h, g, (r.left, r.top, r.right, r.bottom), bg)
                         else:
-                            misses += 1                       # Claude still loading or between screens:
-                            if misses >= 2: self.found = None # one missed scan is Claude redrawing: no blink
+                            misses += 1
+                            if misses >= 2: self.found = None
                     else: self.found = None; misses = 0
                 except Exception: self.found = None
                 time.sleep(0.02)
@@ -110,10 +157,13 @@ class Badge:
     def place(self):
         f = self.found; name = self.account()
         if not f or not name: return self.hide()
-        h, (l, t, r, b), (wx, wy), bg = f
+        h, (l, t, r, b), (wl, wt, wr, wb), bg = f
         u = ctypes.windll.user32
         now = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(now))
-        dx, dy = now.left - wx, now.top - wy                 # follow a window move at once, between scans
+        # follow moves and resizes at once, between scans: the bar is centred in the window, and sits
+        # at its bottom in a chat or in its middle on the home screen
+        dx = round(((now.left + now.right) - (wl + wr)) / 2)
+        dy = (now.bottom - wb) if wb - b < 200 else round(((now.top + now.bottom) - (wt + wb)) / 2)
         l, r, t, b = l + dx, r + dx, t + dy, b + dy
         hwnd = int(self.top.wm_frame(), 16)
         if self.owner != h:
