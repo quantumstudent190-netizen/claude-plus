@@ -21,7 +21,7 @@ Turn on **Claude in the browser follows the account**. Each account then gets it
 
 ## Usage tracking and switching by itself
 
-The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. With **Switch by itself at the usage limit** on (the default), reaching 100% moves Claude to an account with room left and continues the session that was working (`claude -p --resume`).
+The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. With **Switch by itself at the usage limit** on (the default), reaching 100% moves Claude to an account with room left and continues the session that was working (`claude -p --resume`). If every account is full, it waits for the first reset (hourly, weekly or dated), then switches (or simply resumes if your own account freed first) and sends any queued messages.
 
 ## For Claude (and scripts)
 
@@ -29,7 +29,7 @@ The window shows each account's usage, read from Claude's own label (for example
 python %LOCALAPPDATA%\claude-account-switcher\app\switch.py json
 python %LOCALAPPDATA%\claude-account-switcher\app\switch.py switch NAME --resume-latest
 ```
-`json` lists accounts, the current one and usage. `--resume-latest` continues the last Claude Code session once Claude is back.
+`switch.py tell SESSION_ID text` queues a message for any Claude Code session, sent once usage is free. `json` lists accounts, the current one and usage. `--resume-latest` continues the last Claude Code session once Claude is back.
 
 ## Use it
 

@@ -118,17 +118,37 @@ def usage():
     try: return json.loads(p.read_text('utf-8'))
     except Exception: return {}
 
+def session_info(sid):
+    """(id, folder, permission mode) of a Claude Code session by id, or None."""
+    files = list((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'))
+    return _read_session(files[0]) if files else None
+
+def _read_session(f):
+    import re
+    with open(f, 'rb') as h:
+        h.seek(max(0, h.seek(0, 2) - 400000)); tail = h.read().decode('utf-8', 'ignore')
+    m = re.findall(r'"cwd":\s*"((?:[^"\\]|\\.)*)"', tail); cwd = json.loads('"' + m[-1] + '"') if m else None
+    m = re.findall(r'"permissionMode":\s*"(\w+)"', tail); mode = m[-1] if m else None
+    return f.stem, cwd, mode
+
+OUTBOX = HOME / 'outbox.json'
+def tell(sid, text):
+    """Queue a message for a session; it is sent (claude -p --resume) when Claude has usage free."""
+    box = json.loads(OUTBOX.read_text('utf-8')) if OUTBOX.exists() else []
+    box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
+    return f'queued for {sid}'
+
+def flush_outbox():
+    if not OUTBOX.exists(): return
+    box = json.loads(OUTBOX.read_text('utf-8')); OUTBOX.unlink()
+    for m in box:
+        info = session_info(m['session'])
+        if info: resume(info, m['text'])
+
 def latest_session():
     """(session id, folder, permission mode) of the Claude Code session written to last."""
     files = sorted((Path.home() / '.claude' / 'projects').glob('*/*.jsonl'), key=lambda p: p.stat().st_mtime)
-    if not files: return None
-    sid = files[-1].stem; cwd = None; mode = None
-    with open(files[-1], 'rb') as f:
-        f.seek(max(0, f.seek(0, 2) - 400000)); tail = f.read().decode('utf-8', 'ignore')
-    import re
-    m = re.findall(r'"cwd":\s*"((?:[^"\\]|\\.)*)"', tail); cwd = json.loads('"' + m[-1] + '"') if m else None
-    m = re.findall(r'"permissionMode":\s*"(\w+)"', tail); mode = m[-1] if m else None
-    return sid, cwd, mode
+    return _read_session(files[-1]) if files else None
 
 def resume(session, text):
     """Continue a Claude Code session after the switch (once Claude is back up)."""
@@ -171,6 +191,8 @@ def run(cmd, name, restart):
     if cmd == 'auto':
         if name not in ('on', 'off'): raise Fail('auto takes on or off')
         s['autoSwitch'] = name == 'on'; put_state(s); return 'auto switch ' + name
+    if cmd == 'tell':                            # tell SESSION_ID "text": sent once usage is free
+        sid, _, text = name.partition(' '); return tell(sid, text or 'Continue the work.')
     if cmd == 'browser':                         # open the current account's browser window (used by a hook)
         import browser_ext; return browser_ext.open_for(s['current'] or 'default') or 'no browser with the Claude extension'
     if cmd == 'sync':
@@ -231,8 +253,9 @@ def main(argv):
         detach(args + (['--resume-latest'] if want else [])); print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
     try:
         session = latest_session() if want and '--here' in argv else None   # read before Claude closes
-        print(run(args[0], args[1] if len(args) > 1 else '', restart))
+        print(run(args[0], ' '.join(args[1:]) if args[0] == 'tell' else (args[1] if len(args) > 1 else ''), restart))
         if session: print(resume(session, f'Claude account switched to {args[1]} (usage limit reached on the other one). Continue the work where you left off.'))
+        if '--here' in argv and args[0] == 'switch': flush_outbox()
         return 0
     except OSError as e:
         print('error: file problem, nothing half-done is kept:', e, file=sys.stderr)

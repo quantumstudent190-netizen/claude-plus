@@ -82,27 +82,68 @@ def track_usage(buttons, account):
         tmp = USAGE.with_suffix('.tmp'); tmp.write_text(json.dumps(all_)); os.replace(tmp, USAGE)
     if new['percent'] >= 100: auto_switch(account, all_)
 
+def reset_at(entry):
+    """When an account's limit resets, from Claude's label ("4:40 PM", "Mon 9:00 AM", "Dec 20, 9:00 AM"), or None."""
+    import datetime as D
+    try:
+        seen = D.datetime.fromisoformat(entry['seen']); txt = (entry.get('resets') or '').strip()
+    except Exception: return None
+    for fmt in ('%I:%M %p', '%a %I:%M %p', '%b %d, %I:%M %p', '%b %d %I:%M %p'):
+        try: t = D.datetime.strptime(txt, fmt)
+        except ValueError: continue
+        if fmt == '%I:%M %p':
+            r = D.datetime.combine(seen.date(), t.time()); return r if r > seen else r + D.timedelta(days=1)
+        if fmt.startswith('%a'):
+            wd = ['mon','tue','wed','thu','fri','sat','sun'].index(txt[:3].lower())
+            days = (wd - seen.weekday()) % 7
+            r = D.datetime.combine(seen.date() + D.timedelta(days=days), t.time()); return r if r > seen else r + D.timedelta(days=7)
+        r = t.replace(year=seen.year)
+        return r if r > seen - D.timedelta(days=1) else r.replace(year=seen.year + 1)
+    return None
+
 def free(entry):
     """True if an account's last known usage leaves room now (under 100%, or its reset time has passed)."""
     import datetime as D
     if not entry or entry.get('percent', 0) < 100: return True
-    try:
-        seen = D.datetime.fromisoformat(entry['seen']); t = D.datetime.strptime(entry['resets'].strip(), '%I:%M %p').time()
-        reset = D.datetime.combine(seen.date(), t)
-        if reset <= seen: reset += D.timedelta(days=1)
-        return D.datetime.now() >= reset
-    except Exception: return False
+    r = reset_at(entry)
+    return bool(r and D.datetime.now() >= r)
 
 _last_auto = [0.0]
+WAIT = STATE.with_name('waiting.json')
+
 def auto_switch(account, usage):
-    import switch as S
+    """At 100%: switch to an account with room; if none, wait for the first reset (this account or another)."""
+    import switch as S, datetime as D
     s = S.state()
-    if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600: return
+    if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600 or WAIT.exists(): return
     target = next((a for a in S.accounts() if a != account and free(usage.get(a))), None)
-    if not target: return
-    _last_auto[0] = time.time()
-    try: S.run_checks('switch', target); S.detach(['switch', target, '--resume-latest'])
-    except Exception as e: sys.stderr.write(f'auto switch: {e!r}\n')
+    if target:
+        _last_auto[0] = time.time()
+        try: S.run_checks('switch', target); S.detach(['switch', target, '--resume-latest'])
+        except Exception as e: sys.stderr.write(f'auto switch: {e!r}\n')
+        return
+    times = {a: reset_at(usage.get(a, {})) for a in S.accounts()}
+    known = {a: t for a, t in times.items() if t}
+    first = min(known, key=known.get) if known else None
+    at = known[first] if first else D.datetime.now() + D.timedelta(minutes=30)   # unknown: look again in 30 min
+    sess = S.latest_session()
+    WAIT.write_text(json.dumps({'account': first, 'at': at.isoformat(timespec='seconds'), 'from': account,
+                                'session': sess[0] if sess else None}))
+
+def check_wait(current):
+    """Called every scan: when the awaited reset time comes, switch (or just resume) and send queued messages."""
+    import switch as S, datetime as D
+    if not WAIT.exists(): return
+    w = json.loads(WAIT.read_text('utf-8'))
+    if D.datetime.now() < D.datetime.fromisoformat(w['at']) + D.timedelta(seconds=30): return
+    WAIT.unlink(); _last_auto[0] = time.time()
+    info = S.session_info(w['session']) if w.get('session') else None
+    text = 'Claude usage is free again. Continue the work where you left off.'
+    if w.get('account') and w['account'] != current and w['account'] in S.accounts():
+        S.detach(['switch', w['account'], '--resume-latest'])     # switch resumes the last session and sends the queue
+    else:
+        if info: S.resume(info, text)
+        S.flush_outbox()
 
 class Badge:
     def __init__(self):
@@ -126,7 +167,7 @@ class Badge:
                     if h and not u.IsIconic(h):
                         r = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
                         btns = find_buttons(h); g = gap_in(btns, on_screen)
-                        track_usage(btns, self.account())
+                        track_usage(btns, self.account()); check_wait(self.account())
                         if g:
                             misses = 0
                             if g != gap0 or time.time() - bg_at > 2:     # re-read the bar colour rarely

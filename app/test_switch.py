@@ -112,7 +112,8 @@ class UsageTests(unittest.TestCase):
         import shutil, badge
         shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
         self.b = badge; badge.USAGE = S.HOME / 'usage.json'; self.switched = []
-        badge.auto_switch = lambda acct, u: self.switched.append(acct)
+        self.orig = badge.auto_switch; badge.auto_switch = lambda acct, u: self.switched.append(acct)
+    def tearDown(self): self.b.auto_switch = self.orig
     def test_reads_claudes_own_label(self):
         self.b.track_usage([('Usage: 66% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
         u = json.loads(self.b.USAGE.read_text())['Q']
@@ -132,6 +133,43 @@ class UsageTests(unittest.TestCase):
             self.assertTrue(self.b.free({'percent': 100, 'resets': past.strftime('%I:%M %p'), 'seen': seen}))
         self.assertFalse(self.b.free({'percent': 100, 'resets': fut.strftime('%I:%M %p'), 'seen': now.isoformat()}))
         self.assertFalse(self.b.free({'percent': 100, 'resets': 'soon', 'seen': now.isoformat()}))  # unknown: never guess free
+
+class WaitTests(unittest.TestCase):
+    def test_reset_forms(self):
+        import badge as b, datetime as D
+        seen = D.datetime(2026, 12, 18, 14, 0)            # a Friday
+        e = lambda r: {'percent': 100, 'resets': r, 'seen': seen.isoformat()}
+        self.assertEqual(b.reset_at(e('4:40 PM')), D.datetime(2026, 12, 18, 16, 40))
+        self.assertEqual(b.reset_at(e('1:00 PM')), D.datetime(2026, 12, 19, 13, 0))      # earlier hour: tomorrow
+        self.assertEqual(b.reset_at(e('Mon 9:00 AM')), D.datetime(2026, 12, 21, 9, 0))   # weekly
+        self.assertEqual(b.reset_at(e('Fri 1:00 PM')), D.datetime(2026, 12, 25, 13, 0))  # same day passed: next week
+        self.assertEqual(b.reset_at(e('Jan 2, 9:00 AM')), D.datetime(2027, 1, 2, 9, 0))  # year rolls
+        self.assertIsNone(b.reset_at(e('soon')))
+    def test_all_full_waits_then_acts(self):
+        import badge as b, shutil, datetime as D
+        shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('save', 'Two')
+        b.WAIT = S.HOME / 'waiting.json'; b._last_auto[0] = 0
+        started = []; old = S.detach; S.detach = lambda a: started.append(a)
+        try:
+            now = D.datetime.now(); soon = (now + D.timedelta(hours=1)).strftime('%I:%M %p'); later = (now + D.timedelta(hours=3)).strftime('%I:%M %p')
+            u = {'One': {'percent': 100, 'resets': later, 'seen': now.isoformat()}, 'Two': {'percent': 100, 'resets': soon, 'seen': now.isoformat()}}
+            b.auto_switch('One', u)
+            self.assertEqual(started, []); w = json.loads(b.WAIT.read_text())
+            self.assertEqual(w['account'], 'Two')                                       # earliest reset wins
+            b.check_wait('One'); self.assertEqual(started, [])                          # not yet
+            w['at'] = (now - D.timedelta(minutes=1)).isoformat(); b.WAIT.write_text(json.dumps(w))
+            b.check_wait('One'); self.assertEqual(started, [['switch', 'Two', '--resume-latest']])
+            self.assertFalse(b.WAIT.exists())
+        finally: S.detach = old
+    def test_outbox_queues(self):
+        import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
+        S.OUTBOX = S.HOME / 'outbox.json'
+        S.tell('abc', 'hi'); S.tell('def', 'yo')
+        self.assertEqual([m['session'] for m in json.loads(S.OUTBOX.read_text())], ['abc', 'def'])
+        sent = []; old = S.resume; S.resume = lambda i, t: sent.append(t)
+        try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox()
+        finally: S.resume = old
+        self.assertEqual(sent, ['hi', 'yo']); self.assertFalse(S.OUTBOX.exists())
 
 class ResumeTests(unittest.TestCase):
     def test_latest_session_read(self):
