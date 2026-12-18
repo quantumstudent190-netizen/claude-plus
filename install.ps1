@@ -1,0 +1,17 @@
+# Claude+ installer: account switcher + logger. Run:
+#   irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.ps1 | iex
+$ErrorActionPreference = 'Stop'
+$src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'logger'))) { $PSScriptRoot } else {
+  $tmp = Join-Path $env:TEMP ('claudeplus-' + [guid]::NewGuid()); New-Item -ItemType Directory $tmp | Out-Null
+  Invoke-WebRequest 'https://github.com/quantumstudent190-netizen/claude-plus/archive/refs/heads/main.zip' -OutFile "$tmp\s.zip"
+  Expand-Archive "$tmp\s.zip" $tmp; (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName }
+Write-Host 'Claude+: installing the account switcher...' -ForegroundColor Cyan
+& (Join-Path $src 'switcher\install.ps1')
+Write-Host 'Claude+: installing the logger (existing files are kept)...' -ForegroundColor Cyan
+$home2 = Join-Path $env:USERPROFILE '.claude'
+foreach ($d in 'logger','hooks','jobs','watchdog') {
+  $from = Join-Path $src "logger\$d"; if (-not (Test-Path $from)) { continue }
+  Get-ChildItem $from -Recurse -File | ForEach-Object {
+    $to = Join-Path $home2 ($d + $_.FullName.Substring($from.Length))
+    if (-not (Test-Path $to)) { New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item $_.FullName $to } } }
+Write-Host 'Done. Merge logger\settings.example.json into ~/.claude/settings.json to turn the hooks on.' -ForegroundColor Green
