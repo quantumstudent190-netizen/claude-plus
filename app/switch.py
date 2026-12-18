@@ -162,6 +162,9 @@ def _resume_loop(job):
     time.sleep(180)
     with open(HOME / 'resume.log', 'a', encoding='utf-8') as log:
         for n in range(144):
+            f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
+            if f and time.time() - f.stat().st_mtime < 120:      # it is already working again: leave it alone
+                log.write(f'{time.strftime("%H:%M")} {sid}: already running, no message sent\n'); return
             r = subprocess.run(cmd, cwd=cwd if cwd and os.path.isdir(cwd) else None, stdin=subprocess.DEVNULL,
                                capture_output=True, text=True, encoding='utf-8', errors='replace', creationflags=NO_WIN)
             out = (r.stdout + r.stderr)[-2000:]
