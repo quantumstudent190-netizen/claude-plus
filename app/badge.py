@@ -152,8 +152,8 @@ def check_wait(current):
 class Badge:
     def __init__(self):
         self.root = tk.Tk(); self.root.withdraw()
-        self.top = tk.Toplevel(self.root); self.top.title('Claude account badge'); self.top.overrideredirect(True); self.top.withdraw()
-        self.lbl = tk.Label(self.top, bd=0, padx=0, pady=0, cursor='hand2'); self.lbl.pack(fill='both', expand=True)
+        self.top = tk.Toplevel(self.root); self.top.title('Claude account badge'); self.top.overrideredirect(True); self.top.withdraw(); self.top.configure(takefocus=0, highlightthickness=0); self.hides = 0; self.moves = 0
+        self.lbl = tk.Label(self.top, bd=0, padx=0, pady=0, cursor='hand2', highlightthickness=0, takefocus=0, relief='flat'); self.lbl.pack(fill='both', expand=True)
         self.lbl.bind('<Button-1>', lambda e: show_window())
         self.lbl.bind('<Enter>', lambda e: self.lbl.config(fg=self.hi)); self.lbl.bind('<Leave>', lambda e: self.lbl.config(fg=self.lo))
         self.hi = self.lo = '#ffffff'; self.found = None; self.owner = 0
@@ -163,7 +163,7 @@ class Badge:
 
     def watch(self):                                   # UI Automation and screen reads off the drawing thread
         import uiautomation as a
-        u = ctypes.windll.user32; misses = 0; bg = None; bg_at = 0; gap0 = None
+        u = ctypes.windll.user32; misses = 0; bg = None; bg_at = 0; cand = None
         with a.UIAutomationInitializerInThread():
             while True:
                 try:
@@ -176,12 +176,14 @@ class Badge:
                         track_usage(btns, self.account())
                         if g:
                             misses = 0
-                            if g != gap0 or time.time() - bg_at > 2:     # re-read the bar colour rarely
-                                bg = self.pixel(g[0] + 3, (g[1] + g[3]) // 2); bg_at = time.time(); gap0 = g
+                            if bg is None or time.time() - bg_at > 2:     # re-read the bar colour rarely
+                                c = self.pixel(g[0] + 2, g[1] + 2)        # bar corner: never under the badge
+                                if bg is None or c == cand: bg = c        # a new colour must be seen twice
+                                cand = c; bg_at = time.time()
                             self.found = (h, g, (r.left, r.top, r.right, r.bottom), bg)
                         else:
                             misses += 1
-                            if misses >= 2: self.found = None
+                            if misses >= 5: self.found = None
                     else: self.found = None; misses = 0
                 except Exception: self.found = None
                 time.sleep(0.02)
@@ -209,8 +211,9 @@ class Badge:
         now = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(now))
         # follow moves and resizes at once, between scans: the bar is centred in the window, and sits
         # at its bottom in a chat or in its middle on the home screen
-        dx = round(((now.left + now.right) - (wl + wr)) / 2)
-        dy = (now.bottom - wb) if wb - b < 200 else round(((now.top + now.bottom) - (wt + wb)) / 2)
+        same = (now.right - now.left, now.bottom - now.top) == (wr - wl, wb - wt)
+        if not same: return                                   # resizing: keep still until the next scan
+        dx, dy = now.left - wl, now.top - wt
         l, r, t, b = l + dx, r + dx, t + dy, b + dy
         hwnd = int(self.top.wm_frame(), 16)
         if self.owner != h:
@@ -224,11 +227,11 @@ class Badge:
             self.lo, self.hi = self.mix(bg, ink, .55), self.mix(bg, ink, .93)
             self.lbl.config(text=name, bg='#%02x%02x%02x' % bg, fg=self.lo, font=('Segoe UI', -max(11, round(hgt * .54))))
             self.top.update_idletasks(); self.w = self.lbl.winfo_reqwidth() + 8
-        if self.w > (r - l) - 16: return self.hide()
+        if self.w > (r - l) - 4: return self.hide()
         spot = (l + (r - l - self.w) // 2, t, self.w, hgt)
         if spot != self.last:                                # move only when the spot changed
             self.last = spot
-            u.SetWindowPos(hwnd, 0, *spot, 0x0010 | 0x0004)   # SWP_NOACTIVATE | SWP_NOZORDER
+            u.SetWindowPos(hwnd, 0, *spot, 0x0010 | 0x0004); self.moves += 1   # SWP_NOACTIVATE | SWP_NOZORDER
         if not self.shown: self.top.deiconify(); u.SetWindowPos(hwnd, 0, *spot, 0x0010 | 0x0004); self.shown = True
 
     @staticmethod
