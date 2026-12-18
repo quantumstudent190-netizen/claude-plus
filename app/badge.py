@@ -218,7 +218,10 @@ class Badge:
         hwnd = int(self.top.wm_frame(), 16)
         if self.owner != h:
             set_owner(hwnd, h, add=0x08000080); self.owner = h
-            off = ctypes.c_int(1); ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 3, ctypes.byref(off), 4)  # no fade  # never takes focus, no taskbar/Alt+Tab of its own
+            off = ctypes.c_int(1); ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 3, ctypes.byref(off), 4)
+            none = ctypes.c_uint(0xFFFFFFFE)       # Windows 11 draws a 1 px border (blue when active, black after Alt+Tab): none
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(none), 4)
+            sq = ctypes.c_int(1); ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(sq), 4)  # no fade  # never takes focus, no taskbar/Alt+Tab of its own
         hgt = b - t
         look = (name, bg, hgt)
         if look != self.look:                                # restyle only when something changed
