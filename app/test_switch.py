@@ -81,4 +81,19 @@ class T(unittest.TestCase):
     def setUp(self):
         import shutil; shutil.rmtree(tmp / 'data', ignore_errors=True); shutil.rmtree(tmp / 'home', ignore_errors=True); (tmp / 'data').mkdir()
         (tmp / 'data/config.json').write_text('{"locale":"en"}')
+class LookTests(unittest.TestCase):
+    def test_gap_between_chips_and_model(self):
+        import badge
+        b = [('Folder: x', 570, 1046, 659, 1070), ('Branch: master', 730, 1046, 804, 1070),
+             ('Model: Opus', 1046, 1046, 1144, 1070), ('Choose folder', 1609, 116, 1912, 148)]
+        self.assertEqual(badge.gap_in(b), (804, 1046, 1046, 1070))
+        self.assertIsNone(badge.gap_in(b[:2]))
+        self.assertIsNone(badge.gap_in(b[2:]))
+    def test_claude_path_only(self):
+        from claude_look import is_claude_path as c
+        self.assertTrue(c(r'C:\Program Files\WindowsApps\Claude_1.0_x64__abc\app\claude.exe'))
+        self.assertTrue(c(r'C:\Users\u\AppData\Local\AnthropicClaude\claude.exe'))
+        self.assertFalse(c(r'C:\Users\u\.local\bin\claude.exe'))
+        self.assertFalse(c(''))
+
 unittest.main(verbosity=1)

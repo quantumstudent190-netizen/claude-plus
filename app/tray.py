@@ -1,5 +1,5 @@
 """Tray icon: click to open the Accounts window; right-click to switch straight away."""
-import math, subprocess, sys
+import ctypes, subprocess, sys, threading
 from pathlib import Path
 import pystray
 from PIL import Image, ImageDraw
@@ -8,10 +8,11 @@ HERE = Path(__file__).parent
 PYW = str(Path(sys.executable).with_name('pythonw.exe'))
 
 def icon():
-    im = Image.new('RGBA', (64, 64), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.ellipse((2, 2, 62, 62), fill=(201, 100, 66, 255))
-    for a in range(0, 360, 45):
-        r = math.radians(a); d.line((32, 32, 32 + 19 * math.cos(r), 32 + 19 * math.sin(r)), fill=(255, 255, 255, 255), width=5)
+    from claude_look import claude_logo
+    im = claude_logo()
+    if im is not None: return im.resize((64, 64))
+    im = Image.new('RGBA', (64, 64), (0, 0, 0, 0)); d = ImageDraw.Draw(im)   # Claude not found: a plain neutral dot
+    d.ellipse((6, 6, 58, 58), fill=(128, 128, 128, 255))
     return im
 
 def open_window(*_):
@@ -29,4 +30,7 @@ def items():
                    pystray.MenuItem('Quit', lambda i, *_: i.stop())]
 
 if __name__ == '__main__':
+    try: ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception: pass
+    import badge; threading.Thread(target=lambda: badge.Badge().root.mainloop(), daemon=True).start()
     pystray.Icon('claude-accounts', icon(), 'Claude accounts', menu=pystray.Menu(lambda: items())).run()

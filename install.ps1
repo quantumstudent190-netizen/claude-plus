@@ -14,7 +14,7 @@ if (-not $py -or (& python -c "import sys;print(sys.version_info>=(3,9))") -ne '
 }
 $pyexe = (& python -c "import sys;print(sys.executable)").Trim()
 Write-Host "  Python: $pyexe"
-& $pyexe -m pip install --quiet --disable-pip-version-check --user pywebview pystray pillow psutil
+& $pyexe -m pip install --quiet --disable-pip-version-check --user pywebview pystray pillow psutil uiautomation
 
 # 2. The app files (from this folder when run locally, else from GitHub)
 $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'app\switch.py'))) { $PSScriptRoot } else {
@@ -23,7 +23,7 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'app\switch.py
   Expand-Archive "$tmp\s.zip" $tmp; (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName }
 Get-Process pythonw -EA SilentlyContinue | Where-Object { $_.Path -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine -match 'claude-account-switcher' } | Stop-Process -Force
 New-Item -ItemType Directory -Force "$dest\app" | Out-Null
-Copy-Item "$src\app\switch.py","$src\app\ui.py","$src\app\tray.py","$src\app\ui.html" "$dest\app" -Force
+Copy-Item "$src\app\switch.py","$src\app\ui.py","$src\app\tray.py","$src\app\badge.py","$src\app\claude_look.py","$src\app\ui.html" "$dest\app" -Force
 Remove-Item "$dest\app\test_switch.py" -EA SilentlyContinue
 $pyw = Join-Path (Split-Path $pyexe) 'pythonw.exe'
 Set-Content "$dest\app\python.cmd" "@`"$pyexe`" %*" -Encoding ascii
@@ -43,4 +43,4 @@ if (Get-Command claude -EA SilentlyContinue) {
   Write-Host '  Claude Code plugin installed.'
 } else { Write-Host '  Claude Code CLI not found: the tray icon works; for the in-app menu install Claude Code, then run this again.' -ForegroundColor Yellow }
 
-Write-Host 'Done. Restart Claude once. Then click 'Account' under the message box, right-click in a chat, or use the tray icon.' -ForegroundColor Green
+Write-Host 'Done. Restart Claude once. Your account name shows in Claude's bar under the message box: click it to switch. Right-click in a chat or use the tray icon too.' -ForegroundColor Green

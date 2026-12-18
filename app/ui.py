@@ -23,7 +23,8 @@ HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
 
 class Api:
     def state(self):
-        return json.loads(S.run('json', '', False))
+        s = json.loads(S.run('json', '', False)); s['logo'] = logo_data_url()
+        return s
     def act(self, cmd, name):
         name = str(name).strip()
         try:
@@ -36,16 +37,28 @@ class Api:
     def close(self):
         for w in webview.windows: w.destroy()
 
-def claude_exe():
-    import glob, os
-    hits = glob.glob(r'C:\Program Files\WindowsApps\Claude_*_x64__*\app\claude.exe') + \
-           [os.path.expandvars(r'%LOCALAPPDATA%\AnthropicClaude\claude.exe')]
-    return next((h for h in sorted(hits, reverse=True) if os.path.exists(h)), None)
+from claude_look import claude_logo, own_by_claude
+
+def logo_data_url():
+    """Claude's logo from this PC as a data URL for the header, or None."""
+    im = claude_logo()
+    if im is None: return None
+    import base64, io
+    buf = io.BytesIO(); im.resize((64, 64)).save(buf, format='PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+
+def logo_icon():
+    """Claude's own logo from its install folder, as a WinForms icon (nothing is shipped)."""
+    im = claude_logo()
+    if im is None: return None
+    import io, System, System.Drawing as D
+    buf = io.BytesIO(); im.save(buf, format='ICO', sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)])
+    return D.Icon(System.IO.MemoryStream(buf.getvalue()))
 
 def drop_taskbar_button(hwnd):
-    """Remove only the taskbar button; the window stays in Alt+Tab (ITaskbarList::DeleteTab)."""
+    """Claude not open: remove only the taskbar button (ITaskbarList::DeleteTab)."""
     import ctypes
-    from ctypes import byref, c_void_p, POINTER, WINFUNCTYPE, HRESULT, c_long
+    from ctypes import byref, c_void_p, POINTER, WINFUNCTYPE, HRESULT
     class GUID(ctypes.Structure): _fields_ = [('d1', ctypes.c_ulong), ('d2', ctypes.c_ushort), ('d3', ctypes.c_ushort), ('d4', ctypes.c_ubyte * 8)]
     def guid(s):
         import uuid; u = uuid.UUID(s); g = GUID(); ctypes.memmove(byref(g), u.bytes_le, 16); return g
@@ -62,18 +75,18 @@ def on_shown(win):
     try:
         form = win.native
         from System import Action
-        exe = claude_exe()
+        icon = logo_icon()
         def apply():
-            if exe:
-                import System.Drawing as D
-                form.Icon = D.Icon.ExtractAssociatedIcon(exe)
+            if icon: form.Icon = icon
             form.TopMost = False
             import System.Windows.Forms as F, System.Drawing as D2, ctypes
             wa = F.Screen.FromHandle(form.Handle).WorkingArea
             form.Location = D2.Point(wa.X + (wa.Width - form.Width) // 2, wa.Y + (wa.Height - form.Height) // 2)
             pref = ctypes.c_int(2)                                    # Windows 11 rounded corners
             ctypes.windll.dwmapi.DwmSetWindowAttribute(form.Handle.ToInt64(), 33, ctypes.byref(pref), 4)
-            drop_taskbar_button(form.Handle.ToInt64())
+            h = form.Handle.ToInt64()
+            # As Claude's own dialog it has no taskbar button and Alt+Tab shows it as Claude.
+            if not own_by_claude(h): drop_taskbar_button(h)
         form.Invoke(Action(apply))
     except Exception as e:
         sys.stderr.write(f'window setup: {e!r}\n')

@@ -18,7 +18,7 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 
 | Where | What you do |
 |---|---|
-| Click **<name>** under the message box | Opens the account window |
+| Click your **account name** in Claude's bar under the message box (home screen and chats) | Opens the account window |
 | **Right-click** anywhere in a Claude Code chat | Pick **Switch to <account>**, or **Accounts…** |
 | **Tray icon** (by the clock) | Click to open the window; right-click to switch straight away |
 
@@ -26,7 +26,9 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 **Add another:** type its name, press Enter. Claude reopens signed out: sign in with that account (Google sign-in works as usual).
 **Switch:** click an account. Claude closes and reopens on it in a couple of seconds.
 
-The button under the message box always shows which account you are on.
+Your account name sits in the empty middle of Claude's bar under the message box, on the home screen and in every chat, so you always see which account you are on. Windows' own accessibility interface (UI Automation) tells it where Claude's buttons are.
+
+Nothing of Anthropic's is shipped: the icons and logo are read at run time from the Claude app already installed on your PC. This is an unofficial tool, not affiliated with Anthropic.
 
 ## How it works
 

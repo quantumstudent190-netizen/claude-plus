@@ -6,7 +6,6 @@ const ps = (cmd: string) => ['powershell', '-NoProfile', '-NonInteractive', '-Co
   "$a=Join-Path $env:LOCALAPPDATA 'claude-account-switcher\\app'; " + cmd]
 const run = ($: any, ...args: string[]) =>
   $.process.run(ps("& (Join-Path $a 'python.cmd') -u (Join-Path $a 'switch.py') " + args.map(q).join(' ')), { timeoutMs: 15000 })
-// Start-Process hands the window no pipes of ours, so this returns at once.
 const openWindow = ($: any) => $.process.run(ps("Start-Process -WindowStyle Hidden (Join-Path $a 'open.cmd')"), { timeoutMs: 15000 })
 
 export const known = async ($: any): Promise<Known> => {
@@ -25,27 +24,6 @@ export const register: Register = on => {
     $.ui.status(undefined)                    // clear the 2.0 status-line label
     void refresh($).catch(() => {})
     return next(e)
-  })
-
-  // The account name in the free space of the row under the message box: a
-  // cell of width 0 floats a strip over that row; label.tsx centres the name
-  // in the widest gap between the app's own chips, so it never covers them.
-  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    const { current } = await known($)
-    const { Box, Client } = $.ui.resolve(e) as any
-    const w = Math.min(90, e.props.floatColumns)
-    if (w < 12) return next(e)
-    return (
-      <Box key="account" width={0} height={1}>
-        <Box position="absolute" right={0} bottom={0} width={w} height={1}>
-          <Client key="label" module="./label.tsx" props={current || 'Accounts'} width={w} height={1} />
-        </Box>
-      </Box>
-    )
-  })
-  on('ui.message', async ($, e) => {
-    if ((e as any).data === 'open') await openWindow($)
-    return {}
   })
 
   on('ui.render', { component: 'ContextMenu' }, async ($, e) => {
