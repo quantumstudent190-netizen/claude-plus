@@ -91,17 +91,18 @@ class BrowserExtTests(unittest.TestCase):
         prog = tmp / 'comet.exe'; prog.write_text('x')
         B.BROWSERS = [(r'Perplexity\Comet\User Data', 'comet.exe', 'Comet', [str(prog)])]
         self.started = []; import types; B.subprocess = types.SimpleNamespace(Popen=lambda cmd, **k: self.started.append(cmd))
-        B.instances = lambda: {}
     def test_finds_the_extension(self):
         self.assertEqual(self.B.names(), ['Comet'])
     def test_each_account_gets_its_own_window(self):
         signin('A'); R('save', 'One'); R('add', 'Two'); R('sync', 'on'); signin('B')
         self.assertEqual(R('switch', 'One'), 0)
         cmd = self.started[-1]
-        self.assertIn(f'--user-data-dir={self.B.data_dir("One")}', cmd)
-        self.assertTrue(any(c.startswith('--load-extension=') for c in cmd))
-        self.assertTrue((self.B.home() / '_extension' / 'manifest.json').exists())
-        R('remove', 'Two'); self.assertFalse(self.B.data_dir('Two').exists())
+        self.assertIn('--profile-directory=Claude One', cmd); self.assertIn(self.B.STORE, cmd)   # first time: store page
+        ud = tmp / 'browsers' / 'Perplexity' / 'Comet' / 'User Data'
+        (ud / 'Claude One' / 'Extensions' / self.B.EXT_ID).mkdir(parents=True)
+        R('switch', 'Two'); R('switch', 'One')
+        self.assertEqual(self.started[-1][-1], 'https://claude.ai/new')                          # ready: just a tab
+        R('remove', 'One'); self.assertFalse((ud / 'Claude One').exists())
     def test_off_opens_nothing(self):
         signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('switch', 'One')
         self.assertEqual(self.started, []); self.assertEqual(R('sync', 'maybe'), 1)

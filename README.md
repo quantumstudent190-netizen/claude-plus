@@ -15,9 +15,21 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-account-s
 Then restart Claude once. That's it. The installer sets up Python if you don't have it, the switcher, a tray icon, and the Claude Code plugin.
 
 
-## The Claude browser extension follows too (optional)
+## Claude in the browser follows the account (optional)
 
-Turn on **Switch the Claude extension too** in the account window. After each switch, the Claude extension's own sign-in page opens as a tab in every Chromium browser that has it (Chrome, Comet, Edge, Brave, Vivaldi), so you can sign it in to the same account. No browser restart; nothing of the extension is read.
+Turn on **Claude in the browser follows the account**. Each account then gets its own profile in your own browser (Comet, Chrome, Edge or Brave: whichever has the Claude extension). The first time, that profile opens the extension's store page and claude.ai: add the extension and sign in once. After that a switch just opens a claude.ai tab in the account's profile. Your main profile is never touched, nothing restarts.
+
+## Usage tracking and switching by itself
+
+The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. With **Switch by itself at the usage limit** on (the default), reaching 100% moves Claude to an account with room left and continues the session that was working (`claude -p --resume`).
+
+## For Claude (and scripts)
+
+```
+python %LOCALAPPDATA%\claude-account-switcher\app\switch.py json
+python %LOCALAPPDATA%\claude-account-switcher\app\switch.py switch NAME --resume-latest
+```
+`json` lists accounts, the current one and usage. `--resume-latest` continues the last Claude Code session once Claude is back.
 
 ## Use it
 

@@ -102,7 +102,7 @@ async function draw(){
   $('addRow').querySelector('.nm').textContent=naming?'Name this account':'Add account'
   $('n').placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
   const b=S.browsers||[];$('syncRow').hidden=!b.length;$('sync').checked=!!S.syncBrowser;$('auto').checked=S.autoSwitch!==false
-  $('syncSub').textContent=b.length?'Each account gets its own '+b.join(', ')+' window with the Claude extension, signed in once. Your main browser is never touched.':''
+  $('syncSub').textContent=b.length?'Each account gets its own profile in your '+b.join(', ')+', signed in once. A switch just opens a tab there.':''
   hint();(L.querySelector('.row:not([aria-current=true])')||$('addRow')).focus()
 }
 async function go(cmd,name){shown=''

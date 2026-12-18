@@ -1,6 +1,6 @@
-"""Each Claude account gets its own separate browser window (own data folder), with the
-Claude extension loaded, signed in once. Switching closes the other account's window and
-opens this one: the main browser is never touched, nothing of it is read or swapped."""
+"""Each Claude account gets its own profile in your own browser (same program, same install):
+signed in to claude.ai and the Claude extension once. Switching opens a tab in that profile.
+Your main profile is never touched; nothing is read, swapped or restarted."""
 import os, shutil, subprocess, sys
 from pathlib import Path
 
@@ -18,68 +18,35 @@ def home():
 def root():
     return Path(os.environ.get('CLAUDE_SWITCH_BROWSERS') or os.path.expandvars('%LOCALAPPDATA%'))
 
+STORE = f'https://chromewebstore.google.com/detail/{EXT_ID}'
+
 def find():
-    """(label, browser program, newest installed extension folder) for the first browser that has it, or None."""
+    """(label, browser program, its user-data folder) for the first browser that has the extension, or None."""
     for sub, exe, label, paths in BROWSERS:
         ud = root() / sub
-        if not ud.is_dir(): continue
-        vers = sorted(ud.glob(f'*/Extensions/{EXT_ID}/*/manifest.json'), key=lambda p: p.stat().st_mtime)
+        if not ud.is_dir() or not any(ud.glob(f'*/Extensions/{EXT_ID}')): continue
         prog = next((os.path.expandvars(p) for p in paths if os.path.exists(os.path.expandvars(p))), None)
-        if vers and prog: return label, prog, vers[-1].parent
+        if prog: return label, prog, ud
     return None
 
 def names():
     f = find(); return [f[0]] if f else []
 
-def data_dir(name):
-    return home() / ''.join(c if c.isalnum() or c in ' -_.' else '_' for c in name)
-
-def instances():
-    """{data folder: [processes]} of the browser windows this tool started."""
-    out = {}
-    try:
-        import psutil
-        base = str(home()).lower()
-        for p in psutil.process_iter(['cmdline']):
-            for a in p.info['cmdline'] or []:
-                if a.lower().startswith('--user-data-dir=') and a[16:].strip('"').lower().startswith(base):
-                    out.setdefault(a[16:].strip('"').lower(), []).append(p)
-    except Exception: pass
-    return out
-
-def close_others(keep=None):
-    keep = str(keep).lower() if keep else None
-    for d, procs in instances().items():
-        if d != keep:
-            for p in procs:
-                try: p.kill()
-                except Exception: pass
+def profile(name):
+    return 'Claude ' + ''.join(c if c.isalnum() or c in ' -_.' else '_' for c in name)
 
 def open_for(name, first=False):
-    """Open (or keep) this account's browser window; close the other accounts' ones. Returns a short note."""
+    """Open a claude.ai tab in this account's profile; the first time also the extension's store page."""
     f = find()
     if not f: return ''
-    label, prog, ext = f
-    copy = home() / '_extension'                          # a stable copy, refreshed when the extension updates
-    if not (copy / 'manifest.json').exists() or (copy / 'manifest.json').read_bytes() != (ext / 'manifest.json').read_bytes():
-        if copy.exists(): shutil.rmtree(copy)
-        shutil.copytree(ext, copy, ignore=shutil.ignore_patterns('_metadata'))
-    d = data_dir(name); close_others(keep=d)
-    if str(d).lower() in instances(): return f'{label} window for {name} already open'
-    new = not d.exists()
-    d.mkdir(parents=True, exist_ok=True)
-    subprocess.Popen([prog, f'--user-data-dir={d}', f'--load-extension={copy}', '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-first-run', '--no-default-browser-check',
-                      'https://claude.ai/login' if new or first else 'https://claude.ai/'], creationflags=0x00000008 | 0x00000200)
-    return (f'{label} window for {name} opened: sign in to claude.ai and the Claude extension once' if new
-            else f'{label} window for {name} opened')
+    label, prog, ud = f
+    prof = profile(name)
+    ready = (ud / prof / 'Extensions' / EXT_ID).is_dir()
+    urls = ['https://claude.ai/new'] if ready else [STORE, 'https://claude.ai/login']
+    subprocess.Popen([prog, f'--profile-directory={prof}'] + urls, creationflags=0x00000008 | 0x00000200)
+    return (f'opened {name} in {label}' if ready else
+            f'opened {label} profile "{prof}": add the Claude extension and sign in to claude.ai once')
 
 def forget(name):
-    import time
-    d = data_dir(name)
-    for p in instances().get(str(d).lower(), []):
-        try: p.kill()
-        except Exception: pass
-    for _ in range(30):                                   # the window lets go of its files a moment after closing
-        shutil.rmtree(d, ignore_errors=True)
-        if not d.exists(): return
-        time.sleep(0.2)
+    f = find()
+    if f: shutil.rmtree(f[2] / profile(name), ignore_errors=True)   # if the browser holds it, it stays (harmless)
