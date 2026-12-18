@@ -22,6 +22,7 @@ const refresh = async ($: any) => {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    $.ui.status(undefined)                    // clear the 2.0 status-line label
     void refresh($).catch(() => {})
     return next(e)
   })
