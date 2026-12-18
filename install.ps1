@@ -43,4 +43,4 @@ if (Get-Command claude -EA SilentlyContinue) {
   Write-Host '  Claude Code plugin installed.'
 } else { Write-Host '  Claude Code CLI not found: the tray icon works; for the in-app menu install Claude Code, then run this again.' -ForegroundColor Yellow }
 
-Write-Host 'Done. Restart Claude once. Your account name shows in Claude's bar under the message box: click it to switch. Right-click in a chat or use the tray icon too.' -ForegroundColor Green
+Write-Host 'Done. Your account name shows in the middle of the bar under the Claude message box: click it to switch. Right-click in a chat, or use the tray icon, too.' -ForegroundColor Green
