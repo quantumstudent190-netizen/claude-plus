@@ -1,0 +1,197 @@
+import json, os, sys, tempfile, unittest
+from pathlib import Path
+tmp = Path(tempfile.mkdtemp()); os.environ['CLAUDE_SWITCH_DATA'] = str(tmp / 'data'); os.environ['CLAUDE_SWITCH_HOME'] = str(tmp / 'home')
+sys.path.insert(0, str(Path(__file__).parent)); import switch as S
+
+def signin(acct, extra='keep'):
+    d = S.DATA; (d / 'Network').mkdir(parents=True, exist_ok=True)
+    (d / 'Network/Cookies').write_bytes(b'COOKIE-' + acct.encode()); (d / 'Network/Cookies-journal').write_bytes(b'J-' + acct.encode())
+    cfg = json.loads((d / 'config.json').read_text()) if (d / 'config.json').exists() else {}
+    cfg.update({'oauth:tokenCache': 'T1-' + acct, 'oauth:tokenCacheV2': 'T2-' + acct, 'lastKnownAccountUuid': 'U-' + acct, 'lastActiveOrgUuid': 'O-' + acct, 'other': extra})
+    (d / 'config.json').write_text(json.dumps(cfg))
+def who():
+    cfg = json.loads((S.DATA / 'config.json').read_text())
+    return (S.DATA / 'Network/Cookies').read_bytes().decode() if (S.DATA / 'Network/Cookies').exists() else None, cfg.get('oauth:tokenCacheV2'), cfg.get('lastKnownAccountUuid'), cfg.get('other')
+R = lambda *a: S.main(list(a) + ['--no-restart'])
+
+class T(unittest.TestCase):
+    def test_flow(self):
+        signin('A')
+        self.assertEqual(R('save', 'Quantum'), 0)
+        self.assertEqual(R('add', 'Ablit'), 0)
+        self.assertEqual(who(), (None, None, None, 'keep'))          # empty sign-in, other settings kept
+        signin('B', extra='changed-while-B')
+        self.assertEqual(R('switch', 'Quantum'), 0)                  # B auto-saved on leaving
+        self.assertEqual(who(), ('COOKIE-A', 'T2-A', 'U-A', 'changed-while-B'))
+        signin('A2', extra='x')                                      # token refresh while on Quantum
+        self.assertEqual(R('switch', 'Ablit'), 0)
+        self.assertEqual(who(), ('COOKIE-B', 'T2-B', 'U-B', 'x'))
+        self.assertEqual(R('switch', 'Quantum'), 0)
+        self.assertEqual(who()[:3], ('COOKIE-A2', 'T2-A2', 'U-A2'))   # newest copy came back
+        self.assertEqual(S.accounts(), ['Ablit', 'Quantum']); self.assertEqual(S.state()['current'], 'Quantum')
+        self.assertTrue((S.HOME / 'last-before-switch/config.json').exists())
+    def test_refusals(self):
+        signin('A'); R('save', 'Q')
+        before = who()
+        for args in [('switch', 'nope'), ('add', 'Q'), ('save', 'a/b'), ('save', ''), ('remove', 'nope'), ('bogus', 'x'), ('save', '..')]:
+            self.assertEqual(R(*args), 1, args)
+        self.assertEqual(who(), before)                              # refusals change nothing
+    def test_save_needs_signin_and_remove(self):
+        R('save', 'Q'); signin('A'); R('save', 'Q'); R('add', 'Empty')
+        self.assertEqual(R('save', 'Again'), 1)                      # not signed in -> refused
+        R('switch', 'Q'); self.assertNotIn('Empty', S.accounts())     # never signed in -> nothing to keep
+        self.assertEqual(R('remove', 'Q'), 0); self.assertEqual(S.state()['current'], None)
+    def test_unnamed_signin_is_protected(self):
+        signin('A')
+        self.assertEqual(R('add', 'New'), 1)                         # would lose A's sign-in
+        self.assertEqual(who()[0], 'COOKIE-A')
+        R('save', 'A'); self.assertEqual(R('switch', 'A'), 1)        # already on it
+    def test_detached_refuses_before_spawning(self):
+        self.assertEqual(S.main(['switch', 'nope']), 1)              # checks run before Claude would close
+        self.assertFalse((S.HOME / 'switch.log').exists())
+    def test_locked_file_leaves_nothing(self):
+        signin('A'); import shutil as sh; real = sh.copy2
+        def boom(*a, **k): raise PermissionError(32, 'in use')
+        S.shutil.copy2 = boom
+        try: self.assertEqual(R('save', 'Q'), 1)
+        finally: S.shutil.copy2 = real
+        self.assertEqual(S.accounts(), []); self.assertFalse((S.HOME / 'accounts/Q.tmp').exists())
+    def test_json_and_window_api(self):
+        signin('A'); st = json.loads(S.run('json', '', False))
+        self.assertEqual((st['accounts'], st['current'], st['signedIn']), ([], None, True))
+        import ui; api = ui.Api(); spawned = []
+        S.detach = lambda a: spawned.append(a)
+        self.assertEqual(api.act('bogus', 'x')['ok'], False)
+        self.assertEqual(api.act('switch', 'nope')['ok'], False)          # refused, nothing spawned
+        self.assertEqual(api.act('add', 'B')['ok'], False)                # unnamed sign-in protected
+        self.assertEqual(api.act('save', 'A')['ok'], True); self.assertEqual(spawned, [['save', 'A']])
+        S.save('A'); self.assertEqual(api.act('add', 'B')['ok'], True)
+        self.assertEqual(api.act('remove', 'A')['ok'], True); self.assertEqual(S.accounts(), [])
+    def test_auto_saves_new_account_when_leaving(self):
+        signin('A'); R('save', 'Q'); R('add', 'New'); signin('N')
+        self.assertEqual(S.state()['current'], 'New')
+        R('switch', 'Q'); self.assertIn('New', S.accounts())               # no manual save needed
+        R('switch', 'New'); self.assertEqual(who()[0], 'COOKIE-N')
+    def test_unicode_and_spaces(self):
+        signin('A'); self.assertEqual(R('save', 'Conta José'), 0); self.assertIn('Conta José', S.accounts())
+    def test_missing_data(self):
+        os.environ['X'] = ''; old = S.DATA; S.DATA = tmp / 'nowhere'
+        try: self.assertEqual(R('save', 'Z'), 1)
+        finally: S.DATA = old
+    def setUp(self):
+        import shutil; shutil.rmtree(tmp / 'data', ignore_errors=True); shutil.rmtree(tmp / 'home', ignore_errors=True); (tmp / 'data').mkdir()
+        (tmp / 'data/config.json').write_text('{"locale":"en"}')
+class UsageTests(unittest.TestCase):
+    def setUp(self):
+        import shutil, badge
+        shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
+        self.b = badge; badge.USAGE = S.HOME / 'usage.json'; self.switched = []
+        self.orig = badge.auto_switch; badge.auto_switch = lambda acct, u: self.switched.append(acct)
+    def tearDown(self): self.b.auto_switch = self.orig
+    def test_reads_claudes_own_label(self):
+        self.b.track_usage([('Usage: 66% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
+        u = json.loads(self.b.USAGE.read_text())['Q']
+        self.assertEqual((u['percent'], u['window'], u['resets']), (66, '5-hour', '4:40 PM'))
+        self.assertEqual(self.switched, [])
+        self.b.track_usage([('Usage: 100% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
+        self.assertEqual(self.switched, ['Q'])
+        self.b.track_usage([('Model: x', 0, 0, 1, 1)], 'Q')                      # no label: nothing changes
+        self.assertEqual(json.loads(self.b.USAGE.read_text())['Q']['percent'], 100)
+    def test_room_left(self):
+        import datetime as D
+        now = D.datetime.now()
+        self.assertTrue(self.b.free(None)); self.assertTrue(self.b.free({'percent': 99}))
+        past = (now - D.timedelta(minutes=5)); fut = (now + D.timedelta(hours=2))
+        seen = (now - D.timedelta(hours=1)).isoformat()
+        if past.date() == now.date() and (now - D.timedelta(hours=1)).date() == now.date():
+            self.assertTrue(self.b.free({'percent': 100, 'resets': past.strftime('%I:%M %p'), 'seen': seen}))
+        self.assertFalse(self.b.free({'percent': 100, 'resets': fut.strftime('%I:%M %p'), 'seen': now.isoformat()}))
+        self.assertFalse(self.b.free({'percent': 100, 'resets': 'soon', 'seen': now.isoformat()}))  # unknown: never guess free
+
+class WaitTests(unittest.TestCase):
+    def test_reset_forms(self):
+        import badge as b, datetime as D
+        seen = D.datetime(2026, 12, 18, 14, 0)            # a Friday
+        e = lambda r: {'percent': 100, 'resets': r, 'seen': seen.isoformat()}
+        self.assertEqual(b.reset_at(e('4:40 PM')), D.datetime(2026, 12, 18, 16, 40))
+        self.assertEqual(b.reset_at(e('1:00 PM')), D.datetime(2026, 12, 19, 13, 0))      # earlier hour: tomorrow
+        self.assertEqual(b.reset_at(e('Mon 9:00 AM')), D.datetime(2026, 12, 21, 9, 0))   # weekly
+        self.assertEqual(b.reset_at(e('Fri 1:00 PM')), D.datetime(2026, 12, 25, 13, 0))  # same day passed: next week
+        self.assertEqual(b.reset_at(e('Jan 2, 9:00 AM')), D.datetime(2027, 1, 2, 9, 0))  # year rolls
+        self.assertIsNone(b.reset_at(e('soon')))
+    def test_all_full_waits_then_acts(self):
+        import badge as b, shutil, datetime as D
+        shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('save', 'Two')
+        b.WAIT = S.HOME / 'waiting.json'; b._last_auto[0] = 0
+        started = []; old = S.detach; S.detach = lambda a: started.append(a)
+        try:
+            now = D.datetime.now(); soon = (now + D.timedelta(hours=1)).strftime('%I:%M %p'); later = (now + D.timedelta(hours=3)).strftime('%I:%M %p')
+            u = {'One': {'percent': 100, 'resets': later, 'seen': now.isoformat()}, 'Two': {'percent': 100, 'resets': soon, 'seen': now.isoformat()}}
+            b.auto_switch('One', u)
+            self.assertEqual(started, []); w = json.loads(b.WAIT.read_text())
+            self.assertEqual(w['account'], 'Two')                                       # earliest reset wins
+            b.check_wait('One'); self.assertEqual(started, [])                          # not yet
+            w['at'] = (now - D.timedelta(minutes=1)).isoformat(); b.WAIT.write_text(json.dumps(w))
+            b.check_wait('One'); self.assertEqual(started, [['switch', 'Two', '--resume-latest']])
+            self.assertFalse(b.WAIT.exists())
+        finally: S.detach = old
+    def test_outbox_queues(self):
+        import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
+        S.OUTBOX = S.HOME / 'outbox.json'
+        S.tell('abc', 'hi'); S.tell('def', 'yo')
+        self.assertEqual([m['session'] for m in json.loads(S.OUTBOX.read_text())], ['abc', 'def'])
+        sent = []; old = S.resume; S.resume = lambda i, t: sent.append(t)
+        try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox()
+        finally: S.resume = old
+        self.assertEqual(sent, ['hi', 'yo']); self.assertFalse(S.OUTBOX.exists())
+
+class ResumeTests(unittest.TestCase):
+    def test_waits_3_min_and_retries_while_limited(self):
+        import types
+        outs = iter(["You've hit your 5-hour limit", "You've hit your 5-hour limit", 'done'])
+        calls = []; sleeps = []
+        old = (S.subprocess.run, S.time.sleep, S.shutil.which)
+        S.subprocess.run = lambda cmd, **k: (calls.append(cmd), types.SimpleNamespace(stdout=next(outs), stderr=''))[1]
+        S.time.sleep = sleeps.append; S.shutil.which = lambda x: 'claude'
+        try: S.HOME.mkdir(parents=True, exist_ok=True); S._resume_loop({'session': ['abc', None, 'bypassPermissions'], 'text': 'go'})
+        finally: S.subprocess.run, S.time.sleep, S.shutil.which = old
+        self.assertEqual(sleeps, [180, 300, 300]); self.assertEqual(len(calls), 3)
+        self.assertIn('--permission-mode', calls[0])
+
+    def test_latest_session_read(self):
+        d = tmp / 'proj'; d.mkdir(exist_ok=True)
+        old = Path.home; Path.home = staticmethod(lambda: tmp / 'fakehome')
+        try:
+            p = tmp / 'fakehome' / '.claude' / 'projects' / 'x'; p.mkdir(parents=True, exist_ok=True)
+            (p / 'abc-123.jsonl').write_text(json.dumps({'cwd': str(d), 'permissionMode': 'bypassPermissions'}) + '\n')
+            self.assertEqual(S.latest_session(), ('abc-123', str(d), 'bypassPermissions'))
+        finally: Path.home = old
+
+class HookTests(unittest.TestCase):
+    def test_hook_reacts_only_to_connection_failures(self):
+        import subprocess as sp
+        h = str(Path.home() / '.claude' / 'hooks' / 'ensure_browser.py')
+        ok = sp.run([sys.executable, h], input=json.dumps({'tool_response': 'Clicked on element'}), capture_output=True, text=True)
+        self.assertEqual(ok.stdout, '')
+
+class LookTests(unittest.TestCase):
+    def test_gap_between_chips_and_model(self):
+        import badge
+        b = [('Folder: x', 570, 1046, 659, 1070), ('Branch: master', 730, 1046, 804, 1070),
+             ('Model: Opus', 1046, 1046, 1144, 1070), ('Choose folder', 1609, 116, 1912, 148)]
+        self.assertEqual(badge.gap_in(b), (804, 1046, 1046, 1070))
+        self.assertIsNone(badge.gap_in(b[:2]))
+        self.assertIsNone(badge.gap_in(b[2:]))
+        hidden = ('Model: Opus', 1046, 500, 1144, 524)                       # a hidden screen's bar kept in memory
+        self.assertEqual(badge.gap_in([hidden] + b, shown=lambda x: x is not hidden), (804, 1046, 1046, 1070))
+        self.assertEqual(badge.gap_in([hidden] + b, shown=lambda x: x is not hidden and x[0] != 'Branch: master'), (659, 1046, 1046, 1070))
+        self.assertIsNone(badge.gap_in([hidden] + b, shown=lambda x: False))
+        self.assertEqual(badge.gap_in(b, shown=lambda x: False), (804, 1046, 1046, 1070))  # one bar: trusted
+    def test_claude_path_only(self):
+        from claude_look import is_claude_path as c
+        self.assertTrue(c(r'C:\Program Files\WindowsApps\Claude_1.0_x64__abc\app\claude.exe'))
+        self.assertTrue(c(r'C:\Users\u\AppData\Local\AnthropicClaude\claude.exe'))
+        self.assertFalse(c(r'C:\Users\u\.local\bin\claude.exe'))
+        self.assertFalse(c(''))
+
+unittest.main(verbosity=1)

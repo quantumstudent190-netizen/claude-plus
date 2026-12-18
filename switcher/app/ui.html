@@ -1,0 +1,142 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Accounts</title><style>
+/* Bento grid x soft neumorphism. Clay accent is Claude Code's own (its app.asar). */
+:root{--bg:#24221f;--hi:rgb(255 255 255/.05);--lo:rgb(0 0 0/.55);--text:rgb(255 255 255/.92);--mute:rgb(255 255 255/.5);
+ --groove:rgb(0 0 0/.28);--clay:#d97757;--clay-deep:#b9583a;--danger:#f08a8a;
+ --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.22,1,.36,1)}
+body.light{--bg:#ecebe7;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:rgb(30 25 20/.5);--groove:rgb(70 60 50/.1);--danger:#cf3b3b}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:13.5px/1.4 ui-sans-serif,system-ui,"Segoe UI Variable Text","Segoe UI",sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px 0 20px;flex:none}
+.mark{width:18px;height:18px;flex:none}
+h1{font-size:14px;font-weight:600;flex:1;letter-spacing:-.01em}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outline:none}
+.raise{background:var(--bg);border-radius:18px;box-shadow:-5px -5px 12px var(--hi),6px 7px 16px var(--lo);transition:box-shadow .35s var(--ease),transform .45s var(--spring)}
+.press{box-shadow:inset -3px -3px 7px var(--hi),inset 4px 4px 9px var(--lo)}
+.close{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--mute)}
+.close:hover{color:var(--text)}.close:active{box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
+main{flex:1;overflow-y:auto;padding:6px 18px 8px;display:grid;grid-template-columns:1fr 1fr;gap:16px;align-content:start}
+.tile{position:relative;padding:14px;min-width:0;text-align:left;animation:rise .6s var(--spring) both}
+.tile:nth-child(2){animation-delay:.05s}.tile:nth-child(3){animation-delay:.1s}.tile:nth-child(4){animation-delay:.15s}.tile:nth-child(n+5){animation-delay:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.wide{grid-column:1/-1}
+button.tile:hover{transform:translateY(-2px);box-shadow:-6px -6px 14px var(--hi),8px 10px 20px var(--lo)}
+button.tile:active,button.tile:focus-visible{transform:translateY(0);box-shadow:inset -3px -3px 7px var(--hi),inset 4px 4px 9px var(--lo)}
+.top{display:flex;align-items:center;gap:10px;min-width:0}
+.av{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:650;font-size:13px;color:var(--text);box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
+.hero .av{width:46px;height:46px;font-size:18px;color:#fff;background:linear-gradient(150deg,var(--clay),var(--clay-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo)}
+.nm{font-weight:600;min-width:0;overflow-wrap:anywhere;flex:1}
+.hero .nm{font-size:17px;letter-spacing:-.01em}
+.cur{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--clay);font-weight:600}
+.cur::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:beat 2.6s var(--ease) infinite}
+@keyframes beat{0%{box-shadow:0 0 0 0 rgb(217 119 87/.5)}70%,100%{box-shadow:0 0 0 7px rgb(217 119 87/0)}}
+.bar{height:8px;border-radius:5px;margin-top:12px;background:var(--groove);box-shadow:inset 1px 1px 3px var(--lo),inset -1px -1px 2px var(--hi);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--clay-deep),var(--clay));transition:width .9s var(--spring)}
+.bar.full i{background:linear-gradient(90deg,#b84a4a,var(--danger))}
+.use{margin-top:7px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px}
+.use b{font-weight:600;color:var(--text)}
+.go{font-size:12px;color:var(--mute);margin-top:9px}
+.rm{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:var(--mute);opacity:0;transition:opacity .25s var(--ease),color .2s var(--ease)}
+.tile:hover .rm,.rm:focus-visible{opacity:1}.rm:hover{color:var(--danger)}
+.confirm{position:absolute;inset:0;border-radius:18px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:12.5px;animation:rise .4s var(--spring) both}
+.confirm div{display:flex;gap:8px}
+.chip{padding:6px 14px;border-radius:10px;font-size:12px;font-weight:600}
+.chip.yes{color:#fff;background:var(--danger)}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:104px;color:var(--mute)}
+.add .plus{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
+.add:hover{color:var(--text)}
+form{display:none;flex-direction:column;gap:10px}form.open{display:flex}
+input{width:100%;background:var(--bg);border:0;border-radius:12px;color:var(--text);font:inherit;padding:10px 12px;outline:none;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo)}
+.btn{border-radius:12px;padding:9px;color:#fff;font-weight:600;background:linear-gradient(150deg,var(--clay),var(--clay-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo);transition:transform .35s var(--spring),opacity .2s var(--ease)}
+.btn:active{transform:scale(.97)}.btn:disabled{opacity:.4;cursor:default}
+.opt{display:flex;align-items:center;gap:14px;cursor:pointer}
+.opt .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.opt .sub{color:var(--mute);font-size:12px}
+.tg{appearance:none;flex:none;width:46px;height:26px;border-radius:13px;position:relative;cursor:pointer;outline:none;background:var(--bg);box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo);transition:background .3s var(--ease)}
+.tg::after{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--bg);box-shadow:-2px -2px 4px var(--hi),2px 3px 5px var(--lo);transition:transform .45s var(--spring),background .3s var(--ease)}
+.tg:checked{background:rgb(217 119 87/.22)}
+.tg:checked::after{transform:translateX(20px);background:var(--clay)}
+footer{flex:none;padding:8px 20px 14px;font-size:12px;color:var(--mute);min-height:40px}
+footer.err{color:var(--danger)}
+body.busy main{opacity:.5;pointer-events:none;transition:opacity .3s var(--ease)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><img class="mark" id="logo" alt="" hidden><h1 id="title">Accounts</h1><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
+<main id="grid" role="dialog" aria-labelledby="title" aria-modal="true"></main>
+<footer id="note" aria-live="polite"></footer>
+<script>
+const $=id=>document.getElementById(id),api=()=>window.pywebview.api,el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+let S={accounts:[],current:null,signedIn:false}
+const note=(t,err)=>{$('note').textContent=t||'';$('note').className=err?'err':''}
+const close=()=>api().close()
+function hint(){
+  if(!S.current&&S.signedIn) return note('Name the account you are signed in to, so you can come back to it.')
+  if(S.accounts.length<2) return note('Add another account to switch between them. Claude restarts on the one you pick.')
+  note('Pick an account. Claude restarts on it in a few seconds.')
+}
+function usage(t,a){                         // groove bar + "N% used · resets T"
+  const u=(S.usage||{})[a],bar=el('div','bar'+(u&&u.percent>=100?' full':''),'<i></i>'),txt=el('div','use')
+  if(u){txt.innerHTML='<span><b></b> used</span><span></span>';txt.querySelector('b').textContent=u.percent+'%';txt.lastChild.textContent=u.resets?'resets '+u.resets:''
+    requestAnimationFrame(()=>requestAnimationFrame(()=>bar.firstChild.style.width=Math.min(100,u.percent)+'%'))}
+  else txt.textContent='Usage shows after you use it'
+  t.append(bar,txt)
+}
+function tile(a){
+  const cur=a===S.current,t=el(cur?'div':'button','tile raise'+(cur?' hero wide':''))
+  const top=el('div','top','<span class="av"></span><span class="nm"></span>');top.firstChild.textContent=[...a][0].toUpperCase();top.children[1].textContent=a
+  if(cur)top.appendChild(el('span','cur','Signed in'))
+  t.appendChild(top);usage(t,a)
+  if(!cur){t.setAttribute('aria-label','Switch to '+a);t.onclick=e=>{if(!e.target.closest('.rm,.confirm'))go('switch',a)}
+    const x=el('span','rm','<svg width="10" height="10" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>')
+    x.title='Remove '+a;x.setAttribute('role','button');x.tabIndex=0
+    x.onclick=e=>{e.stopPropagation();const c=el('div','confirm','<span>Remove this account?</span><div><span class="chip raise no" role="button">Keep</span><span class="chip yes" role="button">Remove</span></div>')
+      t.appendChild(c);c.querySelector('.no').onclick=ev=>{ev.stopPropagation();c.remove()}
+      c.querySelector('.yes').onclick=async ev=>{ev.stopPropagation();const o=await api().act('remove',a);o.ok?(shown='',await draw(),note('Removed '+a+'. The account itself was not touched.')):note(o.msg,1)}}
+    t.appendChild(x)}
+  return t
+}
+function addTile(){
+  const naming=!S.current&&S.signedIn,t=el('div','tile raise add')
+  const b=el('button','add','<span class="plus">+</span><span></span>');b.lastChild.textContent=naming?'Name this account':'Add account';b.style.width='100%'
+  const f=el('form','','<input maxlength="60" autocomplete="off" aria-label="Account name"><button class="btn" disabled>Add</button>'),n=f.firstChild,ok=f.lastChild
+  n.placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
+  b.onclick=()=>{b.style.display='none';t.classList.remove('add');f.classList.add('open');n.focus()}
+  n.oninput=()=>{const v=n.value.trim(),dup=S.accounts.includes(v);ok.disabled=!v||dup;dup?note('You already have an account called '+v+'.',1):hint()}
+  f.onsubmit=e=>{e.preventDefault();const v=n.value.trim();if(v)go(naming?'save':'add',v)}
+  t.append(b,f);return t
+}
+function autoTile(){
+  const t=el('label','tile raise wide opt','<span class="txt"><span>Switch by itself at the usage limit</span><span class="sub">Moves to an account with room left and continues the session that was working. If all are full, it waits for the first reset.</span></span><input type="checkbox" class="tg" role="switch" aria-label="Switch by itself at the usage limit">')
+  const c=t.querySelector('input');c.checked=S.autoSwitch!==false
+  c.onchange=async e=>{const on=e.target.checked,o=await api().act('auto',on?'on':'off');if(!o.ok){e.target.checked=!on;return note(o.msg,1)}S.autoSwitch=on;shown=''}
+  return t
+}
+let shown=''
+async function draw(){
+  S=await api().state()
+  const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.autoSwitch,S.usage])
+  if(key===shown){hint();return}                    // nothing changed: keep the grid as it is (no flicker)
+  shown=key;document.body.className=S.theme==='light'?'light':''
+  if(S.logo){$('logo').src=S.logo;$('logo').hidden=false}
+  const g=$('grid');g.innerHTML=''
+  const names=[...new Set([...(S.current?[S.current]:[]),...S.accounts])]
+  names.forEach(a=>g.appendChild(tile(a)))
+  g.appendChild(addTile());g.appendChild(autoTile())
+  hint();(g.querySelector('button.tile')||g.querySelector('button.add')).focus({preventScroll:true})
+}
+async function go(cmd,name){shown=''
+  document.body.classList.add('busy')
+  note(cmd==='switch'?'Switching to '+name+'. Claude will close and reopen…':cmd==='save'?'Saving '+name+'. Claude restarts for a moment…':'Adding '+name+'. Claude reopens signed out: sign in there with the new account.')
+  const o=await api().act(cmd,name)
+  if(!o.ok){document.body.classList.remove('busy');return note(o.msg,1)}
+  setTimeout(close,200)
+}
+$('x').onclick=close
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){const f=document.querySelector('form.open');if(f){shown='';draw()}else close()}
+  if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)&&!e.target.matches('input')){const r=[...document.querySelectorAll('button.tile,button.add')].filter(x=>x.offsetParent),i=r.indexOf(document.activeElement)
+    const n=r[(i+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1)+r.length)%r.length];if(n){n.focus();e.preventDefault()}}
+})
+document.addEventListener('contextmenu',e=>e.preventDefault())
+window.addEventListener('pywebviewready',draw)
+</script></body></html>

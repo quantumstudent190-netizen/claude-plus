@@ -1,0 +1,2 @@
+{ "name": "claude-account-switcher", "owner": { "name": "quantumstudent190-netizen" },
+  "plugins": [ { "name": "account-switcher", "source": "./plugin", "description": "Switch Claude desktop accounts from the right-click menu or /account" } ] }
