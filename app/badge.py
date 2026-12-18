@@ -135,6 +135,10 @@ def check_wait(current):
     import switch as S, datetime as D
     if not WAIT.exists(): return
     w = json.loads(WAIT.read_text('utf-8'))
+    try: mine = json.loads(USAGE.read_text('utf-8')).get(current, {})
+    except Exception: mine = {}
+    if current and mine and mine.get('percent', 100) < 100:      # the account in use has room again: go now
+        w['at'] = D.datetime.now().isoformat(); w['account'] = current
     if D.datetime.now() < D.datetime.fromisoformat(w['at']) + D.timedelta(seconds=30): return
     WAIT.unlink(); _last_auto[0] = time.time()
     info = S.session_info(w['session']) if w.get('session') else None
