@@ -15,9 +15,6 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-account-s
 Then restart Claude once. That's it. The installer sets up Python if you don't have it, the switcher, a tray icon, and the Claude Code plugin.
 
 
-## Claude in the browser follows the account (optional)
-
-Turn on **Claude in the browser follows the account**. Each account then gets its own profile in your own browser (Comet, Chrome, Edge or Brave: whichever has the Claude extension). The first time, that profile opens the extension's store page and claude.ai: add the extension and sign in once. After that a switch just opens a claude.ai tab in the account's profile. Your main profile is never touched, nothing restarts.
 
 ## Usage tracking and switching by itself
 

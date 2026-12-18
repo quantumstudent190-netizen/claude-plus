@@ -31,7 +31,6 @@ class Api:
         try:
             if cmd == 'remove': return {'ok': True, 'msg': S.run('remove', name, False)}
             if cmd == 'auto': return {'ok': True, 'msg': S.run('auto', name, False)}
-            if cmd == 'sync': return {'ok': True, 'msg': S.run('sync', name, False)}
             if cmd not in ('switch', 'add', 'save'): return {'ok': False, 'msg': 'unknown action'}
             S.run_checks(cmd, name); S.detach([cmd, name])
             return {'ok': True}

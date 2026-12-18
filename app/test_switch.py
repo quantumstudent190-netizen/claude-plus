@@ -81,32 +81,6 @@ class T(unittest.TestCase):
     def setUp(self):
         import shutil; shutil.rmtree(tmp / 'data', ignore_errors=True); shutil.rmtree(tmp / 'home', ignore_errors=True); (tmp / 'data').mkdir()
         (tmp / 'data/config.json').write_text('{"locale":"en"}')
-class BrowserExtTests(unittest.TestCase):
-    def setUp(self):
-        import shutil, browser_ext as B
-        for d in (S.HOME, S.DATA): shutil.rmtree(d, ignore_errors=True)
-        self.B = B; root = tmp / 'browsers'; shutil.rmtree(root, ignore_errors=True); os.environ['CLAUDE_SWITCH_BROWSERS'] = str(root)
-        ext = root / 'Perplexity' / 'Comet' / 'User Data' / 'Default' / 'Extensions' / B.EXT_ID / '1.0_0'; ext.mkdir(parents=True)
-        (ext / 'manifest.json').write_text('{"key":"k"}')
-        prog = tmp / 'comet.exe'; prog.write_text('x')
-        B.BROWSERS = [(r'Perplexity\Comet\User Data', 'comet.exe', 'Comet', [str(prog)])]
-        self.started = []; import types; B.subprocess = types.SimpleNamespace(Popen=lambda cmd, **k: self.started.append(cmd))
-    def test_finds_the_extension(self):
-        self.assertEqual(self.B.names(), ['Comet'])
-    def test_each_account_gets_its_own_window(self):
-        signin('A'); R('save', 'One'); R('add', 'Two'); R('sync', 'on'); signin('B')
-        self.assertEqual(R('switch', 'One'), 0)
-        cmd = self.started[-1]
-        self.assertIn('--profile-directory=Claude One', cmd); self.assertIn(self.B.STORE, cmd)   # first time: store page
-        ud = tmp / 'browsers' / 'Perplexity' / 'Comet' / 'User Data'
-        (ud / 'Claude One' / 'Extensions' / self.B.EXT_ID).mkdir(parents=True)
-        R('switch', 'Two'); R('switch', 'One')
-        self.assertEqual(self.started[-1][-1], 'https://claude.ai/new')                          # ready: just a tab
-        R('remove', 'One'); self.assertFalse((ud / 'Claude One').exists())
-    def test_off_opens_nothing(self):
-        signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('switch', 'One')
-        self.assertEqual(self.started, []); self.assertEqual(R('sync', 'maybe'), 1)
-
 class UsageTests(unittest.TestCase):
     def setUp(self):
         import shutil, badge

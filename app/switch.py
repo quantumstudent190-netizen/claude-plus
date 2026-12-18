@@ -172,11 +172,6 @@ def _resume_loop(job):
             if not re.search(r"hit your .*limit|usage limit|rate limit", out, re.I): return
             time.sleep(300)
 
-def _browsers():
-    try:
-        import browser_ext; return browser_ext.names()
-    except Exception: return []
-
 def run_checks(cmd, name):
     check_name(name)
     if cmd == 'save':
@@ -194,7 +189,6 @@ def run(cmd, name, restart):
     if cmd == 'current': return s['current'] or '(unknown)'
     if cmd == 'json': return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in read_config() for k in KEYS[:2]),
                                          'theme': read_config().get('userThemeMode', 'system'),
-                                         'syncBrowser': bool(s.get('syncBrowser')), 'browsers': _browsers(),
                                          'autoSwitch': s.get('autoSwitch', True), 'usage': usage()})
     if cmd == 'auto':
         if name not in ('on', 'off'): raise Fail('auto takes on or off')
@@ -202,18 +196,10 @@ def run(cmd, name, restart):
     if cmd == '_resume': _resume_loop(json.loads(name)); return ''
     if cmd == 'tell':                            # tell SESSION_ID "text": sent once usage is free
         sid, _, text = name.partition(' '); return tell(sid, text or 'Continue the work.')
-    if cmd == 'browser':                         # open the current account's browser window (used by a hook)
-        import browser_ext; return browser_ext.open_for(s['current'] or 'default') or 'no browser with the Claude extension'
-    if cmd == 'sync':
-        if name not in ('on', 'off'): raise Fail('sync takes on or off')
-        s['syncBrowser'] = name == 'on'; put_state(s)
-        return 'browser extension sync ' + name
     if cmd == 'remove':
         check_name(name)
         if name not in accounts(): raise Fail(f'no saved account called {name!r}')
         shutil.rmtree(HOME / 'accounts' / name)
-        try: import browser_ext; browser_ext.forget(name)
-        except Exception: pass
         if s['current'] == name: s['current'] = None; put_state(s)
         return f'removed {name}'
     run_checks(cmd, name)
@@ -231,11 +217,6 @@ def run(cmd, name, restart):
     else: raise Fail(f'unknown command {cmd!r}')
     put_state(s)
     note = ''
-    if s.get('syncBrowser'):                     # this account's own browser window, with the Claude extension
-        try:
-            import browser_ext; m = browser_ext.open_for(name, first=cmd == 'add')
-            if m: note = '; ' + m
-        except Exception as e: note = f'; browser window not opened: {e}'
     if restart: open_app()
     return f'{cmd} {name}: done' + note + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
 
