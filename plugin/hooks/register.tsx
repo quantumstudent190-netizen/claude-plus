@@ -27,13 +27,21 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // A small clickable "Account: name" under the message box.
+  // The account name in the free space of the row under the message box: a
+  // cell of width 0 floats a strip over that row; label.tsx centres the name
+  // in the widest gap between the app's own chips, so it never covers them.
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const { current } = await known($)
-    const label = current ? 'Account: ' + current : 'Accounts'
-    if (e.props.maxColumns < label.length) return next(e)
-    const { Client } = $.ui.resolve(e) as any
-    return <Client key="account" module="./label.tsx" props={label} width={label.length} height={1} />
+    const { Box, Client } = $.ui.resolve(e) as any
+    const w = Math.min(90, e.props.floatColumns)
+    if (w < 12) return next(e)
+    return (
+      <Box key="account" width={0} height={1}>
+        <Box position="absolute" right={0} bottom={0} width={w} height={1}>
+          <Client key="label" module="./label.tsx" props={current || 'Accounts'} width={w} height={1} />
+        </Box>
+      </Box>
+    )
   })
   on('ui.message', async ($, e) => {
     if ((e as any).data === 'open') await openWindow($)

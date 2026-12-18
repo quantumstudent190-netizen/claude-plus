@@ -18,7 +18,7 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 
 | Where | What you do |
 |---|---|
-| Click **Account: <name>** under the message box | Opens the account window |
+| Click **<name>** under the message box | Opens the account window |
 | **Right-click** anywhere in a Claude Code chat | Pick **Switch to <account>**, or **Accounts…** |
 | **Tray icon** (by the clock) | Click to open the window; right-click to switch straight away |
 
