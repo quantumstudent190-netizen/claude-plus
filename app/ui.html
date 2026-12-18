@@ -1,72 +1,71 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Accounts</title><style>
-/* Colors are Claude Code's own (its app.asar): neutral surfaces + the clay accent. */
-:root{--bg:#1f1f1f;--card:#262626;--hover:rgb(255 255 255/.06);--line:rgb(255 255 255/.08);--text:rgb(255 255 255/.93);--mute:rgb(255 255 255/.55);
- --clay:#d97757;--clay-deep:#ba5b3c;--clay-soft:rgb(217 119 87/.16);--danger:#f49090;--spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.22,1,.36,1)}
-body.light{--bg:#f9f9f9;--card:#ffffff;--hover:rgb(0 0 0/.045);--line:rgb(0 0 0/.08);--text:rgb(0 0 0/.88);--mute:rgb(0 0 0/.55);--clay-soft:rgb(217 119 87/.14);--danger:#dc3c3d}
+/* Bento grid x soft neumorphism. Clay accent is Claude Code's own (its app.asar). */
+:root{--bg:#24221f;--hi:rgb(255 255 255/.05);--lo:rgb(0 0 0/.55);--text:rgb(255 255 255/.92);--mute:rgb(255 255 255/.5);
+ --groove:rgb(0 0 0/.28);--clay:#d97757;--clay-deep:#b9583a;--danger:#f08a8a;
+ --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.22,1,.36,1)}
+body.light{--bg:#ecebe7;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:rgb(30 25 20/.5);--groove:rgb(70 60 50/.1);--danger:#cf3b3b}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
-body{background:var(--bg);color:var(--text);font:13.5px/1.45 ui-sans-serif,system-ui,"Segoe UI Variable Text","Segoe UI",sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-font-smoothing:antialiased}
-header{display:flex;align-items:center;gap:10px;height:48px;padding:0 8px 0 18px;flex:none}
+body{background:var(--bg);color:var(--text);font:13.5px/1.4 ui-sans-serif,system-ui,"Segoe UI Variable Text","Segoe UI",sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px 0 20px;flex:none}
 .mark{width:18px;height:18px;flex:none}
-h1{font-size:13.5px;font-weight:600;flex:1;letter-spacing:-.005em}
-.close{width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--mute);display:grid;place-items:center;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}
-.close:hover{background:var(--hover);color:var(--text)}
-main{flex:1;overflow-y:auto;padding:2px 12px 12px}
-#list{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px -10px rgba(0,0,0,.28)}
-#list:empty{display:none}
-.item{display:flex;align-items:center;border-radius:10px;transition:background .25s var(--ease),box-shadow .3s var(--ease),transform .35s var(--spring);animation:rise .5s var(--spring) both}
-.item:nth-child(2){animation-delay:.04s}.item:nth-child(3){animation-delay:.08s}.item:nth-child(4){animation-delay:.12s}.item:nth-child(n+5){animation-delay:.16s}
-@keyframes rise{from{opacity:0;transform:translateY(6px) scale(.985)}}
-.item:hover,.item:focus-within{background:var(--hover);transform:translateY(-1px);box-shadow:0 6px 16px -8px rgba(0,0,0,.35)}
-.item:active{transform:translateY(0) scale(.995)}
-.use{color:var(--mute);font-size:12px;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.st{width:74px;flex:none;display:flex;justify-content:flex-end}
-.row{display:flex;align-items:center;gap:11px;flex:1;min-width:0;padding:8px 10px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;outline:none;border-radius:9px}
-
-.row[aria-current=true]{cursor:default}
-.av{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--hover);color:var(--text)}
-.row[aria-current=true] .av{background:linear-gradient(160deg,var(--clay),var(--clay-deep));color:#fff;box-shadow:0 3px 10px -3px var(--clay)}
-.av{transition:transform .35s var(--spring)}.item:hover .av{transform:scale(1.06)}
-.nm{flex:1;min-width:0;overflow-wrap:anywhere}
-.cur{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--clay)}
-.cur::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor;animation:beat 2.4s cubic-bezier(.22,1,.36,1) infinite}
-@keyframes beat{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 45%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
-.rm{width:62px;flex:none;box-sizing:border-box;display:inline-block;text-align:center;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;padding:5px 8px;margin-right:4px;border-radius:7px;cursor:pointer;opacity:0;transition:opacity .2s var(--ease),color .2s var(--ease)}
-.item:hover .rm,.rm:focus-visible{opacity:1}.rm:hover{color:var(--danger)}
-.confirm{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute);padding-right:6px;white-space:nowrap}
-.confirm button{border:0;border-radius:7px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer;background:var(--hover);color:var(--text)}
-.confirm .yes{background:var(--danger);color:#fff}
-.add{margin-top:8px;color:var(--mute);border-radius:10px}
-.add:hover{background:var(--hover);color:var(--text)}
-.add .av{background:none;border:1px dashed var(--line);color:inherit;font-weight:400;font-size:16px}
-form{display:none;gap:8px;margin-top:8px}form.open{display:flex}
-input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit;padding:8px 11px;outline:none;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
-input:focus{border-color:var(--clay);box-shadow:0 0 0 3px var(--clay-soft)}
-.btn{border:0;border-radius:10px;box-shadow:0 4px 12px -4px var(--clay);background:var(--clay);color:#fff;font:inherit;font-weight:600;font-size:13px;padding:0 15px;cursor:pointer;transition:background .2s var(--ease)}
-.btn:hover{background:var(--clay-deep)}.btn:disabled{opacity:.4;cursor:default;background:var(--clay)}
-footer{flex:none;padding:10px 18px 14px;font-size:12px;color:var(--mute);min-height:42px}
-footer.err{color:var(--danger)}
-.opt{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
-.opt .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+h1{font-size:14px;font-weight:600;flex:1;letter-spacing:-.01em}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outline:none}
+.raise{background:var(--bg);border-radius:18px;box-shadow:-5px -5px 12px var(--hi),6px 7px 16px var(--lo);transition:box-shadow .35s var(--ease),transform .45s var(--spring)}
+.press{box-shadow:inset -3px -3px 7px var(--hi),inset 4px 4px 9px var(--lo)}
+.close{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--mute)}
+.close:hover{color:var(--text)}.close:active{box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
+main{flex:1;overflow-y:auto;padding:6px 18px 8px;display:grid;grid-template-columns:1fr 1fr;gap:16px;align-content:start}
+.tile{position:relative;padding:14px;min-width:0;text-align:left;animation:rise .6s var(--spring) both}
+.tile:nth-child(2){animation-delay:.05s}.tile:nth-child(3){animation-delay:.1s}.tile:nth-child(4){animation-delay:.15s}.tile:nth-child(n+5){animation-delay:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.wide{grid-column:1/-1}
+button.tile:hover{transform:translateY(-2px);box-shadow:-6px -6px 14px var(--hi),8px 10px 20px var(--lo)}
+button.tile:active,button.tile:focus-visible{transform:translateY(0);box-shadow:inset -3px -3px 7px var(--hi),inset 4px 4px 9px var(--lo)}
+.top{display:flex;align-items:center;gap:10px;min-width:0}
+.av{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:650;font-size:13px;color:var(--text);box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
+.hero .av{width:46px;height:46px;font-size:18px;color:#fff;background:linear-gradient(150deg,var(--clay),var(--clay-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo)}
+.nm{font-weight:600;min-width:0;overflow-wrap:anywhere;flex:1}
+.hero .nm{font-size:17px;letter-spacing:-.01em}
+.cur{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--clay);font-weight:600}
+.cur::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:beat 2.6s var(--ease) infinite}
+@keyframes beat{0%{box-shadow:0 0 0 0 rgb(217 119 87/.5)}70%,100%{box-shadow:0 0 0 7px rgb(217 119 87/0)}}
+.bar{height:8px;border-radius:5px;margin-top:12px;background:var(--groove);box-shadow:inset 1px 1px 3px var(--lo),inset -1px -1px 2px var(--hi);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--clay-deep),var(--clay));transition:width .9s var(--spring)}
+.bar.full i{background:linear-gradient(90deg,#b84a4a,var(--danger))}
+.use{margin-top:7px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px}
+.use b{font-weight:600;color:var(--text)}
+.go{font-size:12px;color:var(--mute);margin-top:9px}
+.rm{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:var(--mute);opacity:0;transition:opacity .25s var(--ease),color .2s var(--ease)}
+.tile:hover .rm,.rm:focus-visible{opacity:1}.rm:hover{color:var(--danger)}
+.confirm{position:absolute;inset:0;border-radius:18px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:12.5px;animation:rise .4s var(--spring) both}
+.confirm div{display:flex;gap:8px}
+.chip{padding:6px 14px;border-radius:10px;font-size:12px;font-weight:600}
+.chip.yes{color:#fff;background:var(--danger)}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:104px;color:var(--mute)}
+.add .plus{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
+.add:hover{color:var(--text)}
+form{display:none;flex-direction:column;gap:10px}form.open{display:flex}
+input{width:100%;background:var(--bg);border:0;border-radius:12px;color:var(--text);font:inherit;padding:10px 12px;outline:none;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo)}
+.btn{border-radius:12px;padding:9px;color:#fff;font-weight:600;background:linear-gradient(150deg,var(--clay),var(--clay-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo);transition:transform .35s var(--spring),opacity .2s var(--ease)}
+.btn:active{transform:scale(.97)}.btn:disabled{opacity:.4;cursor:default}
+.opt{display:flex;align-items:center;gap:14px;cursor:pointer}
+.opt .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .opt .sub{color:var(--mute);font-size:12px}
-.tg{appearance:none;flex:none;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;cursor:pointer;outline:none;transition:background .25s var(--ease)}
-.tg::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--text);transition:transform .3s var(--ease),background .25s var(--ease)}
-.tg:checked{background:var(--clay)}
-.tg:checked::after{transform:translateX(14px);background:#fff}
-.tg:focus-visible{box-shadow:0 0 0 2px var(--clay-soft)}
-body.busy main{opacity:.45;pointer-events:none;transition:opacity .3s var(--ease)}
+.tg{appearance:none;flex:none;width:46px;height:26px;border-radius:13px;position:relative;cursor:pointer;outline:none;background:var(--bg);box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo);transition:background .3s var(--ease)}
+.tg::after{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--bg);box-shadow:-2px -2px 4px var(--hi),2px 3px 5px var(--lo);transition:transform .45s var(--spring),background .3s var(--ease)}
+.tg:checked{background:rgb(217 119 87/.22)}
+.tg:checked::after{transform:translateX(20px);background:var(--clay)}
+footer{flex:none;padding:8px 20px 14px;font-size:12px;color:var(--mute);min-height:40px}
+footer.err{color:var(--danger)}
+body.busy main{opacity:.5;pointer-events:none;transition:opacity .3s var(--ease)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><img class="mark" id="logo" alt="" hidden><h1 id="title">Switch account</h1><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
-<main role="dialog" aria-labelledby="title" aria-modal="true">
-  <div id="list"></div>
-  <button class="row add" id="addRow"><span class="av">+</span><span class="nm">Add account</span></button>
-  <form id="f"><input id="n" maxlength="60" autocomplete="off" aria-label="Account name"><button class="btn" id="b" disabled>Add</button></form>
-  <label class="opt" id="autoRow"><span class="txt"><span>Switch by itself at the usage limit</span><span class="sub">Moves to an account with room left and continues the session that was working.</span></span><input type="checkbox" id="auto" class="tg" role="switch" aria-label="Switch by itself at the usage limit"></label>
-</main>
+<header><img class="mark" id="logo" alt="" hidden><h1 id="title">Accounts</h1><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
+<main id="grid" role="dialog" aria-labelledby="title" aria-modal="true"></main>
 <footer id="note" aria-live="polite"></footer>
 <script>
-const $=id=>document.getElementById(id),api=()=>window.pywebview.api
+const $=id=>document.getElementById(id),api=()=>window.pywebview.api,el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
 let S={accounts:[],current:null,signedIn:false}
 const note=(t,err)=>{$('note').textContent=t||'';$('note').className=err?'err':''}
 const close=()=>api().close()
@@ -75,39 +74,55 @@ function hint(){
   if(S.accounts.length<2) return note('Add another account to switch between them. Claude restarts on the one you pick.')
   note('Pick an account. Claude restarts on it in a few seconds.')
 }
-function used(a){const u=(S.usage||{})[a];if(!u)return'';return u.percent+'%'+(u.resets?' · resets '+u.resets:'')}
-function row(a){
-  const it=document.createElement('div');it.className='item'
-  const r=document.createElement('button');r.className='row';r.dataset.name=a
-  const cur=a===S.current;r.setAttribute('aria-current',cur)
-  r.innerHTML='<span class="av"></span><span class="nm"></span><span class="use"></span>'+'<span class="st">'+(cur?'<span class="cur">Signed in</span>':'')+'</span>'
-  r.querySelector('.av').textContent=[...a][0].toUpperCase();r.querySelector('.nm').textContent=a;r.querySelector('.use').textContent=used(a)
-  r.onclick=()=>cur?null:go('switch',a)
-  it.appendChild(r)
-  if(cur){const ph=document.createElement('span');ph.className='rm';ph.style.visibility='hidden';ph.setAttribute('aria-hidden','true');it.appendChild(ph)}
-  if(!cur){const x=document.createElement('button');x.className='rm';x.textContent='Remove';x.setAttribute('aria-label','Remove '+a)
-    x.onclick=()=>{const c=document.createElement('span');c.className='confirm';c.innerHTML='Remove? <button class="no">No</button><button class="yes">Remove</button>'
-      x.replaceWith(c);c.querySelector('.yes').focus()
-      c.querySelector('.no').onclick=draw
-      c.querySelector('.yes').onclick=async()=>{const o=await api().act('remove',a);o.ok?(await draw(),note('Removed '+a+'. Its account was not touched.')):note(o.msg,1)}}
-    it.appendChild(x)}
-  return it
+function usage(t,a){                         // groove bar + "N% used · resets T"
+  const u=(S.usage||{})[a],bar=el('div','bar'+(u&&u.percent>=100?' full':''),'<i></i>'),txt=el('div','use')
+  if(u){txt.innerHTML='<span><b></b> used</span><span></span>';txt.querySelector('b').textContent=u.percent+'%';txt.lastChild.textContent=u.resets?'resets '+u.resets:''
+    requestAnimationFrame(()=>requestAnimationFrame(()=>bar.firstChild.style.width=Math.min(100,u.percent)+'%'))}
+  else txt.textContent='Usage shows after you use it'
+  t.append(bar,txt)
+}
+function tile(a){
+  const cur=a===S.current,t=el(cur?'div':'button','tile raise'+(cur?' hero wide':''))
+  const top=el('div','top','<span class="av"></span><span class="nm"></span>');top.firstChild.textContent=[...a][0].toUpperCase();top.children[1].textContent=a
+  if(cur)top.appendChild(el('span','cur','Signed in'))
+  t.appendChild(top);usage(t,a)
+  if(!cur){t.setAttribute('aria-label','Switch to '+a);t.onclick=e=>{if(!e.target.closest('.rm,.confirm'))go('switch',a)}
+    const x=el('span','rm','<svg width="10" height="10" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>')
+    x.title='Remove '+a;x.setAttribute('role','button');x.tabIndex=0
+    x.onclick=e=>{e.stopPropagation();const c=el('div','confirm','<span>Remove this account?</span><div><span class="chip raise no" role="button">Keep</span><span class="chip yes" role="button">Remove</span></div>')
+      t.appendChild(c);c.querySelector('.no').onclick=ev=>{ev.stopPropagation();c.remove()}
+      c.querySelector('.yes').onclick=async ev=>{ev.stopPropagation();const o=await api().act('remove',a);o.ok?(shown='',await draw(),note('Removed '+a+'. The account itself was not touched.')):note(o.msg,1)}}
+    t.appendChild(x)}
+  return t
+}
+function addTile(){
+  const naming=!S.current&&S.signedIn,t=el('div','tile raise add')
+  const b=el('button','add','<span class="plus">+</span><span></span>');b.lastChild.textContent=naming?'Name this account':'Add account';b.style.width='100%'
+  const f=el('form','','<input maxlength="60" autocomplete="off" aria-label="Account name"><button class="btn" disabled>Add</button>'),n=f.firstChild,ok=f.lastChild
+  n.placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
+  b.onclick=()=>{b.style.display='none';t.classList.remove('add');f.classList.add('open');n.focus()}
+  n.oninput=()=>{const v=n.value.trim(),dup=S.accounts.includes(v);ok.disabled=!v||dup;dup?note('You already have an account called '+v+'.',1):hint()}
+  f.onsubmit=e=>{e.preventDefault();const v=n.value.trim();if(v)go(naming?'save':'add',v)}
+  t.append(b,f);return t
+}
+function autoTile(){
+  const t=el('label','tile raise wide opt','<span class="txt"><span>Switch by itself at the usage limit</span><span class="sub">Moves to an account with room left and continues the session that was working. If all are full, it waits for the first reset.</span></span><input type="checkbox" class="tg" role="switch" aria-label="Switch by itself at the usage limit">')
+  const c=t.querySelector('input');c.checked=S.autoSwitch!==false
+  c.onchange=async e=>{const on=e.target.checked,o=await api().act('auto',on?'on':'off');if(!o.ok){e.target.checked=!on;return note(o.msg,1)}S.autoSwitch=on;shown=''}
+  return t
 }
 let shown=''
 async function draw(){
   S=await api().state()
   const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.autoSwitch,S.usage])
-  if(key===shown){hint();return}                    // nothing changed: keep the list as it is (no flicker)
-  shown=key;document.body.classList.remove('busy');if(S.logo){const l=document.getElementById('logo');l.src=S.logo;l.hidden=false}document.body.className=S.theme==='light'?'light':''
-  const L=$('list');L.innerHTML=''
+  if(key===shown){hint();return}                    // nothing changed: keep the grid as it is (no flicker)
+  shown=key;document.body.className=S.theme==='light'?'light':''
+  if(S.logo){$('logo').src=S.logo;$('logo').hidden=false}
+  const g=$('grid');g.innerHTML=''
   const names=[...new Set([...(S.current?[S.current]:[]),...S.accounts])]
-    names.forEach(a=>L.appendChild(row(a)))
-  const naming=!S.current&&S.signedIn
-  $('addRow').querySelector('.nm').textContent=naming?'Name this account':'Add account'
-  $('n').placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
-  $('auto').checked=S.autoSwitch!==false
-  $('syncSub').textContent=b.length?'Each account gets its own profile in your '+b.join(', ')+', signed in once. A switch just opens a tab there.':''
-  hint();(L.querySelector('.row:not([aria-current=true])')||$('addRow')).focus()
+  names.forEach(a=>g.appendChild(tile(a)))
+  g.appendChild(addTile());g.appendChild(autoTile())
+  hint();(g.querySelector('button.tile')||g.querySelector('button.add')).focus({preventScroll:true})
 }
 async function go(cmd,name){shown=''
   document.body.classList.add('busy')
@@ -116,15 +131,11 @@ async function go(cmd,name){shown=''
   if(!o.ok){document.body.classList.remove('busy');return note(o.msg,1)}
   setTimeout(close,200)
 }
-$('addRow').onclick=()=>{$('f').classList.add('open');$('addRow').style.display='none';$('n').focus()}
-$('n').oninput=()=>{const v=$('n').value.trim(),dup=S.accounts.includes(v);$('b').disabled=!v||dup;if(dup)note('You already have an account called '+v+'.',1);else hint()}
-$('f').onsubmit=e=>{e.preventDefault();const v=$('n').value.trim();if(v)go(!S.current&&S.signedIn?'save':'add',v)}
 $('x').onclick=close
-$('auto').onchange=async e=>{const on=e.target.checked,o=await api().act('auto',on?'on':'off');if(!o.ok){e.target.checked=!on;return note(o.msg,1)};S.autoSwitch=on;shown=''}
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if($('f').classList.contains('open')){$('f').classList.remove('open');$('addRow').style.display='';$('addRow').focus()}else close()}
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){const rows=[...document.querySelectorAll('.row')].filter(r=>r.offsetParent);const i=rows.indexOf(document.activeElement)
-    const n=rows[(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length];if(n){n.focus();e.preventDefault()}}
+  if(e.key==='Escape'){const f=document.querySelector('form.open');if(f){shown='';draw()}else close()}
+  if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)&&!e.target.matches('input')){const r=[...document.querySelectorAll('button.tile,button.add')].filter(x=>x.offsetParent),i=r.indexOf(document.activeElement)
+    const n=r[(i+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1)+r.length)%r.length];if(n){n.focus();e.preventDefault()}}
 })
 document.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('pywebviewready',draw)
