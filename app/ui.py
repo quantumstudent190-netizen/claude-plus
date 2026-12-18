@@ -18,7 +18,7 @@ from pathlib import Path
 import webview
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 
-W, H = 380, 520
+W, H = 460, 600
 HIDDEN = '--hidden' in sys.argv
 HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
 
