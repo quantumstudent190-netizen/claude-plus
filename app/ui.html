@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Accounts</title><style>
+/* Colors are Claude Code's own (its app.asar): neutral surfaces + the clay accent. */
+:root{--bg:#1f1f1f;--card:#262626;--hover:rgb(255 255 255/.06);--line:rgb(255 255 255/.08);--text:rgb(255 255 255/.93);--mute:rgb(255 255 255/.55);
+ --clay:#d97757;--clay-deep:#ba5b3c;--clay-soft:rgb(217 119 87/.16);--danger:#f49090;--ease:cubic-bezier(.22,1,.36,1)}
+body.light{--bg:#f9f9f9;--card:#ffffff;--hover:rgb(0 0 0/.045);--line:rgb(0 0 0/.08);--text:rgb(0 0 0/.88);--mute:rgb(0 0 0/.55);--clay-soft:rgb(217 119 87/.14);--danger:#dc3c3d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:13.5px/1.45 ui-sans-serif,system-ui,"Segoe UI Variable Text","Segoe UI",sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:10px;height:48px;padding:0 8px 0 18px;flex:none}
+.mark{width:18px;height:18px;color:var(--clay);flex:none}
+h1{font-size:13.5px;font-weight:600;flex:1;letter-spacing:-.005em}
+.close{width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--mute);display:grid;place-items:center;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}
+.close:hover{background:var(--hover);color:var(--text)}
+main{flex:1;overflow-y:auto;padding:2px 12px 12px}
+#list{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+#list:empty{display:none}
+.item{display:flex;align-items:center;border-radius:9px;transition:background .2s var(--ease)}
+.item:hover,.item:focus-within{background:var(--hover)}
+.row{display:flex;align-items:center;gap:11px;flex:1;min-width:0;padding:8px 10px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;outline:none;border-radius:9px}
+
+.row[aria-current=true]{cursor:default}
+.av{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--hover);color:var(--text)}
+.row[aria-current=true] .av{background:var(--clay);color:#fff}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cur{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--clay)}
+.cur::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.go{font-size:12px;color:var(--mute);opacity:0;transition:opacity .2s var(--ease)}
+.item:hover .go,.row:focus-visible .go{opacity:1}
+.rm{border:0;background:none;color:var(--mute);font:inherit;font-size:12px;padding:5px 8px;margin-right:4px;border-radius:7px;cursor:pointer;opacity:0;transition:opacity .2s var(--ease),color .2s var(--ease)}
+.item:hover .rm,.rm:focus-visible{opacity:1}.rm:hover{color:var(--danger)}
+.confirm{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute);padding-right:6px;white-space:nowrap}
+.confirm button{border:0;border-radius:7px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer;background:var(--hover);color:var(--text)}
+.confirm .yes{background:var(--danger);color:#fff}
+.add{margin-top:8px;color:var(--mute);border-radius:10px}
+.add:hover{background:var(--hover);color:var(--text)}
+.add .av{background:none;border:1px dashed var(--line);color:inherit;font-weight:400;font-size:16px}
+form{display:none;gap:8px;margin-top:8px}form.open{display:flex}
+input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit;padding:8px 11px;outline:none;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+input:focus{border-color:var(--clay);box-shadow:0 0 0 3px var(--clay-soft)}
+.btn{border:0;border-radius:10px;background:var(--clay);color:#fff;font:inherit;font-weight:600;font-size:13px;padding:0 15px;cursor:pointer;transition:background .2s var(--ease)}
+.btn:hover{background:var(--clay-deep)}.btn:disabled{opacity:.4;cursor:default;background:var(--clay)}
+footer{flex:none;padding:10px 18px 14px;font-size:12px;color:var(--mute);min-height:42px}
+footer.err{color:var(--danger)}
+body.busy main{opacity:.45;pointer-events:none;transition:opacity .3s var(--ease)}
+</style></head><body>
+<header><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l1.6 6.1 5.4-3.3-3.3 5.4 6.1 1.6-6.1 1.6 3.3 5.4-5.4-3.3L12 22.5l-1.6-6.1-5.4 3.3 3.3-5.4L2.2 12.7l6.1-1.6L5 5.7l5.4 3.3z"/></svg><h1 id="title">Switch account</h1><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
+<main role="dialog" aria-labelledby="title" aria-modal="true">
+  <div id="list"></div>
+  <button class="row add" id="addRow"><span class="av">+</span><span class="nm">Add account</span></button>
+  <form id="f"><input id="n" maxlength="60" autocomplete="off" aria-label="Account name"><button class="btn" id="b" disabled>Add</button></form>
+</main>
+<footer id="note" aria-live="polite"></footer>
+<script>
+const $=id=>document.getElementById(id),api=()=>window.pywebview.api
+let S={accounts:[],current:null,signedIn:false}
+const note=(t,err)=>{$('note').textContent=t||'';$('note').className=err?'err':''}
+const close=()=>api().close()
+function hint(){
+  if(!S.current&&S.signedIn) return note('Name the account you are signed in to, so you can come back to it.')
+  if(S.accounts.length<2) return note('Add another account to switch between them. Claude restarts on the one you pick.')
+  note('Pick an account. Claude restarts on it in a few seconds.')
+}
+function row(a){
+  const it=document.createElement('div');it.className='item'
+  const r=document.createElement('button');r.className='row';r.dataset.name=a
+  const cur=a===S.current;r.setAttribute('aria-current',cur)
+  r.innerHTML='<span class="av"></span><span class="nm"></span>'+(cur?'<span class="cur">Signed in</span>':'<span class="go">Switch</span>')
+  r.querySelector('.av').textContent=[...a][0].toUpperCase();r.querySelector('.nm').textContent=a
+  r.onclick=()=>cur?null:go('switch',a)
+  it.appendChild(r)
+  if(!cur){const x=document.createElement('button');x.className='rm';x.textContent='Remove';x.setAttribute('aria-label','Remove '+a)
+    x.onclick=()=>{const c=document.createElement('span');c.className='confirm';c.innerHTML='Remove? <button class="no">No</button><button class="yes">Remove</button>'
+      x.replaceWith(c);c.querySelector('.yes').focus()
+      c.querySelector('.no').onclick=draw
+      c.querySelector('.yes').onclick=async()=>{const o=await api().act('remove',a);o.ok?(await draw(),note('Removed '+a+'. Its account was not touched.')):note(o.msg,1)}}
+    it.appendChild(x)}
+  return it
+}
+async function draw(){
+  S=await api().state();document.body.className=S.theme==='light'?'light':''
+  const L=$('list');L.innerHTML=''
+  const names=[...new Set([...(S.current?[S.current]:[]),...S.accounts])]
+    names.forEach(a=>L.appendChild(row(a)))
+  const naming=!S.current&&S.signedIn
+  $('addRow').querySelector('.nm').textContent=naming?'Name this account':'Add account'
+  $('n').placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
+  hint();(L.querySelector('.row:not([aria-current=true])')||$('addRow')).focus()
+}
+async function go(cmd,name){
+  document.body.classList.add('busy')
+  note(cmd==='switch'?'Switching to '+name+'. Claude will close and reopen…':cmd==='save'?'Saving '+name+'. Claude restarts for a moment…':'Adding '+name+'. Claude reopens signed out: sign in there with the new account.')
+  const o=await api().act(cmd,name)
+  if(!o.ok){document.body.classList.remove('busy');return note(o.msg,1)}
+  setTimeout(close,500)
+}
+$('addRow').onclick=()=>{$('f').classList.add('open');$('addRow').style.display='none';$('n').focus()}
+$('n').oninput=()=>{const v=$('n').value.trim(),dup=S.accounts.includes(v);$('b').disabled=!v||dup;if(dup)note('You already have an account called '+v+'.',1);else hint()}
+$('f').onsubmit=e=>{e.preventDefault();const v=$('n').value.trim();if(v)go(!S.current&&S.signedIn?'save':'add',v)}
+$('x').onclick=close
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if($('f').classList.contains('open')){$('f').classList.remove('open');$('addRow').style.display='';$('addRow').focus()}else close()}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){const rows=[...document.querySelectorAll('.row')].filter(r=>r.offsetParent);const i=rows.indexOf(document.activeElement)
+    const n=rows[(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length];if(n){n.focus();e.preventDefault()}}
+})
+document.addEventListener('contextmenu',e=>e.preventDefault())
+window.addEventListener('pywebviewready',draw)
+</script></body></html>

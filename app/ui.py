@@ -1,0 +1,93 @@
+"""The account window: fixed in the middle of the screen, no taskbar button, closes with X or Esc."""
+import json, sys
+TITLE = 'Claude accounts'
+
+def already_open():
+    """One window only: if it is open, bring it forward instead of opening another."""
+    import ctypes
+    k = ctypes.windll.kernel32; u = ctypes.windll.user32
+    global _mutex; _mutex = k.CreateMutexW(None, False, 'claude-account-switcher-window')
+    if k.GetLastError() != 183: return False                    # ERROR_ALREADY_EXISTS
+    h = u.FindWindowW(None, TITLE)
+    if h: u.ShowWindow(h, 9); u.SetForegroundWindow(h)
+    return True
+
+if __name__ == '__main__' and already_open(): sys.exit(0)
+
+from pathlib import Path
+import webview
+sys.path.insert(0, str(Path(__file__).parent)); import switch as S
+
+W, H = 380, 440
+HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
+
+class Api:
+    def state(self):
+        return json.loads(S.run('json', '', False))
+    def act(self, cmd, name):
+        name = str(name).strip()
+        try:
+            if cmd == 'remove': return {'ok': True, 'msg': S.run('remove', name, False)}
+            if cmd not in ('switch', 'add', 'save'): return {'ok': False, 'msg': 'unknown action'}
+            S.run_checks(cmd, name); S.detach([cmd, name])
+            return {'ok': True}
+        except S.Fail as e:
+            return {'ok': False, 'msg': str(e)}
+    def close(self):
+        for w in webview.windows: w.destroy()
+
+def claude_exe():
+    import glob, os
+    hits = glob.glob(r'C:\Program Files\WindowsApps\Claude_*_x64__*\app\claude.exe') + \
+           [os.path.expandvars(r'%LOCALAPPDATA%\AnthropicClaude\claude.exe')]
+    return next((h for h in sorted(hits, reverse=True) if os.path.exists(h)), None)
+
+def drop_taskbar_button(hwnd):
+    """Remove only the taskbar button; the window stays in Alt+Tab (ITaskbarList::DeleteTab)."""
+    import ctypes
+    from ctypes import byref, c_void_p, POINTER, WINFUNCTYPE, HRESULT, c_long
+    class GUID(ctypes.Structure): _fields_ = [('d1', ctypes.c_ulong), ('d2', ctypes.c_ushort), ('d3', ctypes.c_ushort), ('d4', ctypes.c_ubyte * 8)]
+    def guid(s):
+        import uuid; u = uuid.UUID(s); g = GUID(); ctypes.memmove(byref(g), u.bytes_le, 16); return g
+    ole = ctypes.oledll.ole32; ole.CoInitialize(None)
+    obj = c_void_p()
+    ole.CoCreateInstance(byref(guid('56FDF344-FD6D-11d0-958A-006097C9A090')), None, 1,
+                         byref(guid('56FDF342-FD6D-11d0-958A-006097C9A090')), byref(obj))
+    vt = ctypes.cast(ctypes.cast(obj, POINTER(c_void_p))[0], POINTER(c_void_p))
+    WINFUNCTYPE(HRESULT, c_void_p)(vt[3])(obj)                       # HrInit
+    WINFUNCTYPE(HRESULT, c_void_p, c_void_p)(vt[5])(obj, hwnd)       # DeleteTab
+    WINFUNCTYPE(ctypes.c_ulong, c_void_p)(vt[2])(obj)                # Release
+
+def on_shown(win):
+    try:
+        form = win.native
+        from System import Action
+        exe = claude_exe()
+        def apply():
+            if exe:
+                import System.Drawing as D
+                form.Icon = D.Icon.ExtractAssociatedIcon(exe)
+            form.TopMost = False
+            import System.Windows.Forms as F, System.Drawing as D2, ctypes
+            wa = F.Screen.FromHandle(form.Handle).WorkingArea
+            form.Location = D2.Point(wa.X + (wa.Width - form.Width) // 2, wa.Y + (wa.Height - form.Height) // 2)
+            pref = ctypes.c_int(2)                                    # Windows 11 rounded corners
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(form.Handle.ToInt64(), 33, ctypes.byref(pref), 4)
+            drop_taskbar_button(form.Handle.ToInt64())
+        form.Invoke(Action(apply))
+    except Exception as e:
+        sys.stderr.write(f'window setup: {e!r}\n')
+
+def make_window():
+    scr = webview.screens[0] if webview.screens else None
+    x = (scr.x + (scr.width - W) // 2) if scr else None
+    y = (scr.y + (scr.height - H) // 2) if scr else None
+    theme = json.loads(S.run('json', '', False)).get('theme', 'system')
+    win = webview.create_window(TITLE, html=HTML, js_api=Api(), width=W, height=H, x=x, y=y,
+                                resizable=False, frameless=True, easy_drag=False, on_top=True,
+                                background_color='#f9f9f9' if theme == 'light' else '#1f1f1f')
+    win.events.shown += lambda: on_shown(win)
+    return win
+
+if __name__ == '__main__':
+    make_window(); webview.start()
