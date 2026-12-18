@@ -34,7 +34,7 @@ $startup = [Environment]::GetFolderPath('Startup')
 Set-Content "$startup\Claude account switcher.vbs" "CreateObject(`"WScript.Shell`").Run `"`"`"$pyw`"`" `"`"$dest\app\tray.py`"`"`", 0, False" -Encoding ascii
 Start-Process $pyw "`"$dest\app\tray.py`"" -WindowStyle Hidden
 
-# 4. The Claude Code plugin (right-click menu rows, /account, status line)
+# 4. The Claude Code plugin (account button under the message box, right-click menu rows)
 if (Get-Command claude -EA SilentlyContinue) {
   $mk = if ($src -eq $PSScriptRoot) { $src } else { $repo }
   claude plugin marketplace add $mk 2>&1 | Out-Null
