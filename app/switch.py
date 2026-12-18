@@ -113,6 +113,11 @@ def open_app():
     target = str(squirrel) if 'WindowsApps' not in str(DATA) and squirrel.exists() and DATA.name == 'Claude' else APP
     subprocess.Popen(['explorer.exe', target], creationflags=NO_WIN)
 
+def _browsers():
+    try:
+        import browser_ext; return browser_ext.names()
+    except Exception: return []
+
 def run_checks(cmd, name):
     check_name(name)
     if cmd == 'save':
@@ -129,7 +134,12 @@ def run(cmd, name, restart):
     if cmd == 'list': return '\n'.join(('* ' if a == s['current'] else '  ') + a for a in accounts()) or '(no accounts saved)'
     if cmd == 'current': return s['current'] or '(unknown)'
     if cmd == 'json': return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in read_config() for k in KEYS[:2]),
-                                         'theme': read_config().get('userThemeMode', 'system')})
+                                         'theme': read_config().get('userThemeMode', 'system'),
+                                         'syncBrowser': bool(s.get('syncBrowser')), 'browsers': _browsers()})
+    if cmd == 'sync':
+        if name not in ('on', 'off'): raise Fail('sync takes on or off')
+        s['syncBrowser'] = name == 'on'; put_state(s)
+        return 'browser extension sync ' + name
     if cmd == 'remove':
         check_name(name)
         if name not in accounts(): raise Fail(f'no saved account called {name!r}')
@@ -140,17 +150,35 @@ def run(cmd, name, restart):
     if cmd == 'save':
         if restart: close_app()
         save(name)
+        if state().get('syncBrowser'):
+            try:
+                import browser_ext; profs = browser_ext.profiles()
+                if profs:
+                    was = browser_ext.close_browsers({p[1] for p in profs})
+                    try: browser_ext.keep(HOME / 'accounts' / name, profs)
+                    finally: browser_ext.reopen(was)
+            except Exception as e: print('browser extension not saved:', e, file=sys.stderr)
         if restart: open_app()
         return f'saved current sign-in as {name}'
     if restart: close_app()
+    leaving = s['current']
     if s['current'] and s['current'] != name and any(k in read_config() for k in KEYS[:2]):
         save(s['current'])                       # tokens refresh: keep the leaving account's newest copy
     if cmd == 'switch': restore(name); s = state(); s['current'] = name
     elif cmd == 'add': sign_out_locally(); s = state(); s['current'] = name
     else: raise Fail(f'unknown command {cmd!r}')
     put_state(s)
+    note = ''
+    if s.get('syncBrowser'):                     # the Claude browser extension follows the same account
+        try:
+            import browser_ext
+            done = browser_ext.switch(HOME / 'accounts' / leaving if leaving and leaving != name else None,
+                                      HOME / 'accounts' / name)
+            if done: note = f'; browser extension switched in {", ".join(done)}'
+        except Exception as e:
+            note = f'; browser extension NOT switched: {e}'
     if restart: open_app()
-    return f'{cmd} {name}: done' + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
+    return f'{cmd} {name}: done' + note + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
 
 def detach(args):
     """Run this command again outside Claude's process tree, so closing Claude does not stop it."""

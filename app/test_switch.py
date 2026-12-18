@@ -81,6 +81,57 @@ class T(unittest.TestCase):
     def setUp(self):
         import shutil; shutil.rmtree(tmp / 'data', ignore_errors=True); shutil.rmtree(tmp / 'home', ignore_errors=True); (tmp / 'data').mkdir()
         (tmp / 'data/config.json').write_text('{"locale":"en"}')
+class BrowserExtTests(unittest.TestCase):
+    """The Claude extension's sign-in follows the account. Browsers are never really closed here."""
+    def setUp(self):
+        import shutil, browser_ext as B
+        for d in (S.HOME, S.DATA): shutil.rmtree(d, ignore_errors=True)
+        self.B = B; self.root = tmp / 'browsers'; shutil.rmtree(self.root, ignore_errors=True)
+        os.environ['CLAUDE_SWITCH_BROWSERS'] = str(self.root)
+        self.closed = []; B.close_browsers = lambda exes: self.closed.append(sorted(exes)) or {}; B.reopen = lambda paths: None
+        def profile(sub, name, ext=True):
+            p = self.root / sub / name; p.mkdir(parents=True)
+            if ext: (p / 'Extensions' / B.EXT_ID / '1.0').mkdir(parents=True)
+            return p
+        self.comet = profile(r'Perplexity\Comet\User Data', 'Default')
+        self.chrome2 = profile(r'Google\Chrome\User Data', 'Profile 2')
+        profile(r'Google\Chrome\User Data', 'Default', ext=False)               # no extension: never touched
+    def login(self, prof, who):
+        d = prof / self.B.STORE; d.mkdir(parents=True, exist_ok=True); (d / '000003.log').write_bytes(b'TOKEN-' + who.encode())
+    def ext(self, prof):
+        f = prof / self.B.STORE / '000003.log'
+        return f.read_bytes().decode() if f.exists() else None
+
+    def test_finds_only_profiles_with_the_extension(self):
+        self.assertEqual(sorted((l, p.name) for l, _, p in self.B.profiles()), [('Chrome', 'Profile 2'), ('Comet', 'Default')])
+        self.assertEqual(self.B.names(), ['Chrome', 'Comet'])
+
+    def test_extension_follows_the_account(self):
+        signin('A'); self.login(self.comet, 'A'); self.login(self.chrome2, 'A')
+        self.assertEqual(R('save', 'One'), 0)
+        self.assertEqual(R('sync', 'on'), 0)
+        self.assertTrue(json.loads(S.run('json', '', False))['syncBrowser'])
+        self.assertEqual(R('add', 'Two'), 0)                                  # new account: extension starts signed out
+        self.assertEqual((self.ext(self.comet), self.ext(self.chrome2)), (None, None))
+        signin('B'); self.login(self.comet, 'B'); self.login(self.chrome2, 'B')
+        self.assertEqual(R('switch', 'One'), 0)
+        self.assertEqual((self.ext(self.comet), self.ext(self.chrome2)), ('TOKEN-A', 'TOKEN-A'))
+        self.assertEqual(R('switch', 'Two'), 0)
+        self.assertEqual((self.ext(self.comet), self.ext(self.chrome2)), ('TOKEN-B', 'TOKEN-B'))
+        self.assertIn(['chrome.exe', 'comet.exe'], self.closed)
+
+    def test_sync_off_leaves_the_extension_alone(self):
+        signin('A'); self.login(self.comet, 'A')
+        R('save', 'One'); R('add', 'Two'); signin('B')
+        self.assertEqual(R('switch', 'One'), 0)
+        self.assertEqual(self.ext(self.comet), 'TOKEN-A'); self.assertEqual(self.closed, [])
+        self.assertEqual(R('sync', 'maybe'), 1)                               # refused by name
+
+    def test_save_keeps_the_extension_too(self):
+        signin('A'); R('save', 'One'); R('sync', 'on'); self.login(self.comet, 'A2')
+        self.assertEqual(R('switch', 'One'), 1)                               # already on One: refused, nothing moved
+        self.assertEqual(self.ext(self.comet), 'TOKEN-A2')
+
 class LookTests(unittest.TestCase):
     def test_gap_between_chips_and_model(self):
         import badge

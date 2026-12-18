@@ -41,6 +41,15 @@ input:focus{border-color:var(--clay);box-shadow:0 0 0 3px var(--clay-soft)}
 .btn:hover{background:var(--clay-deep)}.btn:disabled{opacity:.4;cursor:default;background:var(--clay)}
 footer{flex:none;padding:10px 18px 14px;font-size:12px;color:var(--mute);min-height:42px}
 footer.err{color:var(--danger)}
+#syncRow{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+#syncRow[hidden]{display:none}
+#syncRow .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#syncRow .sub{color:var(--mute);font-size:12px}
+#sync{appearance:none;flex:none;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;cursor:pointer;outline:none;transition:background .25s var(--ease)}
+#sync::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--text);transition:transform .3s var(--ease),background .25s var(--ease)}
+#sync:checked{background:var(--clay)}
+#sync:checked::after{transform:translateX(14px);background:#fff}
+#sync:focus-visible{box-shadow:0 0 0 2px var(--clay-soft)}
 body.busy main{opacity:.45;pointer-events:none;transition:opacity .3s var(--ease)}
 </style></head><body>
 <header><img class="mark" id="logo" alt="" hidden><h1 id="title">Switch account</h1><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
@@ -48,6 +57,7 @@ body.busy main{opacity:.45;pointer-events:none;transition:opacity .3s var(--ease
   <div id="list"></div>
   <button class="row add" id="addRow"><span class="av">+</span><span class="nm">Add account</span></button>
   <form id="f"><input id="n" maxlength="60" autocomplete="off" aria-label="Account name"><button class="btn" id="b" disabled>Add</button></form>
+  <label id="syncRow" hidden><span class="txt"><span>Switch the Claude extension too</span><span class="sub" id="syncSub"></span></span><input type="checkbox" id="sync" role="switch" aria-label="Switch the Claude browser extension too"></label>
 </main>
 <footer id="note" aria-live="polite"></footer>
 <script>
@@ -79,7 +89,7 @@ function row(a){
 let shown=''
 async function draw(){
   S=await api().state()
-  const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme])
+  const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.syncBrowser,S.browsers])
   if(key===shown){hint();return}                    // nothing changed: keep the list as it is (no flicker)
   shown=key;document.body.classList.remove('busy');if(S.logo){const l=document.getElementById('logo');l.src=S.logo;l.hidden=false}document.body.className=S.theme==='light'?'light':''
   const L=$('list');L.innerHTML=''
@@ -88,6 +98,8 @@ async function draw(){
   const naming=!S.current&&S.signedIn
   $('addRow').querySelector('.nm').textContent=naming?'Name this account':'Add account'
   $('n').placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
+  const b=S.browsers||[];$('syncRow').hidden=!b.length;$('sync').checked=!!S.syncBrowser
+  $('syncSub').textContent=b.length?'Signs the extension in '+b.join(', ')+' into the same account. The browser closes and reopens.':''
   hint();(L.querySelector('.row:not([aria-current=true])')||$('addRow')).focus()
 }
 async function go(cmd,name){shown=''
@@ -101,6 +113,9 @@ $('addRow').onclick=()=>{$('f').classList.add('open');$('addRow').style.display=
 $('n').oninput=()=>{const v=$('n').value.trim(),dup=S.accounts.includes(v);$('b').disabled=!v||dup;if(dup)note('You already have an account called '+v+'.',1);else hint()}
 $('f').onsubmit=e=>{e.preventDefault();const v=$('n').value.trim();if(v)go(!S.current&&S.signedIn?'save':'add',v)}
 $('x').onclick=close
+$('sync').onchange=async e=>{const on=e.target.checked,o=await api().act('sync',on?'on':'off')
+  if(!o.ok){e.target.checked=!on;return note(o.msg,1)};S.syncBrowser=on;shown=''
+  note(on?'The Claude extension now switches with your account.':'The Claude extension stays as it is when you switch.')}
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if($('f').classList.contains('open')){$('f').classList.remove('open');$('addRow').style.display='';$('addRow').focus()}else close()}
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){const rows=[...document.querySelectorAll('.row')].filter(r=>r.offsetParent);const i=rows.indexOf(document.activeElement)

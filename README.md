@@ -14,6 +14,11 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-account-s
 
 Then restart Claude once. That's it. The installer sets up Python if you don't have it, the switcher, a tray icon, and the Claude Code plugin.
 
+
+## The Claude browser extension follows too (optional)
+
+Turn on **Switch the Claude extension too** in the account window. Each switch then also signs the Claude extension in your Chromium browsers (Chrome, Comet, Edge, Brave, Vivaldi; every profile that has it) into the same account: the browser closes, the extension's own sign-in folder is swapped like Claude's, and the browser reopens with your tabs. The first time an account is used, the extension starts signed out: sign it in once and it is kept from then on. Its data is moved, never read or sent anywhere.
+
 ## Use it
 
 | Where | What you do |
