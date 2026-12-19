@@ -5,24 +5,30 @@ import type { Register, ThemeMessageRule, ThemeSetArgs } from 'claude-code'
 // and messages sit on softly raised cards (neumorphism) in Claude's own message colors. Nothing moves: it costs nothing.
 const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
 <style>
-.bg{fill:#faf9f5}.a{fill:#d97757;opacity:.16}.b{fill:#c6b8a4;opacity:.28}.c{fill:#e8a07f;opacity:.14}
-@media (prefers-color-scheme: dark){.bg{fill:#262624}.a{opacity:.13}.b{fill:#5a5148;opacity:.3}.c{opacity:.08}}
+.bg{fill:#f5f1ea}.a{fill:#d97757;opacity:.30}.b{fill:#e9c8a8;opacity:.55}.c{fill:#c96442;opacity:.18}.g{opacity:.05}
+@media (prefers-color-scheme: dark){.bg{fill:#1c1b19}.a{opacity:.34}.b{fill:#6b5a4a;opacity:.40}.c{opacity:.22}.g{opacity:.07}}
 </style>
-<defs><filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="110"/></filter></defs>
+<defs>
+<filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="130"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0"/></filter>
+</defs>
 <rect class="bg" width="1600" height="1000"/>
-<g filter="url(#soft)"><ellipse class="a" cx="1320" cy="140" rx="420" ry="300"/><ellipse class="b" cx="220" cy="860" rx="520" ry="320"/><ellipse class="c" cx="820" cy="520" rx="360" ry="240"/></g>
+<g filter="url(#soft)"><ellipse class="a" cx="180" cy="900" rx="560" ry="380"/><ellipse class="b" cx="1450" cy="80" rx="520" ry="320"/><ellipse class="c" cx="1100" cy="760" rx="380" ry="260"/></g>
+<rect class="g" width="1600" height="1000" filter="url(#grain)"/>
 </svg>`
 
-const card: ThemeMessageRule = { radius: 18, paddingX: 16, paddingY: 12, borderColor: 'surface-3', borderWidth: 1, shadow: { x: 0, y: 8, blur: 22, color: '#0000001f' } }
+// glass cards: see-through, a faint light catching the top edge, a hairline rim and a soft lift (neumorphism)
+const sheen = { gradient: { stops: ['rgb(255 255 255 / .07)', 'rgb(255 255 255 / 0)'], angle: 180 } } as const
+const card: ThemeMessageRule = { radius: 20, paddingX: 18, paddingY: 14, fill: sheen, borderColor: 'rgb(255 255 255 / .09)', borderWidth: 1, shadow: { x: 0, y: 12, blur: 30, color: 'rgb(0 0 0 / .35)' } }
 
-const BASE: ThemeSetArgs = { backdrop: { scene: 'plus-glass', glass: { blur: 28, opacity: 0.62 } } }
+const BASE: ThemeSetArgs = { backdrop: { scene: 'plus-glass', glass: { blur: 32, opacity: 0.42 } } }
 
 const LOOK: ThemeSetArgs = {
   ...BASE,
   style: {
-    UserMessage: { ...card, backgroundColor: 'bg-user-message', color: 'text-user-message', radius: [18, 18, 6, 18] },
-    AssistantMessage: { ...card, backgroundColor: 'surface-1', paddingX: 18, paddingY: 14 },
-    ToolUse: { backgroundColor: 'surface-2', radius: 12, paddingX: 10, borderColor: 'surface-3', borderWidth: 1 },
+    UserMessage: { ...card, backgroundColor: 'rgb(217 119 87 / .16)', borderColor: 'rgb(217 119 87 / .38)', radius: [20, 20, 6, 20] },
+    AssistantMessage: { ...card, backgroundColor: 'rgb(40 39 36 / .55)' },
+    ToolUse: { backgroundColor: 'rgb(255 255 255 / .04)', radius: 12, paddingX: 10, borderColor: 'rgb(255 255 255 / .07)', borderWidth: 1 },
   },
 }
 

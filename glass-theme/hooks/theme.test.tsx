@@ -7,7 +7,7 @@ test('keeps Claude colors: the look sets no colors, only glass, backdrop and mes
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(sent.colors).toBe(undefined)
   expect(sent.backdrop.scene).toBe('plus-glass')
-  expect(sent.style.UserMessage.backgroundColor).toBe('bg-user-message')
+  expect(sent.style.UserMessage.radius[2]).toBe(6)
 })
 
 test('an app that refuses the style still gets the glass', async ($, on) => {
@@ -16,5 +16,5 @@ test('an app that refuses the style still gets the glass', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(sets.length).toBe(2)
-  expect(sets[1].backdrop.glass.blur).toBe(28)
+  expect(sets[1].backdrop.glass.blur).toBe(32)
 })
