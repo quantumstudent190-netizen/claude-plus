@@ -76,3 +76,7 @@ class Page(unittest.TestCase):
         self.assertIn('.addin{', css); self.assertIn('border-radius:inherit', css.split('.addin{')[1].split('}')[0])
         self.assertIn('box-shadow:none', css.split('.addin{')[1].split('}')[0])
         self.assertNotIn("'button.add'", css); self.assertNotIn('button.add)', css)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=1)
