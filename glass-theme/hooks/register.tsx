@@ -30,18 +30,25 @@ const bend = (top: number, low: number) => ({ gradient: { angle: 165, stops: [
   { at: 0, color: `rgb(255 255 255 / ${top})` }, { at: 0.32, color: `rgb(255 255 255 / ${top / 5})` },
   { at: 0.7, color: 'rgb(255 255 255 / 0)' }, { at: 1, color: `rgb(255 255 255 / ${low})` } ] } }) as const
 
-// You: warm clay glass, lifted toward the eye, Apple bubble with one tucked corner.
+// Solid enough to read as real boxes: frosted (mostly opaque) glass, a bright rim on the top edge (raised, neumorphic)
+// and a deep soft drop below, so each card clearly floats above the glow.
+const lift = { x: 0, y: 14, blur: 32, color: 'rgb(0 0 0 / .55)' } as const
+
+// You: warm clay glass bubble, one tucked corner (Apple style).
 const you: ThemeMessageRule = {
-  backgroundColor: 'rgb(217 119 87 / .20)', fill: bend(0.14, 0.05), radius: [16, 16, 5, 16],
-  borderColor: 'rgb(240 160 125 / .42)', borderWidth: 1, paddingX: 16, paddingY: 11,
-  shadow: { x: 0, y: 10, blur: 26, color: 'rgb(60 20 5 / .45)' },
+  backgroundColor: 'rgb(122 62 42 / .82)', fill: bend(0.20, 0.06), radius: [18, 18, 6, 18],
+  borderColor: 'rgb(255 190 160 / .45)', borderWidth: 1, paddingX: 16, paddingY: 12, shadow: lift,
 }
-// Claude's words: clear smoky glass, cooler and more see-through, resting lower.
-const claude: ThemeMessageRule = {
-  backgroundColor: 'rgb(42 41 46 / .42)', fill: bend(0.08, 0.03), radius: 16,
-  borderColor: 'rgb(255 255 255 / .08)', borderWidth: 1, paddingX: 18, paddingY: 14,
-  shadow: { x: 0, y: 6, blur: 18, color: 'rgb(0 0 0 / .30)' },
-}
+// Claude: three glass tints so replies are not all alike; each reply keeps the one it takes.
+const card = (bg: string, rim: string): ThemeMessageRule => ({
+  backgroundColor: bg, fill: bend(0.12, 0.04), radius: 18, borderColor: rim, borderWidth: 1,
+  paddingX: 18, paddingY: 14, shadow: lift,
+})
+const claude = [
+  card('rgb(44 43 48 / .80)', 'rgb(255 255 255 / .14)'),   // smoke
+  card('rgb(36 44 52 / .80)', 'rgb(170 200 230 / .18)'),   // slate blue
+  card('rgb(54 48 40 / .80)', 'rgb(240 210 170 / .16)'),   // warm sand
+] as const
 
 const BASE: ThemeSetArgs = { backdrop: { scene: 'plus-glass', glass: { blur: 32, opacity: 0.42 } } }
 
@@ -51,7 +58,7 @@ const LOOK: ThemeSetArgs = {
     UserMessage: you,
     AssistantMessage: claude,
     // Tool work: pressed into the surface (neumorphic inset), darker and tighter, a hairline of light on the lower edge.
-    ToolUse: { backgroundColor: 'rgb(0 0 0 / .22)', fill: bend(0.0, 0.06), radius: 12, paddingX: 10, borderColor: 'rgb(255 255 255 / .05)', borderWidth: 1, shadow: { x: 0, y: -1, blur: 2, color: 'rgb(0 0 0 / .4)' } },
+    ToolUse: { backgroundColor: 'rgb(12 11 10 / .70)', fill: bend(0.0, 0.06), radius: 12, paddingX: 10, borderColor: 'rgb(255 255 255 / .05)', borderWidth: 1, shadow: { x: 0, y: -1, blur: 2, color: 'rgb(255 255 255 / .06)' } },
     Heading: { color: '#e8a283' },
   },
 }
