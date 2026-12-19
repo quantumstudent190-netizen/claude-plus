@@ -138,10 +138,11 @@ def tell(sid, text):
     box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
     return f'queued for {sid}'
 
-def flush_outbox():
+def flush_outbox(after_switch=False):
     if not OUTBOX.exists(): return
     box = json.loads(OUTBOX.read_text('utf-8')); OUTBOX.unlink()
     for m in box:
+        if after_switch and m['text'].startswith('Usage reset'): continue   # the switch's own resume already says continue
         info = session_info(m['session'])
         if info: resume(info, m['text'])
 
@@ -151,15 +152,15 @@ def latest_session():
     return _read_session(files[-1]) if files else None
 
 def resume(session, text):
-    """Continue a Claude Code session after a switch or reset: a detached helper waits 3 min (limits can lag),
+    """Continue a Claude Code session after a switch or reset: a detached helper waits 45 s (Claude needs a moment to reopen),
     then sends the message, and retries every 5 min (up to 12 h) while Claude still answers with a usage limit."""
     if not session or not shutil.which('claude'): return 'no session resumed'
-    detach(['_resume', json.dumps({'session': list(session), 'text': text})]); return f'will resume session {session[0]} in 3 min'
+    detach(['_resume', json.dumps({'session': list(session), 'text': text})]); return f'will resume session {session[0]} in 45 s'
 
 def _resume_loop(job):
     sid, cwd, mode = job['session']; exe = shutil.which('claude')
     cmd = [exe, '-p', '--resume', sid, job['text']] + (['--permission-mode', mode] if mode in ('bypassPermissions', 'acceptEdits') else [])
-    time.sleep(180)
+    time.sleep(45)
     with open(HOME / 'resume.log', 'a', encoding='utf-8') as log:
         for n in range(144):
             f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
@@ -245,7 +246,7 @@ def main(argv):
         session = latest_session() if want and '--here' in argv else None   # read before Claude closes
         print(run(args[0], ' '.join(args[1:]) if args[0] == 'tell' else (args[1] if len(args) > 1 else ''), restart))
         if session: print(resume(session, f'Claude account switched to {args[1]} (usage limit reached on the other one). Continue the work where you left off.'))
-        if '--here' in argv and args[0] == 'switch': flush_outbox()
+        if '--here' in argv and args[0] == 'switch': flush_outbox(after_switch=True)
         return 0
     except OSError as e:
         print('error: file problem, nothing half-done is kept:', e, file=sys.stderr)
