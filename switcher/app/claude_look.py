@@ -76,7 +76,7 @@ def own_by_claude(hwnd):
     if owner: set_owner(hwnd, owner, remove=0x40000)        # WS_EX_APPWINDOW would force a button
     return owner
 
-TITLES = {'accounts': 'Claude accounts', 'logger': 'Claude+ logger'}
+TITLES = {'accounts': 'Claude accounts'}
 WINDOW_TITLE = TITLES['accounts']
 
 def _start(page, hidden=False):

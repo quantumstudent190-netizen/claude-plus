@@ -32,12 +32,11 @@ def items():
     rows = [pystray.MenuItem(a, (lambda n: lambda *_: go(n))(a), checked=(lambda n: lambda _: S.state()['current'] == n)(a), radio=True)
             for a in S.accounts()]
     return rows + [pystray.Menu.SEPARATOR, pystray.MenuItem('Manage accounts…', open_window, default=True),
-                   pystray.MenuItem('Logger…', lambda *_: __import__('claude_look').show_window('logger')),
                    pystray.MenuItem('Quit', lambda i, *_: i.stop())]
 
 if __name__ == '__main__':
     try: ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception: pass
-    from claude_look import start_hidden_window; start_hidden_window(); start_hidden_window('logger')
-    import badge; threading.Thread(target=lambda: badge.Badge().root.mainloop(), daemon=True).start()
+    from claude_look import start_hidden_window; start_hidden_window()
+    import badge; threading.Thread(target=badge.watch, daemon=True).start()
     pystray.Icon('claude-accounts', icon(), 'Claude accounts', menu=pystray.Menu(lambda: items())).run()

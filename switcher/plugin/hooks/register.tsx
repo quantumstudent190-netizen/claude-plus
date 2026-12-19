@@ -6,7 +6,6 @@ const ps = (cmd: string) => ['powershell', '-NoProfile', '-NonInteractive', '-Co
   "$a=Join-Path $env:LOCALAPPDATA 'claude-account-switcher\\app'; " + cmd]
 const run = ($: any, ...args: string[]) =>
   $.process.run(ps("& (Join-Path $a 'python.cmd') -u (Join-Path $a 'switch.py') " + args.map(q).join(' ')), { timeoutMs: 15000 })
-const openWindow = ($: any) => $.process.run(ps("Start-Process -WindowStyle Hidden (Join-Path $a 'open.cmd')"), { timeoutMs: 15000 })
 
 export const known = async ($: any): Promise<Known> => {
   const v = await $.store.get('accounts')
@@ -27,7 +26,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'ContextMenu' }, async ($, e) => {
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const { Box, Button } = $.ui.resolve(e)
     const { accounts, current } = await known($)
     const others = accounts.filter(a => a !== current)
     const press = (name: string) => async () => {
@@ -39,9 +38,6 @@ export const register: Register = on => {
         {others.map(name => (
           <Button key={'switch:' + name} onPress={press(name)}>Switch to {name}</Button>
         ))}
-        <Button key="manage" onPress={() => openWindow($)}>
-          Accounts… <Text dimColor>{current ? 'On ' + current : 'Add or name accounts'}</Text>
-        </Button>
       </Box>
     )
   })

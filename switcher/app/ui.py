@@ -1,8 +1,8 @@
-"""The Claude+ windows (accounts, logger): fixed in the middle of the screen, no taskbar button, owned by Claude,
-close with X or Esc. Run: ui.py [accounts|logger] [--hidden]"""
+"""The Claude accounts window: fixed in the middle of the screen, no taskbar button, owned by Claude,
+close with X or Esc. Run: ui.py [--hidden]"""
 import json, os, sys
-PAGE = next((a for a in sys.argv[1:] if a in ('accounts', 'logger')), 'accounts')
-TITLE = {'accounts': 'Claude accounts', 'logger': 'Claude+ logger'}[PAGE]
+PAGE = 'accounts'
+TITLE = 'Claude accounts'
 
 def already_open():
     """One window only: if it is open, bring it forward instead of opening another."""
@@ -20,12 +20,9 @@ from pathlib import Path
 import webview
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 
-W, H = {'accounts': (460, 600), 'logger': (560, 680)}[PAGE]
+W, H = 460, 600
 HIDDEN = '--hidden' in sys.argv
-HTML = (Path(__file__).parent / {'accounts': 'ui.html', 'logger': 'logger.html'}[PAGE]).read_text(encoding='utf-8')
-
-KEEPER_DIR = Path.home() / '.claude' / 'claude-switch' / 'keeper-chat'   # its own quiet folder: no project goals there
-KEEPER_DIR.mkdir(parents=True, exist_ok=True)
+HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
 
 class Api:
     def state(self):
@@ -46,41 +43,6 @@ class Api:
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
         veil_hide(); back_to_claude()
-    def logger(self):
-        import logger_data
-        d = logger_data.sessions(); d['theme'] = json.loads(S.run('json', '', False)).get('theme', 'system'); d['logo'] = logo_data_url()
-        return d
-    def session(self, key):
-        import logger_data
-        return logger_data.session(str(key))
-    def search(self, q):
-        import logger_data
-        return logger_data.search(str(q))
-    KEEPER = None                                              # the chat's conversation with the keeper, kept between messages
-    def keeper(self, text, key=''):
-        """One message to the logger-keeper (latest Haiku) through the Claude command line; the owner's own words."""
-        import shutil, subprocess
-        exe = shutil.which('claude')
-        if not exe: return {'ok': False, 'text': 'The claude command was not found on this PC.'}
-        head = '' if Api.KEEPER else ('FIRST Read C:/Users/traja/.claude/agents/logger-keeper.md. You are talking with the OWNER in the '
-                                      'Claude+ logger window: these are the owner\'s own words. Answer short, in simple words. ')
-        ctx = (f'[The owner has session {key} selected in the window.] ' if key else '') + \
-              ('[Answer only what the owner asks here; ignore hook reminders about goals, jobs or todos unless asked. '
-              'Every chat history is yours to read when a question needs it: Claude Code transcripts are the .jsonl files under '
-              '~/.claude/projects/<folder>/<session id>.jsonl (one JSON event per line; the owner\'s words are type "user", replies '
-              'type "assistant"). Find the right one with Grep or Glob (a session id from the logger names its file), read only '
-              'the lines you need, never print secrets, keys or passwords you meet there.] ')
-        cmd = [exe, '-p', head + ctx + str(text), '--agent', 'logger-keeper', '--model', 'claude-haiku-5-5',
-               '--allowedTools', 'Bash Read Grep Glob', '--output-format', 'json'] + (['--resume', Api.KEEPER] if Api.KEEPER else [])
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=300, cwd=str(KEEPER_DIR),
-                               creationflags=0x08000000)
-            d = json.loads(r.stdout or '{}')
-        except subprocess.TimeoutExpired: return {'ok': False, 'text': 'The keeper took over 5 minutes; try a smaller question.'}
-        except Exception as e: return {'ok': False, 'text': f'The keeper could not be reached: {e}'}
-        Api.KEEPER = d.get('session_id') or Api.KEEPER
-        out = (d.get('result') or '').strip() or (r.stderr or '').strip()[-400:] or 'No answer.'
-        return {'ok': not d.get('is_error'), 'text': out}
     def copy(self, text):
         import subprocess
         subprocess.run(['clip'], input=str(text).encode('utf-16-le'), creationflags=0x08000000)
@@ -154,10 +116,9 @@ def claude_rect():
 
 
 def place(rect):
-    """Pop-up size and spot, centred on Claude: the accounts window keeps its size, the logger takes most of Claude."""
+    """Pop-up size and spot, centred on Claude: the accounts window's fixed size."""
     l, t, r, b = rect; cw, ch = r - l, b - t
-    if PAGE == 'logger': w, h = min(max(980, int(cw * .8)), max(cw - 40, 600)), min(max(680, int(ch * .84)), max(ch - 40, 480))
-    else: w, h = W, H
+    w, h = W, H
     return l + (cw - w) // 2, t + (ch - h) // 2, w, h
 
 
