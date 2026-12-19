@@ -183,18 +183,6 @@ class HookTests(unittest.TestCase):
         self.assertEqual(ok.stdout, '')
 
 class LookTests(unittest.TestCase):
-    def test_gap_between_chips_and_model(self):
-        import badge
-        b = [('Folder: x', 570, 1046, 659, 1070), ('Branch: master', 730, 1046, 804, 1070),
-             ('Model: Opus', 1046, 1046, 1144, 1070), ('Choose folder', 1609, 116, 1912, 148)]
-        self.assertEqual(badge.gap_in(b), (804, 1046, 1046, 1070))
-        self.assertIsNone(badge.gap_in(b[:2]))
-        self.assertIsNone(badge.gap_in(b[2:]))
-        hidden = ('Model: Opus', 1046, 500, 1144, 524)                       # a hidden screen's bar kept in memory
-        self.assertEqual(badge.gap_in([hidden] + b, shown=lambda x: x is not hidden), (804, 1046, 1046, 1070))
-        self.assertEqual(badge.gap_in([hidden] + b, shown=lambda x: x is not hidden and x[0] != 'Branch: master'), (659, 1046, 1046, 1070))
-        self.assertIsNone(badge.gap_in([hidden] + b, shown=lambda x: False))
-        self.assertEqual(badge.gap_in(b, shown=lambda x: False), (804, 1046, 1046, 1070))  # one bar: trusted
     def test_claude_path_only(self):
         from claude_look import is_claude_path as c
         self.assertTrue(c(r'C:\Program Files\WindowsApps\Claude_1.0_x64__abc\app\claude.exe'))

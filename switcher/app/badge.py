@@ -12,19 +12,17 @@ from claude_look import claude_window, set_owner, show_window
 from usage_store import reset_at, USAGE
 STATE = Path.home() / '.claude' / 'claude-switch' / 'state.json'
 
-def gap_in(buttons, shown=lambda b: True):
-    """buttons: [(name, l, t, r, b)]. The free run left of the Model button on its row, or None.
-    shown(button) says whether it is really on screen (a hidden screen kept in memory is not)."""
-    models = [b for b in buttons if b[0].startswith('Model:')]
-    if len(models) == 1: shown = lambda b: True          # one bar: it is the visible one, no hit test needed
-    for model in models:
-        if not shown(model): continue
-        _, ml, mt, mr, mb = model; cy = (mt + mb) / 2
-        left = sorted((b for b in buttons if b is not model and abs((b[2] + b[4]) / 2 - cy) < 6 and b[3] <= ml),
-                      key=lambda b: -b[3])
-        chip = next((b for b in left if shown(b)), None)
-        if chip: return (chip[3], mt, ml, mb)
-    return None
+def top_gap(buttons, win):
+    """buttons: [(name, l, t, r, b)], win: Claude's (l, t, r, b). The free run in the middle of Claude's top bar,
+    between the last button left of the centre and the first right of it, or None when the bar has no room."""
+    wl, wt, wr, wb = win; cx = (wl + wr) / 2
+    bar = [x for x in buttons if x[2] - wt < 40 and x[4] - wt < 60 and x[4] > x[2]]   # the title bar row only
+    if not bar: return None
+    from collections import Counter
+    t, bot = Counter((x[2], x[4]) for x in bar).most_common(1)[0][0]   # the height most of its buttons share
+    left = max([x[3] for x in bar if (x[1] + x[3]) / 2 < cx] or [wl])
+    right = min([x[1] for x in bar if (x[1] + x[3]) / 2 >= cx] or [wr])
+    return (left + 12, t, right - 12, bot) if right - left > 60 else None
 
 _UIA = None
 def uia():
@@ -48,21 +46,6 @@ def find_buttons(hwnd):
             r = e.CachedBoundingRectangle
             if r.right > r.left: out.append((n, r.left, r.top, r.right, r.bottom))
     return out
-
-def on_screen(b):
-    """The element Windows finds at the button's centre is that button (or inside it)."""
-    ui = uia()[0]
-    import ctypes.wintypes as W
-    try:
-        pt = W.POINT((b[1] + b[3]) // 2, (b[2] + b[4]) // 2)
-        e = ui.ElementFromPoint(pt); walker = ui.ControlViewWalker
-        for _ in range(4):
-            if e is None: return False
-            if e.CurrentName == b[0]: return True
-            e = walker.GetParentElement(e)
-    except Exception: pass
-    return False
-
 
 def track_usage(buttons, account):
     """Claude's own usage label ("Usage: 66% of 5-hour limit, Resets at 4:40 PM") per account; auto switch at 100%."""
@@ -167,7 +150,7 @@ class Badge:
                     h = claude_window()
                     if h and not u.IsIconic(h):
                         r = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
-                        btns = find_buttons(h); g = gap_in(btns, on_screen)
+                        btns = find_buttons(h); g = top_gap(btns, (r.left, r.top, r.right, r.bottom))
                         track_usage(btns, self.account())
                         if g:
                             misses = 0
@@ -181,7 +164,7 @@ class Badge:
                             if misses >= 5: self.found = None
                     else: self.found = None; misses = 0
                 except Exception: self.found = None
-                time.sleep(0.02)
+                time.sleep(1)                       # a layout scan a second: searching Claude 50 times a second made it lag
 
     def tick(self):
         try: self.place()
@@ -236,7 +219,8 @@ class Badge:
             for w in (self.logb, self.sep): w.pack_forget()
             if both: self.logb.pack(side='left', fill='y', before=self.lbl); self.sep.pack(side='left', fill='y', before=self.lbl)
         self.w = sum(self.ws) if both else self.ws[1]
-        spot = (l + (r - l - self.w) // 2, t, self.w, hgt)
+        cx = (now.left + now.right) // 2                     # centred on Claude's window, clamped into the free run
+        spot = (max(l, min(cx - self.w // 2, r - self.w)), t, self.w, hgt)
         if spot != self.last:                                # move only when the spot changed
             self.last = spot
             u.SetWindowPos(hwnd, 0, *spot, 0x0010 | 0x0004); self.moves += 1   # SWP_NOACTIVATE | SWP_NOZORDER

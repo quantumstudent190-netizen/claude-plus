@@ -68,6 +68,17 @@ class LoggerData(unittest.TestCase):
         self.assertEqual(d['goals'][0]['words'], nasty); self.assertEqual(d['goals'][0]['meaning'], '')
         self.assertEqual(d['goals'][0]['todos'], [{'step': 's', 'what': '', 'waits': ''}])
 
+    def test_top_bar_gap(self):
+        import badge
+        W = (-8, -8, 1928, 1088); btn = lambda n, l, r, t=8, b=36: (n, l, t, r, b)
+        live = [btn('Menu', 12, 40), btn('Back', 74, 102), btn('Title', 325, 563), btn('More', 560, 589),
+                btn('Activity', 1675, 1703), btn('Show side panel', 1739, 1767), btn('Close', 1874, 1920, 0, 44), btn('Env', 1840, 1920, 56, 80)]
+        self.assertEqual(badge.top_gap(live, W), (601, 8, 1663, 36))                    # measured on the owner's screen
+        self.assertEqual(badge.top_gap(live[:4], W), (601, 8, 1916, 36))            # nothing right of centre: up to the edge
+        self.assertIsNone(badge.top_gap([], W))                                          # no bar found
+        self.assertIsNone(badge.top_gap([btn('Wide', 0, 950), btn('Right', 960, 1000)], W))   # no room left
+        self.assertEqual(badge.top_gap([btn('Env', 10, 50, 56, 80)], W), None)          # rows below the bar never count
+
     def test_no_calls_named(self):
         notebook([(G, (1, 0, 'A', '', 'w', '', None, None))])
         self.assertIn('No session found', logger_data.snapshot()['error'])
@@ -120,19 +131,6 @@ class Page(unittest.TestCase):
         self.assertIs(badge.fit((30, 60), 200), True); self.assertIs(badge.fit((30, 60), 94), True)
         self.assertIs(badge.fit((30, 60), 93), False); self.assertIs(badge.fit((30, 60), 64), False)
         self.assertIsNone(badge.fit((30, 60), 63)); self.assertIsNone(badge.fit((30, 60), 0))
-
-    def test_gap_on_every_layout(self):
-        import badge
-        chip = lambda l, r, t=500: ('Add', l, t, r, t + 28); model = lambda l, t=500, n='Model: Opus': (n, l, t, l + 90, t + 28)
-        self.assertEqual(badge.gap_in([chip(10, 40), model(400)]), (40, 500, 400, 528))                  # chat, bar at the bottom
-        self.assertEqual(badge.gap_in([chip(310, 340, 300), model(700, 300)]), (340, 300, 700, 328))     # home, bar in the middle, sidebar open
-        self.assertEqual(badge.gap_in([chip(10, 40), chip(45, 80), model(400)]), (80, 500, 400, 528))     # nearest chip on the left
-        self.assertIsNone(badge.gap_in([model(400)]))                                                     # no chip: no gap
-        self.assertIsNone(badge.gap_in([chip(10, 40)]))                                                   # no model button (settings)
-        self.assertIsNone(badge.gap_in([chip(10, 40, 100), model(400)]))                                  # chip on another row
-        hidden = model(400, 900); shown = model(400, 500)                                                 # two screens kept: the visible one
-        self.assertEqual(badge.gap_in([chip(10, 40), shown, chip(10, 40, 900), hidden], lambda b: b[2] != 900), (40, 500, 400, 528))
-        self.assertIsNone(badge.gap_in([chip(10, 40, 900), hidden, model(400, 500)], lambda b: False))
 
     def test_add_button_has_no_square_hover(self):
         css = (HERE / 'ui.html').read_text('utf-8')
