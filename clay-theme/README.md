@@ -1,6 +1,6 @@
 # Claude+ Event Horizon theme
 
-A slowly turning black hole sits in the top right behind your chat (desktop and mobile apps): a clay-hot disk, light bent over the top, twinkling stars, and frosted glass panels so text stays readable. Every motion is slow and eased.
+A real black hole behind your chat (desktop app): light bent by its gravity is traced once on the graphics card and kept in memory, then the clay-hot disk spins over it on a loop, so it stays light. Chat messages sit on glass panels. Phones and slow graphics cards show a drawn version.
 
 ```
 /plugin marketplace add quantumstudent190-netizen/claude-plus

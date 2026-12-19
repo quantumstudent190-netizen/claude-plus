@@ -48,7 +48,12 @@ export const register: Register = on => {
   })
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
-    const { Svg } = $.ui.resolve(e)
-    return <Svg source={SCENE} alt="A black hole, its glowing disk crossing in front, over a field of stars" />
+    const { Shader, Svg } = $.ui.resolve(e)
+    // the real render plays on the GPU; the drawing shows where shaders can't (phone, Reduce Motion, slow GPU)
+    return (
+      <Shader module="./hole.ts">
+        <Svg source={SCENE} alt="A black hole, its glowing disk crossing in front, over a field of stars" />
+      </Shader>
+    )
   })
 }

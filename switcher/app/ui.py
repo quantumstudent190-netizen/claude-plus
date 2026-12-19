@@ -1,6 +1,6 @@
 """The Claude+ windows (accounts, logger): fixed in the middle of the screen, no taskbar button, owned by Claude,
 close with X or Esc. Run: ui.py [accounts|logger] [--hidden]"""
-import json, sys
+import json, os, sys
 PAGE = next((a for a in sys.argv[1:] if a in ('accounts', 'logger')), 'accounts')
 TITLE = {'accounts': 'Claude accounts', 'logger': 'Claude+ logger'}[PAGE]
 
@@ -45,8 +45,34 @@ class Api:
         veil_hide(); back_to_claude()
     def logger(self):
         import logger_data
-        d = logger_data.snapshot(); d['theme'] = json.loads(S.run('json', '', False)).get('theme', 'system'); d['logo'] = logo_data_url()
+        d = logger_data.sessions(); d['theme'] = json.loads(S.run('json', '', False)).get('theme', 'system'); d['logo'] = logo_data_url()
         return d
+    def session(self, key):
+        import logger_data
+        return logger_data.session(str(key))
+    def search(self, q):
+        import logger_data
+        return logger_data.search(str(q))
+    KEEPER = None                                              # the chat's conversation with the keeper, kept between messages
+    def keeper(self, text, key=''):
+        """One message to the logger-keeper (latest Haiku) through the Claude command line; the owner's own words."""
+        import shutil, subprocess
+        exe = shutil.which('claude')
+        if not exe: return {'ok': False, 'text': 'The claude command was not found on this PC.'}
+        head = '' if Api.KEEPER else ('FIRST Read C:/Users/traja/.claude/agents/logger-keeper.md. You are talking with the OWNER in the '
+                                      'Claude+ logger window: these are the owner\'s own words. Answer short, in simple words. ')
+        ctx = f'[The owner has session {key} selected in the window.] ' if key else ''
+        cmd = [exe, '-p', head + ctx + str(text), '--agent', 'logger-keeper', '--model', 'claude-haiku-5-5',
+               '--allowedTools', 'Bash Read', '--output-format', 'json'] + (['--resume', Api.KEEPER] if Api.KEEPER else [])
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=300, cwd=str(Path.home()),
+                               creationflags=0x08000000)
+            d = json.loads(r.stdout or '{}')
+        except subprocess.TimeoutExpired: return {'ok': False, 'text': 'The keeper took over 5 minutes; try a smaller question.'}
+        except Exception as e: return {'ok': False, 'text': f'The keeper could not be reached: {e}'}
+        Api.KEEPER = d.get('session_id') or Api.KEEPER
+        out = (d.get('result') or '').strip() or (r.stderr or '').strip()[-400:] or 'No answer.'
+        return {'ok': not d.get('is_error'), 'text': out}
     def copy(self, text):
         import subprocess
         subprocess.run(['clip'], input=str(text).encode('utf-16-le'), creationflags=0x08000000)

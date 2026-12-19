@@ -1,7 +1,7 @@
 """Tests for the Claude+ additions: logger data, the live usage feed, the bar button text, the add-account button CSS,
 and that the logger window page is wired to its API. Throwaway notebook and usage file: the real ones are never touched.
 Run: python -u test_plus.py"""
-import datetime as D, json, os, re, sqlite3, sys, tempfile, time, unittest
+import time, datetime as D, json, os, re, sqlite3, sys, tempfile, time, unittest
 from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
@@ -33,40 +33,42 @@ class LoggerData(unittest.TestCase):
     def test_missing_notebook_named(self):
         p = Path(os.environ['LOGGER_DB'])
         if p.exists(): p.unlink()
-        d = logger_data.snapshot()
-        self.assertIn('No logger notebook', d['error']); self.assertEqual(d['goals'], [])
-        self.assertEqual(logger_data.open_todos(), 0)
+        self.assertIn('No logger notebook', logger_data.sessions()['error'])
+        self.assertIn('No logger notebook', logger_data.session('A')['error'])
+        self.assertEqual(logger_data.search('x'), {}); self.assertEqual(logger_data.open_todos(), 0)
 
-    def test_numbers_todos_waits_alive(self):
-        now = time.time()
-        notebook([(G, (1, now, 'A', r'C:\x\Proj', 'a1', 'm', None, None)), (G, (2, now, 'B', '', 'b1', '', None, 'A')),
-                  (G, (3, now, 'A', r'C:\x\Proj\\', 'a2', 'm2', None, None)), (G, (4, now, 'A', '', 'a3 done', '', now, None)),
-                  (T, ('goal 3/build', 'do it; waits: owner')), (T, ('goal #3 / test', 'run tests (waits: ci-job)')),
-                  (T, ('goal 2/x', '')), (T, ('goal 4/old', 'done goal')), (T, ('loose', 'no goal')), (T, ('goal 99/ghost', 'gone')),
-                  ("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)", ('A', now, now, '', '', 'writing tests', '')),
-                  ("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)", ('B', now - 9999, now - 9999, '', '', 'old', '')),
-                  ("INSERT INTO logs (at, session, title, body, project) VALUES (?,?,?,?,?)", (now, 'A', 'hi \U0001F600', 'body', r'C:\p\Q')),
-                  ("INSERT INTO logs (at, session, title, body, project) VALUES (?,?,?,?,?)", (now, 'B', 'not mine', '', '')),
-                  ("INSERT INTO calls (session, tool) VALUES (?,?)", ('B', 'Bash')), ("INSERT INTO calls (session, tool) VALUES (?,?)", ('A', 'Read')),
-                  ("INSERT INTO calls (session, tool) VALUES (?,?)", ('pid-9', 'Bash'))])
-        d = logger_data.snapshot()                                   # every session's goals; the one with the newest call (A, never pid-) is marked current
-        self.assertEqual(d['session'], 'A')
-        self.assertEqual([(g['id'], g['n'], g['current']) for g in d['goals']], [(3, 2, True), (2, 1, False), (1, 1, True)])   # newest first, done hidden
-        self.assertEqual([g['current'] for g in logger_data.snapshot(session='B')['goals']], [False, True, False])
-        g3 = d['goals'][0]
-        self.assertEqual(g3['project'], 'Proj'); self.assertTrue(g3['alive']); self.assertEqual(g3['doing'], 'writing tests')
-        self.assertEqual(sorted((t['step'], t['what'], t['waits']) for t in g3['todos']), [('build', 'do it', 'owner'), ('test', 'run tests', 'ci-job')])
-        b = d['goals'][1]; self.assertFalse(b['alive']); self.assertTrue(b['other'])
-        self.assertEqual(d['loose'], [])
-        self.assertEqual([n['title'] for n in d['notes']], ['not mine', 'hi \U0001F600']); self.assertEqual(d['notes'][1]['project'], 'Q')
-        self.assertEqual(d['alive'], 1); self.assertEqual(logger_data.open_todos(), sum(len(g['todos']) for g in d['goals']))
+    def test_every_session_every_goal_every_note(self):
+        now = time.time(); L = "INSERT INTO logs (at, session, project, title, body) VALUES (?,?,?,?,?)"
+        C = "INSERT INTO calls (at, session, tool) VALUES (?,?,?)"
+        notebook([(G, (1, now - 99, 'A', r'C:\\p\\Proj', 'first', 'm1', None, None)), (G, (2, now - 50, 'B', 'P2', 'other', '', None, 'x')),
+                  (G, (3, now - 10, 'A', r'C:\\p\\Proj', 'second', 'm3', now - 5, None)),       # done goals are kept, never hidden
+                  (T, ('goal 1/build', 'do it; waits: owner')), (T, ('goal 2/run', 'go')), (T, ('goal 3/old', 'x')),
+                  (L, (now - 3, 'A', 'Proj', 'hello \U0001F600', 'body text')), (L, (now - 2, 'pid-77', r'C:\\p\\Proj', 'from cli', '')),
+                  (L, (now - 1, 'pid-88', r'C:\\p\\Proj', 'cli two', '')), (L, (now - 400, 'C', 'Q', 'only notes', '')),
+                  (C, (now - 30, 'B', 'Bash')), (C, (now - 20, 'A', 'Read')), (C, (now - 10, 'pid-9', 'Bash'))])
+        d = logger_data.sessions(); ids = [s['id'] for s in d['sessions']]
+        self.assertEqual(d['current'], 'A'); self.assertEqual(ids[0], 'A')                     # the session in front first
+        self.assertEqual(set(ids), {'A', 'B', 'C', 'cli:Proj'})                                 # pid- notes grouped per project, none lost
+        S = {s['id']: s for s in d['sessions']}
+        self.assertEqual((S['A']['open'], S['A']['done'], S['A']['steps'], S['A']['notes']), (1, 1, 1, 1))
+        self.assertEqual(S['cli:Proj']['notes'], 2); self.assertTrue(S['cli:Proj']['title'].startswith('Command line'))
+        self.assertTrue(S['A']['alive'] and S['B']['alive']); self.assertFalse(S['C']['alive'])   # alive from the call record
+        self.assertEqual(sum(s['open'] + s['done'] for s in d['sessions']), 3)
+        a = logger_data.session('A')
+        self.assertEqual([(g['id'], g['n'], bool(g['done'])) for g in a['goals']], [(1, 1, False), (3, 2, True)])   # open first
+        self.assertEqual(a['goals'][0]['todos'], [{'step': 'build', 'what': 'do it', 'waits': 'owner'}])
+        self.assertEqual([n['title'] for n in a['notes']], ['hello \U0001F600'])
+        self.assertEqual([n['title'] for n in logger_data.session('cli:Proj')['notes']], ['cli two', 'from cli'])
+        self.assertEqual(logger_data.session('nobody')['goals'], [])
+        self.assertEqual(logger_data.search('BUILD'), {'A': 1}); self.assertEqual(logger_data.search('cli'), {'cli:Proj': 2})
+        self.assertEqual(logger_data.search('  '), {}); self.assertEqual(logger_data.open_todos(), 2)
 
     def test_nasty_text_and_nulls(self):
         nasty = "'; DROP TABLE goals; -- <script>x</script> \u4e2d" + 'z' * 100000
-        notebook([(G, (1, None, 'S', None, nasty, None, None, None)), (T, ('goal 1/s', None))])
-        d = logger_data.snapshot(session='S')
-        self.assertEqual(d['goals'][0]['words'], nasty); self.assertEqual(d['goals'][0]['meaning'], '')
-        self.assertEqual(d['goals'][0]['todos'], [{'step': 's', 'what': '', 'waits': ''}])
+        notebook([(G, (1, None, 'S', None, nasty, None, None, None)), (T, ('goal 1/s', None)), (T, ('junk key', 'x'))])
+        d = logger_data.sessions(); self.assertEqual(d['sessions'][0]['id'], 'S')
+        g = logger_data.session('S')['goals'][0]; self.assertEqual(g['words'], nasty); self.assertEqual(g['todos'][0]['what'], '')
+        self.assertEqual(logger_data.search("'; drop"), {'S': 1})
 
     def test_top_bar_gap(self):
         import badge
@@ -79,14 +81,11 @@ class LoggerData(unittest.TestCase):
         self.assertIsNone(badge.top_gap([btn('Wide', 0, 950), btn('Right', 960, 1000)], W))   # no room left
         self.assertEqual(badge.top_gap([btn('Env', 10, 50, 56, 80)], W), None)          # rows below the bar never count
 
-    def test_no_calls_named(self):
-        notebook([(G, (1, 0, 'A', '', 'w', '', None, None))])
-        self.assertIn('No session found', logger_data.snapshot()['error'])
-
     def test_read_only(self):
         notebook([(G, (1, 0, 'A', '', 'w', '', None, None))])
-        before = Path(os.environ['LOGGER_DB']).read_bytes(); logger_data.snapshot()
-        self.assertEqual(Path(os.environ['LOGGER_DB']).read_bytes(), before)
+        before = Path(os.environ['LOGGER_DB']).read_bytes()
+        logger_data.sessions(); logger_data.session('A'); logger_data.search('w')
+        self.assertEqual(before, Path(os.environ['LOGGER_DB']).read_bytes())
 
 
 class UsageFeed(unittest.TestCase):
@@ -141,13 +140,13 @@ class Page(unittest.TestCase):
 
     def test_logger_page_wired(self):
         html = (HERE / 'logger.html').read_text('utf-8')
-        for name in ('api().logger()', 'api().copy(', 'api().close()', 'function draw', 'pywebviewready'): self.assertIn(name, html)
+        for name in ('api().logger()', 'api().session(', 'api().search(', 'api().keeper(', 'api().copy(', 'api().close()', 'function draw', 'pywebviewready'): self.assertIn(name, html)
         self.assertNotIn('linear', re.sub(r'linear-gradient', '', html))       # no linear motion
         self.assertNotIn('innerHTML=g.', html); self.assertNotIn('innerHTML=n.', html)   # data only via textContent
 
     def test_ui_api_has_logger_and_pages(self):
         src = (HERE / 'ui.py').read_text('utf-8')
-        for name in ("'logger': 'Claude+ logger'", 'def logger(self)', 'def copy(self', "'logger': 'logger.html'"): self.assertIn(name, src)
+        for name in ("'logger': 'Claude+ logger'", 'def logger(self)', 'def session(self', 'def search(self', 'def keeper(self', "'--agent', 'logger-keeper'", 'claude-haiku-5-5', 'def copy(self', "'logger': 'logger.html'"): self.assertIn(name, src)
         cl = (HERE / 'claude_look.py').read_text('utf-8')
         self.assertIn("'logger': 'Claude+ logger'", cl)
 
