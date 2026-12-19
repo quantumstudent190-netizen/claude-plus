@@ -42,7 +42,7 @@ class Api:
             return {'ok': False, 'msg': f'Could not start: {e}'}
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
-        veil_hide(); back_to_claude()
+        back_to_claude()
     def copy(self, text):
         import subprocess
         subprocess.run(['clip'], input=str(text).encode('utf-16-le'), creationflags=0x08000000)
@@ -100,7 +100,7 @@ def on_shown(win):
             if not own_by_claude(h): drop_taskbar_button(h)
             off = ctypes.c_int(1)                                     # no fade: the page animates itself in
             ctypes.windll.dwmapi.DwmSetWindowAttribute(h, 3, ctypes.byref(off), 4)
-            veil_show(form, win)
+            form.Activate()
         form.Invoke(Action(apply))
     except Exception as e:
         sys.stderr.write(f'window setup: {e!r}\n')
@@ -122,43 +122,6 @@ def place(rect):
     return l + (cw - w) // 2, t + (ch - h) // 2, w, h
 
 
-VEIL = {}
-def veil_show(form, win):
-    """A blurred, tinted layer over Claude while a pop-up is open: it takes every click behind the pop-up, and a click
-    on it closes the pop-up. Owned by Claude; the pop-up is owned by it, so it sits between them."""
-    import ctypes, threading, time, System.Windows.Forms as F, System.Drawing as D2
-    from claude_look import set_owner
-    v = VEIL.get('form')
-    if v is None or v.IsDisposed:
-        v = F.Form(); v.FormBorderStyle = getattr(F.FormBorderStyle, "None"); v.ShowInTaskbar = False
-        v.StartPosition = F.FormStartPosition.Manual; v.BackColor = D2.Color.Black; v.Text = f'Claude+ veil {PAGE}'
-        hide = lambda *a: close_all(win)
-        v.MouseDown += hide; VEIL['form'] = v
-    l, t, r, b = claude_rect()
-    v.Location = D2.Point(l, t); v.Size = D2.Size(r - l, b - t)
-    v.Opacity = 0.32                                              # see-through dim, set once: no fade (fades lagged and flashed)
-    if not v.Visible: v.Show()
-    vh = v.Handle.ToInt64(); own_by_claude(vh); set_owner(form.Handle.ToInt64(), vh)
-    form.Activate()
-
-
-def blur(hwnd, alpha):
-    """Windows acrylic blur behind a window with a dark tint of `alpha` (0-255)."""
-    import ctypes
-    class ACCENT(ctypes.Structure): _fields_ = [('state', ctypes.c_int), ('flags', ctypes.c_int), ('color', ctypes.c_uint), ('anim', ctypes.c_int)]
-    class DATA(ctypes.Structure): _fields_ = [('attr', ctypes.c_int), ('data', ctypes.c_void_p), ('size', ctypes.c_size_t)]
-    acc = ACCENT(4, 2, (alpha << 24) | 0x0d0d0d, 0)
-    d = DATA(19, ctypes.cast(ctypes.pointer(acc), ctypes.c_void_p), ctypes.sizeof(acc))
-    ctypes.windll.user32.SetWindowCompositionAttribute(ctypes.c_void_p(hwnd), ctypes.byref(d))
-
-
-def veil_hide():
-    v = VEIL.get('form')
-    if v is not None and not v.IsDisposed and v.Visible:
-        from System import Action
-        v.Invoke(Action(v.Hide))
-
-
 def back_to_claude():
     """Give the keyboard back to Claude's chat after a pop-up closes."""
     import ctypes
@@ -170,7 +133,7 @@ def back_to_claude():
 
 
 def close_all(win):
-    win.hide(); veil_hide(); back_to_claude()
+    win.hide(); back_to_claude()
 
 
 def make_window():
@@ -194,9 +157,8 @@ def watch_visible(win):
         while True:
             h = u.FindWindowW(None, TITLE); vis = bool(h and u.IsWindowVisible(h))
             if vis and not was:
-                on_shown(win)                                         # centre on Claude, raise the veil
+                on_shown(win)                                         # centre on Claude
                 win.evaluate_js('draw();window.enter&&enter()')
-            if was and not vis: veil_hide()
             was = vis; time.sleep(0.05)
     threading.Thread(target=loop, daemon=True).start()
 
