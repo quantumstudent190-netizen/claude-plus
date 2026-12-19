@@ -144,9 +144,17 @@ class WaitTests(unittest.TestCase):
         try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox()
         finally: S.resume = old
         self.assertEqual(sent, ['hi', 'yo']); self.assertFalse(S.OUTBOX.exists())
+    def test_after_switch_skips_stale_reset_notes(self):
+        import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
+        S.OUTBOX = S.HOME / 'outbox.json'
+        S.tell('abc', 'Usage reset: the Ablit account reset at 8:50 PM.'); S.tell('abc', 'keep me')
+        sent = []; old = S.resume; S.resume = lambda i, t: sent.append(t)
+        try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox(after_switch=True)
+        finally: S.resume = old
+        self.assertEqual(sent, ['keep me']); self.assertFalse(S.OUTBOX.exists())
 
 class ResumeTests(unittest.TestCase):
-    def test_waits_3_min_and_retries_while_limited(self):
+    def test_waits_45_s_and_retries_while_limited(self):
         import types
         outs = iter(["You've hit your 5-hour limit", "You've hit your 5-hour limit", 'done'])
         calls = []; sleeps = []
@@ -155,7 +163,7 @@ class ResumeTests(unittest.TestCase):
         S.time.sleep = sleeps.append; S.shutil.which = lambda x: 'claude'
         try: S.HOME.mkdir(parents=True, exist_ok=True); S._resume_loop({'session': ['abc', None, 'bypassPermissions'], 'text': 'go'})
         finally: S.subprocess.run, S.time.sleep, S.shutil.which = old
-        self.assertEqual(sleeps, [180, 300, 300]); self.assertEqual(len(calls), 3)
+        self.assertEqual(sleeps, [45, 300, 300]); self.assertEqual(len(calls), 3)
         self.assertIn('--permission-mode', calls[0])
 
     def test_latest_session_read(self):
