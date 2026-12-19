@@ -130,6 +130,18 @@ def back_to_claude():
     u = ctypes.windll.user32
     if not u.SetForegroundWindow(h):                              # Windows refuses focus steals: a tap of Alt lifts that lock
         u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0); u.SetForegroundWindow(h)
+    import threading
+    threading.Thread(target=focus_prompt, args=(h,), daemon=True).start()
+
+
+def focus_prompt(h):
+    """Put the cursor back in Claude's message box (its 'Prompt' edit, a ProseMirror field), so typing goes on at once."""
+    try:
+        import uiautomation as a
+        with a.UIAutomationInitializerInThread():
+            box = a.ControlFromHandle(h).EditControl(searchDepth=40, Compare=lambda c, d: c.Name == 'Prompt' or 'ProseMirror' in c.ClassName)
+            if box.Exists(1, .1): box.SetFocus()
+    except Exception as e: sys.stderr.write(f'focus prompt: {e!r}\n')
 
 
 def close_all(win):
