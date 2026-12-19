@@ -83,6 +83,28 @@ class NewVerbs(unittest.TestCase):
         self.assertTrue(r["folded"]) ; self.assertIn("old 0", L.fold_read(r["folded"][0]["fold"])["summary"])
         self.assertFalse(L.memory_update(older=0, min_notes=1, home=h)["folded"])          # nothing left: no double fold
 
+    def test_memory_update_removes_dead_index_lines(self):
+        h = TMP / "home2"; m = h / ".claude" / "projects" / "p" / "memory"; m.mkdir(parents=True)
+        (m / "alive.md").write_text("x")
+        (m / "MEMORY.md").write_text(encoding="utf-8", data="- [Alive](alive.md) — stays\n- [Gone](gone.md) — file deleted\n- [Web](https://x.io/a.md) — link stays\nplain line\n")
+        r = L.memory_update(older=0, min_notes=1, do_fold=False, home=h)
+        self.assertEqual([x["text"] for x in r["removed"]], ["- [Gone](gone.md) — file deleted"])
+        self.assertEqual((m / "MEMORY.md").read_text(encoding="utf-8").splitlines(),
+                         ["- [Alive](alive.md) — stays", "- [Web](https://x.io/a.md) — link stays", "plain line"])
+        self.assertFalse(L.memory_update(older=0, min_notes=1, do_fold=False, home=h)["removed"])   # second run: nothing
+        (m / "MEMORY.md").write_bytes("- [Gone](gone.md) \u2014 x\n".encode("cp1252"))          # not UTF-8: left alone
+        self.assertFalse(L.memory_update(older=0, min_notes=1, do_fold=False, home=h)["removed"])
+        self.assertEqual((m / "MEMORY.md").read_bytes(), "- [Gone](gone.md) \u2014 x\n".encode("cp1252"))
+
+    def test_user_goal_broken_database(self):
+        good = L.DB; bad = TMP / "broken.db"; bad.write_bytes(b"not a database" * 200)
+        try:
+            L.DB = bad; r = L.user_goal("fix the logger", session="B")
+        finally:
+            L.DB = good
+        self.assertIn("broken", r["database"])
+        self.assertIn("\tB\tSET\tfix the logger", L.USER_GOAL_LOG.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

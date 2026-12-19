@@ -14,7 +14,7 @@ Same code, two doors:
 """
 import glob
 import argparse
-import json
+import json, re
 import os
 import sqlite3
 import sys
@@ -260,11 +260,14 @@ def user_goal(words, clear=False, session=None):
     sid = who(session)
     with open(USER_GOAL_LOG, "a", encoding="utf-8") as f:
         f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\t{sid}\t{'CLEAR' if clear else 'SET'}\t{words}\n")
-    if clear:
-        return state_del("usergoal", sid)
-    if not words.strip():
+    if not clear and not words.strip():
         return {"error": "give the owner's words: logger.py user-goal \"WORDS\""}
-    state_set("usergoal", sid, words, session)
+    try:
+        if clear:
+            return state_del("usergoal", sid)
+        state_set("usergoal", sid, words, session)
+    except Exception as e:   # broken database: the plain log line above already records it; the gate reads that log
+        return {"user_given_goal": words, "session": sid, "database": f"broken ({type(e).__name__}); recorded in {USER_GOAL_LOG.name} only"}
     return {"user_given_goal": words, "session": sid, "lasts_hours": 6}
 
 
@@ -275,7 +278,7 @@ PATH_RE = r"(?<![\w/])([A-Za-z]:[\\/][^\s`'\"<>|*?,;)\]]+)"
 def memory_update(older=2, min_notes=15, do_fold=True, home=None):
     """MEMORY UPDATER (owner 2026-12-19). 1) Billion-Context folds: every day older than `older` days with at least
     `min_notes` loose notes becomes one fold whose summary lists every note title (reversible: unfold N). 2) Stale-fact
-    scan of agent prompts, CLAUDE.md files, skills and memory files: flags lines naming a local path that no longer
+    scan of agent prompts, CLAUDE.md files, skills and memory files: removes memory-index lines whose memory file is gone; flags lines naming a local path that no longer
     exists, and lines with time-bound words ('currently', 'right now', ...). Flags are only reported (state
     memory/last-update): a person or main Claude removes the stale fact, so nothing true is ever deleted by a guess."""
     import re
@@ -293,6 +296,23 @@ def memory_update(older=2, min_notes=15, do_fold=True, home=None):
     user = Path(home) if home else Path.home(); home = user / ".claude"
     files = [*home.glob("agents/*.md"), home / "CLAUDE.md", *home.glob("skills/*/SKILL.md"), *home.glob("projects/*/memory/*.md"),
              *user.glob("Downloads/*/CLAUDE.md")]
+    # Sure-stale removal: a memory index line linking to a memory file that no longer exists is removed (the file
+    # itself is gone, so the line can only mislead). Everything else is only flagged.
+    removed = []
+    for idx in home.glob("projects/*/memory/MEMORY.md"):
+        try:
+            lines = idx.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:   # not clean UTF-8: never rewrite it (that would mangle characters); flag only
+            continue
+        keep = []
+        for line in lines:
+            m = re.search(r"\]\(([^)\s]+\.md)\)", line)
+            if m and "://" not in m.group(1) and not (idx.parent / m.group(1)).exists():
+                removed.append({"file": str(idx), "text": line.strip()[:160]})
+            else:
+                keep.append(line)
+        if len(keep) != len(lines):
+            idx.write_text("\n".join(keep) + "\n", encoding="utf-8", newline="\n")
     flags = []
     for f in files:
         try: lines = f.read_text(encoding="utf-8", errors="ignore").splitlines()
@@ -309,7 +329,7 @@ def memory_update(older=2, min_notes=15, do_fold=True, home=None):
             m = re.search(STALE_WORDS, line, re.I)
             if m: why.append(f"time-bound word '{m.group(0)}'")
             if why: flags.append({"file": str(f), "line": n, "why": "; ".join(why), "text": line.strip()[:160]})
-    report = {"at": time.strftime("%Y-%m-%d %H:%M"), "folded": folded, "files_scanned": len(files), "flags": len(flags)}
+    report = {"at": time.strftime("%Y-%m-%d %H:%M"), "folded": folded, "files_scanned": len(files), "removed": removed, "flags": len(flags)}
     state_set("memory", "last-update", json.dumps(report | {"flags_list": flags[:200]}, ensure_ascii=False))
     return report | {"flags_list": flags}
 
