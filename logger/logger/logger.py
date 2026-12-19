@@ -40,6 +40,8 @@ def db():
         CREATE INDEX IF NOT EXISTS calls_at ON calls(at);
         CREATE INDEX IF NOT EXISTS logs_at ON logs(at);
         CREATE INDEX IF NOT EXISTS tasks_started ON tasks(started);""")
+    if "by" not in [x[1] for x in c.execute("PRAGMA table_info(goals)")]:
+        c.execute("ALTER TABLE goals ADD COLUMN by TEXT")   # the session that wrote it, when it set it for another one
     return c
 
 
@@ -150,12 +152,27 @@ def time_context(n=10, session=None, everyone=False):
                                          "outcome": r["outcome"]} for r in rows]}
 
 
-def goal_set(words, meaning, project=None, session=None):
-    """save the user's goal in their OWN words, plus your meaning of it (what done looks like), so vague words keep the sense first given"""
+def goal_set(words, meaning, project=None, session=None, for_session=None):
+    """save the user's goal in their OWN words, plus your meaning of it (what done looks like), so vague words keep the sense first given.
+    for_session: give the goal to ANOTHER session (its id, or 'main' = the session holding the final goal), e.g. a
+    scheduled run that found a bug; it is stored as that session's goal, marked with who added it"""
+    me = who(session)
     with db() as c:
-        i = c.execute("INSERT INTO goals (at, session, project, words, meaning) VALUES (?,?,?,?,?)",
-                      (time.time(), who(session), project or os.getcwd(), words, meaning)).lastrowid
-    return {"goal": i, "at": iso(time.time())}
+        to = for_session
+        if to == "main":
+            row = c.execute("SELECT key FROM state WHERE kind='final' ORDER BY at DESC LIMIT 1").fetchone()
+            if not row: raise ValueError("no main session: no logger state kind 'final'")
+            to = row[0]
+        i = c.execute("INSERT INTO goals (at, session, project, words, meaning, by) VALUES (?,?,?,?,?,?)",
+                      (time.time(), to or me, project or os.getcwd(), words, meaning, me if to and to != me else None)).lastrowid
+        n = session_number(c, i)
+    return {"goal": i, "session_goal": n, "at": iso(time.time()), **({"for": to} if to else {})}
+
+
+def session_number(c, goal_id):
+    """a goal's number inside its own session (1, 2, ...): what people read; the global id stays the key jobs and todos use"""
+    r = c.execute("SELECT COUNT(*) FROM goals g, goals me WHERE me.id=? AND g.session=me.session AND g.id<=me.id", (int(goal_id),)).fetchone()
+    return r[0] or None
 
 
 def goal_get(project="", session=None, everyone=False, n=5):
@@ -163,7 +180,9 @@ def goal_get(project="", session=None, everyone=False, n=5):
     with db() as c:
         q = "SELECT * FROM goals WHERE done IS NULL AND project LIKE ?" + ("" if everyone else " AND session=?") + " ORDER BY at DESC LIMIT ?"
         rows = c.execute(q, (f"%{project}%", *(() if everyone else (who(session),)), int(n))).fetchall()
-    return [{"goal": r["id"], "at": iso(r["at"]), "session": r["session"], "project": r["project"], "words": r["words"], "meaning": r["meaning"]} for r in rows]
+        nums = {r["id"]: session_number(c, r["id"]) for r in rows}
+    return [{"goal": r["id"], "session_goal": nums[r["id"]], "at": iso(r["at"]), "session": r["session"], "project": r["project"], "words": r["words"], "meaning": r["meaning"],
+             **({"added_by_other_session": r["by"]} if r["by"] else {})} for r in rows]
 
 
 def goal_done(goal):
@@ -221,8 +240,6 @@ DEFAULT_CONTEXT = {
         "5 Spec Kit if the goal is vague: `specify init . --ai claude` then /speckit.specify -> /speckit.clarify -> "
         "/speckit.plan -> /speckit.tasks -> /speckit.implement. Finishing code: /untangle-codebase, /ponytail, "
         "/ponytail-review, /ponytail-audit, /generalize, /ship-everywhere.",
-    "context-mode": "Big outputs (logs, test runs, web pages, JSON): run them through the context-mode plugin tools "
-        "(ctx_execute / ctx_fetch_and_index / ctx_search) so only the answer enters context. Check: /context-mode:ctx-doctor.",
 }
 
 
@@ -363,7 +380,7 @@ def cli(argv):
     ts = s.add_parser("start", help="start a task"); ts.add_argument("title"); ts.add_argument("--project")
     te = s.add_parser("end", help="end a task (default: your newest open one)"); te.add_argument("task", nargs="?", type=int); te.add_argument("--outcome", default="done")
     tc = s.add_parser("time", help="time context: now and your n latest tasks"); tc.add_argument("n", nargs="?", type=int, default=10); tc.add_argument("--all", action="store_true")
-    gs = s.add_parser("goal", help="save the user's goal: their words + your meaning"); gs.add_argument("words"); gs.add_argument("meaning"); gs.add_argument("--project")
+    gs = s.add_parser("goal", help="save the user's goal: their words + your meaning"); gs.add_argument("words"); gs.add_argument("meaning"); gs.add_argument("--project"); gs.add_argument("--for", dest="for_session", help="another session's id, or 'main'")
     gg = s.add_parser("goals", help="open user goals (words + meaning)"); gg.add_argument("--project", default=""); gg.add_argument("--all", action="store_true")
     gd = s.add_parser("goal-done", help="mark a goal finished"); gd.add_argument("goal", type=int)
     ss = s.add_parser("state", help="save a live thing: KIND KEY VALUE"); ss.add_argument("kind"); ss.add_argument("key"); ss.add_argument("value")
@@ -392,7 +409,7 @@ def cli(argv):
            "heartbeat": lambda: heartbeat(o.doing, o.project, o.files, S), "sessions": lambda: sessions(o.hours),
            "start": lambda: task_start(o.title, o.project, S), "end": lambda: task_end(o.task, o.outcome, S),
            "time": lambda: time_context(o.n, S, o.all),
-           "goal": lambda: goal_set(o.words, o.meaning, o.project, S), "goals": lambda: goal_get(o.project, S, o.all),
+           "goal": lambda: goal_set(o.words, o.meaning, o.project, S, o.for_session), "goals": lambda: goal_get(o.project, S, o.all),
            "goal-done": lambda: goal_done(o.goal),
            "state": lambda: state_set(o.kind, o.key, o.value, S), "states": lambda: state_get(o.kind, o.key, o.query),
            "state-del": lambda: state_del(o.kind, o.key), "call": lambda: call_log(o.tool, o.summary, not o.fail, None, S),
