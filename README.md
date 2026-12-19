@@ -23,9 +23,9 @@ without overwriting files you already have. Then merge `logger/settings.example.
 [claude-logger](https://github.com/quantumstudent190-netizen/claude-logger) and
 [claude-account-switcher](https://github.com/quantumstudent190-netizen/claude-account-switcher) now live here.
 
-## Logger window and bar button (new)
+## Accounts pop-up
 
-Claude+ now sits in Claude's own bar the way the account switcher does: next to the account name, a quiet **✓ N** button shows the open steps in the logger. Click it for the **logger window**, a soft neumorphic pop-up with every open goal (numbered inside its own session, the ones a session is working on first), each goal's steps and what they wait on, and the latest notes, with search (`/`), Goals/Notes tabs, expand-to-read and copy. It follows any Claude layout (home or chat, sidebar open or closed, any window size) by reading Claude's buttons through Windows UI Automation; on a narrow bar it falls back to the account name alone. The tray menu has **Logger…** too.
+No bar buttons or logger window any more: type **/account** in Claude to open the accounts (switch) pop-up. Usage tracking and auto-switch keep running quietly in the tray app.
 
 Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its own 5-hour and weekly figures to the switcher whenever they move (the on-screen label only shows now and then, so figures went stale):
 
