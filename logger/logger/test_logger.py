@@ -42,5 +42,47 @@ class Folders(unittest.TestCase):
         L.release(d); self.assertIsNone(L.folder_owner(d))
 
 
+
+
+class NewVerbs(unittest.TestCase):
+    """user-goal, limit-stopped and memory-update (owner 2026-12-19)."""
+    def setUp(self): L.USER_GOAL_LOG = TMP / "ugg.log"
+
+    def test_user_goal(self):
+        self.assertIn("error", L.user_goal("  ", session="U"))
+        r = L.user_goal("fix the logger", session="U"); self.assertEqual(r["user_given_goal"], "fix the logger")
+        self.assertEqual(L.state_get("usergoal", "U")[0]["value"] if isinstance(L.state_get("usergoal", "U"), list) else None, "fix the logger")
+        L.user_goal("", clear=True, session="U"); self.assertFalse(L.state_get("usergoal", "U"))
+        self.assertEqual(len(L.USER_GOAL_LOG.read_text(encoding="utf-8").splitlines()), 3)   # error try logged too
+
+    def test_limit_stopped(self):
+        import json as J
+        root = TMP / "projects" / "P"; root.mkdir(parents=True)
+        rec = lambda t, **k: J.dumps({"type": t, "cwd": "C:\\\\w", "permissionMode": "default", **k})
+        (root / "stopped.jsonl").write_text("\n".join(["{}", rec("user"), rec("assistant", error="rate_limit", isApiErrorMessage=True)]))
+        (root / "fine.jsonl").write_text("\n".join(["{}", rec("user"), rec("assistant")]))
+        (root / "side.jsonl").write_text("\n".join(["{}", rec("assistant", error="rate_limit"), rec("user", isSidechain=True)]))
+        (root / "resumed.jsonl").write_text("\n".join(["{}", rec("assistant", error="rate_limit"), rec("user")]))
+        old = time.time() - 600
+        for f in root.iterdir(): os.utime(f, (old, old))
+        got = {x["session"] for x in L.limit_stopped(root=TMP / "projects")["stopped_by_limit"]}
+        self.assertEqual(got, {"stopped", "side"})                                        # sidechain lines are skipped
+        os.utime(root / "stopped.jsonl", None)                                            # written just now: still working
+        self.assertNotIn("stopped", {x["session"] for x in L.limit_stopped(root=TMP / "projects")["stopped_by_limit"]})
+        self.assertEqual(L.limit_stopped(hours=0.01, root=TMP / "projects")["stopped_by_limit"], [])
+
+    def test_memory_update(self):
+        h = TMP / "home"; (h / ".claude" / "agents").mkdir(parents=True)
+        real = TMP / "exists.txt"; real.write_text("x"); (TMP / "dir with space").mkdir()
+        (h / ".claude" / "agents" / "a.md").write_text(f"ok {real}\nbad C:\\nope\\gone.txt here\nspace {TMP / 'dir with space'} fine\nwe are currently at 5%\n")
+        r = L.memory_update(older=0, min_notes=1, do_fold=False, home=h)
+        whys = sorted((x["line"], x["why"].split(" ")[0]) for x in r["flags_list"])
+        self.assertEqual(whys, [(2, "missing"), (4, "time-bound")])
+        ids = [L.log_write(f"old {i}", session="S")["id"] for i in range(3)]
+        r = L.memory_update(older=0, min_notes=1, home=h)
+        self.assertTrue(r["folded"]) ; self.assertIn("old 0", L.fold_read(r["folded"][0]["fold"])["summary"])
+        self.assertFalse(L.memory_update(older=0, min_notes=1, home=h)["folded"])          # nothing left: no double fold
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -9,7 +9,7 @@ Write-Host 'Claude+: installing the account switcher...' -ForegroundColor Cyan
 & (Join-Path $src 'switcher\install.ps1')
 Write-Host 'Claude+: installing the logger (existing files are kept)...' -ForegroundColor Cyan
 $home2 = Join-Path $env:USERPROFILE '.claude'
-foreach ($d in 'logger','hooks','jobs','watchdog') {
+foreach ($d in 'logger','hooks','jobs','watchdog','agents') {
   $from = Join-Path $src "logger\$d"; if (-not (Test-Path $from)) { continue }
   Get-ChildItem $from -Recurse -File | ForEach-Object {
     $to = Join-Path $home2 ($d + $_.FullName.Substring($from.Length))

@@ -97,7 +97,7 @@ def state(name, j):
     return "running" if alive(j.get("pid")) else "lost (the runner died without an exit code)"
 
 
-HANG_MIN = float(os.environ.get("JOBS_HANG_MIN", 20))
+HANG_MIN = float(os.environ.get("JOBS_HANG_MIN", 5))
 
 
 def hung(name, j):
@@ -224,7 +224,7 @@ def main(a):
             elif rest[0] == "--goal": goal = int(rest[1]); rest = rest[2:]
             elif rest[0] == "--low": low = True; rest = rest[1:]
             else: raise SystemExit(f"unknown option {rest[0]}")
-        cmd = " ".join(rest[1:]) if len(rest) > 1 else ""
+        cmd = subprocess.list2cmdline(rest[1:]) if len(rest) > 1 else ""   # keeps quotes: " ".join turned bash -c "a; b" into a hung python prompt (2026-12-18)
         if not cmd: raise SystemExit("give the command after --")
         if goal is None or goal not in open_goals():
             raise SystemExit(f"every job serves an open goal: --goal N (open goals: {sorted(open_goals())}; set one with logger goal_set)")
@@ -276,7 +276,7 @@ def main(a):
         return 1
     if c == "tail":
         k = int(a[2]) if len(a) > 2 else 20
-        print("\n".join(Path(j["log"]).read_text(encoding="utf-8", errors="replace").splitlines()[-k:])); return 0
+        print("\n".join(Path(j["log"]).read_text(encoding="utf-8", errors="replace").splitlines()[-k:]) if Path(j["log"]).exists() else "(no log yet: queued)"); return 0
     if c == "status":
         print(json.dumps(j | {"state": state(n, j)}, indent=1)); print("--- log tail ---")
         main(["tail", n, "15"]); return 0
@@ -289,4 +289,5 @@ def main(a):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")   # progress bars in logs crashed tail on cp1252 (2026-12-18)
     sys.exit(main(sys.argv[1:]))

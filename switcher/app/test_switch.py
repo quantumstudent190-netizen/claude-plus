@@ -123,7 +123,7 @@ class WaitTests(unittest.TestCase):
         import badge as b, shutil, datetime as D
         shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('save', 'Two')
         b.WAIT = S.HOME / 'waiting.json'; b._last_auto[0] = 0
-        started = []; old = S.detach; S.detach = lambda a: started.append(a)
+        started = []; old = S.detach; S.detach = lambda a: started.append(a); keep = (S.resume, S.flush_outbox)
         try:
             now = D.datetime.now(); soon = (now + D.timedelta(hours=1)).strftime('%I:%M %p'); later = (now + D.timedelta(hours=3)).strftime('%I:%M %p')
             u = {'One': {'percent': 100, 'resets': later, 'seen': now.isoformat()}, 'Two': {'percent': 100, 'resets': soon, 'seen': now.isoformat()}}
@@ -132,12 +132,42 @@ class WaitTests(unittest.TestCase):
             self.assertEqual(w['account'], 'Two')                                       # earliest reset wins
             b.check_wait('One'); self.assertEqual(started, [])                          # not yet
             w['at'] = (now - D.timedelta(minutes=1)).isoformat(); b.WAIT.write_text(json.dumps(w))
+            b.check_wait('One'); self.assertEqual(started, [])                          # reset 1 min ago: wait 2 min
+            w['at'] = (now - D.timedelta(minutes=3)).isoformat(); b.WAIT.write_text(json.dumps(w))
             b.busy = lambda quiet=90: True                                              # a session is working
             b.check_wait('One'); self.assertEqual(started, []); self.assertTrue(b.WAIT.exists())
             b.busy = lambda quiet=90: False
-            b.check_wait('One'); self.assertEqual(started, [['switch', 'Two', '--resume-latest']])
-            self.assertFalse(b.WAIT.exists())
-        finally: S.detach = old
+            b.check_wait('One'); self.assertEqual(started, [['switch', 'Two']])         # switch first, resume later
+            self.assertTrue(b.WAIT.exists())
+            resumed = []; S.resume = lambda i, t: resumed.append(i[0]); S.flush_outbox = lambda *a: None
+            b.stopped_sessions = lambda extra=None: [('s1', None, None), ('s2', None, None)]
+            b.check_wait('Two'); self.assertEqual(resumed, [])                          # 2 min after the switch lands
+            w = json.loads(b.WAIT.read_text()); w['free_at'] -= 125; b.WAIT.write_text(json.dumps(w))
+            b.check_wait('Two'); self.assertEqual(resumed, ['s1', 's2']); self.assertFalse(b.WAIT.exists())   # every stopped one
+        finally: S.detach = old; S.resume, S.flush_outbox = keep
+    def test_wait_edges(self):
+        """3 failed switches resume where we are; room seen early waits 2 min; an unknown account means the current one."""
+        import badge as b, shutil, datetime as D, time as T
+        shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('save', 'Two')
+        b.WAIT = S.HOME / 'waiting.json'; b.USAGE = S.HOME / 'usage.json'; b.busy = lambda quiet=90: False
+        log = []; olds = (S.detach, S.resume, S.flush_outbox)
+        S.detach = lambda a: log.append(('switch', a[1])); S.resume = lambda i, t: log.append(('resume', i[0])); S.flush_outbox = lambda *a: None
+        b.stopped_sessions = lambda extra=None: [('s1', None, None)]
+        put = lambda acct, off, use: (log.clear(), b.WAIT.write_text(json.dumps({'account': acct, 'session': None,
+              'at': (D.datetime.now() + D.timedelta(seconds=off)).isoformat(timespec='seconds')})), b.USAGE.write_text(json.dumps(use)))
+        try:
+            put('Two', -130, {'One': {'percent': 100}})
+            for _ in range(4):
+                if b.WAIT.exists():
+                    w = json.loads(b.WAIT.read_text())
+                    if 'free_at' in w: w['free_at'] = T.time() - 125; b.WAIT.write_text(json.dumps(w))
+                b.check_wait('One')
+            self.assertEqual(log.count(('switch', 'Two')), 3); self.assertIn(('resume', 's1'), log)
+            put('One', 3600, {'One': {'percent': 40}}); b.check_wait('One'); self.assertEqual(log, [])
+            w = json.loads(b.WAIT.read_text()); w['free_at'] -= 125; b.WAIT.write_text(json.dumps(w)); b.check_wait('One')
+            self.assertEqual(log, [('resume', 's1')])
+            put('Ghost', -130, {'One': {'percent': 100}}); b.check_wait('One'); self.assertEqual(log, [('resume', 's1')])
+        finally: S.detach, S.resume, S.flush_outbox = olds
     def test_outbox_queues(self):
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
         S.OUTBOX = S.HOME / 'outbox.json'

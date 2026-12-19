@@ -250,6 +250,100 @@ def state_get(kind="", key="", query=""):
     return [dict(r, at=iso(r["at"])) for r in db().execute(q + " ORDER BY kind, key", a)]
 
 
+USER_GOAL_LOG = Path(__file__).with_name("user_given_goal.log")
+
+
+def user_goal(words, clear=False, session=None):
+    """USER GIVEN GOAL (owner 2026-12-19): the owner's own words for a trivial ask, or for fixing a logger bug, let this
+    session act without a planned goal. Lasts 6 hours (hooks/goal_gate.py reads it), or until --clear. Every use is
+    also appended to user_given_goal.log, a plain file, so it is recorded even when the database is broken."""
+    sid = who(session)
+    with open(USER_GOAL_LOG, "a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\t{sid}\t{'CLEAR' if clear else 'SET'}\t{words}\n")
+    if clear:
+        return state_del("usergoal", sid)
+    if not words.strip():
+        return {"error": "give the owner's words: logger.py user-goal \"WORDS\""}
+    state_set("usergoal", sid, words, session)
+    return {"user_given_goal": words, "session": sid, "lasts_hours": 6}
+
+
+STALE_WORDS = r"\b(currently|right now|at the moment|as of (today|now)|so far|still running|for now|latest version|is now at)\b"
+PATH_RE = r"(?<![\w/])([A-Za-z]:[\\/][^\s`'\"<>|*?,;)\]]+)"
+
+
+def memory_update(older=2, min_notes=15, do_fold=True, home=None):
+    """MEMORY UPDATER (owner 2026-12-19). 1) Billion-Context folds: every day older than `older` days with at least
+    `min_notes` loose notes becomes one fold whose summary lists every note title (reversible: unfold N). 2) Stale-fact
+    scan of agent prompts, CLAUDE.md files, skills and memory files: flags lines naming a local path that no longer
+    exists, and lines with time-bound words ('currently', 'right now', ...). Flags are only reported (state
+    memory/last-update): a person or main Claude removes the stale fact, so nothing true is ever deleted by a guess."""
+    import re
+    folded = []
+    if do_fold:
+        for cand in memory_status(older, min_notes)["fold_candidates"]:
+            ids = _ids(cand["ids"])
+            with db() as c:
+                rows = c.execute(f"SELECT id, title FROM logs WHERE id IN ({','.join('?' * len(ids))}) AND folded IS NULL ORDER BY id",
+                                 ids).fetchall()
+            if len(rows) < min_notes:
+                continue
+            summary = f"{cand['day']}: {len(rows)} notes, by title (unfold for the full notes):\n" + "\n".join(f"#{r['id']} {r['title']}" for r in rows)
+            folded.append(fold(" ".join(str(r["id"]) for r in rows), f"Day {cand['day']} ({len(rows)} notes)", summary) | {"day": cand["day"]})
+    user = Path(home) if home else Path.home(); home = user / ".claude"
+    files = [*home.glob("agents/*.md"), home / "CLAUDE.md", *home.glob("skills/*/SKILL.md"), *home.glob("projects/*/memory/*.md"),
+             *user.glob("Downloads/*/CLAUDE.md")]
+    flags = []
+    for f in files:
+        try: lines = f.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except OSError: continue
+        for n, line in enumerate(lines, 1):
+            why = []
+            for mt in ([] if "skills" in f.parts else re.finditer(PATH_RE, line)):   # skills hold example paths
+                p, rest = mt.group(1).rstrip(".:"), line[mt.end():].split(" ")
+                if "<" in p or "*" in p or "%" in p or "{" in p or len(p) < 6: continue
+                tries = [p] + [" ".join([mt.group(1)] + rest[1:k + 1]).rstrip(".:,;)`'\"") for k in range(1, 4)]   # paths with spaces
+                try:
+                    if not any(Path(t).exists() for t in tries): why.append(f"missing path {p}")
+                except OSError: pass
+            m = re.search(STALE_WORDS, line, re.I)
+            if m: why.append(f"time-bound word '{m.group(0)}'")
+            if why: flags.append({"file": str(f), "line": n, "why": "; ".join(why), "text": line.strip()[:160]})
+    report = {"at": time.strftime("%Y-%m-%d %H:%M"), "folded": folded, "files_scanned": len(files), "flags": len(flags)}
+    state_set("memory", "last-update", json.dumps(report | {"flags_list": flags[:200]}, ensure_ascii=False))
+    return report | {"flags_list": flags}
+
+
+def limit_stopped(hours=24.0, quiet=120, root=None):
+    """Claude Code sessions stopped by a usage limit (owner 2026-12-19): the last message in the chat file is Claude's
+    own 'rate_limit' error, written in the last `hours`, and quiet for `quiet` seconds. Each: id, folder, permission mode.
+    The account switcher (Claude+) resumes them all 2 minutes after the signed-in account's limit resets."""
+    import re
+    out, now = [], time.time()
+    for f in Path(root or Path.home() / ".claude" / "projects").glob("*/*.jsonl"):
+        try:
+            age = now - f.stat().st_mtime
+            if age > hours * 3600 or age < quiet:
+                continue
+            with open(f, "rb") as h:
+                h.seek(max(0, h.seek(0, 2) - 400000)); tail = h.read().decode("utf-8", "ignore").splitlines()[1:]
+        except OSError:
+            continue
+        last = None
+        for line in reversed(tail):
+            try: d = json.loads(line)
+            except ValueError: continue
+            if d.get("type") in ("assistant", "user") and not d.get("isSidechain"):
+                last = d; break
+        if not (last and last.get("type") == "assistant" and last.get("error") == "rate_limit"):
+            continue
+        txt = "\n".join(tail)
+        cwd = re.findall(r'"cwd":\s*"((?:[^"\\]|\\.)*)"', txt); mode = re.findall(r'"permissionMode":\s*"(\w+)"', txt)
+        out.append({"session": f.stem, "cwd": json.loads('"' + cwd[-1] + '"') if cwd else None,
+                    "mode": mode[-1] if mode else None, "quiet_min": round(age / 60)})
+    return {"stopped_by_limit": out}
+
+
 def state_del(kind, key):
     """remove one thing that is no longer live (a deleted schedule, a finished job)"""
     c = db(); n = c.execute("DELETE FROM state WHERE kind=? AND key=?", (kind, key)).rowcount; c.commit()
@@ -464,7 +558,8 @@ def folders():
 
 OPS = {"folders": folders, "folder_owner": folder_owner, "snapshot": snapshot, "duplicate": duplicate, "fold": fold, "unfold": unfold, "fold_read": fold_read, "recall": recall, "memory_status": memory_status, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
        "sessions": sessions, "task_start": task_start, "task_end": task_end, "time_context": time_context,
-       "state_set": state_set, "state_get": state_get, "state_del": state_del, "calls_recent": calls_recent, "call_log": call_log}
+       "state_set": state_set, "state_get": state_get, "state_del": state_del, "calls_recent": calls_recent, "call_log": call_log,
+       "user_goal": user_goal, "limit_stopped": limit_stopped, "memory_update": memory_update}
 
 
 def _accounts(name, mod="accounts"):
@@ -625,6 +720,10 @@ def cli(argv):
     fw = s.add_parser("owner", help="who owns the folder holding a path"); fw.add_argument("path")
     ms = s.add_parser("memory", help="how much is folded + older days worth folding"); ms.add_argument("--older", type=int, default=3); ms.add_argument("--min", type=int, default=15)
     s.add_parser("limit-hit", help="the signed-in account reached its usage limit: mark it, name the next free one")
+    ug = s.add_parser("user-goal", help="USER GIVEN GOAL: the owner's own words let this session act without a planned goal for 6 hours (trivial asks, or fixing a logger bug); --clear ends it")
+    ug.add_argument("words", nargs="?", default=""); ug.add_argument("--clear", action="store_true")
+    mu = s.add_parser("memory-update", help="MEMORY UPDATER: fold days older than --older into title summaries, flag stale facts in prompts/memory files"); mu.add_argument("--older", type=int, default=2); mu.add_argument("--min", type=int, default=15); mu.add_argument("--no-fold", action="store_true")
+    ls_ = s.add_parser("limit-stopped", help="sessions stopped by a usage limit (resumed 2 min after the reset by Claude+)"); ls_.add_argument("--hours", type=float, default=24)
     o = a.parse_args(argv)
     sys.path.insert(0, str(Path(__file__).parent))
     import accounts, timers
@@ -652,7 +751,10 @@ def cli(argv):
            "account-del": lambda: accounts.remove(o.email), "limit-hit": lambda: accounts.limit_hit(),
            "timer": lambda: timers.set_timer(o.when, o.message, o.repeat, S), "timers": lambda: timers.list_timers(),
            "timer-del": lambda: timers.del_timer(o.timer), "timers-due": lambda: timers.due(who(S), not o.peek),
-           "timer-watch": lambda: timers.watch(who(S))}[o.cmd]()
+           "timer-watch": lambda: timers.watch(who(S)),
+           "user-goal": lambda: user_goal(o.words, o.clear, S),
+           "limit-stopped": lambda: limit_stopped(o.hours),
+           "memory-update": lambda: memory_update(o.older, o.min, not o.no_fold)}[o.cmd]()
     print(json.dumps(out, indent=1, ensure_ascii=False))
 
 

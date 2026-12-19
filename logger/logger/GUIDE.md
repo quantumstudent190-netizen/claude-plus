@@ -2,7 +2,7 @@
 
 One file, `~/.claude/logger/logger.py`, one database, `~/.claude/logger/logger.db` (SQLite, safe for many sessions at once).
 Registered for every project as the user-scope MCP server `logger` (`claude mcp add --scope user logger -- python
-C:/Users/traja/.claude/logger/logger.py serve`). If the MCP tools are not loaded in a session, use the command line: same
+~/.claude/logger/logger.py serve`). If the MCP tools are not loaded in a session, use the command line: same
 database, same answers.
 
 ## Why

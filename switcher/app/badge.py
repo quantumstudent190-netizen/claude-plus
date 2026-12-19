@@ -94,25 +94,43 @@ def auto_switch(account, usage):
     WAIT.write_text(json.dumps({'account': first, 'at': at.isoformat(timespec='seconds'), 'from': account,
                                 'session': sess[0] if sess else None}))
 
+LOGGER = Path.home() / '.claude' / 'logger' / 'logger.py'
+
+def stopped_sessions(extra=None):
+    """Every session stopped by a usage limit (the logger's limit-stopped), plus the one the wait was made for."""
+    import switch as S
+    try:
+        r = subprocess.run([sys.executable.replace('pythonw', 'python'), str(LOGGER), 'limit-stopped'], capture_output=True,
+                           text=True, encoding='utf-8', timeout=120, creationflags=0x08000000)
+        got = [(x['session'], x['cwd'], x['mode']) for x in json.loads(r.stdout)['stopped_by_limit']]
+    except Exception as e:
+        sys.stderr.write(f'limit-stopped: {e!r}\n'); got = []
+    if extra and extra not in {g[0] for g in got} and (i := S.session_info(extra)): got.append(i)
+    return got
+
 def check_wait(current):
-    """Called every scan: when the awaited reset time comes, switch (or just resume) and send queued messages."""
+    """Called every scan. 2 minutes after the awaited reset (owner 2026-12-19), on the signed-in account: resume EVERY
+    session a usage limit stopped, and send queued messages. If the reset belongs to another saved account, switch to it
+    first (never under a working session), then resume 2 minutes after the switch, in that account."""
     import switch as S, datetime as D
     if not WAIT.exists(): return
     w = json.loads(WAIT.read_text('utf-8'))
     try: mine = json.loads(USAGE.read_text('utf-8')).get(current, {})
     except Exception: mine = {}
-    if current and mine and mine.get('percent', 100) < 100:      # the account in use has room again: go now
-        w['at'] = (D.datetime.now() - D.timedelta(minutes=1)).isoformat(); w['account'] = current
-    if D.datetime.now() < D.datetime.fromisoformat(w['at']) + D.timedelta(seconds=30): return
-    if w.get('account') and w['account'] != current and busy(): return      # never switch under a working session
+    if w.get('account') not in S.accounts(): w['account'] = current              # unknown account: wait on the one in use
+    if current and mine and mine.get('percent', 100) < 100 and not w.get('free_at'):   # the account in use has room again
+        w['account'], w['free_at'] = current, time.time(); WAIT.write_text(json.dumps(w))
+    # 2 min after the reset; or, once room was seen early or a switch was made, 2 min after that moment
+    due = (w['free_at'] if w.get('free_at') else D.datetime.fromisoformat(w['at']).timestamp()) + 120
+    if time.time() < due: return
+    if w.get('account') and w['account'] != current and w.get('tries', 0) < 3:   # 3 failed switches: resume where we are
+        if busy(): return                                                # never switch under a working session
+        S.detach(['switch', w['account']])                               # resume comes 2 min after the switch lands
+        w['free_at'], w['tries'] = time.time(), w.get('tries', 0) + 1; WAIT.write_text(json.dumps(w)); return
     WAIT.unlink(); _last_auto[0] = time.time()
-    info = S.session_info(w['session']) if w.get('session') else None
     text = 'Claude usage is free again. Continue the work where you left off.'
-    if w.get('account') and w['account'] != current and w['account'] in S.accounts():
-        S.detach(['switch', w['account'], '--resume-latest'])     # switch resumes the last session and sends the queue
-    else:
-        if info: S.resume(info, text)
-        S.flush_outbox()
+    for info in stopped_sessions(w.get('session')): S.resume(info, text)
+    S.flush_outbox()
 
 def account():
     try: return json.loads(STATE.read_text('utf-8')).get('current')

@@ -2,7 +2,7 @@
 - an open goal of this folder with no running job behind it -> refused: continue that goal (named, with its words);
 - every open goal has a job running -> allowed (waiting is not stopping), after one reminder of the mid-task rules;
 - a goal of this folder finished in the last day and nothing running -> allowed after one reminder of the end-of-task rules.
-Ways out: ~/.claude/hooks/ASKED (written just before a real question) or ~/.claude/hooks/ALLOW_STOP (the owner)."""
+Way out: ~/.claude/hooks/ASKED (written just before a real question)."""
 import time, re
 OUTSIDE = ('release-ready', 'gpu-rig', 'owner', 'kaggle-slots')   # waits no job here can end: a release, hardware this PC lacks, the owner, Kaggle's 5 busy slots
 import json, os, sqlite3, subprocess, sys, time
@@ -124,8 +124,6 @@ def main():
         ev = json.load(sys.stdin)
     except Exception:
         ev = {}
-    if os.path.exists(os.path.join(H, "ALLOW_STOP")):
-        return
     asked = os.path.join(H, "ASKED")
     if os.path.exists(asked):
         os.remove(asked)
@@ -144,31 +142,6 @@ def main():
     again = bool(ev.get("stop_hook_active"))
     sid = str(ev.get("session_id", ""))
     learn_past(ev.get("transcript_path") or "")
-    pf = os.path.join(H, f"prompt-{sid[:12]}")   # an owner message not yet put on the to-do list (prompt_memory.py)
-    try:   # a session with no goal of its own (a scheduled run) is never held for its prompt (owner 2026-12-17)
-        with sqlite3.connect(DB) as c:
-            own = any(mine(r[0], sid) for r in c.execute("SELECT session FROM goals WHERE done IS NULL")) or \
-                any(mine(r[0], sid) for r in c.execute("SELECT key FROM state WHERE kind='final'"))
-    except Exception:
-        own = False
-    if os.path.exists(pf) and not own:
-        os.remove(pf)
-    if os.path.exists(pf):
-        try:
-            asked_at = float(open(pf).read() or 0)
-            with sqlite3.connect(DB) as c:
-                noted = c.execute("SELECT 1 FROM state WHERE kind='todo' AND at>=? UNION SELECT 1 FROM goals WHERE at>=? "
-                                  "UNION SELECT 1 FROM logs WHERE at>=? AND tags NOT LIKE '%keep_going%' LIMIT 1", (asked_at,) * 3).fetchone()
-        except Exception:
-            noted = True
-        if noted:
-            os.remove(pf)
-        else:
-            log(sid, os.getcwd(), "stop refused", "owner message not on the to-do list")
-            block("Do not stop: the owner's last message is not on the to-do list yet. Add each goal or task in it now "
-                  "(logger.py goal \"words\" \"meaning\" / logger.py state todo 'goal N/what' 'step; waits: JOB'); if it asks nothing new, "
-                  "say so with logger.py write. Then do every todo that waits on no running job.")
-            return
     cwd = os.path.normcase(os.path.abspath(ev.get("cwd") or os.getcwd()))
     try:
         with sqlite3.connect(DB) as c:
@@ -222,7 +195,7 @@ def main():
         g = unproved[0]
         log(sid, cwd, "stop refused", f"goal {g[0]} plan not proved")
         block(f"Do not stop: goal {g[0]}'s plan is not yet shown to reach its target (\"{g[1]}\"). Keep planning: list every "
-              "step to the target, check each against measurements, papers or proofs, brainstorm with Gemini (memory gemini-advisor) "
+              "step to the target, check each against measurements, papers or proofs, brainstorm with your advisor (see your rules) "
               "where ideas are missing, then save it: logger.py state plan 'goal N' 'steps ...; evidence: why it will most probably "
               "reach the target' (no 'open question:' left). A running measurement does not excuse a stop: meanwhile brainstorm, read papers, write and queue the next proof (oracle code, models). Unproved goals: " + ", ".join(str(x[0]) for x in unproved)
               + ".\nMid-task rules:\n" + section("MID"))
@@ -240,7 +213,8 @@ def main():
         block("Do not stop: these jobs ended and were not acted on: " + ", ".join(ended[:8]) +
               ". Read each (jobs.py status NAME), act (fix + rerun, or use the result), then jobs.py forget NAME.")
     hb = os.path.join(C, "jobs", ".watcher")
-    if running and (not os.path.exists(hb) or time.time() - os.path.getmtime(hb) > 180):
+    my_running = [j for j, g in running.items() if str(g) in mygoals]   # only this session's jobs need a watcher (goal 68)
+    if my_running and (not os.path.exists(hb) or time.time() - os.path.getmtime(hb) > 180):
         block("Do not stop: jobs run but nothing watches them. Arm ONE Monitor (timeout 30 min, re-arm on expiry) whose loop touches "
               "~/.claude/jobs/.watcher every 30 s and prints every job that turns done/failed/lost (jobs.py ls --all).")
     # owner's order 2026-12-16: a running job is no excuse when other work is listed. Todos live in logger state
@@ -256,7 +230,7 @@ def main():
     if free:
         log(sid, cwd, "stop refused", f"todo {free[0][0]} can run now")
         block("Do not stop: there is work that does not wait on any running job. Next: " + "; ".join(f"[{k}] {v}" for k, v in free[:5])
-              + ". Do it now; when a step is done: logger.py state-del todo KEY (add new ones with logger.py state todo 'goal N/what' 'step')."
+              + ". Do it now; when a step is done: logger.py state-del todo KEY (add new ones with the logger-keeper for: todo 'goal N/what' 'step')."
               + "\nMid-task rules:\n" + section("MID"))
         return
     # owner's order 2026-12-16: a FINAL goal (logger state kind 'final', key = the session that set it: conversation side, never folder side, owner 2026-12-16) outlives the goals
@@ -270,7 +244,7 @@ def main():
         if fin:
             log(sid, cwd, "stop refused", f"final goal open: {fin[0][0]}")
             block(f"Do not stop: the final goal of this conversation is still open: \"{fin[0][1]}\". Set the next goal toward it "
-                  "(logger.py goal \"WORDS\" \"MEANING\") with its full todo list, then work on it. When the final goal is "
+                  "(the logger-keeper (Agent subagent_type logger-keeper) for: goal \"WORDS\" \"MEANING\") with its full todo list, then work on it. When the final goal is "
                   f"truly reached: logger.py state-del final \"{fin[0][0]}\".\nMid-task rules:\n" + section("MID"))
             return
 

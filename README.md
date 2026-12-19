@@ -6,7 +6,10 @@ Made by the team behind [Dylem](https://dylem.pages.dev), free and open source (
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
   to-dos, notes, timers, live state, detached jobs that survive restarts, and hooks that keep Claude on task.
 - **Account switcher** (`switcher/`): watches your usage on each Claude account, switches when one runs out,
-  tells you when a limit resets (even on the account you are not signed in to), and resumes your work.
+  tells you when a limit resets (even on the account you are not signed in to), and 2 minutes after the reset
+  wakes EVERY session the limit stopped, on the signed-in account.
+- **Memory that stays true**: old notes fold into day summaries (undo any time), and a daily memory updater flags stale
+  facts in your agent prompts and memory files. A keeper agent is the only writer of goals and plans and checks every claim.
 
 Both histories are kept (git subtree), so nothing from the two old projects is lost.
 
@@ -16,7 +19,7 @@ Both histories are kept (git subtree), so nothing from the two old projects is l
 irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.ps1 | iex
 ```
 
-This installs the switcher (its own installer) and copies the logger, hooks and jobs into `~/.claude/`
+This installs the switcher (its own installer) and copies the logger, hooks, jobs and the keeper agent into `~/.claude/`
 without overwriting files you already have. Then merge `logger/settings.example.json` into `~/.claude/settings.json`.
 
 ## Old repos

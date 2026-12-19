@@ -28,7 +28,7 @@ Your rules live in `hooks/directives.md` (`## SKILLS`, `## MID`, `## END`): the 
 
 ## Install
 
-1. Copy `logger/`, `hooks/` and `jobs/` into `~/.claude/`.
+1. Copy `logger/`, `hooks/` and `jobs/` into `~/.claude/`, and `agents/logger-keeper.md` into `~/.claude/agents/`.
 2. Merge `settings.example.json` into `~/.claude/settings.json` (use full paths if `~` is not expanded on your system).
 3. Edit `hooks/directives.md` with your own rules.
 
@@ -36,7 +36,7 @@ Escape hatches: create `~/.claude/hooks/ALLOW_STOP` to turn the stop gate off; `
 
 ## Use
 
-Same functions, two doors: the `logger` MCP server (21 tools) and the command line.
+Same functions, two doors: the `logger` MCP server and the command line (`logger.py -h` lists every command).
 
 ```
 python ~/.claude/logger/logger.py goal "the user's exact words" "what done looks like"
@@ -47,6 +47,34 @@ python ~/.claude/logger/logger.py -h
 
 Several Claude accounts on one PC share the same logger: `accounts`, `account-add EMAIL`, `account-del EMAIL`. The
 logger never signs in or out; it only remembers which account hit its limit, so the next one picks up from the same list.
+
+## Memory that stays small and true
+
+- **Folds** (inspired by Billion Context): `fold "1..40" "title" "summary"` turns many notes into one summary; nothing is
+  deleted, `fold-read N --notes` and `unfold N` bring them back, `recall "words"` searches folded and loose notes alike.
+- **Memory updater**: `memory-update` folds every day older than 2 days into a summary of its note titles, and scans your
+  agent prompts, CLAUDE.md files, skills and memory files for facts that went stale: paths that no longer exist and
+  time-bound words like "currently". It only reports them (state `memory/last-update`); nothing true is deleted by a guess.
+  The prompt hook runs it once a day.
+
+## Keeper, guards and helpers
+
+- `agents/logger-keeper.md`: a subagent that is the only writer of goals, to-dos and plans. It checks every claim with its
+  own commands before writing, and can freeze a plan. `hooks/logger_guard.py` blocks everyone else from writing them.
+- `hooks/folder_guard.py`: one project folder, one writer; other sessions get their own copy (`duplicate PATH`).
+- Helper subagents report only to the main session: `goal_gate.py` blocks them from starting agents, sending messages or
+  writing logger notes. How many may run follows the project size the keeper sets (`state plan PROJECT/category`:
+  small 0, medium 1, large 2, enormous 3).
+- `user-goal "WORDS"`: the user's own words let a session work without a planned goal for 6 hours (small asks, or fixing
+  the logger itself). A command containing `USER_GIVEN_GOAL` passes too, even when the database is broken. Both are
+  written to `logger/user_given_goal.log`.
+- Optional: `logger.py state fact shutdown-at 22:00` makes the prompt hook suggest shutting the PC down near that time
+  once every account is out of usage.
+
+## After a usage limit
+
+`limit-stopped` lists every session whose last message is a usage-limit error. The Claude+ switcher uses it to wake all of
+them 2 minutes after the limit resets, on the signed-in account (switching first when the reset belongs to another one).
 
 MIT licence.
 
