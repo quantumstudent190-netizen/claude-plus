@@ -168,7 +168,10 @@ def back_to_claude():
     """Give the keyboard back to Claude's chat after a pop-up closes."""
     import ctypes
     h = claude_window()
-    if h: ctypes.windll.user32.SetForegroundWindow(h)
+    if not h: return
+    u = ctypes.windll.user32
+    if not u.SetForegroundWindow(h):                              # Windows refuses focus steals: a tap of Alt lifts that lock
+        u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0); u.SetForegroundWindow(h)
 
 
 def close_all(win):
