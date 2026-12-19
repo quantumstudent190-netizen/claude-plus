@@ -42,7 +42,7 @@ class Api:
             return {'ok': False, 'msg': f'Could not start: {e}'}
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
-        veil_hide()
+        veil_hide(); back_to_claude()
     def logger(self):
         import logger_data
         d = logger_data.snapshot(); d['theme'] = json.loads(S.run('json', '', False)).get('theme', 'system'); d['logo'] = logo_data_url()
@@ -136,17 +136,20 @@ def veil_show(form, win):
     v = VEIL.get('form')
     if v is None or v.IsDisposed:
         v = F.Form(); v.FormBorderStyle = getattr(F.FormBorderStyle, "None"); v.ShowInTaskbar = False
-        v.StartPosition = F.FormStartPosition.Manual; v.BackColor = D2.Color.Black; v.Text = f'Claude+ veil {PAGE}'
+        v.StartPosition = F.FormStartPosition.Manual; v.BackColor = D2.Color.Black; v.Opacity = 0.0; v.Text = f'Claude+ veil {PAGE}'
         hide = lambda *a: close_all(win)
         v.MouseDown += hide; VEIL['form'] = v
     l, t, r, b = claude_rect()
     v.Location = D2.Point(l, t); v.Size = D2.Size(r - l, b - t)
     if not v.Visible: v.Show()
     vh = v.Handle.ToInt64(); own_by_claude(vh); set_owner(form.Handle.ToInt64(), vh)
-    def fade():                                                   # tint eases in (quint), the blur is there at once
+    def fade():                                                   # see-through dim eases in (quint): Claude stays visible behind
+        from System import Action
         t0 = time.time()
         while True:
-            k = min(1, (time.time() - t0) / .26); a = int(0x58 * (1 - (1 - k) ** 5)); blur(vh, a)
+            k = min(1, (time.time() - t0) / .26); o = .38 * (1 - (1 - k) ** 5)
+            try: v.Invoke(Action(lambda: setattr(v, 'Opacity', o)))
+            except Exception: break
             if k >= 1: break
             time.sleep(.012)
     threading.Thread(target=fade, daemon=True).start()
@@ -170,8 +173,15 @@ def veil_hide():
         v.Invoke(Action(v.Hide))
 
 
+def back_to_claude():
+    """Give the keyboard back to Claude's chat after a pop-up closes."""
+    import ctypes
+    h = claude_window()
+    if h: ctypes.windll.user32.SetForegroundWindow(h)
+
+
 def close_all(win):
-    win.hide(); veil_hide()
+    win.hide(); veil_hide(); back_to_claude()
 
 
 def make_window():

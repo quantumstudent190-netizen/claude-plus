@@ -103,12 +103,10 @@ function hl(text,max){                                   // text with the search
 function build(){                                        // the tree: id -> {id,kind,label,kids,data,parent,text}
   nodes=new Map();const add=(n,parent)=>{n.parent=parent;n.kids=n.kids||[];nodes.set(n.id,n);if(parent)nodes.get(parent).kids.push(n.id);return n}
   const root=add({id:'root',kind:'root'})
-  const projs={};D.goals.forEach(g=>{const p=g.project||'No project';(projs[p]=projs[p]||[]).push(g)})
-  Object.entries(projs).sort((a,b)=>(b[1].some(g=>g.alive)-a[1].some(g=>g.alive))||a[0].localeCompare(b[0])).forEach(([p,gs])=>{
-    const pn=add({id:'p:'+p,kind:'project',label:p,data:{name:p,goals:gs},count:gs.length,alive:gs.some(g=>g.alive)},'root')
-    const ss={};gs.forEach(g=>{(ss[g.session]=ss[g.session]||[]).push(g)})
-    Object.entries(ss).sort((a,b)=>(b[1][0].alive-a[1][0].alive)||(b[1][0].id-a[1][0].id)).forEach(([s,sg])=>{
-      const sn=add({id:'s:'+s,kind:'session',label:sg[0].doing||('Session '+(s||'unknown').slice(0,8)),data:{id:s,goals:sg,doing:sg[0].doing,alive:sg[0].alive},alive:sg[0].alive,count:sg.length},pn.id)
+  const ss={};D.goals.forEach(g=>{(ss[g.session]=ss[g.session]||[]).push(g)})
+  {const pn={id:'root'};
+    Object.entries(ss).sort((a,b)=>(b[1][0].current-a[1][0].current)||(b[1][0].alive-a[1][0].alive)||(Math.max(...b[1].map(g=>g.id))-Math.max(...a[1].map(g=>g.id)))).forEach(([s,sg])=>{
+      const sn=add({id:'s:'+s,kind:'session',label:(sg[0].current?'This session · ':'')+(sg[0].doing||('Session '+(s||'unknown').slice(0,8)))+(sg[0].project?' · '+sg[0].project:''),data:{id:s,goals:sg,doing:sg[0].doing,alive:sg[0].alive},alive:sg[0].alive,count:sg.length},pn.id)
       sg.sort((a,b)=>a.n-b.n).forEach(g=>add({id:'g:'+g.id,kind:'goal',label:g.words,data:g,num:g.n,count:g.todos.length,alive:g.alive,
         text:lc([g.words,g.meaning,g.project,g.doing,...g.todos.map(t=>t.step+' '+t.what+' '+t.waits)].join(' '))},sn.id))
     })
@@ -178,7 +176,7 @@ async function draw(){
   document.body.classList.toggle('light',D.theme==='light')
   if(D.logo){$('logo').src=D.logo;$('logo').hidden=false}
   const steps=D.goals.reduce((s,g)=>s+g.todos.length,0)
-  $('sum').textContent=D.error?'':`This session · ${D.goals.length} open goals · ${steps} steps${D.doing?' · now: '+D.doing:''}`
+  $('sum').textContent=D.error?'':`${D.goals.length} open goals · ${steps} steps · your session first`
   const key=JSON.stringify([D.goals,D.notes,D.loose,D.error])
   if(key!==shown){shown=key;render();if(sel)drawDetail()}
 }

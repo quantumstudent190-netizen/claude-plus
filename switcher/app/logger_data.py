@@ -35,7 +35,7 @@ def snapshot(notes=40, session=None):
         num[r[0]] = seen[r[1]]
     todos = list(c.execute("select key, value from state where kind='todo' order by key"))
     goals, used = [], set()
-    for r in reversed([r for r in rows if r[6] is None and r[1] == sid]):
+    for r in reversed([r for r in rows if r[6] is None]):   # every session's open goals; the page groups them per session, this one first
         mine = []
         for k, v in todos:
             m = TODO_KEY.match(k or '')
@@ -44,14 +44,14 @@ def snapshot(notes=40, session=None):
                 what, waits = split_todo(v)
                 mine.append({'step': m.group(2), 'what': what, 'waits': waits})
         s = sess.get(r[1])
-        goals.append({'id': r[0], 'n': num[r[0]], 'session': r[1] or '', 'alive': bool(s) and now - s['last'] < ALIVE_MIN * 60,
+        goals.append({'id': r[0], 'n': num[r[0]], 'session': r[1] or '', 'current': r[1] == sid, 'alive': bool(s) and now - s['last'] < ALIVE_MIN * 60,
                       'doing': s['doing'] if s else '', 'project': os.path.basename((r[2] or '').rstrip('\\/')) or (r[2] or ''),
                       'words': r[3] or '', 'meaning': r[4] or '', 'at': time.strftime('%b %d %H:%M', time.localtime(r[5] or 0)),
                       'other': bool(r[7]), 'todos': mine})
     loose = []   # steps of other sessions' goals are not this session's: never shown here
     ns = [{'at': time.strftime('%H:%M', time.localtime(r[0] or 0)), 'day': time.strftime('%b %d', time.localtime(r[0] or 0)),
            'title': r[1] or '', 'body': (r[2] or '')[:600], 'project': os.path.basename((r[3] or '').rstrip('\\/'))}
-          for r in c.execute('select at, title, body, project from logs where session=? order by id desc limit ?', (sid, int(notes)))]
+          for r in c.execute('select at, title, body, project from logs order by id desc limit ?', (int(notes) * 4,))]
     alive = 1 if sid in sess and now - sess[sid]['last'] < ALIVE_MIN * 60 else 0
     c.close()
     return {'error': '' if sid else 'No session found yet: the logger has no tool calls with a session.', 'goals': goals, 'loose': loose, 'notes': ns, 'alive': alive,
