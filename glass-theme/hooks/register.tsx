@@ -26,28 +26,28 @@ const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" p
 </svg>`
 
 // Light bending through glass: a bright top edge that fades, then a faint rim catching light again at the bottom.
-const bend = (top: number, low: number) => ({ gradient: { angle: 165, stops: [
-  { at: 0, color: `rgb(255 255 255 / ${top})` }, { at: 0.32, color: `rgb(255 255 255 / ${top / 5})` },
-  { at: 0.7, color: 'rgb(255 255 255 / 0)' }, { at: 1, color: `rgb(255 255 255 / ${low})` } ] } }) as const
+const bend = (top: number, low: number) => ({ gradient: { angle: 135, stops: [
+  { at: 0, color: `rgb(255 255 255 / ${top})` }, { at: 0.22, color: `rgb(255 255 255 / ${top / 3})` }, { at: 0.5, color: 'rgb(255 255 255 / 0)' },
+  { at: 0.82, color: 'rgb(255 255 255 / 0)' }, { at: 1, color: `rgb(255 255 255 / ${low})` } ] } }) as const
 
 // Solid enough to read as real boxes: frosted (mostly opaque) glass, a bright rim on the top edge (raised, neumorphic)
 // and a deep soft drop below, so each card clearly floats above the glow.
-const lift = { x: 0, y: 14, blur: 32, color: 'rgb(0 0 0 / .55)' } as const
+const lift = { x: 8, y: 12, blur: 26, color: 'rgb(0 0 0 / .62)' } as const
 
 // You: warm clay glass bubble, one tucked corner (Apple style).
 const you: ThemeMessageRule = {
-  backgroundColor: 'rgb(122 62 42 / .82)', fill: bend(0.20, 0.06), radius: [18, 18, 6, 18],
-  borderColor: 'rgb(255 190 160 / .45)', borderWidth: 1, paddingX: 16, paddingY: 12, shadow: lift,
+  backgroundColor: 'rgb(150 72 46 / .50)', fill: bend(0.30, 0.10), radius: [18, 18, 6, 18],
+  borderColor: 'rgb(255 200 175 / .55)', borderWidth: 1, paddingX: 16, paddingY: 12, shadow: lift,
 }
 // Claude: three glass tints so replies are not all alike; each reply keeps the one it takes.
 const card = (bg: `rgb${string}`, rim: `rgb${string}`): ThemeMessageRule => ({
-  backgroundColor: bg, fill: bend(0.12, 0.04), radius: 18, borderColor: rim, borderWidth: 1,
+  backgroundColor: bg, fill: bend(0.22, 0.08), radius: 18, borderColor: rim, borderWidth: 1,
   paddingX: 18, paddingY: 14, shadow: lift,
 })
 const claude = [
-  card('rgb(44 43 48 / .80)', 'rgb(255 255 255 / .14)'),   // smoke
-  card('rgb(36 44 52 / .80)', 'rgb(170 200 230 / .18)'),   // slate blue
-  card('rgb(54 48 40 / .80)', 'rgb(240 210 170 / .16)'),   // warm sand
+  card('rgb(44 43 48 / .46)', 'rgb(255 255 255 / .22)'),   // smoke
+  card('rgb(34 46 60 / .46)', 'rgb(180 210 240 / .26)'),   // slate blue
+  card('rgb(62 52 40 / .46)', 'rgb(245 215 175 / .24)'),   // warm sand
 ] as const
 
 const BASE: ThemeSetArgs = { backdrop: { scene: 'plus-glass', glass: { blur: 32, opacity: 0.42 } } }
