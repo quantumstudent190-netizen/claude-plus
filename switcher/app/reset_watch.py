@@ -3,7 +3,7 @@ Reads usage.json (kept fresh by the account switcher) every 2 min; a drop of 30+
 The session to tell is read each round from main_session.txt, written by the prompt hook (hooks/prompt_memory.py),
 which also restarts this watcher when it is not running, so it survives restarts and new sessions."""
 import datetime, json, os, subprocess, sys, time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import badge
+sys.path.insert(0, os.path.join(os.environ.get("LOCALAPPDATA", ""), "claude-account-switcher", "app")); import badge   # the installed app holds badge's own helpers
 U = os.path.expanduser("~/.claude/claude-switch/usage.json")
 SW = os.path.join(os.environ.get("LOCALAPPDATA", ""), "claude-account-switcher", "app", "switch.py")
 last = {}
