@@ -64,7 +64,7 @@ def day_range(start, end=None):
 
 
 def who(session):
-    return session or os.environ.get("CLAUDE_SESSION_ID") or os.environ.get("LOGGER_SESSION") or f"pid-{os.getppid()}"
+    return session or os.environ.get("CLAUDE_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("LOGGER_SESSION") or f"pid-{os.getppid()}"
 
 
 # ---------------------------------------------------------------- operations (shared by MCP and CLI)

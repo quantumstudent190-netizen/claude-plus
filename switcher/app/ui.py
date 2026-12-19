@@ -42,6 +42,7 @@ class Api:
             return {'ok': False, 'msg': f'Could not start: {e}'}
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
+        veil_hide()
     def logger(self):
         import logger_data
         d = logger_data.snapshot(); d['theme'] = json.loads(S.run('json', '', False)).get('theme', 'system'); d['logo'] = logo_data_url()
@@ -93,19 +94,85 @@ def on_shown(win):
         def apply():
             if icon: form.Icon = icon
             form.TopMost = False
-            import System.Windows.Forms as F, System.Drawing as D2, ctypes
-            wa = F.Screen.FromHandle(form.Handle).WorkingArea
-            form.Location = D2.Point(wa.X + (wa.Width - form.Width) // 2, wa.Y + (wa.Height - form.Height) // 2)
-            pref = ctypes.c_int(2)                                    # Windows 11 rounded corners
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(form.Handle.ToInt64(), 33, ctypes.byref(pref), 4)
+            import System.Drawing as D2, ctypes
             h = form.Handle.ToInt64()
+            x, y, w, hh = place(claude_rect())
+            form.Size = D2.Size(w, hh); form.Location = D2.Point(x, y)
+            pref = ctypes.c_int(2)                                    # Windows 11 rounded corners
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(h, 33, ctypes.byref(pref), 4)
             # As Claude's own dialog it has no taskbar button and Alt+Tab shows it as Claude.
             if not own_by_claude(h): drop_taskbar_button(h)
-            off = ctypes.c_int(1)                                     # no fade: appear at once
+            off = ctypes.c_int(1)                                     # no fade: the page animates itself in
             ctypes.windll.dwmapi.DwmSetWindowAttribute(h, 3, ctypes.byref(off), 4)
+            veil_show(form, win)
         form.Invoke(Action(apply))
     except Exception as e:
         sys.stderr.write(f'window setup: {e!r}\n')
+
+def claude_rect():
+    """Claude's window (left, top, right, bottom), or the screen's work area when Claude is not open."""
+    import ctypes, ctypes.wintypes as WT
+    h = claude_window()
+    if h and not ctypes.windll.user32.IsIconic(h):
+        r = WT.RECT(); ctypes.windll.user32.GetWindowRect(h, ctypes.byref(r)); return (r.left, r.top, r.right, r.bottom)
+    import System.Windows.Forms as F
+    wa = F.Screen.PrimaryScreen.WorkingArea; return (wa.X, wa.Y, wa.X + wa.Width, wa.Y + wa.Height)
+
+
+def place(rect):
+    """Pop-up size and spot, centred on Claude: the accounts window keeps its size, the logger takes most of Claude."""
+    l, t, r, b = rect; cw, ch = r - l, b - t
+    if PAGE == 'logger': w, h = min(max(980, int(cw * .8)), max(cw - 40, 600)), min(max(680, int(ch * .84)), max(ch - 40, 480))
+    else: w, h = W, H
+    return l + (cw - w) // 2, t + (ch - h) // 2, w, h
+
+
+VEIL = {}
+def veil_show(form, win):
+    """A blurred, tinted layer over Claude while a pop-up is open: it takes every click behind the pop-up, and a click
+    on it closes the pop-up. Owned by Claude; the pop-up is owned by it, so it sits between them."""
+    import ctypes, threading, time, System.Windows.Forms as F, System.Drawing as D2
+    from claude_look import set_owner
+    v = VEIL.get('form')
+    if v is None or v.IsDisposed:
+        v = F.Form(); v.FormBorderStyle = getattr(F.FormBorderStyle, "None"); v.ShowInTaskbar = False
+        v.StartPosition = F.FormStartPosition.Manual; v.BackColor = D2.Color.Black; v.Text = 'Claude+ veil'
+        hide = lambda *a: close_all(win)
+        v.MouseDown += hide; VEIL['form'] = v
+    l, t, r, b = claude_rect()
+    v.Location = D2.Point(l, t); v.Size = D2.Size(r - l, b - t)
+    if not v.Visible: v.Show()
+    vh = v.Handle.ToInt64(); own_by_claude(vh); set_owner(form.Handle.ToInt64(), vh)
+    def fade():                                                   # tint eases in (quint), the blur is there at once
+        t0 = time.time()
+        while True:
+            k = min(1, (time.time() - t0) / .26); a = int(0x58 * (1 - (1 - k) ** 5)); blur(vh, a)
+            if k >= 1: break
+            time.sleep(.012)
+    threading.Thread(target=fade, daemon=True).start()
+    form.Activate()
+
+
+def blur(hwnd, alpha):
+    """Windows acrylic blur behind a window with a dark tint of `alpha` (0-255)."""
+    import ctypes
+    class ACCENT(ctypes.Structure): _fields_ = [('state', ctypes.c_int), ('flags', ctypes.c_int), ('color', ctypes.c_uint), ('anim', ctypes.c_int)]
+    class DATA(ctypes.Structure): _fields_ = [('attr', ctypes.c_int), ('data', ctypes.c_void_p), ('size', ctypes.c_size_t)]
+    acc = ACCENT(4, 2, (alpha << 24) | 0x0d0d0d, 0)
+    d = DATA(19, ctypes.cast(ctypes.pointer(acc), ctypes.c_void_p), ctypes.sizeof(acc))
+    ctypes.windll.user32.SetWindowCompositionAttribute(ctypes.c_void_p(hwnd), ctypes.byref(d))
+
+
+def veil_hide():
+    v = VEIL.get('form')
+    if v is not None and not v.IsDisposed and v.Visible:
+        from System import Action
+        v.Invoke(Action(v.Hide))
+
+
+def close_all(win):
+    win.hide(); veil_hide()
+
 
 def make_window():
     scr = webview.screens[0] if webview.screens else None
@@ -128,8 +195,9 @@ def watch_visible(win):
         while True:
             h = u.FindWindowW(None, TITLE); vis = bool(h and u.IsWindowVisible(h))
             if vis and not was:
-                if u.GetWindow(h, 4) != claude_window(): on_shown(win)   # Claude restarted: re-own once
-                win.evaluate_js('draw()')
+                on_shown(win)                                         # centre on Claude, raise the veil
+                win.evaluate_js('draw();window.enter&&enter()')
+            if was and not vis: veil_hide()
             was = vis; time.sleep(0.05)
     threading.Thread(target=loop, daemon=True).start()
 

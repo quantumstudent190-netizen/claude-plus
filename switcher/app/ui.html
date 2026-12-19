@@ -66,6 +66,8 @@ input{width:100%;background:var(--bg);border:0;border-radius:12px;color:var(--te
 footer{flex:none;padding:8px 20px 14px;font-size:12px;color:var(--mute);min-height:40px}
 footer.err{color:var(--danger)}
 body.busy main{opacity:.5;pointer-events:none;transition:opacity .3s var(--ease)}
+body.in header,body.in main,body.in footer{animation:enter .62s cubic-bezier(.25,1.1,.4,1) both}body.in main{animation-delay:.05s}body.in footer{animation-delay:.1s}
+@keyframes enter{from{opacity:0;transform:translateY(10px) scale(.965);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <header><img class="mark" id="logo" alt="" hidden><h1 id="title">Accounts</h1><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
@@ -128,7 +130,7 @@ async function draw(){
   S=await api().state()
   const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.autoSwitch,S.usage])
   if(key===shown){hint();return}                    // nothing changed: keep the grid as it is (no flicker)
-  shown=key;document.body.className=S.theme==='light'?'light':''
+  shown=key;document.body.classList.toggle('light',S.theme==='light')
   if(S.logo){$('logo').src=S.logo;$('logo').hidden=false}
   const g=$('grid');g.innerHTML=''
   const names=[...new Set([...(S.current?[S.current]:[]),...S.accounts])]
@@ -150,5 +152,6 @@ document.addEventListener('keydown',e=>{
     const n=r[(i+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1)+r.length)%r.length];if(n){n.focus();e.preventDefault()}}
 })
 document.addEventListener('contextmenu',e=>e.preventDefault())
-window.addEventListener('pywebviewready',draw)
+function enter(){document.body.classList.remove('in');void document.body.offsetWidth;document.body.classList.add('in')}
+window.addEventListener('pywebviewready',()=>{draw();enter()})
 </script></body></html>

@@ -13,6 +13,7 @@ usage_store.USAGE = TMP / 'usage.json'
 SCHEMA = """CREATE TABLE logs (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, body TEXT, tags TEXT);
 CREATE TABLE sessions (session TEXT PRIMARY KEY, first REAL, last REAL, project TEXT, cwd TEXT, doing TEXT, files TEXT);
 CREATE TABLE goals (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, words TEXT, meaning TEXT, done REAL, by TEXT);
+CREATE TABLE calls (id INTEGER PRIMARY KEY, at REAL, session TEXT, account TEXT, project TEXT, tool TEXT, summary TEXT, ok INTEGER);
 CREATE TABLE state (kind TEXT, key TEXT, value TEXT, at REAL, session TEXT, account TEXT, PRIMARY KEY (kind, key));"""
 
 
@@ -44,23 +45,33 @@ class LoggerData(unittest.TestCase):
                   (T, ('goal 2/x', '')), (T, ('goal 4/old', 'done goal')), (T, ('loose', 'no goal')), (T, ('goal 99/ghost', 'gone')),
                   ("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)", ('A', now, now, '', '', 'writing tests', '')),
                   ("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)", ('B', now - 9999, now - 9999, '', '', 'old', '')),
-                  ("INSERT INTO logs (at, title, body, project) VALUES (?,?,?,?)", (now, 'hi \U0001F600', 'body', r'C:\p\Q'))])
-        d = logger_data.snapshot()
-        self.assertEqual([(g['id'], g['n']) for g in d['goals']], [(3, 2), (2, 1), (1, 1)])   # newest first, done hidden
+                  ("INSERT INTO logs (at, session, title, body, project) VALUES (?,?,?,?,?)", (now, 'A', 'hi \U0001F600', 'body', r'C:\p\Q')),
+                  ("INSERT INTO logs (at, session, title, body, project) VALUES (?,?,?,?,?)", (now, 'B', 'not mine', '', '')),
+                  ("INSERT INTO calls (session, tool) VALUES (?,?)", ('B', 'Bash')), ("INSERT INTO calls (session, tool) VALUES (?,?)", ('A', 'Read')),
+                  ("INSERT INTO calls (session, tool) VALUES (?,?)", ('pid-9', 'Bash'))])
+        d = logger_data.snapshot()                                   # session side: the one with the newest call (A), never pid- ones
+        self.assertEqual(d['session'], 'A')
+        self.assertEqual([(g['id'], g['n']) for g in d['goals']], [(3, 2), (1, 1)])   # newest first, done and other sessions hidden
+        self.assertEqual([g['id'] for g in logger_data.snapshot(session='B')['goals']], [2])
+        self.assertEqual(logger_data.snapshot(session='nobody')['goals'], [])
         g3 = d['goals'][0]
         self.assertEqual(g3['project'], 'Proj'); self.assertTrue(g3['alive']); self.assertEqual(g3['doing'], 'writing tests')
         self.assertEqual(sorted((t['step'], t['what'], t['waits']) for t in g3['todos']), [('build', 'do it', 'owner'), ('test', 'run tests', 'ci-job')])
-        self.assertFalse(d['goals'][1]['alive']); self.assertTrue(d['goals'][1]['other'])
-        self.assertEqual(sorted(x['key'] for x in d['loose']), ['goal 4/old', 'goal 99/ghost', 'loose'])
-        self.assertEqual(d['notes'][0]['title'], 'hi \U0001F600'); self.assertEqual(d['notes'][0]['project'], 'Q')
-        self.assertEqual(d['alive'], 1); self.assertEqual(logger_data.open_todos(), 3)
+        b = logger_data.snapshot(session='B')['goals'][0]; self.assertFalse(b['alive']); self.assertTrue(b['other'])
+        self.assertEqual(d['loose'], [])                              # other sessions' steps never leak in
+        self.assertEqual([n['title'] for n in d['notes']], ['hi \U0001F600']); self.assertEqual(d['notes'][0]['project'], 'Q')
+        self.assertEqual(d['alive'], 1); self.assertEqual(logger_data.open_todos(), 2)
 
     def test_nasty_text_and_nulls(self):
         nasty = "'; DROP TABLE goals; -- <script>x</script> \u4e2d" + 'z' * 100000
-        notebook([(G, (1, None, None, None, nasty, None, None, None)), (T, ('goal 1/s', None))])
-        d = logger_data.snapshot()
+        notebook([(G, (1, None, 'S', None, nasty, None, None, None)), (T, ('goal 1/s', None))])
+        d = logger_data.snapshot(session='S')
         self.assertEqual(d['goals'][0]['words'], nasty); self.assertEqual(d['goals'][0]['meaning'], '')
         self.assertEqual(d['goals'][0]['todos'], [{'step': 's', 'what': '', 'waits': ''}])
+
+    def test_no_calls_named(self):
+        notebook([(G, (1, 0, 'A', '', 'w', '', None, None))])
+        self.assertIn('No session found', logger_data.snapshot()['error'])
 
     def test_read_only(self):
         notebook([(G, (1, 0, 'A', '', 'w', '', None, None))])
