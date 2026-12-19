@@ -1,12 +1,14 @@
-"""The account window: fixed in the middle of the screen, no taskbar button, closes with X or Esc."""
+"""The Claude+ windows (accounts, logger): fixed in the middle of the screen, no taskbar button, owned by Claude,
+close with X or Esc. Run: ui.py [accounts|logger] [--hidden]"""
 import json, sys
-TITLE = 'Claude accounts'
+PAGE = next((a for a in sys.argv[1:] if a in ('accounts', 'logger')), 'accounts')
+TITLE = {'accounts': 'Claude accounts', 'logger': 'Claude+ logger'}[PAGE]
 
 def already_open():
     """One window only: if it is open, bring it forward instead of opening another."""
     import ctypes
     k = ctypes.windll.kernel32; u = ctypes.windll.user32
-    global _mutex; _mutex = k.CreateMutexW(None, False, 'claude-account-switcher-window')
+    global _mutex; _mutex = k.CreateMutexW(None, False, f'claude-plus-window-{PAGE}')
     if k.GetLastError() != 183: return False                    # ERROR_ALREADY_EXISTS
     h = u.FindWindowW(None, TITLE)
     if h and '--hidden' not in sys.argv: u.ShowWindow(h, 5); u.SetForegroundWindow(h)
@@ -18,9 +20,9 @@ from pathlib import Path
 import webview
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 
-W, H = 460, 600
+W, H = {'accounts': (460, 600), 'logger': (560, 680)}[PAGE]
 HIDDEN = '--hidden' in sys.argv
-HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
+HTML = (Path(__file__).parent / {'accounts': 'ui.html', 'logger': 'logger.html'}[PAGE]).read_text(encoding='utf-8')
 
 class Api:
     def state(self):
@@ -40,6 +42,14 @@ class Api:
             return {'ok': False, 'msg': f'Could not start: {e}'}
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
+    def logger(self):
+        import logger_data
+        d = logger_data.snapshot(); d['theme'] = json.loads(S.run('json', '', False)).get('theme', 'system'); d['logo'] = logo_data_url()
+        return d
+    def copy(self, text):
+        import subprocess
+        subprocess.run(['clip'], input=str(text).encode('utf-16-le'), creationflags=0x08000000)
+        return True
 
 from claude_look import claude_logo, own_by_claude, claude_window
 

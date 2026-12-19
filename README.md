@@ -23,13 +23,15 @@ without overwriting files you already have. Then merge `logger/settings.example.
 [claude-logger](https://github.com/quantumstudent190-netizen/claude-logger) and
 [claude-account-switcher](https://github.com/quantumstudent190-netizen/claude-account-switcher) now live here.
 
-## Native panes (new)
+## Logger window and bar button (new)
 
-`panes/` is a Claude Code mod, `logger-plus`, that puts Claude+ right inside Claude Code: a **Logger** pane (this session's goals numbered 1, 2, 3..., their todos and what they wait on, the latest notes) and an **Accounts** pane (5-hour and weekly usage bars, one-click switch). Both refresh every 5 seconds in Claude Code's own colors. Install in Claude Code (two lines, in the chat box):
+Claude+ now sits in Claude's own bar the way the account switcher does: next to the account name, a quiet **✓ N** button shows the open steps in the logger. Click it for the **logger window**, a soft neumorphic pop-up with every open goal (numbered inside its own session, the ones a session is working on first), each goal's steps and what they wait on, and the latest notes, with search (`/`), Goals/Notes tabs, expand-to-read and copy. It follows any Claude layout (home or chat, sidebar open or closed, any window size) by reading Claude's buttons through Windows UI Automation; on a narrow bar it falls back to the account name alone. The tray menu has **Logger…** too.
+
+Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its own 5-hour and weekly figures to the switcher whenever they move (the on-screen label only shows now and then, so figures went stale):
 
 ```
 /plugin marketplace add quantumstudent190-netizen/claude-plus
-/plugin install logger-plus@plus-tools
+/plugin install plus-usage-feed@plus-tools
 ```
 
-Then start a new session: the panes open by themselves (reopen with `/plus-logger` and `/plus-accounts`). The Accounts pane reads Claude's own live usage, so the 5-hour and weekly bars are never stale, and it writes that reading back for the tray switcher too. Needs Python on PATH; the Accounts pane needs the Claude+ switcher installed (`install.ps1`). The logger now also reports each goal's number inside its own session (`session_goal`), next to its global id. Stress test: `python -u panes/scripts/stress_test.py`.
+Tests: `python -u switcher/app/test_switch.py`, `python -u switcher/app/test_plus.py`, `claude plugin test usage-feed`.

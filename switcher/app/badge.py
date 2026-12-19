@@ -9,6 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 from claude_look import claude_window, set_owner, show_window
+from usage_store import reset_at, USAGE
 STATE = Path.home() / '.claude' / 'claude-switch' / 'state.json'
 
 def gap_in(buttons, shown=lambda b: True):
@@ -62,55 +63,18 @@ def on_screen(b):
     except Exception: pass
     return False
 
-USAGE = STATE.with_name('usage.json')
 
 def track_usage(buttons, account):
     """Claude's own usage label ("Usage: 66% of 5-hour limit, Resets at 4:40 PM") per account; auto switch at 100%."""
-    import re, datetime as D
+    import re
     if not account: return
     lab = next((b[0] for b in buttons if b[0].startswith('Usage:')), None)
     if not lab: return
     m = re.search(r'(\d+)% of ([^,]+?) limit(?:, Resets (?:at )?(.+))?', lab)
     if not m: return
-    try: all_ = json.loads(USAGE.read_text('utf-8'))
-    except Exception: all_ = {}
-    new = {'label': lab, 'percent': int(m.group(1)), 'window': m.group(2), 'resets': m.group(3), 'seen': D.datetime.now().isoformat(timespec='seconds')}
-    # owner 2026-12-19: the 5-hour and the weekly limit are two meters: a reset named by day or date ("Sat 12:00 AM") is the weekly one
-    kind = 'weekly' if 'week' in new['window'].lower() or re.match(r'(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)', new['resets'] or '') else 'hourly'
-    new['window'] = 'weekly' if kind == 'weekly' else new['window']
-    r = reset_at(new); new['resets_at'] = r.isoformat(timespec='minutes') if r else None   # owner 2026-12-19: a full date, so a reset passed while the PC was off still counts
-    old = all_.get(account, {})
-    meters = {k: old[k] for k in ('hourly', 'weekly') if isinstance(old.get(k), dict)}
-    if not meters and old.get('percent') is not None: meters['hourly'] = {k: old.get(k) for k in ('label', 'percent', 'window', 'resets', 'seen')}
-    was = meters.get(kind, {})
-    meters[kind] = new
-    # the top level (read by free/auto switch/hooks) is the meter that blocks: a full one, else the 5-hour one
-    top = next((meters[k] for k in ('weekly', 'hourly') if k in meters and meters[k]['percent'] >= 100), meters.get('hourly') or new)
-    if {k: was.get(k) for k in ('percent', 'window', 'resets')} != {k: new[k] for k in ('percent', 'window', 'resets')} or \
-       was.get('seen', '')[:16] != new['seen'][:16]:
-        all_[account] = {**top, **meters}
-        tmp = USAGE.with_suffix('.tmp'); tmp.write_text(json.dumps(all_)); os.replace(tmp, USAGE)
-    new = all_.get(account, new)
-    if new['percent'] >= 100: auto_switch(account, all_)
-
-def reset_at(entry):
-    """When an account's limit resets, from Claude's label ("4:40 PM", "Mon 9:00 AM", "Dec 20, 9:00 AM"), or None."""
-    import datetime as D
-    try:
-        seen = D.datetime.fromisoformat(entry['seen']); txt = (entry.get('resets') or '').strip()
-    except Exception: return None
-    for fmt in ('%I:%M %p', '%a %I:%M %p', '%b %d, %I:%M %p', '%b %d %I:%M %p'):
-        try: t = D.datetime.strptime(txt, fmt)
-        except ValueError: continue
-        if fmt == '%I:%M %p':
-            r = D.datetime.combine(seen.date(), t.time()); return r if r > seen else r + D.timedelta(days=1)
-        if fmt.startswith('%a'):
-            wd = ['mon','tue','wed','thu','fri','sat','sun'].index(txt[:3].lower())
-            days = (wd - seen.weekday()) % 7
-            r = D.datetime.combine(seen.date() + D.timedelta(days=days), t.time()); return r if r > seen else r + D.timedelta(days=7)
-        r = t.replace(year=seen.year)
-        return r if r > seen - D.timedelta(days=1) else r.replace(year=seen.year + 1)
-    return None
+    import usage_store
+    all_ = usage_store.save(account, lab, int(m.group(1)), m.group(2), m.group(3))
+    if all_.get(account, {}).get('percent', 0) >= 100: auto_switch(account, all_)
 
 def free(entry):
     """True if an account's last known usage leaves room now (under 100%, or its reset time has passed)."""
@@ -160,13 +124,31 @@ def check_wait(current):
         if info: S.resume(info, text)
         S.flush_outbox()
 
+def fit(widths, room):
+    """widths = (logger button + dot, account name). True: both fit; False: the name alone fits; None: nothing fits."""
+    if sum(widths) <= room - 4: return True
+    if widths[1] <= room - 4: return False
+    return None
+
+
+def badge_text(todos):
+    """The logger button: a check mark and the open todos (none: the mark alone)."""
+    return '\u2713 %d' % todos if todos > 0 else '\u2713'
+
+
 class Badge:
     def __init__(self):
         self.root = tk.Tk(); self.root.withdraw()
         self.top = tk.Toplevel(self.root); self.top.title('Claude account badge'); self.top.overrideredirect(True); self.top.withdraw(); self.top.configure(takefocus=0, highlightthickness=0); self.hides = 0; self.moves = 0
-        self.lbl = tk.Label(self.top, bd=0, padx=0, pady=0, cursor='hand2', highlightthickness=0, takefocus=0, relief='flat'); self.lbl.pack(fill='both', expand=True)
+        # two quiet buttons in Claude's bar: the logger (open todos) and the account name; each opens its window
+        self.logb = tk.Label(self.top, bd=0, padx=0, pady=0, cursor='hand2', highlightthickness=0, takefocus=0, relief='flat'); self.logb.pack(side='left', fill='y')
+        self.sep = tk.Label(self.top, bd=0, padx=0, pady=0, highlightthickness=0, text='\u00b7'); self.sep.pack(side='left', fill='y')
+        self.lbl = tk.Label(self.top, bd=0, padx=0, pady=0, cursor='hand2', highlightthickness=0, takefocus=0, relief='flat'); self.lbl.pack(side='left', fill='both', expand=True)
         self.lbl.bind('<Button-1>', lambda e: show_window())
-        self.lbl.bind('<Enter>', lambda e: self.lbl.config(fg=self.hi)); self.lbl.bind('<Leave>', lambda e: self.lbl.config(fg=self.lo))
+        self.logb.bind('<Button-1>', lambda e: show_window('logger'))
+        for w in (self.lbl, self.logb):
+            w.bind('<Enter>', lambda e, w=w: w.config(fg=self.hi)); w.bind('<Leave>', lambda e, w=w: w.config(fg=self.lo))
+        self.todos = 0; self._todos_at = 0; self.both = True; self.ws = (0, 0)
         self.hi = self.lo = '#ffffff'; self.found = None; self.owner = 0
         self._mt = None; self._name = None; self.look = None; self.last = None; self.shown = False; self.w = 0
         threading.Thread(target=self.watch, daemon=True).start()
@@ -180,6 +162,8 @@ class Badge:
                 try:
                     try: check_wait(self.account())     # also while Claude is minimised or closed
                     except Exception as e: sys.stderr.write(f'wait: {e!r}\n')
+                    if time.time() - self._todos_at > 3:   # the logger button's count, read rarely
+                        import logger_data; self.todos = logger_data.open_todos(); self._todos_at = time.time()
                     h = claude_window()
                     if h and not u.IsIconic(h):
                         r = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
@@ -234,14 +218,24 @@ class Badge:
             ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(none), 4)
             sq = ctypes.c_int(1); ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(sq), 4)  # no fade  # never takes focus, no taskbar/Alt+Tab of its own
         hgt = b - t
-        look = (name, bg, hgt)
+        look = (name, bg, hgt, self.todos)
         if look != self.look:                                # restyle only when something changed
             self.look = look
             dark = sum(bg) < 384; ink = (255, 255, 255) if dark else (0, 0, 0)
             self.lo, self.hi = self.mix(bg, ink, .55), self.mix(bg, ink, .93)
-            self.lbl.config(text=name, bg='#%02x%02x%02x' % bg, fg=self.lo, font=('Segoe UI', -max(11, round(hgt * .54))))
-            self.top.update_idletasks(); self.w = self.lbl.winfo_reqwidth() + 8
-        if self.w > (r - l) - 4: return self.hide()
+            font = ('Segoe UI', -max(11, round(hgt * .54))); hexbg = '#%02x%02x%02x' % bg
+            self.lbl.config(text=name, bg=hexbg, fg=self.lo, font=font)
+            self.logb.config(text=badge_text(self.todos), bg=hexbg, fg=self.lo, font=font)
+            self.sep.config(bg=hexbg, fg=self.mix(bg, ink, .3), font=font, padx=max(4, hgt // 6))
+            self.top.update_idletasks()
+            self.ws = (self.logb.winfo_reqwidth() + self.sep.winfo_reqwidth(), self.lbl.winfo_reqwidth() + 8)
+        both = fit(self.ws, r - l)
+        if both is None: return self.hide()
+        if both != self.both:                                # narrow bar: the account name alone, as before
+            self.both = both
+            for w in (self.logb, self.sep): w.pack_forget()
+            if both: self.logb.pack(side='left', fill='y', before=self.lbl); self.sep.pack(side='left', fill='y', before=self.lbl)
+        self.w = sum(self.ws) if both else self.ws[1]
         spot = (l + (r - l - self.w) // 2, t, self.w, hgt)
         if spot != self.last:                                # move only when the spot changed
             self.last = spot

@@ -85,7 +85,7 @@ class UsageTests(unittest.TestCase):
     def setUp(self):
         import shutil, badge
         shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
-        self.b = badge; badge.USAGE = S.HOME / 'usage.json'; self.switched = []
+        import usage_store; self.b = badge; badge.USAGE = usage_store.USAGE = S.HOME / 'usage.json'; self.switched = []
         self.orig = badge.auto_switch; badge.auto_switch = lambda acct, u: self.switched.append(acct)
     def tearDown(self): self.b.auto_switch = self.orig
     def test_reads_claudes_own_label(self):

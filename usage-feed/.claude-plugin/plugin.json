@@ -1,0 +1,1 @@
+{ "name": "plus-usage-feed", "version": "0.2.0", "description": "Claude+: feeds Claude Code's live 5-hour and weekly usage to the Claude+ account switcher, so its figures are never stale", "license": "MIT" }

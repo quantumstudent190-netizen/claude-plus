@@ -23,8 +23,8 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'app\switch.py
   Expand-Archive "$tmp\s.zip" $tmp; (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName }
 Get-Process pythonw -EA SilentlyContinue | Where-Object { $_.Path -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine -match 'claude-account-switcher' } | Stop-Process -Force
 New-Item -ItemType Directory -Force "$dest\app" | Out-Null
-Copy-Item "$src\app\switch.py","$src\app\ui.py","$src\app\tray.py","$src\app\badge.py","$src\app\claude_look.py","$src\app\","$src\app\ui.html" "$dest\app" -Force
-Remove-Item "$dest\app\test_switch.py" -EA SilentlyContinue
+Get-ChildItem "$src\app" -File | Where-Object { $_.Extension -in '.py','.html' -and $_.Name -notlike 'test_*' } | Copy-Item -Destination "$dest\app" -Force
+Remove-Item "$dest\app\test_*.py" -EA SilentlyContinue
 $pyw = Join-Path (Split-Path $pyexe) 'pythonw.exe'
 Set-Content "$dest\app\python.cmd" "@`"$pyexe`" %*" -Encoding ascii
 Set-Content "$dest\app\open.cmd" "@start `"`" `"$pyw`" `"$dest\app\ui.py`"" -Encoding ascii

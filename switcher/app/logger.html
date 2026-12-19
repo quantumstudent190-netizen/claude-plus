@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Logger</title><style>
+/* Same soft neumorphism as the account window (ui.html); clay accent is Claude Code's own. */
+:root{--bg:#24221f;--hi:rgb(255 255 255/.05);--lo:rgb(0 0 0/.55);--text:rgb(255 255 255/.92);--mute:rgb(255 255 255/.5);
+ --groove:rgb(0 0 0/.28);--clay:#d97757;--clay-deep:#b9583a;--ok:#8fbf8a;
+ --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.22,1,.36,1)}
+body.light{--bg:#ecebe7;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:rgb(30 25 20/.5);--groove:rgb(70 60 50/.1);--ok:#4f8a4a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:13.5px/1.45 ui-sans-serif,system-ui,"Segoe UI Variable Text","Segoe UI",sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px 0 20px;flex:none}
+.mark{width:18px;height:18px;flex:none}
+h1{font-size:14px;font-weight:600;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:12px;flex:1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outline:none}
+.close{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--mute);transition:transform .5s var(--spring),color .2s var(--ease)}
+.close:hover{color:var(--text);transform:rotate(90deg)}.close:active{box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
+.bar{display:flex;gap:10px;padding:4px 18px 12px;flex:none;align-items:center}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:14px;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo);position:relative}
+.tab{position:relative;z-index:1;padding:6px 14px;border-radius:10px;font-size:12.5px;font-weight:600;color:var(--mute);transition:color .3s var(--ease)}
+.tab[aria-selected=true]{color:var(--text)}
+.pill{position:absolute;z-index:0;top:4px;bottom:4px;border-radius:10px;background:var(--bg);box-shadow:-3px -3px 7px var(--hi),3px 4px 9px var(--lo);transition:left .5s var(--spring),width .5s var(--spring)}
+.find{flex:1;min-width:0;background:var(--bg);border:0;border-radius:12px;color:var(--text);font:inherit;font-size:12.5px;padding:8px 12px;outline:none;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo)}
+.find::placeholder{color:var(--mute)}
+main{flex:1;overflow-y:auto;padding:4px 18px 10px;display:flex;flex-direction:column;gap:14px}
+main::-webkit-scrollbar{width:8px}main::-webkit-scrollbar-thumb{background:var(--groove);border-radius:4px}
+.card{position:relative;background:var(--bg);border-radius:18px;padding:13px 15px;box-shadow:-5px -5px 12px var(--hi),6px 7px 16px var(--lo);
+ transition:box-shadow .35s var(--ease),transform .5s var(--spring);animation:rise .6s var(--spring) backwards;text-align:left;width:100%}
+.card:hover{transform:translateY(-2px);box-shadow:-6px -6px 14px var(--hi),8px 10px 20px var(--lo)}
+.card.open{box-shadow:inset -3px -3px 7px var(--hi),inset 4px 4px 9px var(--lo);transform:none}
+@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.96)}}
+.head{display:flex;align-items:center;gap:8px;min-width:0}
+.num{flex:none;min-width:26px;height:26px;padding:0 7px;border-radius:13px;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(150deg,var(--clay),var(--clay-deep));box-shadow:-2px -2px 5px var(--hi),3px 3px 7px var(--lo)}
+.proj{font-size:12px;color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.live{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ok);font-weight:600}
+.live::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:beat 2.6s var(--ease) infinite}
+@keyframes beat{0%{box-shadow:0 0 0 0 rgb(143 191 138/.5)}70%,100%{box-shadow:0 0 0 6px rgb(143 191 138/0)}}
+.cnt{flex:none;font-size:11.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.words{margin-top:8px;font-weight:550;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.open .words{-webkit-line-clamp:unset}
+.more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--ease)}
+.open .more{grid-template-rows:1fr}
+.more>div{overflow:hidden;min-height:0}
+.meaning{margin-top:9px;color:var(--mute);font-size:12.5px;overflow-wrap:anywhere;user-select:text}
+.doing{margin-top:6px;font-size:12px;color:var(--mute)}.doing b{color:var(--text);font-weight:600}
+.todos{margin-top:10px;display:flex;flex-direction:column;gap:7px}
+.todo{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border-radius:12px;box-shadow:-2px -2px 5px var(--hi),3px 3px 7px var(--lo)}
+.dot{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%;box-shadow:inset 1px 1px 2px var(--lo),inset -1px -1px 2px var(--hi)}
+.todo.free .dot{background:var(--clay);box-shadow:0 0 0 3px rgb(217 119 87/.18)}
+.todo .t{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12.5px;user-select:text}
+.todo .t b{font-weight:600}
+.wait{flex:none;font-size:11px;padding:2px 8px;border-radius:8px;color:var(--mute);box-shadow:inset -1px -1px 3px var(--hi),inset 2px 2px 4px var(--lo);max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.chip{padding:6px 12px;border-radius:10px;font-size:12px;font-weight:600;box-shadow:-2px -2px 5px var(--hi),3px 3px 7px var(--lo);transition:transform .35s var(--spring),box-shadow .3s var(--ease)}
+.chip:hover{transform:translateY(-1px)}.chip:active{transform:scale(.95);box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
+.note{padding:10px 14px}.note .head{gap:10px}
+.at{flex:none;font-size:11.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.title{flex:1;min-width:0;font-weight:550;overflow-wrap:anywhere}
+.body{margin-top:7px;font-size:12.5px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.empty{text-align:center;color:var(--mute);padding:40px 0;font-size:12.5px}
+footer{flex:none;padding:6px 20px 12px;font-size:12px;color:var(--mute);min-height:30px}
+footer.err{color:#f08a8a}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><img class="mark" id="logo" alt="" hidden><h1 id="title">Logger</h1><span class="sub" id="sum"></span><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
+<div class="bar"><div class="tabs" role="tablist"><span class="pill" id="pill"></span><button class="tab" role="tab" data-t="goals" aria-selected="true">Goals</button><button class="tab" role="tab" data-t="notes" aria-selected="false">Notes</button></div>
+<input class="find" id="find" placeholder="Search" aria-label="Search" autocomplete="off"></div>
+<main id="list" role="tabpanel" aria-labelledby="title"></main>
+<footer id="foot" aria-live="polite"></footer>
+<script>
+const $=id=>document.getElementById(id),api=()=>window.pywebview.api,el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
+let D={goals:[],notes:[],loose:[]},tab='goals',openKeys=new Set(),shown=''
+const foot=(t,err)=>{$('foot').textContent=t||'';$('foot').className=err?'err':''}
+function pill(){const b=document.querySelector('.tab[aria-selected=true]'),p=$('pill');p.style.left=b.offsetLeft+'px';p.style.width=b.offsetWidth+'px'}
+const hit=(q,...xs)=>!q||xs.some(x=>(x||'').toLowerCase().includes(q))
+function goalCard(g,i){
+  const key='g'+g.id,c=el('button','card'+(openKeys.has(key)?' open':''));c.style.animationDelay=Math.min(i,8)*.04+'s';c.setAttribute('aria-expanded',openKeys.has(key))
+  const h=el('div','head');h.append(el('span','num',String(g.n)),el('span','proj',(g.project||'no project')+' · '+g.at))
+  if(g.alive)h.append(el('span','live','working'))
+  h.append(el('span','cnt',g.todos.length+(g.todos.length===1?' step':' steps')));c.append(h,el('div','words',g.words))
+  const more=el('div','more'),inner=el('div');more.append(inner)
+  if(g.meaning)inner.append(el('div','meaning',g.meaning))
+  if(g.doing){const d=el('div','doing');d.append('Now: ');d.append(el('b','',g.doing));inner.append(d)}
+  if(g.todos.length){const ts=el('div','todos');g.todos.forEach(t=>{const r=el('div','todo'+(t.waits?'':' free'));r.append(el('span','dot'));const tx=el('span','t');tx.append(el('b','',t.step));if(t.what)tx.append(' · '+t.what);r.append(tx);if(t.waits){const w=el('span','wait','waits: '+t.waits);w.title=t.waits;r.append(w)}ts.append(r)});inner.append(ts)}
+  const a=el('div','acts'),cp=el('span','chip','Copy goal');cp.setAttribute('role','button')
+  cp.onclick=async e=>{e.stopPropagation();await api().copy(`Goal ${g.n} (#${g.id}): ${g.words}\n${g.meaning}\n`+g.todos.map(t=>`- ${t.step}: ${t.what}${t.waits?' (waits: '+t.waits+')':''}`).join('\n'));foot('Copied goal '+g.n+'.')}
+  a.append(cp);inner.append(a);c.append(more)
+  c.onclick=e=>{if(e.target.closest('.t,.meaning'))return;openKeys.has(key)?openKeys.delete(key):openKeys.add(key);c.classList.toggle('open');c.setAttribute('aria-expanded',c.classList.contains('open'))}
+  return c
+}
+function noteCard(n,i){
+  const key='n'+n.day+n.at+n.title,c=el('button','card note'+(openKeys.has(key)?' open':''));c.style.animationDelay=Math.min(i,8)*.03+'s'
+  const h=el('div','head');h.append(el('span','at',n.at),el('span','title',n.title));if(n.project)h.append(el('span','cnt',n.project));c.append(h)
+  if(n.body){const more=el('div','more'),inner=el('div');inner.append(el('div','body',n.body));more.append(inner);c.append(more)
+    c.onclick=e=>{if(e.target.closest('.body'))return;openKeys.has(key)?openKeys.delete(key):openKeys.add(key);c.classList.toggle('open')}}
+  return c
+}
+function render(){
+  const q=$('find').value.trim().toLowerCase(),L=$('list');L.innerHTML=''
+  if(D.error){L.append(el('div','empty',D.error));return}
+  if(tab==='goals'){
+    const gs=D.goals.filter(g=>hit(q,g.words,g.meaning,g.project,...g.todos.map(t=>t.step+' '+t.what+' '+t.waits))).sort((a,b)=>(b.alive-a.alive)||(b.id-a.id))
+    gs.forEach((g,i)=>L.append(goalCard(g,i)))
+    if(!gs.length)L.append(el('div','empty',q?'No goal matches.':'No open goals. Nice and quiet.'))
+  }else{
+    const ns=D.notes.filter(n=>hit(q,n.title,n.body,n.project));ns.forEach((n,i)=>L.append(noteCard(n,i)))
+    if(!ns.length)L.append(el('div','empty',q?'No note matches.':'No notes yet.'))
+  }
+}
+async function draw(){
+  try{D=await api().logger()}catch(e){D={error:'Could not read the logger: '+e,goals:[],notes:[]}}
+  document.body.className=D.theme==='light'?'light':''
+  if(D.logo){$('logo').src=D.logo;$('logo').hidden=false}
+  const steps=D.goals.reduce((s,g)=>s+g.todos.length,0)
+  $('sum').textContent=D.error?'':`${D.goals.length} open goals · ${steps} steps · ${D.alive} sessions working`
+  const key=JSON.stringify([D.goals,D.notes,D.error,tab,$('find').value])
+  if(key!==shown){shown=key;render()}
+  requestAnimationFrame(pill)
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(o=>o.setAttribute('aria-selected',o===b));tab=b.dataset.t;pill();shown='';draw()})
+$('find').oninput=()=>{shown='';render()}
+$('x').onclick=()=>api().close()
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('find').value){$('find').value='';shown='';render()}else api().close()}
+  if(e.key==='/'&&document.activeElement!==$('find')){e.preventDefault();$('find').focus()}})
+document.addEventListener('contextmenu',e=>e.preventDefault())
+window.addEventListener('pywebviewready',()=>{draw();setInterval(()=>{if(document.visibilityState==='visible')draw()},3000)})
+</script></body></html>

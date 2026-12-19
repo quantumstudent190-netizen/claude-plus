@@ -1,1 +1,0 @@
-{ "name": "logger-plus", "version": "0.1.0", "description": "Claude+ native panes: logger (goals, todos, notes) and accounts", "license": "MIT", "types": "./types/index.d.ts" }
