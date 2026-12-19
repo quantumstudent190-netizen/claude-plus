@@ -12,6 +12,7 @@ Same code, two doors:
   MCP server:   python logger.py serve          (registered as the "logger" MCP server)
   Command line: python logger.py <command> ...  (python logger.py -h lists them)
 """
+import glob
 import argparse
 import json
 import os
@@ -42,6 +43,10 @@ def db():
         CREATE INDEX IF NOT EXISTS tasks_started ON tasks(started);""")
     if "by" not in [x[1] for x in c.execute("PRAGMA table_info(goals)")]:
         c.execute("ALTER TABLE goals ADD COLUMN by TEXT")   # the session that wrote it, when it set it for another one
+    if "folded" not in [x[1] for x in c.execute("PRAGMA table_info(logs)")]:
+        c.execute("ALTER TABLE logs ADD COLUMN folded INTEGER")   # the fold that summarises this note (originals are kept)
+    c.execute("CREATE TABLE IF NOT EXISTS folds (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, summary TEXT,"
+              " first REAL, last REAL, n INTEGER, active INTEGER DEFAULT 1)")
     return c
 
 
@@ -90,8 +95,13 @@ def log_list(days, query="", project="", limit=200):
     a, b = day_range(days)
     with db() as c:
         rows = c.execute("SELECT id, at, session, project, title, tags FROM logs WHERE at>=? AND at<? AND (title LIKE ? OR body LIKE ? OR tags LIKE ?)"
-                         " AND project LIKE ? ORDER BY at DESC LIMIT ?", (a, b, *(f"%{query}%",) * 3, f"%{project}%", limit)).fetchall()
-    return [{"id": r["id"], "at": iso(r["at"]), "title": r["title"], "session": r["session"], "project": r["project"], "tags": r["tags"]} for r in rows]
+                         " AND project LIKE ? AND folded IS NULL ORDER BY at DESC LIMIT ?", (a, b, *(f"%{query}%",) * 3, f"%{project}%", limit)).fetchall()
+        fs = c.execute("SELECT * FROM folds WHERE active=1 AND last>=? AND first<? AND (title LIKE ? OR summary LIKE ?) AND project LIKE ?",
+                       (a, b, f"%{query}%", f"%{query}%", f"%{project}%")).fetchall()
+    out = [{"id": r["id"], "at": iso(r["at"]), "title": r["title"], "session": r["session"], "project": r["project"], "tags": r["tags"]} for r in rows]
+    out += [{"fold": f["id"], "at": iso(f["last"]), "title": f"[fold of {f['n']} notes] {f['title']}", "session": f["session"], "project": f["project"],
+             "tags": "fold"} for f in fs]
+    return sorted(out, key=lambda x: x["at"], reverse=True)
 
 
 def log_read(ids):
@@ -183,6 +193,18 @@ def goal_get(project="", session=None, everyone=False, n=5):
         nums = {r["id"]: session_number(c, r["id"]) for r in rows}
     return [{"goal": r["id"], "session_goal": nums[r["id"]], "at": iso(r["at"]), "session": r["session"], "project": r["project"], "words": r["words"], "meaning": r["meaning"],
              **({"added_by_other_session": r["by"]} if r["by"] else {})} for r in rows]
+
+
+def goal_adopt(goal, old, session=None):
+    """a conversation that went on under a new session id (account switch, restart) takes back its own goal;
+    refused unless the goal's session is `old` exactly and that earlier id's transcript names this session's file"""
+    new = who(session)
+    tr = glob.glob(os.path.join(os.path.expanduser("~/.claude/projects"), "*", new + ".jsonl"))
+    if not tr or old not in open(tr[0], encoding="utf-8", errors="ignore").read():
+        return {"refused": f"{old} is not an earlier id of this conversation (its transcript does not name it)"}
+    with db() as c:
+        n = c.execute("UPDATE goals SET session=? WHERE id=? AND session=?", (new, goal, old)).rowcount
+    return {"goal": goal, "moved": n, "to": new} if n else {"refused": f"goal {goal} is not owned by {old}"}
 
 
 def goal_done(goal):
@@ -284,7 +306,86 @@ def calls_recent(n=50, tool="", query="", session=""):
     return [dict(r, at=iso(r["at"])) for r in rows]
 
 
-OPS = {"goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
+def _ids(ids):
+    """'12 13 20..25' or [12, 13] -> sorted unique ints (a..b is a range)"""
+    out = set()
+    for t in (ids if isinstance(ids, list) else str(ids).replace(",", " ").split()):
+        t = str(t)
+        if ".." in t: x, y = t.split(".."); out.update(range(int(x), int(y) + 1))
+        else: out.add(int(t))
+    return sorted(out)
+
+
+def fold(ids, title, summary, session=None, project=None):
+    """Billion-Context-style memory: fold many notes (ids '1..40 52') into one detailed summary. Reversible: the notes
+    are kept and hidden from log_list (which shows the fold instead); unfold brings them back, recall searches both."""
+    ids = _ids(ids)
+    if not ids: raise ValueError("no note ids to fold")
+    if not str(summary).strip(): raise ValueError("a fold needs a real summary (it replaces the notes in lists)")
+    with db() as c:
+        rows = c.execute(f"SELECT id, at, folded FROM logs WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
+        missing = sorted(set(ids) - {r["id"] for r in rows})
+        if missing: raise ValueError(f"no such notes: {missing}")
+        again = [r["id"] for r in rows if r["folded"]]
+        if again: raise ValueError(f"already folded (unfold their fold first): {again}")
+        f = c.execute("INSERT INTO folds (at, session, project, title, summary, first, last, n) VALUES (?,?,?,?,?,?,?,?)",
+                      (time.time(), who(session), project or os.getcwd(), title, summary,
+                       min(r["at"] for r in rows), max(r["at"] for r in rows), len(rows))).lastrowid
+        c.execute(f"UPDATE logs SET folded=? WHERE id IN ({','.join('?' * len(ids))})", [f, *ids])
+    return {"fold": f, "notes": len(ids)}
+
+
+def unfold(fold_id):
+    """Undo a fold: its notes show again in lists; the fold summary is kept but marked inactive."""
+    with db() as c:
+        if not c.execute("SELECT 1 FROM folds WHERE id=?", (int(fold_id),)).fetchone(): raise ValueError(f"no fold {fold_id}")
+        n = c.execute("UPDATE logs SET folded=NULL WHERE folded=?", (int(fold_id),)).rowcount
+        c.execute("UPDATE folds SET active=0 WHERE id=?", (int(fold_id),))
+    return {"fold": int(fold_id), "notes_back": n}
+
+
+def fold_read(fold_id, notes=False):
+    """A fold's full summary; notes=True also returns the original notes it covers (decompress)."""
+    with db() as c:
+        f = c.execute("SELECT * FROM folds WHERE id=?", (int(fold_id),)).fetchone()
+        if not f: raise ValueError(f"no fold {fold_id}")
+        ids = [r["id"] for r in c.execute("SELECT id FROM logs WHERE folded=? ORDER BY at", (int(fold_id),))]
+    out = {"fold": f["id"], "title": f["title"], "summary": f["summary"], "from": iso(f["first"]), "to": iso(f["last"]),
+           "n": f["n"], "active": bool(f["active"]), "ids": ids}
+    if notes: out["notes"] = log_read(ids) if ids else []
+    return out
+
+
+def recall(query, limit=20):
+    """Search all memory, folded or not: fold summaries and every note (folded ones too), best word matches first."""
+    words = [w.lower() for w in str(query).split() if w.strip()]
+    if not words: return []
+    like = " OR ".join(["lower(title||' '||coalesce(body,'')||' '||coalesce(tags,'')) LIKE ?"] * len(words))
+    likef = " OR ".join(["lower(title||' '||summary) LIKE ?"] * len(words))
+    with db() as c:
+        notes = c.execute(f"SELECT id, at, title, body, folded FROM logs WHERE {like} ORDER BY at DESC LIMIT 500", [f"%{w}%" for w in words]).fetchall()
+        fs = c.execute(f"SELECT id, last, title, summary, active FROM folds WHERE {likef}", [f"%{w}%" for w in words]).fetchall()
+    def score(text): t = text.lower(); return sum(t.count(w) for w in words) + 3 * sum(w in t for w in words)
+    hits = [{"fold": f["id"], "at": iso(f["last"]), "title": f["title"], "active": bool(f["active"]),
+             "score": score(f["title"] + " " + f["summary"]) + 2} for f in fs]
+    hits += [{"id": r["id"], "at": iso(r["at"]), "title": r["title"], "in_fold": r["folded"],
+              "score": score(r["title"] + " " + (r["body"] or ""))} for r in notes]
+    return sorted(hits, key=lambda h: (-h["score"], h["at"]), reverse=False)[:int(limit)]
+
+
+def memory_status(older_days=3, min_notes=15):
+    """How much memory is folded, and which older days still have many loose notes (good to fold)."""
+    cut = time.time() - older_days * 86400
+    with db() as c:
+        tot = c.execute("SELECT COUNT(*) n, SUM(folded IS NOT NULL) f FROM logs").fetchone()
+        folds = c.execute("SELECT COUNT(*) FROM folds WHERE active=1").fetchone()[0]
+        days = c.execute("SELECT date(at,'unixepoch','localtime') d, COUNT(*) n, MIN(id) a, MAX(id) b FROM logs WHERE folded IS NULL AND at<?"
+                         " GROUP BY d HAVING n>=? ORDER BY d", (cut, min_notes)).fetchall()
+    return {"notes": tot["n"], "folded": tot["f"] or 0, "loose": tot["n"] - (tot["f"] or 0), "folds": folds,
+            "fold_candidates": [{"day": d["d"], "loose": d["n"], "ids": f"{d['a']}..{d['b']}"} for d in days]}
+
+
+OPS = {"fold": fold, "unfold": unfold, "fold_read": fold_read, "recall": recall, "memory_status": memory_status, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
        "sessions": sessions, "task_start": task_start, "task_end": task_end, "time_context": time_context,
        "state_set": state_set, "state_get": state_get, "state_del": state_del, "calls_recent": calls_recent, "call_log": call_log}
 
@@ -305,6 +406,40 @@ for _n, _f in (("timer_set", "set_timer"), ("timer_list", "list_timers"), ("time
 
 
 # ---------------------------------------------------------------- MCP server
+
+
+def progress_set(item, pct, why, session=None):
+    """record a progress estimate (0-100) for one part of the final goal, with the reason; the old value is kept so a
+    later report can say what changed and why (no more numbers that drift between reports)"""
+    old = state_get("progress", item)
+    prev = json.loads(old[0]["value"]) if old else {}
+    v = {"pct": int(pct), "why": why, "prev": prev.get("pct"), "prev_why": prev.get("why"), "prev_at": old[0]["at"] if old else None}
+    state_set("progress", item, json.dumps(v), session)
+    log_write(f"progress {item}: {prev.get('pct')} -> {int(pct)}", why, session, tags="progress")
+    return v
+
+
+def progress():
+    """every progress estimate, its change from the one before, and the overall (plain mean of the parts)"""
+    rows = [dict(json.loads(r["value"]), item=r["key"], at=r["at"]) for r in state_get("progress")]
+    return {"overall": round(sum(r["pct"] for r in rows) / len(rows)) if rows else None, "parts": rows}
+
+
+def brief(session=None):
+    """one call instead of five: open goals, each todo split into FREE (nothing to wait on) / waits a running job /
+    waits outside / waits a DEAD job (named job not running: a lie to fix), plus finished jobs not yet read"""
+    import subprocess
+    jobs = subprocess.run([sys.executable, str(Path.home() / ".claude/jobs/jobs.py"), "ls", "--all"], capture_output=True, text=True).stdout
+    state = {l.split()[0]: l.split()[1] for l in jobs.splitlines() if l.strip()}
+    running = {j for j, st in state.items() if st in ("running", "queued")}
+    outside = ("release-ready", "gpu-rig", "owner", "kaggle-slots")
+    out = {"free": [], "running": [], "outside": [], "dead": []}
+    for t in state_get("todo"):
+        w = t["value"].rsplit("waits:", 1)[-1].strip().split()[0].strip(";,.") if "waits:" in t["value"] else "none"
+        k = "free" if w in ("none", "") else "running" if w in running else "outside" if w in outside else "dead"
+        out[k].append(f"{t['key']} [{w}]")
+    return {"goals": [f"{g['goal']}: {(g.get('words') or '')[:60]}" for g in goal_get(session=session, everyone=True, n=50)],
+            "todos": out, "jobs_unread": [f"{j} {st}" for j, st in state.items() if st not in ("running", "queued")]}
 
 def serve():
     """the MCP protocol (JSON-RPC 2.0 over stdin/stdout), by hand: no library, so no version can break it"""
@@ -382,6 +517,7 @@ def cli(argv):
     tc = s.add_parser("time", help="time context: now and your n latest tasks"); tc.add_argument("n", nargs="?", type=int, default=10); tc.add_argument("--all", action="store_true")
     gs = s.add_parser("goal", help="save the user's goal: their words + your meaning"); gs.add_argument("words"); gs.add_argument("meaning"); gs.add_argument("--project"); gs.add_argument("--for", dest="for_session", help="another session's id, or 'main'")
     gg = s.add_parser("goals", help="open user goals (words + meaning)"); gg.add_argument("--project", default=""); gg.add_argument("--all", action="store_true")
+    ga = s.add_parser("goal-adopt", help="take back a goal set under an earlier id of this conversation"); ga.add_argument("goal", type=int); ga.add_argument("old")
     gd = s.add_parser("goal-done", help="mark a goal finished"); gd.add_argument("goal", type=int)
     ss = s.add_parser("state", help="save a live thing: KIND KEY VALUE"); ss.add_argument("kind"); ss.add_argument("key"); ss.add_argument("value")
     sg = s.add_parser("states", help="read live things"); sg.add_argument("kind", nargs="?", default=""); sg.add_argument("key", nargs="?", default=""); sg.add_argument("--query", default="")
@@ -397,6 +533,14 @@ def cli(argv):
     tdl = s.add_parser("timer-del", help="remove a timer"); tdl.add_argument("timer")
     td = s.add_parser("timers-due", help="timers due now (taken: moved on or removed)"); td.add_argument("--peek", action="store_true")
     s.add_parser("timer-watch", help="wait for this session's next due timer, print it, end (run it as a Monitor: it wakes Claude)")
+    pg = s.add_parser("progress-set", help="record a progress % for one part, with why (old value kept)"); pg.add_argument("item"); pg.add_argument("pct", type=int); pg.add_argument("why")
+    s.add_parser("progress", help="every progress %, what changed since last, overall")
+    s.add_parser("brief", help="goals + todos split free/running/outside/dead + unread jobs, in one call")
+    fo = s.add_parser("fold", help="fold notes ('1..40 52') into one summary; reversible"); fo.add_argument("ids"); fo.add_argument("title"); fo.add_argument("summary"); fo.add_argument("--project")
+    uf = s.add_parser("unfold", help="undo a fold: its notes show again"); uf.add_argument("fold", type=int)
+    fr = s.add_parser("fold-read", help="a fold's summary (--notes: with the original notes)"); fr.add_argument("fold", type=int); fr.add_argument("--notes", action="store_true")
+    rc = s.add_parser("recall", help="search all memory, folded or not, best matches first"); rc.add_argument("query"); rc.add_argument("--limit", type=int, default=20)
+    ms = s.add_parser("memory", help="how much is folded + older days worth folding"); ms.add_argument("--older", type=int, default=3); ms.add_argument("--min", type=int, default=15)
     s.add_parser("limit-hit", help="the signed-in account reached its usage limit: mark it, name the next free one")
     o = a.parse_args(argv)
     sys.path.insert(0, str(Path(__file__).parent))
@@ -405,12 +549,16 @@ def cli(argv):
         return serve()
     S = o.session
     out = {"write": lambda: log_write(o.title, o.body, S, o.project, o.tags), "span": lambda: log_span(o.query, o.project),
+           "progress-set": lambda: progress_set(o.item, o.pct, o.why, S), "progress": progress, "brief": lambda: brief(S),
+           "fold": lambda: fold(o.ids, o.title, o.summary, S, o.project), "unfold": lambda: unfold(o.fold),
+           "fold-read": lambda: fold_read(o.fold, o.notes), "recall": lambda: recall(o.query, o.limit),
+           "memory": lambda: memory_status(o.older, o.min),
            "list": lambda: log_list(o.days, o.query, o.project), "read": lambda: log_read(o.ids),
            "heartbeat": lambda: heartbeat(o.doing, o.project, o.files, S), "sessions": lambda: sessions(o.hours),
            "start": lambda: task_start(o.title, o.project, S), "end": lambda: task_end(o.task, o.outcome, S),
            "time": lambda: time_context(o.n, S, o.all),
            "goal": lambda: goal_set(o.words, o.meaning, o.project, S, o.for_session), "goals": lambda: goal_get(o.project, S, o.all),
-           "goal-done": lambda: goal_done(o.goal),
+           "goal-done": lambda: goal_done(o.goal), "goal-adopt": lambda: goal_adopt(o.goal, o.old, S),
            "state": lambda: state_set(o.kind, o.key, o.value, S), "states": lambda: state_get(o.kind, o.key, o.query),
            "state-del": lambda: state_del(o.kind, o.key), "call": lambda: call_log(o.tool, o.summary, not o.fail, None, S),
            "calls": lambda: calls_recent(o.n, o.tool, o.query), "context": lambda: context(),
