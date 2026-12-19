@@ -16,5 +16,5 @@ test('an app that refuses the style still gets the glass', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(sets.length).toBe(2)
-  expect(sets[1].backdrop.glass.blur).toBe(32)
+  expect(sets[1].backdrop.glass.blur).toBe(0)
 })

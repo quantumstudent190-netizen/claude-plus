@@ -1,64 +1,42 @@
 import type { Register, ThemeMessageRule, ThemeSetArgs } from 'claude-code'
 
-// Claude+ Glass. No colors are set, so every color stays Claude's own palette, in light and dark.
-// Behind the chat: a still, soft wash of Claude's clay and stone tones; the app's panels frost over it (glass),
-// and messages sit on softly raised cards (neumorphism) in Claude's own message colors. Nothing moves: it costs nothing.
+// Claude+ Glass, light build: Claude's own colors; a still gradient behind everything; the sidebars, menus and chat are
+// see-through over it with no blur; message boxes are clear with a thin rim, and only yours is tinted, half see-through.
+// No blur, shadows, grain or animation anywhere, so it costs next to nothing to draw.
 const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
-<style>
-.s0{stop-color:#f6f2eb}.s1{stop-color:#efe6da}.a{fill:#d97757;opacity:.32}.b{fill:#f0c9a0;opacity:.55}.c{fill:#b9a7c9;opacity:.20}.d{fill:#c96442;opacity:.18}.v{opacity:.10}.g{opacity:.05}
-@media (prefers-color-scheme: dark){.s0{stop-color:#201e1b}.s1{stop-color:#121110}.a{opacity:.42}.b{fill:#8a6a4c;opacity:.38}.c{fill:#4a4560;opacity:.30}.d{opacity:.30}.v{opacity:.55}.g{opacity:.06}}
-</style>
+<style>.s0{stop-color:#f6f2eb}.s1{stop-color:#ece2d4}.a{stop-color:#d97757;stop-opacity:.30}.b{stop-color:#f0c9a0;stop-opacity:.50}.c{stop-color:#b9a7c9;stop-opacity:.18}
+@media (prefers-color-scheme: dark){.s0{stop-color:#201e1b}.s1{stop-color:#121110}.a{stop-opacity:.40}.b{stop-color:#8a6a4c;stop-opacity:.34}.c{stop-color:#4a4560;stop-opacity:.28}}</style>
 <defs>
 <linearGradient id="base" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" class="s0"/><stop offset="1" class="s1"/></linearGradient>
-<radialGradient id="vig" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000"/></radialGradient>
-<filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="140"/></filter>
-<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0"/></filter>
+<radialGradient id="ga"><stop offset="0" class="a"/><stop offset="1" class="a" stop-opacity="0"/></radialGradient>
+<radialGradient id="gb"><stop offset="0" class="b"/><stop offset="1" class="b" stop-opacity="0"/></radialGradient>
+<radialGradient id="gc"><stop offset="0" class="c"/><stop offset="1" class="c" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="1600" height="1000" fill="url(#base)"/>
-<g filter="url(#soft)">
-<ellipse class="a" cx="120" cy="960" rx="620" ry="400"/>
-<ellipse class="d" cx="760" cy="1060" rx="520" ry="220"/>
-<ellipse class="b" cx="1500" cy="40" rx="560" ry="330"/>
-<ellipse class="c" cx="900" cy="380" rx="420" ry="300"/>
-</g>
-<rect class="v" width="1600" height="1000" fill="url(#vig)"/>
-<rect class="g" width="1600" height="1000" filter="url(#grain)"/>
+<ellipse cx="120" cy="960" rx="900" ry="620" fill="url(#ga)"/>
+<ellipse cx="1500" cy="40" rx="820" ry="520" fill="url(#gb)"/>
+<ellipse cx="900" cy="400" rx="620" ry="440" fill="url(#gc)"/>
 </svg>`
 
-// Light bending through glass: a bright top edge that fades, then a faint rim catching light again at the bottom.
-const bend = (top: number, low: number) => ({ gradient: { angle: 135, stops: [
-  { at: 0, color: `rgb(255 255 255 / ${top})` }, { at: 0.22, color: `rgb(255 255 255 / ${top / 3})` }, { at: 0.5, color: 'rgb(255 255 255 / 0)' },
-  { at: 0.82, color: 'rgb(255 255 255 / 0)' }, { at: 1, color: `rgb(255 255 255 / ${low})` } ] } }) as const
-
-// Solid enough to read as real boxes: frosted (mostly opaque) glass, a bright rim on the top edge (raised, neumorphic)
-// and a deep soft drop below, so each card clearly floats above the glow.
-const lift = { x: 8, y: 12, blur: 26, color: 'rgb(0 0 0 / .62)' } as const
-
-// You: warm clay glass bubble, one tucked corner (Apple style).
+// You: clay tint, half see-through, Apple bubble with one tucked corner.
 const you: ThemeMessageRule = {
-  backgroundColor: 'rgb(150 72 46 / .50)', fill: bend(0.30, 0.10), radius: [18, 18, 6, 18],
-  borderColor: 'rgb(255 200 175 / .55)', borderWidth: 1, paddingX: 16, paddingY: 12, shadow: lift,
+  backgroundColor: 'rgb(217 119 87 / .38)', radius: [18, 18, 6, 18],
+  borderColor: 'rgb(255 200 175 / .50)', borderWidth: 1, paddingX: 16, paddingY: 12,
 }
-// Claude: three glass tints so replies are not all alike; each reply keeps the one it takes.
-const card = (bg: `rgb${string}`, rim: `rgb${string}`): ThemeMessageRule => ({
-  backgroundColor: bg, fill: bend(0.22, 0.08), radius: 18, borderColor: rim, borderWidth: 1,
-  paddingX: 18, paddingY: 14, shadow: lift,
+// Claude: clear boxes, three rim tints so replies are not all alike.
+const card = (rim: `rgb${string}`): ThemeMessageRule => ({
+  backgroundColor: 'transparent', radius: 18, borderColor: rim, borderWidth: 1, paddingX: 18, paddingY: 14,
 })
-const claude = [
-  card('rgb(44 43 48 / .46)', 'rgb(255 255 255 / .22)'),   // smoke
-  card('rgb(34 46 60 / .46)', 'rgb(180 210 240 / .26)'),   // slate blue
-  card('rgb(62 52 40 / .46)', 'rgb(245 215 175 / .24)'),   // warm sand
-] as const
+const claude = [card('rgb(255 255 255 / .18)'), card('rgb(180 210 240 / .24)'), card('rgb(245 215 175 / .22)')] as const
 
-const BASE: ThemeSetArgs = { backdrop: { scene: 'plus-glass', glass: { blur: 32, opacity: 0.42 } } }
+const BASE: ThemeSetArgs = { backdrop: { scene: 'plus-glass', glass: { blur: 0, tint: 'rgb(18 17 15)', opacity: 0.28 } } }
 
 const LOOK: ThemeSetArgs = {
   ...BASE,
   style: {
     UserMessage: you,
     AssistantMessage: claude,
-    // Tool work: pressed into the surface (neumorphic inset), darker and tighter, a hairline of light on the lower edge.
-    ToolUse: { backgroundColor: 'rgb(12 11 10 / .70)', fill: bend(0.0, 0.06), radius: 12, paddingX: 10, borderColor: 'rgb(255 255 255 / .05)', borderWidth: 1, shadow: { x: 0, y: -1, blur: 2, color: 'rgb(255 255 255 / .06)' } },
+    ToolUse: { backgroundColor: 'transparent', radius: 12, paddingX: 10, borderColor: 'rgb(255 255 255 / .10)', borderWidth: 1 },
     Heading: { color: '#e8a283' },
   },
 }
@@ -69,7 +47,7 @@ export const register: Register = on => {
     try {
       set = await $.theme.set(LOOK)
     } catch (error) {
-      $.ui.log(String(error)) // an older app without `style`: the backdrop and glass alone
+      $.ui.log(String(error)) // an older app without `style`: the backdrop and see-through panels alone
       set = await $.theme.set(BASE)
     }
     if (!set.isDrawn) $.ui.status(set.reason)
@@ -78,6 +56,6 @@ export const register: Register = on => {
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
     const { Svg } = $.ui.resolve(e)
-    return <Svg source={SCENE} alt="A soft wash of warm clay and stone light" />
+    return <Svg source={SCENE} alt="A still wash of warm clay and stone light" />
   })
 }
