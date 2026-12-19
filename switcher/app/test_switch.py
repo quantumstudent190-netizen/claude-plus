@@ -85,7 +85,7 @@ class UsageTests(unittest.TestCase):
     def setUp(self):
         import shutil, badge
         shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
-        import usage_store; self.b = badge; badge.USAGE = usage_store.USAGE = S.HOME / 'usage.json'; self.switched = []
+        import usage_store; self.b = badge; badge.USAGE = usage_store.USAGE = S.HOME / 'usage.json'; self.switched = []; badge.busy = lambda quiet=90: False   # sessions are quiet in these tests
         self.orig = badge.auto_switch; badge.auto_switch = lambda acct, u: self.switched.append(acct)
     def tearDown(self): self.b.auto_switch = self.orig
     def test_reads_claudes_own_label(self):
@@ -132,6 +132,9 @@ class WaitTests(unittest.TestCase):
             self.assertEqual(w['account'], 'Two')                                       # earliest reset wins
             b.check_wait('One'); self.assertEqual(started, [])                          # not yet
             w['at'] = (now - D.timedelta(minutes=1)).isoformat(); b.WAIT.write_text(json.dumps(w))
+            b.busy = lambda quiet=90: True                                              # a session is working
+            b.check_wait('One'); self.assertEqual(started, []); self.assertTrue(b.WAIT.exists())
+            b.busy = lambda quiet=90: False
             b.check_wait('One'); self.assertEqual(started, [['switch', 'Two', '--resume-latest']])
             self.assertFalse(b.WAIT.exists())
         finally: S.detach = old

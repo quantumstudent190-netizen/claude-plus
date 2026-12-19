@@ -78,9 +78,10 @@ def auto_switch(account, usage):
     """At 100%: switch to an account with room; if none, wait for the first reset (this account or another)."""
     import switch as S, datetime as D
     s = S.state()
-    if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600 or WAIT.exists() or busy(): return
+    if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600 or WAIT.exists(): return
     target = next((a for a in S.accounts() if a != account and free(usage.get(a))), None)
     if target:
+        if busy(): return                               # never switch under a working session: try again next scan
         _last_auto[0] = time.time()
         try: S.run_checks('switch', target); S.detach(['switch', target, '--resume-latest'])
         except Exception as e: sys.stderr.write(f'auto switch: {e!r}\n')
