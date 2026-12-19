@@ -102,6 +102,7 @@ class UsageFeed(unittest.TestCase):
         local = D.datetime.fromisoformat('2026-12-19T19:50:00+00:00').astimezone().replace(tzinfo=None)
         self.assertEqual(q['hourly']['resets_at'], local.isoformat(timespec='minutes'))
         self.assertEqual(q['weekly']['window'], 'weekly')
+        self.assertEqual(usage_store.load()['Q'], q)                                      # read back through the store's own reader
 
     def test_full_weekly_blocks(self):
         usage_feed.feed([{'kind': 'five_hour', 'percentUsed': 10, 'resetsAt': '2026-12-19T19:50:00Z'},
