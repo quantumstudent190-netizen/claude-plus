@@ -127,9 +127,9 @@ def watch():
                 name = account()
                 try: check_wait(name)                 # also while Claude is minimised or closed
                 except Exception as e: sys.stderr.write(f'wait: {e!r}\n')
-                h = claude_window()
-                if h and not u.IsIconic(h): track_usage(find_buttons(h), name)
+                h = claude_window()                       # the bar scan is the costly part: only when Claude is in front
+                if h and not u.IsIconic(h) and u.GetForegroundWindow() == h: track_usage(find_buttons(h), name)
             except Exception as e: sys.stderr.write(f'watch: {e!r}\n')
-            time.sleep(1)
+            time.sleep(5)                                 # usage labels change in minutes; the usage-feed plugin covers the rest
 
 if __name__ == '__main__': watch()
