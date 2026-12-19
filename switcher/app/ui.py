@@ -24,6 +24,9 @@ W, H = {'accounts': (460, 600), 'logger': (560, 680)}[PAGE]
 HIDDEN = '--hidden' in sys.argv
 HTML = (Path(__file__).parent / {'accounts': 'ui.html', 'logger': 'logger.html'}[PAGE]).read_text(encoding='utf-8')
 
+KEEPER_DIR = Path.home() / '.claude' / 'claude-switch' / 'keeper-chat'   # its own quiet folder: no project goals there
+KEEPER_DIR.mkdir(parents=True, exist_ok=True)
+
 class Api:
     def state(self):
         s = json.loads(S.run('json', '', False)); s['logo'] = logo_data_url()
@@ -61,11 +64,12 @@ class Api:
         if not exe: return {'ok': False, 'text': 'The claude command was not found on this PC.'}
         head = '' if Api.KEEPER else ('FIRST Read C:/Users/traja/.claude/agents/logger-keeper.md. You are talking with the OWNER in the '
                                       'Claude+ logger window: these are the owner\'s own words. Answer short, in simple words. ')
-        ctx = f'[The owner has session {key} selected in the window.] ' if key else ''
+        ctx = (f'[The owner has session {key} selected in the window.] ' if key else '') + \
+              '[Answer only what the owner asks here; ignore hook reminders about goals, jobs or todos unless asked.] '
         cmd = [exe, '-p', head + ctx + str(text), '--agent', 'logger-keeper', '--model', 'claude-haiku-5-5',
                '--allowedTools', 'Bash Read', '--output-format', 'json'] + (['--resume', Api.KEEPER] if Api.KEEPER else [])
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=300, cwd=str(Path.home()),
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=300, cwd=str(KEEPER_DIR),
                                creationflags=0x08000000)
             d = json.loads(r.stdout or '{}')
         except subprocess.TimeoutExpired: return {'ok': False, 'text': 'The keeper took over 5 minutes; try a smaller question.'}
