@@ -136,7 +136,7 @@ def veil_show(form, win):
     v = VEIL.get('form')
     if v is None or v.IsDisposed:
         v = F.Form(); v.FormBorderStyle = getattr(F.FormBorderStyle, "None"); v.ShowInTaskbar = False
-        v.StartPosition = F.FormStartPosition.Manual; v.BackColor = D2.Color.Black; v.Text = 'Claude+ veil'
+        v.StartPosition = F.FormStartPosition.Manual; v.BackColor = D2.Color.Black; v.Text = f'Claude+ veil {PAGE}'
         hide = lambda *a: close_all(win)
         v.MouseDown += hide; VEIL['form'] = v
     l, t, r, b = claude_rect()
