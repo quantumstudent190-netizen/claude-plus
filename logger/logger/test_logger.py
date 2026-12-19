@@ -88,6 +88,7 @@ class NewVerbs(unittest.TestCase):
         (m / "alive.md").write_text("x")
         (m / "MEMORY.md").write_text(encoding="utf-8", data="- [Alive](alive.md) — stays\n- [Gone](gone.md) — file deleted\n- [Web](https://x.io/a.md) — link stays\nplain line\n")
         r = L.memory_update(older=0, min_notes=1, do_fold=False, home=h)
+        for x in r["removed"]: print("\nREMOVED by memory-update:", x["text"], "| from", Path(x["file"]).name)
         self.assertEqual([x["text"] for x in r["removed"]], ["- [Gone](gone.md) — file deleted"])
         self.assertEqual((m / "MEMORY.md").read_text(encoding="utf-8").splitlines(),
                          ["- [Alive](alive.md) — stays", "- [Web](https://x.io/a.md) — link stays", "plain line"])
