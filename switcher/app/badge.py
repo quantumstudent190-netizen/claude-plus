@@ -70,16 +70,26 @@ def track_usage(buttons, account):
     if not account: return
     lab = next((b[0] for b in buttons if b[0].startswith('Usage:')), None)
     if not lab: return
-    m = re.search(r'(\d+)% of ([^,]+?) limit(?:, Resets at (.+))?', lab)
+    m = re.search(r'(\d+)% of ([^,]+?) limit(?:, Resets (?:at )?(.+))?', lab)
     if not m: return
     try: all_ = json.loads(USAGE.read_text('utf-8'))
     except Exception: all_ = {}
     new = {'label': lab, 'percent': int(m.group(1)), 'window': m.group(2), 'resets': m.group(3), 'seen': D.datetime.now().isoformat(timespec='seconds')}
+    # owner 2026-12-19: the 5-hour and the weekly limit are two meters: a reset named by day or date ("Sat 12:00 AM") is the weekly one
+    kind = 'weekly' if 'week' in new['window'].lower() or re.match(r'(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)', new['resets'] or '') else 'hourly'
+    new['window'] = 'weekly' if kind == 'weekly' else new['window']
     old = all_.get(account, {})
-    if {k: old.get(k) for k in ('percent', 'window', 'resets')} != {k: new[k] for k in ('percent', 'window', 'resets')} or \
-       old.get('seen', '')[:16] != new['seen'][:16]:
-        all_[account] = new
+    meters = {k: old[k] for k in ('hourly', 'weekly') if isinstance(old.get(k), dict)}
+    if not meters and old.get('percent') is not None: meters['hourly'] = {k: old.get(k) for k in ('label', 'percent', 'window', 'resets', 'seen')}
+    was = meters.get(kind, {})
+    meters[kind] = new
+    # the top level (read by free/auto switch/hooks) is the meter that blocks: a full one, else the 5-hour one
+    top = next((meters[k] for k in ('weekly', 'hourly') if k in meters and meters[k]['percent'] >= 100), meters.get('hourly') or new)
+    if {k: was.get(k) for k in ('percent', 'window', 'resets')} != {k: new[k] for k in ('percent', 'window', 'resets')} or \
+       was.get('seen', '')[:16] != new['seen'][:16]:
+        all_[account] = {**top, **meters}
         tmp = USAGE.with_suffix('.tmp'); tmp.write_text(json.dumps(all_)); os.replace(tmp, USAGE)
+    new = all_.get(account, new)
     if new['percent'] >= 100: auto_switch(account, all_)
 
 def reset_at(entry):
