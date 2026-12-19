@@ -8,11 +8,6 @@
       "name": "plus-usage-feed",
       "source": "./usage-feed",
       "description": "Feeds Claude Code live usage to the Claude+ account switcher"
-    },
-    {
-      "name": "plus-clay-theme",
-      "source": "./clay-theme",
-      "description": "Claude+ Event Horizon: a slowly turning black hole behind the chat, clay-hot disk, frosted panels."
     }
   ]
 }

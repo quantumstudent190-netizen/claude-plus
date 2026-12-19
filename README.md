@@ -36,10 +36,3 @@ Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its o
 
 Tests: `python -u switcher/app/test_switch.py`, `python -u switcher/app/test_plus.py`, `claude plugin test usage-feed`.
 
-## Claude+ Event Horizon theme (new)
-
-A slowly turning black hole behind your chat in the Claude desktop and mobile apps: a clay-hot disk, bent light, twinkling stars, frosted glass panels:
-
-```
-/plugin install plus-clay-theme@plus-tools
-```
