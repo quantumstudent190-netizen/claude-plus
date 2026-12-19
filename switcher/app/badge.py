@@ -78,6 +78,7 @@ def track_usage(buttons, account):
     # owner 2026-12-19: the 5-hour and the weekly limit are two meters: a reset named by day or date ("Sat 12:00 AM") is the weekly one
     kind = 'weekly' if 'week' in new['window'].lower() or re.match(r'(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)', new['resets'] or '') else 'hourly'
     new['window'] = 'weekly' if kind == 'weekly' else new['window']
+    r = reset_at(new); new['resets_at'] = r.isoformat(timespec='minutes') if r else None   # owner 2026-12-19: a full date, so a reset passed while the PC was off still counts
     old = all_.get(account, {})
     meters = {k: old[k] for k in ('hourly', 'weekly') if isinstance(old.get(k), dict)}
     if not meters and old.get('percent') is not None: meters['hourly'] = {k: old.get(k) for k in ('label', 'percent', 'window', 'resets', 'seen')}
@@ -115,7 +116,7 @@ def free(entry):
     """True if an account's last known usage leaves room now (under 100%, or its reset time has passed)."""
     import datetime as D
     if not entry or entry.get('percent', 0) < 100: return True
-    r = reset_at(entry)
+    r = D.datetime.fromisoformat(entry['resets_at']) if entry.get('resets_at') else reset_at(entry)
     return bool(r and D.datetime.now() >= r)
 
 _last_auto = [0.0]

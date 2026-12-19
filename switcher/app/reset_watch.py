@@ -3,6 +3,7 @@ Reads usage.json (kept fresh by the account switcher) every 2 min; a drop of 30+
 The session to tell is read each round from main_session.txt, written by the prompt hook (hooks/prompt_memory.py),
 which also restarts this watcher when it is not running, so it survives restarts and new sessions."""
 import datetime, json, os, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import badge
 U = os.path.expanduser("~/.claude/claude-switch/usage.json")
 SW = os.path.join(os.environ.get("LOCALAPPDATA", ""), "claude-account-switcher", "app", "switch.py")
 last = {}
@@ -19,21 +20,20 @@ while True:
                 pass  # no headless resume: it spent usage (owner 2026-12-18) #, capture_output=True, timeout=60)
                 subprocess.run([sys.executable, os.path.expanduser("~/.claude/logger/logger.py"), "write", msg], capture_output=True, timeout=30)
             last[k] = p
-            # an account not signed in is never re-measured (switcher reads only the signed-in one): when its reset time
-            # passes after it was last seen, it has reset; say so and mark it (owner 2026-12-18: Quantum looked stuck at 100%)
-            try:
-                seen = datetime.datetime.fromisoformat(v["seen"])
-                at = datetime.datetime.combine(seen.date(), datetime.datetime.strptime(v["resets"], "%I:%M %p").time())
-                if at <= seen: at += datetime.timedelta(days=1)
-            except Exception:
-                continue
-            if p > 0 and datetime.datetime.now() >= at:
-                msg = f"Usage reset: the {k} account's limit reset at {v['resets']} (time passed; not signed in, so not measured). Continue the work where you left off."
+            # an account not signed in is never re-measured: when a meter's reset moment (full date + time, so a reset
+            # passed while the PC was off still counts, owner 2026-12-19) is behind us, that meter has reset; mark it 0
+            for m in ('hourly', 'weekly'):
+                e = v.get(m)
+                if not isinstance(e, dict) or not e.get('percent'): continue
+                try: at = datetime.datetime.fromisoformat(e['resets_at']) if e.get('resets_at') else badge.reset_at(e)
+                except Exception: at = None
+                if at is None or datetime.datetime.now() < at: continue
+                msg = f"Usage reset: the {k} account's {m} limit reset at {at:%Y-%m-%d %H:%M} (time passed; not measured). Continue the work where you left off."
                 print(time.strftime("%H:%M"), msg, flush=True)
-                pass  # no headless resume: it spent usage (owner 2026-12-18) #, capture_output=True, timeout=60)
                 subprocess.run([sys.executable, os.path.expanduser("~/.claude/logger/logger.py"), "write", msg], capture_output=True, timeout=30)
-                u2 = json.load(open(U, encoding="utf-8")); u2[k].update(percent=0, assumed=f"reset at {v['resets']}, not measured")
-                json.dump(u2, open(U, "w", encoding="utf-8")); last[k] = 0
+                u2 = json.load(open(U, encoding="utf-8")); u2[k][m].update(percent=0, assumed=f"reset {at:%Y-%m-%d %H:%M}, not measured")
+                if m == 'hourly' or u2[k].get('window') == u2[k][m].get('window'): u2[k].update(percent=0, assumed=u2[k][m]['assumed'])
+                json.dump(u2, open(U, "w", encoding="utf-8")); last[k] = u2[k]['percent']
     except Exception as e:
         print("read failed:", e, flush=True)
     time.sleep(120)
