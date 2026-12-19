@@ -1,14 +1,13 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Logger</title><style>
 /* Claude+ logger: sessions on the left, the chosen session's goals, steps and notes in the middle, the logger keeper
    (Haiku) to talk to on the right. Same deep-space neumorphism as the account window and the Event Horizon theme. */
-:root{--bg:#0e0d11;--hi:rgb(255 255 255/.045);--lo:rgb(0 0 0/.72);--text:rgb(255 255 255/.92);--mute:rgb(255 255 255/.52);--faint:rgb(255 255 255/.28);
- --groove:rgb(0 0 0/.3);--clay:#e0896a;--ok:#8fbf8a;--sel:rgb(224 137 106/.13);--mark:rgb(224 137 106/.3);
+:root{--bg:#24221f;--hi:rgb(255 255 255/.05);--lo:rgb(0 0 0/.55);--text:rgb(255 255 255/.92);--mute:rgb(255 255 255/.52);--faint:rgb(255 255 255/.28);
+ --groove:rgb(0 0 0/.3);--clay:#d97757;--ok:#8fbf8a;--sel:rgb(217 119 87/.14);--mark:rgb(217 119 87/.3);
  --spring:cubic-bezier(.32,1.28,.5,1);--soft:cubic-bezier(.25,1.1,.4,1);--ease:cubic-bezier(.22,1,.36,1)}
 body.light{--bg:#ecebe7;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:rgb(30 25 20/.56);--faint:rgb(30 25 20/.3);--groove:rgb(70 60 50/.12);--ok:#4f8a4a;--sel:rgb(217 119 87/.15);--clay:#c4643f;--mark:rgb(217 119 87/.28)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
 body{background:var(--bg);color:var(--text);font:13.5px/1.5 ui-sans-serif,system-ui,"Segoe UI Variable Text","Segoe UI",sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
-body:not(.light){background:radial-gradient(90% 70% at 100% 0%,rgb(224 137 106/.12),transparent 60%),radial-gradient(70% 60% at 0% 100%,rgb(107 79 160/.08),transparent 60%),var(--bg)}
 .in header,.in .col{animation:enter .6s var(--soft) both}.in .col:nth-child(2){animation-delay:.05s}.in .col:nth-child(3){animation-delay:.1s}
 @keyframes enter{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -29,11 +28,11 @@ header{display:flex;align-items:center;gap:12px;height:56px;padding:0 14px 0 22p
 .chip:hover{color:var(--text);transform:translateY(-1px)}.chip.on{color:var(--clay);box-shadow:inset -2px -2px 4px var(--hi),inset 2px 2px 5px var(--lo)}
 .list{padding:2px 8px 10px;outline:none}
 .ses{display:block;width:100%;text-align:left;padding:9px 11px;border-radius:13px;margin-bottom:4px;transition:background .2s var(--ease),transform .35s var(--spring)}
-.ses:hover{background:rgb(127 127 127/.07)}.ses.sel{background:var(--sel)}.list:focus .ses.sel{box-shadow:inset 0 0 0 1.5px rgb(224 137 106/.5)}
+.ses:hover{background:rgb(127 127 127/.07)}.ses.sel{background:var(--sel)}.list:focus .ses.sel{box-shadow:inset 0 0 0 1.5px rgb(217 119 87/.5)}
 .ses .t{display:flex;align-items:center;gap:7px;font-weight:560;font-size:13px}.ses .t span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ses .m{display:flex;gap:8px;color:var(--mute);font-size:11.5px;margin-top:2px}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}.dot.live{background:var(--ok);box-shadow:0 0 0 3px rgb(143 191 138/.18)}
-.pill{font-size:11px;padding:0 7px;border-radius:7px;background:rgb(127 127 127/.12);color:var(--mute);flex:none}.pill.hot{background:rgb(224 137 106/.16);color:var(--clay)}
+.pill{font-size:11px;padding:0 7px;border-radius:7px;background:rgb(127 127 127/.12);color:var(--mute);flex:none}.pill.hot{background:rgb(217 119 87/.16);color:var(--clay)}
 .here{font-size:10.5px;color:var(--clay);font-weight:600;letter-spacing:.02em;flex:none}
 .empty{color:var(--mute);padding:26px 20px;font-size:13px;line-height:1.6}
 .dhead{padding:18px 22px 10px;border-bottom:1px solid rgb(127 127 127/.1)}
@@ -63,7 +62,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px}
 .msgs{padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px}
 .msg{max-width:92%;padding:9px 12px;border-radius:14px;font-size:13px;white-space:pre-wrap;word-break:break-word;user-select:text;animation:pop .45s var(--spring) both}
 @keyframes pop{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
-.msg.me{align-self:flex-end;background:rgb(224 137 106/.16);border-bottom-right-radius:5px}
+.msg.me{align-self:flex-end;background:rgb(217 119 87/.16);border-bottom-right-radius:5px}
 .msg.k{align-self:flex-start;box-shadow:-2px -2px 6px var(--hi),3px 4px 9px var(--lo);border-bottom-left-radius:5px}
 .msg.err{color:#f08a8a}.typing{color:var(--mute);font-size:12px;padding:0 16px 6px}
 .sug{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 8px}
@@ -73,6 +72,12 @@ mark{background:var(--mark);color:inherit;border-radius:3px}
 .send:hover{transform:translateY(-1px)}.send:active{transform:scale(.94)}.send:disabled{opacity:.4;cursor:default}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;padding:8px 14px;border-radius:11px;background:var(--bg);box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo);font-size:12.5px;transition:opacity .3s var(--ease),transform .5s var(--spring);pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+/* glass + neumorphism in Claude's own palette: panels catch a faint sheen and a hairline edge; text boxes are pressed in,
+   with a clay ring when focused */
+.col,.tile,.card{background:linear-gradient(150deg,rgb(255 255 255/.045),rgb(255 255 255/0) 55%),var(--bg);border:1px solid rgb(255 255 255/.06)}
+body.light .col,body.light .tile,body.light .card{background:linear-gradient(150deg,rgb(255 255 255/.7),rgb(255 255 255/0) 60%),var(--bg);border-color:rgb(255 255 255/.8)}
+input,textarea,.inset{border:1px solid transparent!important;transition:box-shadow .3s cubic-bezier(.22,1,.36,1),border-color .3s cubic-bezier(.22,1,.36,1)}
+input:focus,textarea:focus,.inset:focus{border-color:rgb(217 119 87/.55)!important;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo),0 0 0 4px rgb(217 119 87/.12)!important}
 </style></head><body>
 <header><img class="mark" id="logo" alt="" hidden><h1>Logger</h1><span class="sum" id="sum"></span>
 <button class="x" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></header>

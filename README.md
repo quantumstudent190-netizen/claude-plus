@@ -36,3 +36,11 @@ Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its o
 
 Tests: `python -u switcher/app/test_switch.py`, `python -u switcher/app/test_plus.py`, `claude plugin test usage-feed`.
 
+
+## Claude+ Glass theme
+
+Claude's own colors, untouched, with frosted glass panels over a soft still wash of clay and stone light, and messages on softly raised cards, in light and dark mode:
+
+```
+/plugin install plus-glass@plus-tools
+```

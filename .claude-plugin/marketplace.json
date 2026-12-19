@@ -8,6 +8,11 @@
       "name": "plus-usage-feed",
       "source": "./usage-feed",
       "description": "Feeds Claude Code live usage to the Claude+ account switcher"
+    },
+    {
+      "name": "plus-glass",
+      "source": "./glass-theme",
+      "description": "Claude+ Glass: Claude's own colors, frosted glass panels, softly raised message cards."
     }
   ]
 }

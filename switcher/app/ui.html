@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Accounts</title><style>
 /* Bento grid x soft neumorphism. Clay accent is Claude Code's own (its app.asar). */
-:root{--bg:#0e0d11;--hi:rgb(255 255 255/.045);--lo:rgb(0 0 0/.72);--text:rgb(255 255 255/.92);--mute:rgb(255 255 255/.5);
+:root{--bg:#24221f;--hi:rgb(255 255 255/.05);--lo:rgb(0 0 0/.55);--text:rgb(255 255 255/.92);--mute:rgb(255 255 255/.5);
  --groove:rgb(0 0 0/.28);--clay:#d97757;--clay-deep:#b9583a;--danger:#f08a8a;
  --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.22,1,.36,1)}
 body.light{--bg:#ecebe7;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:rgb(30 25 20/.5);--groove:rgb(70 60 50/.1);--danger:#cf3b3b}
@@ -69,8 +69,12 @@ body.busy main{opacity:.5;pointer-events:none;transition:opacity .3s var(--ease)
 body.in header,body.in main,body.in footer{animation:enter .62s cubic-bezier(.25,1.1,.4,1) both}body.in main{animation-delay:.05s}body.in footer{animation-delay:.1s}
 @keyframes enter{from{opacity:0;transform:translateY(10px) scale(.965);opacity:0}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-/* event-horizon glow: the same light as the Claude+ theme, from the top right */
-body:not(.light){background:radial-gradient(90% 70% at 100% 0%,rgb(224 137 106/.13),transparent 60%),radial-gradient(70% 60% at 0% 100%,rgb(107 79 160/.08),transparent 60%),var(--bg)}
+/* glass + neumorphism in Claude's own palette: panels catch a faint sheen and a hairline edge; text boxes are pressed in,
+   with a clay ring when focused */
+.col,.tile,.card{background:linear-gradient(150deg,rgb(255 255 255/.045),rgb(255 255 255/0) 55%),var(--bg);border:1px solid rgb(255 255 255/.06)}
+body.light .col,body.light .tile,body.light .card{background:linear-gradient(150deg,rgb(255 255 255/.7),rgb(255 255 255/0) 60%),var(--bg);border-color:rgb(255 255 255/.8)}
+input,textarea,.inset{border:1px solid transparent!important;transition:box-shadow .3s cubic-bezier(.22,1,.36,1),border-color .3s cubic-bezier(.22,1,.36,1)}
+input:focus,textarea:focus,.inset:focus{border-color:rgb(217 119 87/.55)!important;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo),0 0 0 4px rgb(217 119 87/.12)!important}
 </style></head><body>
 <header><img class="mark" id="logo" alt="" hidden><h1 id="title">Accounts</h1><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
 <main id="grid" role="dialog" aria-labelledby="title" aria-modal="true"></main>
