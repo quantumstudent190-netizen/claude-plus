@@ -40,7 +40,7 @@ const you: ThemeMessageRule = {
   borderColor: 'rgb(255 190 160 / .45)', borderWidth: 1, paddingX: 16, paddingY: 12, shadow: lift,
 }
 // Claude: three glass tints so replies are not all alike; each reply keeps the one it takes.
-const card = (bg: string, rim: string): ThemeMessageRule => ({
+const card = (bg: `rgb${string}`, rim: `rgb${string}`): ThemeMessageRule => ({
   backgroundColor: bg, fill: bend(0.12, 0.04), radius: 18, borderColor: rim, borderWidth: 1,
   paddingX: 18, paddingY: 14, shadow: lift,
 })
