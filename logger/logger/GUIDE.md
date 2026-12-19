@@ -79,3 +79,14 @@ Billion Context keeps month-long chats small by folding old message ranges into 
 - `logger.py unfold N` — undo a fold.
 - `logger.py recall "words"` — search everything, folded or not, best matches first.
 MCP: fold, unfold, fold_read, recall, memory_status. Refuses empty summaries, missing ids and double folds by name.
+
+## Folder acquisition (owner 2026-12-19)
+One project folder, one writer. The keeper alone runs `acquire PATH OWNER --goal N` / `release PATH`.
+- hooks/folder_guard.py refuses Edit/Write and writing shell commands into an acquired folder from any other session.
+- `goal-done` saves each folder of that goal as its latest SAFE state (copy under logger/safe/).
+- Other agents run `duplicate PATH`: their own copy of the latest safe state (under logger/work/), and work there.
+- `snapshot PATH` saves a safe state by hand; `folders` lists owners and safe states; `owner PATH` says who holds a path.
+Tests: python -u logger/test_logger.py
+
+## Waiting on a task or keeper (owner 2026-12-19)
+keep_going.py lets a turn end while background tasks or subagents run, when together they name every active goal of the session (text like "goal 64" or "G-64" in their description/prompt/command). Parked goals (all todos waiting on outside things) do not count. So: start the keeper or a background task with the active goal number(s) in its prompt, then you may wait for its notification.

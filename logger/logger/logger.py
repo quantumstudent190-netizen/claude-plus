@@ -47,6 +47,7 @@ def db():
         c.execute("ALTER TABLE logs ADD COLUMN folded INTEGER")   # the fold that summarises this note (originals are kept)
     c.execute("CREATE TABLE IF NOT EXISTS folds (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, summary TEXT,"
               " first REAL, last REAL, n INTEGER, active INTEGER DEFAULT 1)")
+    c.execute("CREATE TABLE IF NOT EXISTS folders (path TEXT PRIMARY KEY, owner TEXT, goal INTEGER, at REAL, safe TEXT, safe_at REAL)")
     return c
 
 
@@ -211,7 +212,9 @@ def goal_done(goal):
     """mark a goal finished (only when the user's goal is completely done)"""
     with db() as c:
         c.execute("UPDATE goals SET done=? WHERE id=?", (time.time(), int(goal)))
-    return {"goal": int(goal), "done": iso(time.time())}
+        paths = [r["path"] for r in c.execute("SELECT path FROM folders WHERE goal=?", (int(goal),))]
+    safe = [snapshot(x, f"goal {goal} done")["safe"] for x in paths]      # a finished goal = the latest SAFE state
+    return {"goal": int(goal), "done": iso(time.time()), "safe_states": safe}
 
 
 def account():
@@ -385,7 +388,81 @@ def memory_status(older_days=3, min_notes=15):
             "fold_candidates": [{"day": d["d"], "loose": d["n"], "ids": f"{d['a']}..{d['b']}"} for d in days]}
 
 
-OPS = {"fold": fold, "unfold": unfold, "fold_read": fold_read, "recall": recall, "memory_status": memory_status, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
+SAFE = DB.parent / "safe"          # safe states: SAFE/<folder name>-<hash>/<stamp>
+WORK = DB.parent / "work"          # duplicates other agents work in: WORK/<folder name>-<session>-<stamp>
+SKIP = shutil_ignore = ("node_modules", ".codegraph", "__pycache__", ".venv", "venv")
+
+
+def _norm(path):
+    return str(Path(path).expanduser().resolve()).replace("\\", "/").rstrip("/").lower()
+
+
+def folder_owner(path):
+    """Who owns the acquired folder that contains `path` (None: free)."""
+    q = _norm(path)
+    with db() as c:
+        for r in c.execute("SELECT path, owner FROM folders"):
+            if q == r["path"] or q.startswith(r["path"] + "/"): return {"folder": r["path"], "owner": r["owner"]}
+    return None
+
+
+def acquire(path, owner, goal=None):
+    """KEEPER ONLY. Give a project folder to one session: no other session may write in it (hooks/folder_guard.py).
+    Others work in a duplicate of its latest safe state."""
+    p = Path(path).expanduser().resolve(); p.mkdir(parents=True, exist_ok=True)
+    k = _norm(p)
+    with db() as c:
+        for r in c.execute("SELECT path, owner FROM folders"):
+            if r["path"] != k and (k.startswith(r["path"] + "/") or r["path"].startswith(k + "/")) and r["owner"] != owner:
+                raise ValueError(f"overlaps {r['path']}, owned by {r['owner']}")
+        old = c.execute("SELECT owner FROM folders WHERE path=?", (k,)).fetchone()
+        if old and old["owner"] != owner: raise ValueError(f"{k} is owned by {old['owner']}: release it first")
+        c.execute("INSERT OR REPLACE INTO folders (path, owner, goal, at, safe, safe_at) VALUES (?,?,?,?,"
+                  "(SELECT safe FROM folders WHERE path=?),(SELECT safe_at FROM folders WHERE path=?))",
+                  (k, owner, int(goal) if goal else None, time.time(), k, k))
+    return {"folder": k, "owner": owner, "goal": goal}
+
+
+def release(path):
+    """KEEPER ONLY. Free a folder (its safe states stay)."""
+    k = _norm(path)
+    with db() as c:
+        if not c.execute("DELETE FROM folders WHERE path=?", (k,)).rowcount: raise ValueError(f"{k} is not acquired")
+    return {"released": k}
+
+
+def snapshot(path, why=""):
+    """Save the folder's current files as its latest SAFE state (done by goal_done for the goal's folders)."""
+    import hashlib, shutil
+    k = _norm(path)
+    if not Path(k).is_dir(): raise ValueError(f"no folder {k}")
+    dest = SAFE / f"{Path(k).name}-{hashlib.md5(k.encode()).hexdigest()[:6]}" / time.strftime("%Y%m%d-%H%M%S")
+    shutil.copytree(k, dest, ignore=shutil.ignore_patterns(*SKIP))
+    (dest / ".safe-state.txt").write_text(f"{k}\n{iso(time.time())}\n{why}\n", encoding="utf-8")
+    with db() as c: c.execute("UPDATE folders SET safe=?, safe_at=? WHERE path=?", (str(dest), time.time(), k))
+    return {"folder": k, "safe": str(dest)}
+
+
+def duplicate(path, session=None):
+    """Your own copy of a folder's latest SAFE state, to work in (never in the owner's folder)."""
+    import shutil
+    k = _norm(path)
+    with db() as c: r = c.execute("SELECT safe FROM folders WHERE path=?", (k,)).fetchone()
+    if not r: raise ValueError(f"{k} is not acquired: work in it normally")
+    if not r["safe"] or not Path(r["safe"]).is_dir(): raise ValueError(f"{k} has no safe state yet (none of its goals is done)")
+    dest = WORK / f"{Path(k).name}-{who(session)[:8]}-{time.strftime('%Y%m%d-%H%M%S')}"
+    shutil.copytree(r["safe"], dest)
+    return {"from": r["safe"], "work_in": str(dest)}
+
+
+def folders():
+    """Every acquired folder: owner session, goal, latest safe state."""
+    with db() as c:
+        return [{"folder": r["path"], "owner": r["owner"], "goal": r["goal"], "since": iso(r["at"]),
+                 "safe": r["safe"], "safe_at": iso(r["safe_at"]) if r["safe_at"] else None} for r in c.execute("SELECT * FROM folders ORDER BY at")]
+
+
+OPS = {"folders": folders, "folder_owner": folder_owner, "snapshot": snapshot, "duplicate": duplicate, "fold": fold, "unfold": unfold, "fold_read": fold_read, "recall": recall, "memory_status": memory_status, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
        "sessions": sessions, "task_start": task_start, "task_end": task_end, "time_context": time_context,
        "state_set": state_set, "state_get": state_get, "state_del": state_del, "calls_recent": calls_recent, "call_log": call_log}
 
@@ -540,6 +617,12 @@ def cli(argv):
     uf = s.add_parser("unfold", help="undo a fold: its notes show again"); uf.add_argument("fold", type=int)
     fr = s.add_parser("fold-read", help="a fold's summary (--notes: with the original notes)"); fr.add_argument("fold", type=int); fr.add_argument("--notes", action="store_true")
     rc = s.add_parser("recall", help="search all memory, folded or not, best matches first"); rc.add_argument("query"); rc.add_argument("--limit", type=int, default=20)
+    aq = s.add_parser("acquire", help="KEEPER ONLY: give a folder to one session"); aq.add_argument("path"); aq.add_argument("owner"); aq.add_argument("--goal", type=int)
+    rl = s.add_parser("release", help="KEEPER ONLY: free a folder"); rl.add_argument("path")
+    sn = s.add_parser("snapshot", help="save a folder as its latest safe state"); sn.add_argument("path"); sn.add_argument("--why", default="")
+    du = s.add_parser("duplicate", help="your own copy of a folder's latest safe state"); du.add_argument("path")
+    s.add_parser("folders", help="acquired folders, owners, safe states")
+    fw = s.add_parser("owner", help="who owns the folder holding a path"); fw.add_argument("path")
     ms = s.add_parser("memory", help="how much is folded + older days worth folding"); ms.add_argument("--older", type=int, default=3); ms.add_argument("--min", type=int, default=15)
     s.add_parser("limit-hit", help="the signed-in account reached its usage limit: mark it, name the next free one")
     o = a.parse_args(argv)
@@ -553,6 +636,9 @@ def cli(argv):
            "fold": lambda: fold(o.ids, o.title, o.summary, S, o.project), "unfold": lambda: unfold(o.fold),
            "fold-read": lambda: fold_read(o.fold, o.notes), "recall": lambda: recall(o.query, o.limit),
            "memory": lambda: memory_status(o.older, o.min),
+           "acquire": lambda: acquire(o.path, o.owner, o.goal), "release": lambda: release(o.path),
+           "snapshot": lambda: snapshot(o.path, o.why), "duplicate": lambda: duplicate(o.path, S),
+           "folders": folders, "owner": lambda: folder_owner(o.path),
            "list": lambda: log_list(o.days, o.query, o.project), "read": lambda: log_read(o.ids),
            "heartbeat": lambda: heartbeat(o.doing, o.project, o.files, S), "sessions": lambda: sessions(o.hours),
            "start": lambda: task_start(o.title, o.project, S), "end": lambda: task_end(o.task, o.outcome, S),
