@@ -22,6 +22,7 @@ const engine = (on: any, stdout: string, ran: string[][] = []) => {
   on('clock.every', () => ({ value: undefined }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/mod', CLAUDE_CODE_SESSION_ID: 's1' } }))
   on('process.run', (_: any, e: any) => { ran.push([...e.argv]); return { value: { exitCode: 0, stdout, stderr: 'boom' } } })
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: [{ kind: 'five_hour', percentUsed: 63, resetsAt: '2026-12-19T19:50:00Z' }] } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
 }
 
@@ -31,7 +32,7 @@ test('logger pane: goals numbered per session, todos with waits, notes, on every
   const ran: string[][] = []
   engine(on, JSON.stringify(FULL), ran)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  expect(ran[0]).toEqual(['python', '/mod/scripts/snapshot.py', 's1'])
+  expect(ran[0]).toEqual(['python', '/mod/scripts/snapshot.py', 's1', JSON.stringify([{ kind: 'five_hour', percentUsed: 63, resetsAt: '2026-12-19T19:50:00Z' }])])
   for (const s of SURFACES) {
     const ui = await $.ui.mount(pane('logger', s))
     expect((await ui.find({ type: 'Text', text: /^Goal 1 · x/ }))).toBeTruthy()

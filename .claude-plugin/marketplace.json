@@ -1,0 +1,7 @@
+{
+  "name": "plus-tools",
+  "owner": { "name": "Dylem team" },
+  "plugins": [
+    { "name": "logger-plus", "source": "./panes", "description": "Claude+ native panes: logger (goals, todos, notes) and accounts with live usage" }
+  ]
+}

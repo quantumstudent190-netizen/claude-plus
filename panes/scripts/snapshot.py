@@ -26,6 +26,39 @@ try:
     out["notes"] = [dict(id=r[0], at=time.strftime("%H:%M", time.localtime(r[1] or 0)), title=r[2] or "") for r in c.execute("select id, at, title from logs order by id desc limit 15")]
 except Exception as e:
     errs.append(f"logger: {e}")
+def save_live(limits_json):
+    """write Claude's own live rate-limit reading (from the mod: $.session.usage) into the switcher's usage file for the
+    signed-in account, so the tray and the pane never show a stale figure"""
+    limits = json.loads(limits_json or "[]")
+    if not limits: return
+    from datetime import datetime
+    sw_json = json.loads(subprocess.run([sys.executable, out["switcher"], "json"], capture_output=True, text=True, timeout=20, creationflags=0x08000000).stdout)
+    who = sw_json.get("current")
+    if not who: return
+    path = os.path.expanduser("~/.claude/claude-switch/usage.json")
+    data = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+    acc = data.get(who) or {}
+    now = datetime.now().isoformat(timespec="seconds")
+    for lim in limits:
+        meter = {"five_hour": "hourly", "seven_day": "weekly"}.get(lim.get("kind"))
+        if not meter: continue
+        at = datetime.fromisoformat(lim["resetsAt"].replace("Z", "+00:00")).astimezone() if lim.get("resetsAt") else None
+        pct = round(float(lim.get("percentUsed", 0)))
+        resets = (at.strftime("%I:%M %p").lstrip("0") if meter == "hourly" else at.strftime("%b %d, %I:%M %p").replace(" 0", " ")) if at else ""
+        acc[meter] = {"label": f"session: {'5-hour limit' if meter == 'hourly' else 'Weekly all models'} {pct}%", "percent": pct,
+                      "window": "5-hour" if meter == "hourly" else "weekly", "resets": resets, "seen": now, "source": "session",
+                      "resets_at": at.strftime("%Y-%m-%dT%H:%M") if at else ""}
+    if "hourly" in acc: acc.update({k: acc["hourly"][k] for k in ("label", "percent", "window", "resets", "seen", "resets_at")})
+    data[who] = acc
+    tmp = path + ".tmp"
+    json.dump(data, open(tmp, "w", encoding="utf-8"), indent=1)
+    os.replace(tmp, path)
+
+
+try:
+    save_live(sys.argv[2] if len(sys.argv) > 2 else "")
+except Exception as e:
+    errs.append(f"live usage: {e}")
 try:
     sw = out["switcher"]
     j = json.loads(subprocess.run([sys.executable, sw, "json"], capture_output=True, text=True, timeout=20, creationflags=0x08000000).stdout)

@@ -9,7 +9,8 @@ type PaneId = keyof typeof PANES
 
 async function refresh($: EngineInterface) {
   const env = await $.process.hookEnv()
-  const r = await $.process.run(['python', `${env.CLAUDE_PLUGIN_ROOT}/scripts/snapshot.py`, env.CLAUDE_CODE_SESSION_ID ?? ''], { timeoutMs: 40000 })
+  const live = await $.session.usage().then(u => u.rateLimits, () => [])
+  const r = await $.process.run(['python', `${env.CLAUDE_PLUGIN_ROOT}/scripts/snapshot.py`, env.CLAUDE_CODE_SESSION_ID ?? '', JSON.stringify(live)], { timeoutMs: 40000 })
   try {
     const s = JSON.parse(r.stdout) as Snapshot
     await update($, snap, () => s)
