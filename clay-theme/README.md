@@ -1,6 +1,6 @@
-# Claude+ Clay theme
+# Claude+ Event Horizon theme
 
-A Claude Code look for the desktop and mobile apps: warm stone surfaces like soft pressed clay, Claude's clay orange as the accent, in light and dark.
+A slowly turning black hole sits in the top right behind your chat (desktop and mobile apps): a clay-hot disk, light bent over the top, twinkling stars, and frosted glass panels so text stays readable. Every motion is slow and eased.
 
 ```
 /plugin marketplace add quantumstudent190-netizen/claude-plus
