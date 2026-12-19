@@ -1,7 +1,18 @@
 {
   "name": "plus-tools",
-  "owner": { "name": "Dylem team" },
+  "owner": {
+    "name": "Dylem team"
+  },
   "plugins": [
-    { "name": "plus-usage-feed", "source": "./usage-feed", "description": "Feeds Claude Code live usage to the Claude+ account switcher" }
+    {
+      "name": "plus-usage-feed",
+      "source": "./usage-feed",
+      "description": "Feeds Claude Code live usage to the Claude+ account switcher"
+    },
+    {
+      "name": "plus-clay-theme",
+      "source": "./clay-theme",
+      "description": "Claude+ Clay: soft neumorphic look with Claude's clay accent, light and dark."
+    }
   ]
 }

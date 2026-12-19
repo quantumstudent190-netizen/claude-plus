@@ -35,3 +35,11 @@ Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its o
 ```
 
 Tests: `python -u switcher/app/test_switch.py`, `python -u switcher/app/test_plus.py`, `claude plugin test usage-feed`.
+
+## Claude+ Clay theme (new)
+
+A warm, soft look for the Claude desktop and mobile apps, with Claude's clay accent, in light and dark:
+
+```
+/plugin install plus-clay-theme@plus-tools
+```

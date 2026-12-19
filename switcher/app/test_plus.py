@@ -49,18 +49,17 @@ class LoggerData(unittest.TestCase):
                   ("INSERT INTO logs (at, session, title, body, project) VALUES (?,?,?,?,?)", (now, 'B', 'not mine', '', '')),
                   ("INSERT INTO calls (session, tool) VALUES (?,?)", ('B', 'Bash')), ("INSERT INTO calls (session, tool) VALUES (?,?)", ('A', 'Read')),
                   ("INSERT INTO calls (session, tool) VALUES (?,?)", ('pid-9', 'Bash'))])
-        d = logger_data.snapshot()                                   # session side: the one with the newest call (A), never pid- ones
+        d = logger_data.snapshot()                                   # every session's goals; the one with the newest call (A, never pid-) is marked current
         self.assertEqual(d['session'], 'A')
-        self.assertEqual([(g['id'], g['n']) for g in d['goals']], [(3, 2), (1, 1)])   # newest first, done and other sessions hidden
-        self.assertEqual([g['id'] for g in logger_data.snapshot(session='B')['goals']], [2])
-        self.assertEqual(logger_data.snapshot(session='nobody')['goals'], [])
+        self.assertEqual([(g['id'], g['n'], g['current']) for g in d['goals']], [(3, 2, True), (2, 1, False), (1, 1, True)])   # newest first, done hidden
+        self.assertEqual([g['current'] for g in logger_data.snapshot(session='B')['goals']], [False, True, False])
         g3 = d['goals'][0]
         self.assertEqual(g3['project'], 'Proj'); self.assertTrue(g3['alive']); self.assertEqual(g3['doing'], 'writing tests')
         self.assertEqual(sorted((t['step'], t['what'], t['waits']) for t in g3['todos']), [('build', 'do it', 'owner'), ('test', 'run tests', 'ci-job')])
-        b = logger_data.snapshot(session='B')['goals'][0]; self.assertFalse(b['alive']); self.assertTrue(b['other'])
-        self.assertEqual(d['loose'], [])                              # other sessions' steps never leak in
-        self.assertEqual([n['title'] for n in d['notes']], ['hi \U0001F600']); self.assertEqual(d['notes'][0]['project'], 'Q')
-        self.assertEqual(d['alive'], 1); self.assertEqual(logger_data.open_todos(), 2)
+        b = d['goals'][1]; self.assertFalse(b['alive']); self.assertTrue(b['other'])
+        self.assertEqual(d['loose'], [])
+        self.assertEqual([n['title'] for n in d['notes']], ['not mine', 'hi \U0001F600']); self.assertEqual(d['notes'][1]['project'], 'Q')
+        self.assertEqual(d['alive'], 1); self.assertEqual(logger_data.open_todos(), sum(len(g['todos']) for g in d['goals']))
 
     def test_nasty_text_and_nulls(self):
         nasty = "'; DROP TABLE goals; -- <script>x</script> \u4e2d" + 'z' * 100000

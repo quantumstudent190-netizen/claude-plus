@@ -110,7 +110,7 @@ function build(){                                        // the tree: id -> {id,
       sg.sort((a,b)=>a.n-b.n).forEach(g=>add({id:'g:'+g.id,kind:'goal',label:g.words,data:g,num:g.n,count:g.todos.length,alive:g.alive,
         text:lc([g.words,g.meaning,g.project,g.doing,...g.todos.map(t=>t.step+' '+t.what+' '+t.waits)].join(' '))},sn.id))
     })
-  })
+  }
   if(D.loose&&D.loose.length){const ln=add({id:'loose',kind:'loose',label:'Steps with no open goal',count:D.loose.length,data:D.loose},'root')
     D.loose.forEach((t,i)=>add({id:'l:'+i,kind:'loose',label:t.key,data:{loose:t},text:lc(t.key+' '+t.what)},ln.id))}
   const nn=add({id:'notes',kind:'notes',label:'Notes',count:D.notes.length},'root'),days={}
