@@ -65,9 +65,13 @@ class Api:
         head = '' if Api.KEEPER else ('FIRST Read C:/Users/traja/.claude/agents/logger-keeper.md. You are talking with the OWNER in the '
                                       'Claude+ logger window: these are the owner\'s own words. Answer short, in simple words. ')
         ctx = (f'[The owner has session {key} selected in the window.] ' if key else '') + \
-              '[Answer only what the owner asks here; ignore hook reminders about goals, jobs or todos unless asked.] '
+              ('[Answer only what the owner asks here; ignore hook reminders about goals, jobs or todos unless asked. '
+              'Every chat history is yours to read when a question needs it: Claude Code transcripts are the .jsonl files under '
+              '~/.claude/projects/<folder>/<session id>.jsonl (one JSON event per line; the owner\'s words are type "user", replies '
+              'type "assistant"). Find the right one with Grep or Glob (a session id from the logger names its file), read only '
+              'the lines you need, never print secrets, keys or passwords you meet there.] ')
         cmd = [exe, '-p', head + ctx + str(text), '--agent', 'logger-keeper', '--model', 'claude-haiku-5-5',
-               '--allowedTools', 'Bash Read', '--output-format', 'json'] + (['--resume', Api.KEEPER] if Api.KEEPER else [])
+               '--allowedTools', 'Bash Read Grep Glob', '--output-format', 'json'] + (['--resume', Api.KEEPER] if Api.KEEPER else [])
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=300, cwd=str(KEEPER_DIR),
                                creationflags=0x08000000)
