@@ -64,13 +64,21 @@ def free(entry):
     return bool(r and D.datetime.now() >= r)
 
 _last_auto = [0.0]
+PROJECTS = Path.home() / '.claude' / 'projects'
+
+def busy(quiet=90):
+    """True while any Claude session is working: a chat transcript was written in the last `quiet` seconds.
+    Automatic switches wait for every session to go quiet (owner order 2026-12-19)."""
+    now = time.time()
+    try: return any(now - f.stat().st_mtime < quiet for f in PROJECTS.glob('*/*.jsonl'))
+    except OSError: return True                        # cannot tell: do not switch
 WAIT = STATE.with_name('waiting.json')
 
 def auto_switch(account, usage):
     """At 100%: switch to an account with room; if none, wait for the first reset (this account or another)."""
     import switch as S, datetime as D
     s = S.state()
-    if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600 or WAIT.exists(): return
+    if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600 or WAIT.exists() or busy(): return
     target = next((a for a in S.accounts() if a != account and free(usage.get(a))), None)
     if target:
         _last_auto[0] = time.time()
@@ -95,6 +103,7 @@ def check_wait(current):
     if current and mine and mine.get('percent', 100) < 100:      # the account in use has room again: go now
         w['at'] = (D.datetime.now() - D.timedelta(minutes=1)).isoformat(); w['account'] = current
     if D.datetime.now() < D.datetime.fromisoformat(w['at']) + D.timedelta(seconds=30): return
+    if w.get('account') and w['account'] != current and busy(): return      # never switch under a working session
     WAIT.unlink(); _last_auto[0] = time.time()
     info = S.session_info(w['session']) if w.get('session') else None
     text = 'Claude usage is free again. Continue the work where you left off.'

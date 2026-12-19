@@ -77,6 +77,16 @@ class Page(unittest.TestCase):
         self.assertIn('box-shadow:none', css.split('.addin{')[1].split('}')[0])
         self.assertNotIn("'button.add'", css); self.assertNotIn('button.add)', css)
 
+class Busy(unittest.TestCase):
+    def test_busy_by_transcript_age(self):
+        import badge, tempfile, os, time
+        d = Path(tempfile.mkdtemp()); (d / 'p').mkdir(); f = d / 'p' / 's.jsonl'; f.write_text('x')
+        old = badge.PROJECTS; badge.PROJECTS = d
+        try:
+            self.assertTrue(badge.busy())
+            os.utime(f, (time.time() - 300,) * 2); self.assertFalse(badge.busy())
+            f.unlink(); self.assertFalse(badge.busy())
+        finally: badge.PROJECTS = old
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)
