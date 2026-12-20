@@ -64,12 +64,14 @@ def quiet_turn(path):
     except Exception:
         return False
     tools = None
+    global LAST_OWNER
     for l in lines:
         try: e = json.loads(l)
         except Exception: continue
         m = e.get("message") or {}; c = m.get("content")
         if e.get("type") == "user" and not e.get("isMeta") and (isinstance(c, str) or (isinstance(c, list) and any(x.get("type") == "text" for x in c if isinstance(x, dict)))):
             tools = []                     # a new owner message: count from here
+            LAST_OWNER = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
         elif e.get("type") == "assistant" and tools is not None and isinstance(c, list):
             tools += [x.get("name", "") for x in c if isinstance(x, dict) and x.get("type") == "tool_use"]
     return tools is not None and all(READ_ONLY.match(t) for t in tools)
@@ -102,6 +104,24 @@ def running_tasks(path):
     return {k: v for k, v in started.items() if k not in done}
 
 
+SID = ""
+LAST_OWNER = ""   # the owner's latest words (quiet_turn reads them)
+ASKING = re.compile(r"\?|^\s*(what|how|why|when|where|which|who|is|are|can|could|do|does|did|should|explain|tell me|gimme|give me|show me)\b", re.I)
+
+
+def free_todos(tds, ids, running, tasks):
+    """todos of these goals that wait on nothing outside and on no running job, and that no running task names by key
+    (owner 2026-12-19: a running task for one step is no excuse to leave the other steps idle)"""
+    out = []
+    for t in tds:
+        k, v = str(t.get("key", "")), str(t.get("value", ""))
+        if k.split("/", 1)[0].replace("goal ", "").strip() not in ids: continue
+        if any(f"waits: {w}" in v for w in OUTSIDE + tuple(running)): continue
+        if any(k in txt for txt in tasks.values()): continue
+        out.append((k, v))
+    return out
+
+
 def block(reason):
     # owner 2026-12-18: always push on (never let an idle stop through), but cut rapid loops: the same block
     # kind is sent at most 3 times in 5 minutes; past that Claude is plainly busy and background notices wake it.
@@ -115,7 +135,15 @@ def block(reason):
         return   # this kind is quieted; let the later checks still speak
     seen = {a: v for a, v in seen.items() if isinstance(v, list) and v and now - v[-1] < 86400}; seen[k] = hits + [now]
     json.dump(seen, open(f, "w"))
-    print(json.dumps({"decision": "block", "reason": reason}))
+    try:   # per-session stop-block record: the only proof logger.py loop-break accepts (owner 2026-12-19)
+        sf = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".stop_blocks.json")
+        try: sb = json.load(open(sf))
+        except Exception: sb = {}
+        sb = {a: [t for t in v if now - t < 86400] for a, v in sb.items() if isinstance(v, list)}
+        sb[SID] = sb.get(SID, []) + [now]; json.dump({a: v for a, v in sb.items() if v}, open(sf, "w"))
+    except Exception:
+        pass
+    print(json.dumps({"decision": "block", "reason": reason + " (If this truly loops and going on cannot help: logger.py loop-break \"WHY\".)"}))
     sys.exit(0)   # one decision per stop: a second JSON line would break the hook output
 
 
@@ -135,12 +163,21 @@ def main():
         except Exception:
             pass
         return
-    if quiet_turn(ev.get("transcript_path") or ""):
+    quiet = quiet_turn(ev.get("transcript_path") or "")
+    if quiet and ASKING.search(LAST_OWNER or ""):   # owner 2026-12-19: a question gets its answer; "carry on" is no question
         pf = os.path.join(H, f"prompt-{str(ev.get('session_id', ''))[:12]}")
         if os.path.exists(pf): os.remove(pf)
         return
     again = bool(ev.get("stop_hook_active"))
     sid = str(ev.get("session_id", ""))
+    global SID; SID = sid
+    try:   # LOOP BREAK (logger.py loop-break, 30 min): only Stop is let through, nothing else changes
+        import time as _t
+        with sqlite3.connect(DB) as c:
+            if any(k.startswith(sid + "/") and _t.time() - float(at) < 1800 for k, at in c.execute("SELECT key, at FROM state WHERE kind='loopbreak'")):
+                log(sid, os.getcwd(), "stop allowed", "loop break"); return
+    except Exception:
+        pass
     learn_past(ev.get("transcript_path") or "")
     cwd = os.path.normcase(os.path.abspath(ev.get("cwd") or os.getcwd()))
     try:
@@ -168,8 +205,17 @@ def main():
     tasks = running_tasks(ev.get("transcript_path") or "")
     active = [g for g in open_ if not parked(g[0])]
     named = lambda n: any(re.search(rf"\bgoals?\s*{n}\b|\bG-?{n}\b", t) for t in tasks.values())
-    if active and all(named(g[0]) for g in active):      # every active goal has a running task/keeper on it: waiting is allowed
+    loose = free_todos(tds, {str(g[0]) for g in open_}, running, tasks)
+    if quiet and not loose:   # only looked since the owner's last message and nothing is free to do: allowed
+        return
+    if active and all(named(g[0]) for g in active) and not loose:   # waiting is allowed only when no other step can run now
         log(sid, cwd, "stop allowed", "running task(s) named goal(s) " + ", ".join(str(g[0]) for g in active))
+        return
+    if loose and tasks:   # owner 2026-12-19: "there are jobs rn that don't depend on running tasks"
+        log(sid, cwd, "stop refused", f"waiting on tasks while {loose[0][0]} is free")
+        block("Do not stop: a running task is no excuse while other steps wait on nothing. Free now: "
+              + "; ".join(f"[{k}] {v}" for k, v in loose[:5]) + ". Work on one; a step counts as covered only when a running task "
+              "or job names its key (e.g. 'goal 70/M4-fallback') or the todo says 'waits: JOBNAME'.\nMid-task rules:\n" + section("MID"))
         return
     idle = [g for g in open_ if g[0] not in busy and not parked(g[0])]
     waiting = [g for g in open_ if g[0] in busy]

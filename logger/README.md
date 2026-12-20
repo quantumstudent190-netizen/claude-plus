@@ -52,6 +52,11 @@ logger never signs in or out; it only remembers which account hit its limit, so 
 
 - **Folds** (inspired by Billion Context): `fold "1..40" "title" "summary"` turns many notes into one summary; nothing is
   deleted, `fold-read N --notes` and `unfold N` bring them back, `recall "words"` searches folded and loose notes alike.
+- **Search everything**: `search "keyword"` finds every entry holding it: notes, folds, goals, saved facts, the tool-call
+  log and every Claude Code chat transcript (your words, Claude's replies, tool inputs and results), newest first.
+  `"quoted words"` = exact phrase. Chats are kept in a separate full-text index (`transcripts.db`) that reads only new lines.
+- **Guards**: a user goal must quote the owner's own words (checked against the chat) and covers at most 40 calls; the stop
+  hook refuses to stop while any step is free, even when a background task runs, unless a task names that step.
 - **Memory updater**: `memory-update` folds every day older than 2 days into a summary of its note titles, and scans your
   agent prompts, CLAUDE.md files, skills and memory files for facts that went stale: paths that no longer exist and
   time-bound words like "currently". It only reports them (state `memory/last-update`); nothing true is deleted by a guess.

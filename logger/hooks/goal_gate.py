@@ -20,8 +20,33 @@ LOOK_RE = re.compile(r"^mcp__.*__(?:browser_)?(snapshot|markdown|extract|links|c
                      r"network_requests|screenshot|page_text|tab_list|detect_forms|read|get|list|search|find|query|inspect|describe|status|recall|fold_read|"
                      r"capture|look|tabs_context|cursor_position|user_idle|display_status|session_connectors)", re.I)
 SPAWN = {"Monitor", "Agent", "mcp__ccd_session__start_session"}
+PLAN_EVERY = 25   # acting calls allowed between two task-list updates (owner 2026-12-19)
 
 
+
+
+UG_CALLS = 40   # a trivial ask fits in this many tool calls
+
+
+def owner_said(path, words):
+    """True when `words` (12+ characters) appear, same words, in one of the owner's own messages in this transcript"""
+    norm = lambda t: " ".join(re.sub(r"[^\w\s]", " ", t.lower()).split())
+    w = norm(words)
+    if len(w) < 12:
+        return False
+    try:
+        for line in open(path, encoding="utf-8", errors="ignore"):
+            if '"type":"user"' not in line.replace(" ", ""): continue
+            try: e = json.loads(line)
+            except Exception: continue
+            if e.get("isMeta"): continue
+            c = (e.get("message") or {}).get("content")
+            t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text") if isinstance(c, list) else ""
+            if t and not t.lstrip().startswith("<") and w in norm(t):
+                return True
+    except Exception:
+        return True   # no transcript to check against: never block the owner's own use
+    return False
 
 
 def deny(why):
@@ -46,13 +71,24 @@ def main():
            (tool in ("Bash", "PowerShell") and re.search(r"logger\.py[\"']?\s+(--session\s+\S+\s+)?(write|state|fold)\s", text)):
             return deny("Helper subagents report only to main Claude in their final answer: no agents, no messages, "
                         "no logger notes (owner 2026-12-19). Put the result in your reply instead.")
+    ugw = None   # words of a user-goal being set now (the owner's own words only, owner 2026-12-19)
+    if tool == "mcp__logger__user_goal" and not inp.get("clear"):
+        ugw = str(inp.get("words", ""))
+    elif tool == "Bash":
+        m = re.search(r"logger(?:\.py)?\"?\s+(?:--session\s+\S+\s+)?user-goal\s+(?:\"((?:[^\"\\\\]|\\\\.)*)\"|'([^']*)')", inp.get("command", ""))
+        if m: ugw = m.group(1) if m.group(1) is not None else m.group(2)
+    if ugw is not None and not owner_said(ev.get("transcript_path") or "", ugw):
+        return deny("A user goal holds the OWNER'S OWN WORDS, copied from one of their messages in this chat (12+ "
+                    "characters, same words). Your own summary is not a user goal: real work goes through the logger-keeper.")
     if tool in LOOK or LOOK_RE.match(tool):
         return
     if tool.startswith(FREE):
         return
     if tool == "Bash" and re.search(r"logger(\.py)?\"?\s+(goal|user-goal)\b|goal_set", text):
         return
-    if re.search(r"USER_GIVEN_GOAL", text):
+    # the marker is a pass ONLY for repairing the logger or its hooks (a command naming ~/.claude/logger or
+    # ~/.claude/hooks); anywhere else it gives nothing and the usual goal checks apply (owner 2026-12-19)
+    if re.search(r"USER_GIVEN_GOAL", text) and re.search(r"[\\/]\.claude[\\/](logger|hooks)\b", text, re.I):
         # USER GIVEN GOAL, marker form (owner 2026-12-19): works even when the logger itself is broken. Recorded in a
         # plain file next to the database, never in it, so a broken database cannot block the fix.
         try:
@@ -90,6 +126,16 @@ def main():
         if n == 0:
             return deny("This project is 'small': no helper subagents (owner 2026-12-19). Do it yourself.")
     if ug and not (ids and tasks):
+        # a user goal is for TRIVIAL asks (owner 2026-12-19): at most UG_CALLS acting calls, then the keeper
+        try:
+            with sqlite3.connect(DB) as c:
+                n = c.execute("SELECT COUNT(*) FROM calls WHERE session IN (%s) AND at>?" % ",".join("?" * len(PAST)),
+                              list(PAST) + [max(float(r[1]) for r in ug)]).fetchone()[0]
+        except Exception:
+            n = 0
+        if n > UG_CALLS:
+            return deny(f"This user goal has used {n} calls: not a trivial ask any more. Give it to the logger-keeper as a "
+                        "real goal with todos (owner 2026-12-19), or clear it: logger.py user-goal --clear.")
         return
     if not ids or not tasks:
         # owner's order 2026-12-19: any tool that acts needs a goal AND its tasks, always (no more one-time pass).
@@ -100,6 +146,21 @@ def main():
             " (it is allowed now; this reminder shows once)", ""))
     if not ids:
         return
+    # owner 2026-12-19: the full todo list (per goal) lives in the chat task list and is kept up to date: after
+    # PLAN_EVERY acting calls with no update_plan, every acting tool is refused until the list is updated.
+    try:
+        with sqlite3.connect(DB) as c:
+            rows = c.execute("SELECT tool FROM calls WHERE session IN (%s) ORDER BY id DESC LIMIT 400" % ",".join("?" * len(PAST)),
+                             list(PAST)).fetchall()
+        since = 0
+        for (t,) in rows:
+            if "update_plan" in (t or ""): break
+            if not (t in LOOK or LOOK_RE.match(t or "") or (t or "").startswith(FREE)): since += 1
+        if since >= PLAN_EVERY:
+            return deny(f"{since} actions since your task list was last updated. First call update_plan with the FULL todo "
+                        "list, grouped by goal, marking what just finished (owner 2026-12-19), then retry this call.")
+    except Exception:
+        pass
     spawn = tool in SPAWN or (tool == "Bash" and inp.get("run_in_background"))
     if spawn:
         said = " ".join(str(inp.get(k, "")) for k in ("description", "prompt", "title"))

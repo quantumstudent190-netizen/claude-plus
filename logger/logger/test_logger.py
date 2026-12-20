@@ -1,5 +1,6 @@
 """Tests for logger memory folds and folder acquisition, on a throwaway notebook (the real one is never touched).
 Run: python -u test_logger.py"""
+import json
 import os, sys, tempfile, time, unittest
 from pathlib import Path
 TMP = Path(tempfile.mkdtemp()); os.environ["LOGGER_DB"] = str(TMP / "t.db")
@@ -106,6 +107,33 @@ class NewVerbs(unittest.TestCase):
         self.assertIn("broken", r["database"])
         self.assertIn("\tB\tSET\tfix the logger", L.USER_GOAL_LOG.read_text(encoding="utf-8"))
 
+    def test_search_everywhere(self):
+        # a fake chat transcript tree, indexed in its own temporary database
+        root = TMP / "tx"; (root / "proj").mkdir(parents=True)
+        lines = [{"type": "user", "sessionId": "S1", "timestamp": "2026-12-19T10:00:00Z", "message": {"role": "user", "content": "please add Zebracorn parsing"}},
+                 {"type": "assistant", "sessionId": "S1", "timestamp": "2026-12-19T10:01:00Z", "message": {"role": "assistant", "content": [
+                     {"type": "text", "text": "Adding the zebracorn reader now."}, {"type": "tool_use", "name": "Bash", "input": {"command": "grep zebracorn x"}}]}},
+                 {"type": "user", "sessionId": "S1", "timestamp": "2026-12-19T10:02:00Z", "message": {"role": "user", "content": [
+                     {"type": "tool_result", "tool_use_id": "t", "content": "found 3 zebracorn lines"}]}}]
+        f = root / "proj" / "S1.jsonl"; f.write_text("".join(json.dumps(x) + "\n" for x in lines) + '{"type":"user","message":{"content":"half a line', encoding="utf-8")
+        old = L.TX_DB, L.TX_ROOT
+        L.TX_DB, L.TX_ROOT = TMP / "tx.db", root
+        try:
+            L.log_write("zebracorn plan", "the reader takes zebracorn files", session="S1")
+            L.state_set("fact", "zebracorn-format", "one record per line", "S1")
+            r = L.search("zebracorn")
+            where = sorted(h["in"] for h in r["hits"])
+            self.assertEqual(where.count("chat"), 3, r)            # user words, Claude's text + tool call, tool result
+            self.assertIn("note", where); self.assertIn("state", where)
+            self.assertEqual(L.search('"zebracorn reader"', where="chats")["found"], 1)   # exact phrase
+            self.assertEqual(L.search("zebracorn grep", where="chats")["found"], 1)        # all words must appear
+            self.assertEqual(L.search("nothinglikethis")["found"], 0)
+            self.assertEqual(L.tx_index()["lines_added"], 0)        # second run reads nothing new (half line waits)
+            with open(f, "a", encoding="utf-8") as h: h.write('"}}\n')   # the half line is finished: read once
+            self.assertEqual(L.tx_index()["lines_added"], 1)
+            self.assertIn("error", L.search("  "))
+        finally:
+            L.TX_DB, L.TX_ROOT = old
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

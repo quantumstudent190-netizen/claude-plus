@@ -271,6 +271,39 @@ def user_goal(words, clear=False, session=None):
     return {"user_given_goal": words, "session": sid, "lasts_hours": 6}
 
 
+STOP_BLOCKS = Path(__file__).resolve().parent.parent / "hooks" / ".stop_blocks.json"
+
+
+def loop_break(reason, session=None):
+    """LOOP BREAK (owner 2026-12-19): lets THIS session stop when the stop hook keeps pushing it round in circles.
+    Guards so it is never a bypass: 1) only works when the stop hook really blocked this session 3+ times in the last
+    15 minutes (hooks/.stop_blocks.json, written by keep_going.py, not by Claude); 2) a real reason (20+ characters);
+    3) at most 3 per session a day; 4) lasts 30 minutes; 5) it ONLY lets Stop through: goals, todos, the keeper and
+    goal_gate are untouched; 6) every use goes to loop_break.log and a logger note the owner sees."""
+    sid = who(session)
+    reason = (reason or "").strip()
+    if len(reason) < 20:
+        return {"error": "say why it is a loop (20+ characters): what repeats and why going on cannot help"}
+    now = time.time()
+    try:
+        hits = [t for t in json.load(open(STOP_BLOCKS)).get(sid, []) if now - t < 900]
+    except Exception:
+        hits = []
+    if len(hits) < 3:
+        return {"error": f"no loop seen: the stop hook blocked this session {len(hits)} time(s) in 15 min (needs 3+). Keep working, or ask the owner."}
+    used = [r for r in db().execute("SELECT key, at FROM state WHERE kind='loopbreak'") if r["key"].startswith(sid + "/") and now - float(r["at"]) < 86400]
+    if len(used) >= 3:
+        return {"error": "3 loop breaks already today for this session: ask the owner instead (AskUserQuestion)."}
+    with open(Path(__file__).with_name("loop_break.log"), "a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\t{sid}\t{len(hits)} blocks\t{reason}\n")
+    state_set("loopbreak", f"{sid}/{time.time_ns()}", reason, session)
+    try:
+        log_write("LOOP BREAK", f"{reason} ({len(hits)} stop blocks in 15 min)", session=session)
+    except Exception:
+        pass
+    return {"loop_break": reason, "session": sid, "stops_allowed_minutes": 30, "left_today": 2 - len(used)}
+
+
 STALE_WORDS = r"\b(currently|right now|at the moment|as of (today|now)|so far|still running|for now|latest version|is now at)\b"
 PATH_RE = r"(?<![\w/])([A-Za-z]:[\\/][^\s`'\"<>|*?,;)\]]+)"
 
@@ -490,6 +523,116 @@ def recall(query, limit=20):
     return sorted(hits, key=lambda h: (-h["score"], h["at"]), reverse=False)[:int(limit)]
 
 
+TX_DB = Path(__file__).with_name("transcripts.db")   # the chat-transcript index (kept apart: big, rebuildable)
+TX_ROOT = Path.home() / ".claude" / "projects"
+
+
+def _tx_text(m):
+    """the searchable words of one transcript line: what the user and Claude said, the tools' inputs and short results"""
+    t, msg = m.get("type"), m.get("message") or {}
+    if t not in ("user", "assistant") or not isinstance(msg, dict):
+        return t == "queue-operation" and m.get("content") and ("user", str(m["content"])) or None
+    c, out = msg.get("content"), []
+    for b in ([{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []):
+        if not isinstance(b, dict): continue
+        if b.get("type") == "text": out.append(b.get("text") or "")
+        elif b.get("type") == "tool_use": out.append(f"[{b.get('name')}] " + json.dumps(b.get("input"), ensure_ascii=False)[:2000])
+        elif b.get("type") == "tool_result":
+            r = b.get("content")
+            r = r if isinstance(r, str) else " ".join(x.get("text", "") for x in r if isinstance(x, dict)) if isinstance(r, list) else ""
+            out.append("[result] " + r[:1500])
+    text = "\n".join(x for x in out if x)
+    return (msg.get("role") or t, text) if text.strip() else None
+
+
+def tx_index(budget=None):
+    """bring the transcript index up to date: only the bytes added since the last run are read.
+    `budget`: stop after this many seconds (the rest is read next time). Returns what was read."""
+    import sqlite3
+    t0, files, lines = time.time(), 0, 0
+    c = sqlite3.connect(TX_DB, timeout=30)
+    c.execute("CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, off INTEGER)")
+    c.execute("CREATE VIRTUAL TABLE IF NOT EXISTS tx USING fts5(text, role UNINDEXED, session UNINDEXED, project UNINDEXED, at UNINDEXED, file UNINDEXED, tokenize='trigram')")
+    done = dict(c.execute("SELECT path, off FROM files"))
+    for f in sorted(TX_ROOT.glob("**/*.jsonl"), key=lambda f: f.stat().st_mtime):
+        size, off = f.stat().st_size, done.get(str(f), 0)
+        if size < off: off = 0; c.execute("DELETE FROM tx WHERE file=?", (str(f),))   # rewritten file: read again
+        if size == off: continue
+        rows = []
+        with open(f, "rb") as h:
+            h.seek(off)
+            for raw in h:
+                if not raw.endswith(b"\n"): break   # a line still being written: next time
+                off += len(raw)
+                try: m = json.loads(raw)
+                except ValueError: continue
+                got = _tx_text(m)
+                if got: rows.append((got[1], got[0], m.get("sessionId", ""), f.parent.name, m.get("timestamp", ""), str(f)))
+        c.executemany("INSERT INTO tx (text, role, session, project, at, file) VALUES (?,?,?,?,?,?)", rows)
+        c.execute("INSERT OR REPLACE INTO files VALUES (?,?)", (str(f), off))
+        c.commit(); files += 1; lines += len(rows)
+        if budget and time.time() - t0 > budget: break
+    c.close()
+    return {"files_read": files, "lines_added": lines, "seconds": round(time.time() - t0, 1)}
+
+
+def _snip(text, words, width=110):
+    t = text or ""; low = t.lower()
+    i = min([low.find(w) for w in words if low.find(w) >= 0] or [0])
+    a = max(0, i - width // 3)
+    return ("..." if a else "") + " ".join(t[a:a + width].split()) + ("..." if a + width < len(t) else "")
+
+
+def search(keyword, where="all", limit=30, session="", budget=20):
+    """Find every entry holding the keyword(s), anywhere: notes (folded too), folds, goals, state (facts, todos,
+    schedules ...), the tool-call log and every chat transcript (user, Claude, tool inputs/results).
+    Several words = all must appear; "quoted words" = that exact phrase. Newest first. `where`: all or a comma list of
+    notes,folds,goals,state,calls,chats. The chat index is brought up to date first (at most `budget` seconds)."""
+    import shlex
+    try: terms = [w.lower() for w in shlex.split(str(keyword)) if w.strip()]
+    except ValueError: terms = [w.lower() for w in str(keyword).split() if w.strip()]
+    if not terms: return {"error": "give a keyword"}
+    want = {x.strip() for x in where.split(",")} if where != "all" else {"notes", "folds", "goals", "state", "calls", "chats"}
+    hits = []
+    def like(cols):
+        return " AND ".join([f"lower({cols}) LIKE ?"] * len(terms)), [f"%{w}%" for w in terms]
+    with db() as c:
+        if "notes" in want:
+            q, a = like("title||' '||coalesce(body,'')||' '||coalesce(tags,'')")
+            for r in c.execute(f"SELECT id, at, title, body, folded, session FROM logs WHERE {q}" + (" AND session=?" if session else "") + " ORDER BY at DESC LIMIT ?", a + ([session] if session else []) + [limit]):
+                hits.append({"in": "note", "id": r["id"], "at": iso(r["at"]), "title": r["title"], "folded": r["folded"], "text": _snip(r["title"] + " | " + (r["body"] or ""), terms)})
+        if "folds" in want:
+            q, a = like("title||' '||summary")
+            for r in c.execute(f"SELECT id, last, title, summary FROM folds WHERE {q} ORDER BY last DESC LIMIT ?", a + [limit]):
+                hits.append({"in": "fold", "id": r["id"], "at": iso(r["last"]), "title": r["title"], "text": _snip(r["summary"], terms)})
+        if "goals" in want:
+            q, a = like("coalesce(words,'')||' '||coalesce(meaning,'')")
+            for r in c.execute(f"SELECT id, at, words, meaning, done FROM goals WHERE {q} ORDER BY at DESC LIMIT ?", a + [limit]):
+                hits.append({"in": "goal", "id": r["id"], "at": iso(r["at"]), "done": bool(r["done"]), "text": _snip((r["words"] or "") + " | " + (r["meaning"] or ""), terms)})
+        if "state" in want:
+            q, a = like("kind||' '||key||' '||coalesce(value,'')")
+            for r in c.execute(f"SELECT kind, key, value, at FROM state WHERE {q} ORDER BY at DESC LIMIT ?", a + [limit]):
+                hits.append({"in": "state", "id": f"{r['kind']}/{r['key']}", "at": iso(r["at"]), "text": _snip(r["key"] + " = " + (r["value"] or ""), terms)})
+        if "calls" in want:
+            q, a = like("tool||' '||coalesce(summary,'')")
+            for r in c.execute(f"SELECT id, at, tool, summary, session FROM calls WHERE {q}" + (" AND session=?" if session else "") + " ORDER BY at DESC LIMIT ?", a + ([session] if session else []) + [limit]):
+                hits.append({"in": "call", "id": r["id"], "at": iso(r["at"]), "title": r["tool"], "text": _snip(r["summary"] or "", terms)})
+    if "chats" in want:
+        import sqlite3
+        idx = tx_index(budget)
+        tc = sqlite3.connect(TX_DB, timeout=30); tc.row_factory = sqlite3.Row
+        long_ = [w for w in terms if len(w) >= 3]   # the trigram index finds words of 3+ letters; shorter ones are checked by LIKE
+        sql = "SELECT text, role, session, project, at FROM tx WHERE " + " AND ".join(["tx MATCH ?"] * len(long_) + ["lower(text) LIKE ?"] * (len(terms) - len(long_)))
+        args = ['"' + w.replace('"', '""') + '"' for w in long_] + [f"%{w}%" for w in terms if len(w) < 3]
+        if session: sql += " AND session=?"; args.append(session)
+        for r in tc.execute(sql + " ORDER BY at DESC LIMIT ?", args + [limit]):
+            hits.append({"in": "chat", "id": r["session"], "at": r["at"], "title": f"{r['role']} ({r['project']})", "text": _snip(r["text"], terms)})
+        tc.close()
+        if idx["files_read"] and idx["seconds"] >= budget: hits.append({"in": "note-to-you", "text": "chat index still catching up: run `logger.py tx-index` (no time limit) for full chat results"})
+    hits.sort(key=lambda h: str(h.get("at") or ""), reverse=True)
+    return {"keyword": keyword, "found": len(hits), "hits": hits[:int(limit)]}
+
+
 def memory_status(older_days=3, min_notes=15):
     """How much memory is folded, and which older days still have many loose notes (good to fold)."""
     cut = time.time() - older_days * 86400
@@ -576,10 +719,10 @@ def folders():
                  "safe": r["safe"], "safe_at": iso(r["safe_at"]) if r["safe_at"] else None} for r in c.execute("SELECT * FROM folders ORDER BY at")]
 
 
-OPS = {"folders": folders, "folder_owner": folder_owner, "snapshot": snapshot, "duplicate": duplicate, "fold": fold, "unfold": unfold, "fold_read": fold_read, "recall": recall, "memory_status": memory_status, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
+OPS = {"folders": folders, "folder_owner": folder_owner, "snapshot": snapshot, "duplicate": duplicate, "fold": fold, "unfold": unfold, "fold_read": fold_read, "recall": recall, "search": search, "tx_index": tx_index, "memory_status": memory_status, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
        "sessions": sessions, "task_start": task_start, "task_end": task_end, "time_context": time_context,
        "state_set": state_set, "state_get": state_get, "state_del": state_del, "calls_recent": calls_recent, "call_log": call_log,
-       "user_goal": user_goal, "limit_stopped": limit_stopped, "memory_update": memory_update}
+       "user_goal": user_goal, "loop_break": loop_break, "limit_stopped": limit_stopped, "memory_update": memory_update}
 
 
 def _accounts(name, mod="accounts"):
@@ -732,6 +875,10 @@ def cli(argv):
     uf = s.add_parser("unfold", help="undo a fold: its notes show again"); uf.add_argument("fold", type=int)
     fr = s.add_parser("fold-read", help="a fold's summary (--notes: with the original notes)"); fr.add_argument("fold", type=int); fr.add_argument("--notes", action="store_true")
     rc = s.add_parser("recall", help="search all memory, folded or not, best matches first"); rc.add_argument("query"); rc.add_argument("--limit", type=int, default=20)
+    lb = s.add_parser("loop-break", help="LOOP BREAK: stop when the stop hook loops (needs 3+ stop blocks in 15 min; 3 a day; 30 min; only lets Stop through)")
+    lb.add_argument("reason")
+    se = s.add_parser("search", help="every entry with the keyword(s): notes, folds, goals, state, tool calls, chat transcripts"); se.add_argument("keyword"); se.add_argument("--where", default="all"); se.add_argument("--limit", type=int, default=30); se.add_argument("--in-session", dest="insession", default=""); se.add_argument("--budget", type=float, default=20)
+    s.add_parser("tx-index", help="bring the chat-transcript search index fully up to date")
     aq = s.add_parser("acquire", help="KEEPER ONLY: give a folder to one session"); aq.add_argument("path"); aq.add_argument("owner"); aq.add_argument("--goal", type=int)
     rl = s.add_parser("release", help="KEEPER ONLY: free a folder"); rl.add_argument("path")
     sn = s.add_parser("snapshot", help="save a folder as its latest safe state"); sn.add_argument("path"); sn.add_argument("--why", default="")
@@ -753,7 +900,7 @@ def cli(argv):
     out = {"write": lambda: log_write(o.title, o.body, S, o.project, o.tags), "span": lambda: log_span(o.query, o.project),
            "progress-set": lambda: progress_set(o.item, o.pct, o.why, S), "progress": progress, "brief": lambda: brief(S),
            "fold": lambda: fold(o.ids, o.title, o.summary, S, o.project), "unfold": lambda: unfold(o.fold),
-           "fold-read": lambda: fold_read(o.fold, o.notes), "recall": lambda: recall(o.query, o.limit),
+           "fold-read": lambda: fold_read(o.fold, o.notes), "recall": lambda: recall(o.query, o.limit), "loop-break": lambda: loop_break(o.reason, S), "search": lambda: search(o.keyword, o.where, o.limit, o.insession, o.budget), "tx-index": lambda: tx_index(),
            "memory": lambda: memory_status(o.older, o.min),
            "acquire": lambda: acquire(o.path, o.owner, o.goal), "release": lambda: release(o.path),
            "snapshot": lambda: snapshot(o.path, o.why), "duplicate": lambda: duplicate(o.path, S),

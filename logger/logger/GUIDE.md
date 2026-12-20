@@ -78,6 +78,11 @@ Billion Context keeps month-long chats small by folding old message ranges into 
 - `logger.py fold-read N [--notes]` — read a fold's summary, or the original notes too (decompress).
 - `logger.py unfold N` — undo a fold.
 - `logger.py recall "words"` — search everything, folded or not, best matches first.
+- `logger.py search "keyword"` (MCP `search`) — EVERY entry holding it: notes (folded too), folds, goals, state (facts, todos,
+  schedules), the tool-call log and every chat transcript (owner words, Claude replies, tool inputs and results), newest first.
+  Several words = all must appear; "quoted words" = exact phrase; `--where notes,chats` narrows; `--in-session ID`.
+  Chats come from `transcripts.db` (trigram full-text index, rebuildable), updated by only the new bytes each search
+  (20 s budget); `logger.py tx-index` brings it fully up to date. Use it before saying "I don't remember".
 MCP: fold, unfold, fold_read, recall, memory_status. Refuses empty summaries, missing ids and double folds by name.
 
 ## Folder acquisition (owner 2026-12-19)
