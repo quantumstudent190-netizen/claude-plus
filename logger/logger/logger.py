@@ -875,8 +875,6 @@ def cli(argv):
     uf = s.add_parser("unfold", help="undo a fold: its notes show again"); uf.add_argument("fold", type=int)
     fr = s.add_parser("fold-read", help="a fold's summary (--notes: with the original notes)"); fr.add_argument("fold", type=int); fr.add_argument("--notes", action="store_true")
     rc = s.add_parser("recall", help="search all memory, folded or not, best matches first"); rc.add_argument("query"); rc.add_argument("--limit", type=int, default=20)
-    lb = s.add_parser("loop-break", help="LOOP BREAK: stop when the stop hook loops (needs 3+ stop blocks in 15 min; 3 a day; 30 min; only lets Stop through)")
-    lb.add_argument("reason")
     se = s.add_parser("search", help="every entry with the keyword(s): notes, folds, goals, state, tool calls, chat transcripts"); se.add_argument("keyword"); se.add_argument("--where", default="all"); se.add_argument("--limit", type=int, default=30); se.add_argument("--in-session", dest="insession", default=""); se.add_argument("--budget", type=float, default=20)
     s.add_parser("tx-index", help="bring the chat-transcript search index fully up to date")
     aq = s.add_parser("acquire", help="KEEPER ONLY: give a folder to one session"); aq.add_argument("path"); aq.add_argument("owner"); aq.add_argument("--goal", type=int)
@@ -887,6 +885,8 @@ def cli(argv):
     fw = s.add_parser("owner", help="who owns the folder holding a path"); fw.add_argument("path")
     ms = s.add_parser("memory", help="how much is folded + older days worth folding"); ms.add_argument("--older", type=int, default=3); ms.add_argument("--min", type=int, default=15)
     s.add_parser("limit-hit", help="the signed-in account reached its usage limit: mark it, name the next free one")
+    lb = s.add_parser("loop-break", help="LOOP BREAK: stop when the stop hook loops (needs 3+ stop blocks in 15 min; 3 a day; 30 min; only lets Stop through)")
+    lb.add_argument("reason")
     ug = s.add_parser("user-goal", help="USER GIVEN GOAL: the owner's own words let this session act without a planned goal for 6 hours (trivial asks, or fixing a logger bug); --clear ends it")
     ug.add_argument("words", nargs="?", default=""); ug.add_argument("--clear", action="store_true")
     mu = s.add_parser("memory-update", help="MEMORY UPDATER: fold days older than --older into title summaries, flag stale facts in prompts/memory files"); mu.add_argument("--older", type=int, default=2); mu.add_argument("--min", type=int, default=15); mu.add_argument("--no-fold", action="store_true")
@@ -900,7 +900,7 @@ def cli(argv):
     out = {"write": lambda: log_write(o.title, o.body, S, o.project, o.tags), "span": lambda: log_span(o.query, o.project),
            "progress-set": lambda: progress_set(o.item, o.pct, o.why, S), "progress": progress, "brief": lambda: brief(S),
            "fold": lambda: fold(o.ids, o.title, o.summary, S, o.project), "unfold": lambda: unfold(o.fold),
-           "fold-read": lambda: fold_read(o.fold, o.notes), "recall": lambda: recall(o.query, o.limit), "loop-break": lambda: loop_break(o.reason, S), "search": lambda: search(o.keyword, o.where, o.limit, o.insession, o.budget), "tx-index": lambda: tx_index(),
+           "fold-read": lambda: fold_read(o.fold, o.notes), "recall": lambda: recall(o.query, o.limit), "search": lambda: search(o.keyword, o.where, o.limit, o.insession, o.budget), "tx-index": lambda: tx_index(),
            "memory": lambda: memory_status(o.older, o.min),
            "acquire": lambda: acquire(o.path, o.owner, o.goal), "release": lambda: release(o.path),
            "snapshot": lambda: snapshot(o.path, o.why), "duplicate": lambda: duplicate(o.path, S),
@@ -920,6 +920,7 @@ def cli(argv):
            "timer-del": lambda: timers.del_timer(o.timer), "timers-due": lambda: timers.due(who(S), not o.peek),
            "timer-watch": lambda: timers.watch(who(S)),
            "user-goal": lambda: user_goal(o.words, o.clear, S),
+           "loop-break": lambda: loop_break(o.reason, S),
            "limit-stopped": lambda: limit_stopped(o.hours),
            "memory-update": lambda: memory_update(o.older, o.min, not o.no_fold)}[o.cmd]()
     print(json.dumps(out, indent=1, ensure_ascii=False))

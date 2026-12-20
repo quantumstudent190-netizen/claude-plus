@@ -41,6 +41,11 @@ def save(account, label, percent, window, resets, resets_at=None):
     r = resets_at or reset_at(new); new['resets_at'] = r.isoformat(timespec='minutes') if r else None
     old = all_.get(account, {})
     meters = {k: old[k] for k in ('hourly', 'weekly') if isinstance(old.get(k), dict)}
+    # a "weekly" reading that resets within 5 hours at the very minute the 5-hour meter resets is a 5-hour reading filed
+    # under the wrong meter (owner 2026-12-20: a 97% "weekly" that was really the 5-hour figure)
+    h = meters.get('hourly', {})
+    if kind == 'weekly' and r and h.get('resets_at') == new['resets_at'] and r - D.datetime.now() <= D.timedelta(hours=5, minutes=1):
+        kind = 'hourly'; new['window'] = '5-hour'; new['label'] = new['label'].replace('weekly', '5-hour')
     if not meters and old.get('percent') is not None: meters['hourly'] = {k: old.get(k) for k in ('label', 'percent', 'window', 'resets', 'seen')}
     was = meters.get(kind, {})
     meters[kind] = new

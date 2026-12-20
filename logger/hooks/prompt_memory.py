@@ -61,9 +61,11 @@ except Exception as e:
 try:   # live usage per account (claude-account-switcher reads Claude's own Usage label), one line
     _u = json.load(open(os.path.expanduser("~/.claude/claude-switch/usage.json"), encoding="utf-8"))
     _w = os.path.expanduser("~/.claude/claude-switch/waiting.json")
-    _m = lambda v, w: (lambda e: f"{w} {e['percent']}% (resets {(e.get('resets_at') or str(e.get('resets'))).replace('T',' ')}, seen {str(e.get('seen','?'))[5:16]})" if e else f"{w} ?")(v.get('hourly' if w == '5h' else 'weekly') or (v if w == '5h' and 'hourly' not in v else None))
-    print("USAGE NOW: " + "; ".join(f"{k}: {_m(v, '5h')} | {_m(v, 'week')}" + (f" [{v['assumed']}]" if v.get('assumed') else "") for k, v in _u.items())
-          + (" | WAITING: " + open(_w).read() if os.path.exists(_w) else ""))
+    import usage_view as _uv   # owner 2026-12-20: per account, per meter (5-hour / weekly), full dates, signed-in account named
+    try: _cur = json.load(open(os.path.expanduser("~/.claude/claude-switch/state.json"), encoding="utf-8")).get("current")
+    except Exception: _cur = None
+    _lines, _warn = _uv.report(_u, _cur)
+    print("\n".join(_lines) + ("\n  WAITING: " + open(_w).read() if os.path.exists(_w) else ""))
     # owner 2026-12-18: >=90% on an account = warning (logged once a day per account); all >=90% = finish schedules due
     # before the resets; near 22:00 with every account used up = prepare and shut the PC down like the daily 22:00 timer
     import datetime as _dt, subprocess as _sp
@@ -87,19 +89,18 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
         _sp.Popen(["python", "-u", os.path.expanduser("~/.claude/logger/logger.py"), "memory-update"],   # no goal tie: runs every day forever
                   stdout=open(os.path.expanduser("~/.claude/logger/memory_update.log"), "a"), stderr=_sp.STDOUT,
                   stdin=_sp.DEVNULL, creationflags=0x08000000 | 0x00000200)
-    # owner 2026-12-19: hourly (5h) and weekly are separate meters; every check names which one and uses the worse
-    _pm = lambda v: {"5h": float((v.get("hourly") or v).get("percent") or 0), "week": float((v.get("weekly") or {}).get("percent") or 0)}
-    _top = lambda v: max(_pm(v).values())
-    _now = _dt.datetime.now(); _hi = {k: v for k, v in _u.items() if _top(v) >= 90}
-    for k, v in _hi.items():
+    # owner 2026-12-19/20: each meter on its own; a meter whose reset passed counts as 0; warnings name account + meter + date
+    _now = _dt.datetime.now(); _hi = sorted({a for a, *_ in _warn})
+    _top = lambda v: max([_uv.state(e, _now)[0] for k, _n in _uv.METERS if (e := _uv.meter(v, k))] or [0])   # worst meter now
+    for k in _hi:
         _m = os.path.expanduser(f"~/.claude/hooks/usage90-{k}-{_now:%Y%m%d}")
         if not os.path.exists(_m):
             open(_m, "w").close()
             _sp.run(["python", os.path.expanduser("~/.claude/logger/logger.py"), "write",
-                     "USAGE WARNING: " + k + " " + ", ".join(f"{w} {p:g}%" for w, p in _pm(v).items() if p >= 90)], capture_output=True, timeout=20)
-    if _hi:
-        print("USAGE WARNING (>=90%): " + ", ".join(k + " " + "/".join(f"{w} {p:g}%" for w, p in _pm(v).items() if p >= 90) for k, v in _hi.items())
-              + (". ALL accounts >=90%: before the limit, run every schedule due before the resets (logger.py states schedule), save todos/state."
+                     "USAGE WARNING: " + "; ".join(f"{a} {m}: {w}" for a, m, _, w in _warn if a == k)], capture_output=True, timeout=20)
+    if _warn:
+        print("USAGE WARNING (90%+): " + "; ".join(f"{a} ({'signed in' if a == _cur else 'not signed in'}) {m} meter: {w}" for a, m, _, w in _warn)
+              + (". ALL accounts 90%+: before the limit, run every schedule due before the resets (logger.py states schedule), save todos/state."
                  if len(_hi) == len(_u) else ""))
     # owner 2026-12-19: at 90%+ on the signed-in account, switch to a fresh one and resume by yourself, never ask
     try:

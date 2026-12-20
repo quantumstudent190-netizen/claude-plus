@@ -28,6 +28,24 @@ PLAN_EVERY = 25   # acting calls allowed between two task-list updates (owner 20
 UG_CALLS = 40   # a trivial ask fits in this many tool calls
 
 
+def scheduled_run(path):
+    """True when this session is a scheduled task's run: its first message is the app's <scheduled-task ...> prompt.
+    Its SKILL.md is the owner's standing order, so it needs no goal of its own (owner 2026-12-20)."""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            for i, line in enumerate(f):
+                if i > 80: break
+                if '"type":"user"' not in line.replace(" ", ""): continue
+                e = json.loads(line)
+                if e.get("isMeta"): continue
+                c = (e.get("message") or {}).get("content")
+                t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict)) if isinstance(c, list) else ""
+                return t.lstrip().startswith("<scheduled-task")
+    except Exception:
+        pass
+    return False
+
+
 def owner_said(path, words):
     """True when `words` (12+ characters) appear, same words, in one of the owner's own messages in this transcript"""
     norm = lambda t: " ".join(re.sub(r"[^\w\s]", " ", t.lower()).split())
@@ -80,6 +98,8 @@ def main():
     if ugw is not None and not owner_said(ev.get("transcript_path") or "", ugw):
         return deny("A user goal holds the OWNER'S OWN WORDS, copied from one of their messages in this chat (12+ "
                     "characters, same words). Your own summary is not a user goal: real work goes through the logger-keeper.")
+    if scheduled_run(ev.get("transcript_path") or ""):
+        return   # a scheduled run does what its task file says (owner 2026-12-20: "schedules are being forced to set goals")
     if tool in LOOK or LOOK_RE.match(tool):
         return
     if tool.startswith(FREE):

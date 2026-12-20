@@ -7,11 +7,13 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'logger'))) { 
   Expand-Archive "$tmp\s.zip" $tmp; (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName }
 Write-Host 'Claude+: installing the account switcher...' -ForegroundColor Cyan
 & (Join-Path $src 'switcher\install.ps1')
-Write-Host 'Claude+: installing the logger (existing files are kept)...' -ForegroundColor Cyan
-$home2 = Join-Path $env:USERPROFILE '.claude'
+Write-Host 'Claude+: installing the logger (a changed file is kept as NAME.bak-claudeplus, then updated)...' -ForegroundColor Cyan
+$home2 = Join-Path $env:USERPROFILE '.claude'; $new = 0; $upd = 0
 foreach ($d in 'logger','hooks','jobs','watchdog','agents') {
   $from = Join-Path $src "logger\$d"; if (-not (Test-Path $from)) { continue }
   Get-ChildItem $from -Recurse -File | ForEach-Object {
     $to = Join-Path $home2 ($d + $_.FullName.Substring($from.Length))
-    if (-not (Test-Path $to)) { New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item $_.FullName $to } } }
+    if (-not (Test-Path $to)) { New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item $_.FullName $to; $new++ }
+    elseif ((Get-FileHash $to).Hash -ne (Get-FileHash $_.FullName).Hash) { Copy-Item $to "$to.bak-claudeplus" -Force; Copy-Item $_.FullName $to -Force; $upd++ } } }
+Write-Host "Logger: $new new file(s), $upd updated (old copies beside them as .bak-claudeplus)." -ForegroundColor Cyan
 Write-Host 'Done. Merge logger\settings.example.json into ~/.claude/settings.json to turn the hooks on.' -ForegroundColor Green

@@ -52,6 +52,15 @@ class LoggerData(unittest.TestCase):
         self.assertEqual(q['weekly']['window'], 'weekly')
         self.assertEqual(usage_store.load()['Q'], q)                                      # read back through the store's own reader
 
+    def test_misfiled_weekly_goes_to_hourly(self):
+        soon = (D.datetime.now() + D.timedelta(hours=2)).replace(second=0, microsecond=0)
+        usage_store.save('M', 'Claude Code: 40% of 5-hour limit', 40, '5-hour', None, soon)
+        q = usage_store.save('M', 'Claude Code: 97% of weekly limit', 97, 'weekly', None, soon)['M']
+        self.assertEqual(q['hourly']['percent'], 97); self.assertNotIn('weekly', q)
+        far = soon + D.timedelta(days=4)
+        q = usage_store.save('M', 'Claude Code: 66% of weekly limit', 66, 'weekly', None, far)['M']
+        self.assertEqual(q['weekly']['percent'], 66)      # a real weekly reading still lands on the weekly meter
+
     def test_full_weekly_blocks(self):
         usage_feed.feed([{'kind': 'five_hour', 'percentUsed': 10, 'resetsAt': '2026-12-19T19:50:00Z'},
                          {'kind': 'seven_day', 'percentUsed': 100, 'resetsAt': '2026-12-23T09:00:00Z'}], 'Q')
