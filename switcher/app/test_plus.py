@@ -52,6 +52,15 @@ class LoggerData(unittest.TestCase):
         self.assertEqual(q['weekly']['window'], 'weekly')
         self.assertEqual(usage_store.load()['Q'], q)                                      # read back through the store's own reader
 
+    def test_full_weekly_never_free_after_5h_reset(self):
+        import badge
+        past = (D.datetime.now() - D.timedelta(hours=1)).isoformat(timespec='minutes')
+        fut = (D.datetime.now() + D.timedelta(days=2)).isoformat(timespec='minutes')
+        q = {'percent': 0, 'hourly': {'percent': 0, 'resets_at': past}, 'weekly': {'percent': 100, 'resets_at': fut}}
+        self.assertFalse(badge.free(q))                 # owner 2026-12-20: no switch onto a used-up weekly limit
+        q['weekly']['resets_at'] = past
+        self.assertTrue(badge.free(q))
+
     def test_misfiled_weekly_goes_to_hourly(self):
         soon = (D.datetime.now() + D.timedelta(hours=2)).replace(second=0, microsecond=0)
         usage_store.save('M', 'Claude Code: 40% of 5-hour limit', 40, '5-hour', None, soon)

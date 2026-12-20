@@ -32,7 +32,9 @@ while True:
                 print(time.strftime("%H:%M"), msg, flush=True)
                 subprocess.run([sys.executable, os.path.expanduser("~/.claude/logger/logger.py"), "write", msg], capture_output=True, timeout=30)
                 u2 = json.load(open(U, encoding="utf-8")); u2[k][m].update(percent=0, assumed=f"reset {at:%Y-%m-%d %H:%M}, not measured")
-                if m == 'hourly' or u2[k].get('window') == u2[k][m].get('window'): u2[k].update(percent=0, assumed=u2[k][m]['assumed'])
+                full = next((u2[k][x] for x in ('weekly', 'hourly') if isinstance(u2[k].get(x), dict) and u2[k][x].get('percent', 0) >= 100), None)
+                top = full or u2[k].get('hourly') or u2[k][m]      # the summary is the meter that blocks: a full weekly stays shown
+                u2[k].update({x: top.get(x) for x in ('label', 'percent', 'window', 'resets', 'seen', 'resets_at', 'assumed')})
                 json.dump(u2, open(U, "w", encoding="utf-8")); last[k] = u2[k]['percent']
     except Exception as e:
         print("read failed:", e, flush=True)

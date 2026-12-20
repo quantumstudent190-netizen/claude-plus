@@ -54,14 +54,27 @@ def track_usage(buttons, account):
     if not m: return
     import usage_store
     all_ = usage_store.save(account, lab, int(m.group(1)), m.group(2), m.group(3))
-    if all_.get(account, {}).get('percent', 0) >= 100: auto_switch(account, all_)
+    if not free(all_.get(account)): auto_switch(account, all_)
+
+def blocked_until(entry):
+    """None if the account has room now; else when its last full meter frees up (datetime, or datetime.max if unknown).
+    Each meter (5-hour, weekly) counts on its own: a passed 5-hour reset never frees an account whose weekly meter is
+    full (owner 2026-12-20: never switch to an account whose weekly limit is used up)."""
+    import datetime as D
+    if not entry: return None
+    meters = [entry[k] for k in ('hourly', 'weekly') if isinstance(entry.get(k), dict)] or [entry]
+    now, until = D.datetime.now(), None
+    for m in meters:
+        if m.get('percent', 0) < 100: continue
+        try: r = D.datetime.fromisoformat(m['resets_at']) if m.get('resets_at') else reset_at(m)
+        except Exception: r = None
+        if r and now >= r: continue                      # that meter's reset has passed
+        until = max(until or D.datetime.min, r or D.datetime.max)
+    return until
 
 def free(entry):
-    """True if an account's last known usage leaves room now (under 100%, or its reset time has passed)."""
-    import datetime as D
-    if not entry or entry.get('percent', 0) < 100: return True
-    r = D.datetime.fromisoformat(entry['resets_at']) if entry.get('resets_at') else reset_at(entry)
-    return bool(r and D.datetime.now() >= r)
+    """True if an account's last known usage leaves room now on EVERY meter (under 100%, or its reset has passed)."""
+    return blocked_until(entry) is None
 
 _last_auto = [0.0]
 PROJECTS = Path.home() / '.claude' / 'projects'
@@ -86,8 +99,8 @@ def auto_switch(account, usage):
         try: S.run_checks('switch', target); S.detach(['switch', target, '--resume-latest'])
         except Exception as e: sys.stderr.write(f'auto switch: {e!r}\n')
         return
-    times = {a: reset_at(usage.get(a, {})) for a in S.accounts()}
-    known = {a: t for a, t in times.items() if t}
+    times = {a: blocked_until(usage.get(a, {})) for a in S.accounts()}
+    known = {a: t for a, t in times.items() if t and t.year < 9999}
     first = min(known, key=known.get) if known else None
     at = known[first] if first else D.datetime.now() + D.timedelta(minutes=30)   # unknown: look again in 30 min
     sess = S.latest_session()
@@ -118,7 +131,7 @@ def check_wait(current):
     try: mine = json.loads(USAGE.read_text('utf-8')).get(current, {})
     except Exception: mine = {}
     if w.get('account') not in S.accounts(): w['account'] = current              # unknown account: wait on the one in use
-    if current and mine and mine.get('percent', 100) < 100 and not w.get('free_at'):   # the account in use has room again
+    if current and mine and free(mine) and not w.get('free_at'):   # the account in use has room again (every meter)
         w['account'], w['free_at'] = current, time.time(); WAIT.write_text(json.dumps(w))
     # 2 min after the reset; or, once room was seen early or a switch was made, 2 min after that moment
     due = (w['free_at'] if w.get('free_at') else D.datetime.fromisoformat(w['at']).timestamp()) + 120
