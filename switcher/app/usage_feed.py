@@ -27,7 +27,7 @@ def feed(limits, account):
 
 def session_account(names, current):
     """the account this reading belongs to: the session's own sign-in (CLAUDE_CODE_USER_EMAIL, set per session by the
-    app), named as in the switcher; else the switcher's current one. A session started before a switch still measures
+    app), named as in the switcher; with none given, nothing (current is not a safe guess). A session started before a switch still measures
     its old account, so 'current' alone filed the other account's used-up week under this one (2026-12-20)."""
     import os
     email = os.environ.get('CLAUDE_CODE_USER_EMAIL', '').strip().lower()
@@ -39,11 +39,18 @@ def session_account(names, current):
         hit = [n for n in names if label.split()[:1] == [n.lower()]]
         if len(hit) == 1: return hit[0]
         return None                                  # a sign-in the switcher does not know: store nothing rather than guess
-    return current
+    return None   # no sign-in given (2026-12-20: such a reader filed the other account's used-up week as this one's): never guess
 
 
 if __name__ == '__main__':
     import switch as S
     account = session_account(list(S.accounts()), S.state().get('current'))
     if not account: sys.exit('this session\'s account is not one the switcher knows: nothing stored')
-    print(feed(json.loads(sys.argv[1] if len(sys.argv) > 1 else '[]'), account))
+    limits = json.loads(sys.argv[1] if len(sys.argv) > 1 else '[]')
+    try:   # one line per reading: which session account it was filed under (names and figures only, no keys)
+        import os, time
+        with open(S.state_path().parent / 'usage_feed.log' if hasattr(S, 'state_path') else os.path.expanduser('~/.claude/claude-switch/usage_feed.log'), 'a', encoding='utf-8') as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid {os.getppid()} env {'set' if os.environ.get('CLAUDE_CODE_USER_EMAIL') else 'missing'} -> {account}: "
+                    + ', '.join(f"{l.get('kind')} {l.get('percentUsed')}%" for l in limits) + '\n')
+    except Exception: pass
+    print(feed(limits, account))
