@@ -10,13 +10,8 @@ async function feed($: EngineInterface, limits: SessionRateLimit[]) {
 }
 
 export const register: Register = on => {
-  on('session.start', async ($, e, next) => {
-    const started = await next(e)
-    const u = await $.session.usage().catch(() => null)
-    if (u) await feed($, u.rateLimits)
-    return started
-  })
-
+  // no session.start feed: a resumed session reports its last cached limits, which can belong to the account
+  // it ran on before a switch (2026-12-20: the other account's used-up week was shown as this one's). Live measures only.
   on('session.measure', async ($, e, next) => {
     if (e.changed.includes('rateLimits')) await feed($, e.rateLimits)
     return next(e)
