@@ -25,8 +25,25 @@ def feed(limits, account):
     return n
 
 
+def session_account(names, current):
+    """the account this reading belongs to: the session's own sign-in (CLAUDE_CODE_USER_EMAIL, set per session by the
+    app), named as in the switcher; else the switcher's current one. A session started before a switch still measures
+    its old account, so 'current' alone filed the other account's used-up week under this one (2026-12-20)."""
+    import os
+    email = os.environ.get('CLAUDE_CODE_USER_EMAIL', '').strip().lower()
+    if email:
+        try:
+            sys.path.insert(0, os.path.expanduser('~/.claude/logger')); import logger
+            label = ((logger.state_get('accountname', email) or [{}])[0].get('value') or '').lower()
+        except Exception: label = ''
+        hit = [n for n in names if label.split()[:1] == [n.lower()]]
+        if len(hit) == 1: return hit[0]
+        return None                                  # a sign-in the switcher does not know: store nothing rather than guess
+    return current
+
+
 if __name__ == '__main__':
     import switch as S
-    account = S.state().get('current')
-    if not account: sys.exit('no signed-in account named in the switcher: nothing stored')
+    account = session_account(list(S.accounts()), S.state().get('current'))
+    if not account: sys.exit('this session\'s account is not one the switcher knows: nothing stored')
     print(feed(json.loads(sys.argv[1] if len(sys.argv) > 1 else '[]'), account))
