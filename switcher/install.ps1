@@ -34,7 +34,10 @@ $startup = [Environment]::GetFolderPath('Startup')
 Set-Content "$startup\Claude account switcher.vbs" "CreateObject(`"WScript.Shell`").Run `"`"`"$pyw`"`" `"`"$dest\app\tray.py`"`"`", 0, False" -Encoding ascii
 Start-Process $pyw "`"$dest\app\tray.py`"" -WindowStyle Hidden
 
-# 4. The Claude Code plugin (the /account command)
+# 4. /account in Claude, and the Claude Code plugin (right-click menu rows)
+$cmds = Join-Path $env:USERPROFILE '.claude\commands'
+New-Item -ItemType Directory -Force $cmds | Out-Null
+Copy-Item "$src\commands\account.md" $cmds -Force
 if (Get-Command claude -EA SilentlyContinue) {
   $mk = $src   # the switcher's marketplace is its own folder (Claude+ keeps it under switcher/)
   claude plugin marketplace add $mk 2>&1 | Out-Null

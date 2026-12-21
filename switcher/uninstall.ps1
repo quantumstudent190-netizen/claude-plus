@@ -4,6 +4,7 @@ $dest = Join-Path $env:LOCALAPPDATA 'claude-account-switcher'
 Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'claude-account-switcher' -and $_.Name -like 'python*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Remove-Item "$([Environment]::GetFolderPath('Startup'))\Claude account switcher.vbs" -EA SilentlyContinue
 if (Get-Command claude -EA SilentlyContinue) { claude plugin uninstall account-switcher@claude-account-switcher 2>&1 | Out-Null; claude plugin marketplace remove claude-account-switcher 2>&1 | Out-Null }
+Remove-Item "$env:USERPROFILE\.claude\commands\account.md" -EA SilentlyContinue
 Remove-Item $dest -Recurse -Force -EA SilentlyContinue
 if ($Purge) { Remove-Item "$env:USERPROFILE\.claude\claude-switch" -Recurse -Force -EA SilentlyContinue }
 Write-Host 'Claude Account Switcher removed.'
