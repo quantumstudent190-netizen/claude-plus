@@ -34,7 +34,7 @@ $startup = [Environment]::GetFolderPath('Startup')
 Set-Content "$startup\Claude account switcher.vbs" "CreateObject(`"WScript.Shell`").Run `"`"`"$pyw`"`" `"`"$dest\app\tray.py`"`"`", 0, False" -Encoding ascii
 Start-Process $pyw "`"$dest\app\tray.py`"" -WindowStyle Hidden
 
-# 4. The Claude Code plugin (account button under the message box, right-click menu rows)
+# 4. The Claude Code plugin (the /account command)
 if (Get-Command claude -EA SilentlyContinue) {
   $mk = $src   # the switcher's marketplace is its own folder (Claude+ keeps it under switcher/)
   claude plugin marketplace add $mk 2>&1 | Out-Null
@@ -43,4 +43,4 @@ if (Get-Command claude -EA SilentlyContinue) {
   Write-Host '  Claude Code plugin installed.'
 } else { Write-Host '  Claude Code CLI not found: the tray icon works; for the in-app menu install Claude Code, then run this again.' -ForegroundColor Yellow }
 
-Write-Host 'Done. Your account name shows in the middle of the bar under the Claude message box: click it to switch. Right-click in a chat, or use the tray icon, too.' -ForegroundColor Green
+Write-Host 'Done. Restart Claude once, then type /account in Claude (or use the tray icon) to switch.' -ForegroundColor Green

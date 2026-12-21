@@ -20,7 +20,7 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main
 ```
 
 This installs the switcher (its own installer) and copies the logger, hooks, jobs and the keeper agent into `~/.claude/`
-without overwriting files you already have. Then merge `logger/settings.example.json` into `~/.claude/settings.json`.
+(a file you changed is kept beside it as NAME.bak-claudeplus). Then merge `logger/settings.example.json` into `~/.claude/settings.json`.
 
 ## Old repos
 claude-logger and claude-account-switcher now live only here (their old repos were removed).
