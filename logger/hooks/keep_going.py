@@ -81,7 +81,7 @@ def running_tasks(path):
     """Background tasks and subagents this session started that have not finished yet (from its transcript):
     {tool_use_id: text of its call (description + prompt/command)}. Owner 2026-12-19: a running task or keeper
     subagent called with the active goal(s) lets the session wait."""
-    started, done = {}, set()
+    started, done, agent_of, resumes = {}, set(), {}, {}   # agent_of: agentId -> its Agent tool_use id
     try:
         for line in open(path, encoding="utf-8", errors="ignore"):
             try: m = json.loads(line).get("message") or {}
@@ -89,16 +89,21 @@ def running_tasks(path):
             for b in (m.get("content") if isinstance(m.get("content"), list) else []):
                 if b.get("type") == "tool_use":
                     i = b.get("input") or {}
+                    if b.get("name") == "SendMessage" and i.get("to") in agent_of:
+                        resumes[b.get("id")] = agent_of[i["to"]]   # owner 2026-12-21: a resumed helper runs again
                     if b.get("name") == "Agent" or i.get("run_in_background"):
                         started[b.get("id")] = ("[agent] " if b.get("name") == "Agent" else "") + " ".join(str(i.get(k, "")) for k in ("description", "prompt", "command"))
+                elif b.get("type") == "tool_result" and b.get("tool_use_id") in resumes:
+                    if re.search(r"Resuming agent", json.dumps(b.get("content"))): done.discard(resumes[b["tool_use_id"]])
                 elif b.get("type") == "tool_result" and b.get("tool_use_id") in started:
                     t = json.dumps(b.get("content"))
+                    for aid in re.findall(r"agentId: (a[0-9a-f]+)", t): agent_of[aid] = b["tool_use_id"]
                     if not re.search(r"launched|running in background|Async agent", t, re.I): done.add(b["tool_use_id"])
             txt = json.dumps(m.get("content"))
             for tid in re.findall(r"tool-use-id>(toolu_[A-Za-z0-9]+)</tool-use-id>.{0,400}?<status>(?:completed|failed|stopped|killed)", txt):
-                done.add(tid)
+                done.add(resumes.get(tid, tid))
             for tid in re.findall(r"<status>(?:completed|failed|stopped|killed)</status>.{0,400}?tool-use-id>(toolu_[A-Za-z0-9]+)<", txt):
-                done.add(tid)
+                done.add(resumes.get(tid, tid))
     except Exception:
         return {}
     return {k: v for k, v in started.items() if k not in done}
