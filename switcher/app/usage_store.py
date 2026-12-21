@@ -36,7 +36,10 @@ def save(account, label, percent, window, resets, resets_at=None):
     """Store one reading; returns the whole file's data. resets_at (datetime) is worked out from `resets` when not given."""
     all_ = load()
     new = {'label': label, 'percent': int(percent), 'window': window, 'resets': resets, 'seen': D.datetime.now().isoformat(timespec='seconds')}
-    kind = 'weekly' if 'week' in (window or '').lower() or re.match(DAY, resets or '') else 'hourly'
+    # the meter's own name decides; a day in the reset time only counts when the name says neither (owner 2026-12-21:
+    # a 5-hour meter that resets after midnight reads "Tue 1:30 AM" and was filed as weekly)
+    name = (window or '').lower()
+    kind = 'hourly' if 'hour' in name else 'weekly' if 'week' in name or re.match(DAY, resets or '') else 'hourly'
     new['window'] = 'weekly' if kind == 'weekly' else window
     r = resets_at or reset_at(new); new['resets_at'] = r.isoformat(timespec='minutes') if r else None
     old = all_.get(account, {})

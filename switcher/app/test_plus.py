@@ -106,5 +106,15 @@ class Busy(unittest.TestCase):
             f.unlink(); self.assertFalse(badge.busy())
         finally: badge.PROJECTS = old
 
+
+class WindowName(unittest.TestCase):
+    def test_five_hour_reset_after_midnight_stays_five_hour(self):
+        usage_store.USAGE.write_text('{}')
+        q = usage_store.save('N', 'Usage: 3% of 5-hour limit, Resets Tue 1:30 AM', 3, '5-hour', 'Tue 1:30 AM')['N']
+        self.assertEqual((q['hourly']['percent'], 'weekly' in q), (3, False))
+        q = usage_store.save('N', 'Claude Code: 12% of weekly limit', 12, 'weekly', 'Dec 25, 11:00 AM')['N']
+        self.assertEqual((q['hourly']['percent'], q['weekly']['percent']), (3, 12))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
