@@ -1,7 +1,7 @@
 # Claude Account Switcher installer (Windows). Run:
-#   irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-account-switcher/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.ps1 | iex   (Claude+ installs this)
 $ErrorActionPreference = 'Stop'
-$repo = 'quantumstudent190-netizen/claude-account-switcher'
+$repo = 'quantumstudent190-netizen/claude-plus'   # the switcher lives in Claude+ (old repo removed 2026-12-21)
 $dest = Join-Path $env:LOCALAPPDATA 'claude-account-switcher'
 Write-Host 'Claude Account Switcher: installing...' -ForegroundColor Cyan
 
@@ -20,7 +20,7 @@ Write-Host "  Python: $pyexe"
 $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'app\switch.py'))) { $PSScriptRoot } else {
   $tmp = Join-Path $env:TEMP ('cas-' + [guid]::NewGuid()); New-Item -ItemType Directory $tmp | Out-Null
   Invoke-WebRequest "https://github.com/$repo/archive/refs/heads/main.zip" -OutFile "$tmp\s.zip"
-  Expand-Archive "$tmp\s.zip" $tmp; (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName }
+  Expand-Archive "$tmp\s.zip" $tmp; Join-Path (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName 'switcher' }
 Get-Process pythonw -EA SilentlyContinue | Where-Object { $_.Path -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine -match 'claude-account-switcher' } | Stop-Process -Force
 New-Item -ItemType Directory -Force "$dest\app" | Out-Null
 Get-ChildItem "$src\app" -File | Where-Object { $_.Extension -in '.py','.html' -and $_.Name -notlike 'test_*' } | Copy-Item -Destination "$dest\app" -Force
@@ -36,7 +36,7 @@ Start-Process $pyw "`"$dest\app\tray.py`"" -WindowStyle Hidden
 
 # 4. The Claude Code plugin (account button under the message box, right-click menu rows)
 if (Get-Command claude -EA SilentlyContinue) {
-  $mk = if ($src -eq $PSScriptRoot) { $src } else { $repo }
+  $mk = $src   # the switcher's marketplace is its own folder (Claude+ keeps it under switcher/)
   claude plugin marketplace add $mk 2>&1 | Out-Null
   claude plugin install account-switcher@claude-account-switcher 2>&1 | Out-Null
   claude plugin update account-switcher@claude-account-switcher 2>&1 | Out-Null

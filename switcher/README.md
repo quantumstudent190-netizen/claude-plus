@@ -9,7 +9,7 @@ Switch between your Claude accounts in the **Claude desktop app on Windows** in 
 Open **PowerShell** and paste:
 
 ```powershell
-irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-account-switcher/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.ps1 | iex
 ```
 
 Then restart Claude once. That's it. The installer sets up Python if you don't have it, the switcher, a tray icon, and the Claude Code plugin.
@@ -60,7 +60,7 @@ Safety:
 ## Uninstall
 
 ```powershell
-irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-account-switcher/main/uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/switcher/uninstall.ps1 | iex
 ```
 Your saved accounts are kept unless you run `uninstall.ps1 -Purge`.
 

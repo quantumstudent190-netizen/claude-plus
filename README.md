@@ -23,8 +23,7 @@ This installs the switcher (its own installer) and copies the logger, hooks, job
 without overwriting files you already have. Then merge `logger/settings.example.json` into `~/.claude/settings.json`.
 
 ## Old repos
-[claude-logger](https://github.com/quantumstudent190-netizen/claude-logger) and
-[claude-account-switcher](https://github.com/quantumstudent190-netizen/claude-account-switcher) now live here.
+claude-logger and claude-account-switcher now live only here (their old repos were removed).
 
 ## Accounts pop-up
 
