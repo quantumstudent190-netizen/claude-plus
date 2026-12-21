@@ -90,7 +90,7 @@ def running_tasks(path):
                 if b.get("type") == "tool_use":
                     i = b.get("input") or {}
                     if b.get("name") == "Agent" or i.get("run_in_background"):
-                        started[b.get("id")] = " ".join(str(i.get(k, "")) for k in ("description", "prompt", "command"))
+                        started[b.get("id")] = ("[agent] " if b.get("name") == "Agent" else "") + " ".join(str(i.get(k, "")) for k in ("description", "prompt", "command"))
                 elif b.get("type") == "tool_result" and b.get("tool_use_id") in started:
                     t = json.dumps(b.get("content"))
                     if not re.search(r"launched|running in background|Async agent", t, re.I): done.add(b["tool_use_id"])
@@ -210,6 +210,9 @@ def main():
         return
     if active and all(named(g[0]) for g in active) and not loose:   # waiting is allowed only when no other step can run now
         log(sid, cwd, "stop allowed", "running task(s) named goal(s) " + ", ".join(str(g[0]) for g in active))
+        return
+    if any(t.startswith("[agent] ") for t in tasks.values()):   # owner 2026-12-21: helpers save usage only "if you wait while they work"
+        log(sid, cwd, "stop allowed", "waiting while helper subagent(s) work")
         return
     if loose and tasks:   # owner 2026-12-19: "there are jobs rn that don't depend on running tasks"
         log(sid, cwd, "stop refused", f"waiting on tasks while {loose[0][0]} is free")
