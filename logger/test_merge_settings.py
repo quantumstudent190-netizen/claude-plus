@@ -11,7 +11,7 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             h = Path(t) / "a b"; f = h / ".claude/settings.json"; f.parent.mkdir(parents=True)          # a home with a space
             s.assertEqual(s.go(h).returncode, 0); d = json.loads(f.read_text())                         # no settings yet
-            s.assertEqual(d["env"]["CLAUDE_CODE_AUTO_COMPACT_WINDOW"], "200000"); s.assertNotIn("~", json.dumps(d))
+            s.assertEqual(d["env"]["CLAUDE_CODE_AUTO_COMPACT_WINDOW"], "300000"); s.assertNotIn("~", json.dumps(d))
             s.assertIn(f'python "{h.as_posix()}/.claude/mind/mind.py" hook', json.dumps(d).replace('\\"', '"'))
             c = json.loads((h / ".claude.json").read_text()); s.assertEqual(c["mcpServers"]["logger"]["args"], [f"{h.as_posix()}/.claude/logger/logger.py", "serve"])
             a = f.read_bytes(); s.assertIn("already on", s.go(h).stdout); s.assertEqual(f.read_bytes(), a)  # again: no change

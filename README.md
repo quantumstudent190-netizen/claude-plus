@@ -15,8 +15,8 @@ Made by the team behind [Dylem](https://dylem.pages.dev), free and open source (
 - **Memory that stays true**: old notes fold into day summaries (undo any time), and a daily memory updater flags stale
   facts in your agent prompts and memory files. A keeper agent is the only writer of goals and plans and checks every claim.
 
-- **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied at 200,000 tokens, repeated and very long command output is
-  cut before Claude sees it, and a helper gets the files it needs with its brief. [How it works](#mind)
+- **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 267,000 tokens, repeated and very long command output is
+  cut before Claude sees it, and a helper gets the files it needs with its brief. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
 
 Both histories are kept (git subtree), so nothing from the two old projects is lost.
 
@@ -48,7 +48,7 @@ Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its o
 
 Every step sends the whole chat again, so a long chat is what costs the most. `mind.py` is one file with no extra packages:
 
-- **Smaller chat.** The chat is summarized near 200,000 tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, also for chats already open).
+- **Smaller chat.** The chat is summarized near 267,000 tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, also for chats already open).
 - **Save card.** Just before that, a program saves your exact messages, the plan and the files. Claude gets the card back afterwards.
   The full old chat stays on disk: `mind.py windows` lists the parts, `mind.py window N WORD` shows only the lines around a word, so opening one again stays small.
 - **Read guard.** The same output twice becomes one line. Shell output over 10,000 characters keeps its start, end and error lines;
