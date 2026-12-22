@@ -108,6 +108,14 @@ def close_app():
     psutil.wait_procs(alive, timeout=3)
     if app_pids(): raise Fail('Claude would not close; nothing was changed')
 
+def sync_chats():
+    """Claude is closed: copy the newest chat list to every account (the chat sync's own script, when it is installed)."""
+    script = Path.home() / '.claude' / 'skills' / 'port-sessions' / 'sync.ps1'; pwsh = shutil.which('pwsh')
+    if not script.exists() or not pwsh: return ''
+    try: r = subprocess.run([pwsh, '-NoProfile', '-NonInteractive', '-File', str(script)], capture_output=True, timeout=30, creationflags=NO_WIN)
+    except subprocess.TimeoutExpired: return '; chat sync took too long, it goes on in the background'
+    return '' if r.returncode == 0 else '; chat sync failed, it is tried again in the background'
+
 def open_app():
     squirrel = Path(os.environ.get('LOCALAPPDATA', '')) / 'AnthropicClaude' / 'claude.exe'
     target = str(squirrel) if 'WindowsApps' not in str(DATA) and squirrel.exists() and DATA.name == 'Claude' else APP
@@ -217,7 +225,7 @@ def run(cmd, name, restart):
     elif cmd == 'add': sign_out_locally(); s = state(); s['current'] = name
     else: raise Fail(f'unknown command {cmd!r}')
     put_state(s)
-    note = ''
+    note = sync_chats() if restart else ''
     if restart: open_app()
     return f'{cmd} {name}: done' + note + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
 
