@@ -69,7 +69,7 @@ logger never signs in or out; it only remembers which account hit its limit, so 
 - `hooks/folder_guard.py`: one project folder, one writer; other sessions get their own copy (`duplicate PATH`).
 - Helper subagents report only to the main session: `goal_gate.py` blocks them from starting agents, sending messages or
   writing logger notes. How many may run follows the project size the keeper sets (`state plan PROJECT/category`:
-  small 0, medium 1, large 1, enormous 2).
+  small 0, medium 1, large 3, enormous 4).
 - `user-goal "WORDS"`: the user's own words let a session work without a planned goal for 6 hours (small asks, or fixing
   the logger itself). A command containing `USER_GIVEN_GOAL` passes too, even when the database is broken. Both are
   written to `logger/user_given_goal.log`.

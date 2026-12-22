@@ -137,12 +137,12 @@ def main():
     except Exception:
         tasks, ug, cats = [], [], []
     if tool == "Agent" and inp.get("subagent_type") != "logger-keeper":
-        # project size (owner 2026-12-21, doubled): small 0, medium 1, large 1, enormous 2 helper subagents; the keeper sets it
-        allow = {"small": 0, "medium": 1, "large": 1, "enormous": 2}
+        # project size (owner 2026-12-21, doubled): small 0, medium 1, large 3, enormous 4 helper subagents; the keeper sets it
+        allow = {"small": 0, "medium": 1, "large": 3, "enormous": 4}
         n = next((allow[w] for v in cats[-1:] for w in allow if w in v.lower()), None)
         if n is None:
             return deny("No project size yet: the logger-keeper sets it (state plan PROJECT/category = small|medium|large|enormous, "
-                        "= 0|1|1|2 helper subagents). Ask the keeper first.")
+                        "= 0|1|3|4 helper subagents). Ask the keeper first.")
         if n == 0:
             return deny("This project is 'small': no helper subagents. Do it yourself.")
     if ug and not (ids and tasks):
