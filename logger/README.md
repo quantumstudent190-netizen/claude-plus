@@ -83,9 +83,32 @@ them 2 minutes after the limit resets, on the signed-in account (switching first
 
 MIT licence.
 
-## PC watchdog and the smart queue
+## Usage containers, the PC watchdog and the smart queue
 
-`jobs/jobs.py run NAME --goal N --low` queues heavy jobs: one always runs, more start while CPU, RAM and GPU stay under 90%, and the newest pause when the PC gets busier (your own games count). `watchdog/watchdog.py` (start it hidden at logon) stops process storms and has a safety mode that keeps 2 cores free for you: `python watchdog.py on|off|auto|status`.
+`watchdog/watchdog.py` (start it hidden at logon; needs `pip install psutil`) puts every program on the PC in a container that
+sizes itself every 2 seconds, without closing anything:
+
+| Container | What is in it | What it gets |
+|---|---|---|
+| game | games it finds by name or folder | never limited; its reserve follows its own recent peak, at least half the PC |
+| windows | Windows, launchers, sound, input and graphics drivers | never limited; a thread stays free for it |
+| front | the window you are using | normal priority, may fill the PC up to 90% |
+| claude | Claude, its helpers and jobs | medium priority, may only fill the PC up to 60% |
+| apps | everything else in the background | low priority, what it lately needed plus room to grow |
+
+    python watchdog/containers.py                      show the containers
+    python watchdog/containers.py claude 40            move a ceiling while everything keeps running
+    python watchdog/containers.py limit chrome 25      give one program its own ceiling (off removes it)
+    python watchdog/containers.py game NAME            a game it did not recognise
+    python watchdog/containers.py off                  give every program the whole PC back
+
+What it cannot do: the hard ceiling is processor threads, and Claude always keeps at least one, other programs two. RAM is
+softer (memory over the ceiling is handed back to Windows), graphics cards have no hard limit in Windows (others only get a
+lower turn while a game runs), and programs run as administrator refuse limits. A game is not changed, except one started from
+inside a container, which is let out of it. Tests: `python watchdog/test_containers.py` (add `live` for a real load).
+
+The watchdog also stops process storms. `jobs/jobs.py run NAME --goal N --low` queues heavy jobs: one always runs, more start
+while CPU, RAM and GPU have room, and the newest pause when the PC gets busier.
 
 ## Timers
 

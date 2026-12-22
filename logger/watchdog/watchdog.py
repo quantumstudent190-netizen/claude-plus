@@ -3,25 +3,23 @@
 1. Storm guard (always on): when one program is started over and over (e.g. hundreds of console windows), the
    newest copies are stopped and a notice is shown. Programs that normally run many copies (browsers, Windows itself)
    are left alone.
-2. Safety mode: keeps a piece of the PC for the owner. While on, background jobs (~/.claude/jobs) run only on all
-   cores but RESERVE, at idle priority, and the newest heavy ones pause when RAM passes 90%.
-   Switch: python watchdog.py on | off | auto   (auto, the default: on while the PC is over 85% busy, off when calm)
-   python watchdog.py status   shows the mode and the last actions.
+2. Usage containers (containers.py): every program has a ceiling that moves with the PC, and games keep a reserve.
+   Switch: python watchdog.py on | off     python watchdog.py status shows the containers and the last actions.
 Log: ~/.claude/watchdog/watchdog.log"""
 import json, os, sys, time
 from collections import defaultdict, deque
 from pathlib import Path
 import psutil
+import containers
 
 HOME = Path.home() / ".claude" / "watchdog"
-MODE, LOG = HOME / "mode.txt", HOME / "watchdog.log"
+LOG = HOME / "watchdog.log"
 REG = Path.home() / ".claude" / "jobs" / "registry.json"
-RESERVE = 2                       # cores kept free for the owner in safety mode
+stopped_some = True                # jobs may be paused from before a restart: look once
 STORM_NEW, STORM_SECONDS, STORM_KEEP = 40, 20, 10   # 40 new copies of one program in 20 s = a storm; keep the 10 oldest
 MANY_OK = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "svchost.exe", "runtimebroker.exe",
            "code.exe", "claude.exe", "electron.exe", "steamwebhelper.exe", "discord.exe", "system", "registry",
            "csrss.exe", "wininit.exe", "smss.exe", "services.exe", "lsass.exe", "dwm.exe", "explorer.exe"}
-BUSY_ON, BUSY_OFF = 85.0, 60.0
 
 
 def log(msg):
@@ -60,34 +58,32 @@ def snapshot(why=""):
     log(f"{why}CPU {psutil.cpu_percent():.0f}% RAM {psutil.virtual_memory().percent:.0f}% | top CPU: {cpu} | top RAM: {ram}")
 
 
-def mode():
-    try: return MODE.read_text().strip() or "auto"
-    except OSError: return "auto"
-
-
-def job_procs():
+def job_procs(snap):
     """every process of a running background job (the job and all it started), with its job's entry"""
     try: reg = json.loads(REG.read_text(encoding="utf-8"))
     except (OSError, ValueError): return []
-    out = []
+    kids, out = defaultdict(list), []
+    for pid, v in snap.items(): kids[v[0]].append(pid)
     for n, j in reg.items():
-        for pid in (j.get("child"), j.get("pid")):
-            try:
-                p = psutil.Process(pid); out += [(n, j, q) for q in [p, *p.children(recursive=True)]]
-            except (psutil.Error, TypeError, ValueError):
-                pass
+        todo, seen = [p for p in (j.get("child"), j.get("pid")) if p in snap], set()
+        while todo:
+            pid = todo.pop()
+            if pid in seen: continue
+            seen.add(pid); todo += [k for k in kids[pid] if snap[k][2] >= snap[pid][2]]
+            try: out.append((n, j, psutil.Process(pid)))
+            except psutil.Error: pass
     return out
 
 
-def storm_guard(seen, births):
+def storm_guard(snap, seen, births):
     now = time.time()
-    for p in psutil.process_iter(["pid", "name", "create_time", "ppid"]):
-        if p.pid in seen: continue
-        seen.add(p.pid)
-        name = (p.info["name"] or "").lower()
-        if name in MANY_OK or not p.info["create_time"] or now - p.info["create_time"] > STORM_SECONDS: continue
-        births[(name, p.info["ppid"])].append((p.info["create_time"], p.pid))   # a storm: one parent starting the same program again and again
-    seen &= set(psutil.pids())
+    for pid, (ppid, name, born, *_) in snap.items():
+        if pid in seen: continue
+        seen.add(pid)
+        name, born = name + ".exe", born / 1e7 - 11644473600   # Windows time to seconds since 1970
+        if name in MANY_OK or now - born > STORM_SECONDS: continue
+        births[(name, ppid)].append((born, pid))   # a storm: one parent starting the same program again and again
+    seen &= set(snap)
     for (name, parent), q in list(births.items()):
         if not q: births.pop((name, parent)); continue
         while q and now - q[0][0] > STORM_SECONDS: q.popleft()
@@ -105,20 +101,14 @@ def storm_guard(seen, births):
             q.clear()
 
 
-def safety(on, cores):
-    """on: jobs off the reserved cores, at idle priority, newest heavy ones paused while RAM is over 90%"""
-    keep = list(range(max(1, cores - RESERVE))) if on else list(range(cores))
-    idle = psutil.IDLE_PRIORITY_CLASS if on else psutil.BELOW_NORMAL_PRIORITY_CLASS
-    procs = job_procs()
-    for _, _, p in procs:
-        try:
-            if p.cpu_affinity() != keep: p.cpu_affinity(keep)
-            if p.nice() != idle: p.nice(idle)
-        except psutil.Error:
-            pass
+def pause_jobs(on, snap):
+    """the newest heavy jobs pause while RAM is over 90% and go on again after"""
+    ram = psutil.virtual_memory().percent
+    global stopped_some
+    if not stopped_some and not (on and ram > 90): return   # nothing to pause or resume: skip the expensive look
+    procs = job_procs(snap); stopped_some = on and ram > 90
     acted = set()   # one line per job and action, not one per process
     heavy = sorted({(j["started"], n) for n, j, _ in procs if j.get("low")})
-    ram = psutil.virtual_memory().percent
     for k, (_, n) in enumerate(heavy):   # the oldest heavy job always runs
         pause = on and k > 0 and ram > 90
         for m, j, p in procs:
@@ -140,16 +130,15 @@ def run():
         pass
     me.write_text(str(os.getpid()))
     psutil.Process().nice(psutil.HIGH_PRIORITY_CLASS)   # it must still run when everything else is stuck
-    cores, seen, births, on, load = psutil.cpu_count(), set(psutil.pids()), defaultdict(deque), False, deque(maxlen=15)
-    log("watchdog started"); last = 0
+    seen, births, load, last, boxes = set(psutil.pids()), defaultdict(deque), deque(maxlen=15), 0, containers.Containers(log)
+    log("watchdog started")
     while True:
         try:
-            storm_guard(seen, births)
-            load.append(max(psutil.cpu_percent(), psutil.virtual_memory().percent))
-            avg, m = sum(load) / len(load), mode()
-            want = m == "on" or (m == "auto" and (avg > BUSY_ON or (on and avg > BUSY_OFF)))
-            if want != on: log(f"safety mode {'on' if want else 'off'} (mode {m}, PC {avg:.0f}% busy)"); on = want; snapshot("  ")
-            safety(on, cores)
+            snap = containers.snapshot()
+            storm_guard(snap, seen, births)
+            boxes.tick(snap)
+            pause_jobs(containers.config()["on"], snap)
+            load.append(max(psutil.cpu_percent(), psutil.virtual_memory().percent)); avg = sum(load) / len(load)
             if time.time() - last >= (60 if avg >= 70 else 600): snapshot(); last = time.time()   # every minute while busy, else every 10
         except Exception as e:
             log(f"error: {e}")
@@ -157,10 +146,9 @@ def run():
 
 
 def main(a):
-    if a[:1] in (["on"], ["off"], ["auto"]):
-        HOME.mkdir(parents=True, exist_ok=True); MODE.write_text(a[0]); print(f"safety mode: {a[0]}"); return
+    if a[:1] in (["on"], ["off"]): return containers.main(a[:1])
     if a[:1] == ["status"]:
-        print(f"mode: {mode()}"); print("\n".join(LOG.read_text(encoding="utf-8").splitlines()[-10:]) if LOG.exists() else "(no log yet)"); return
+        containers.show(); print("\n".join(LOG.read_text(encoding="utf-8").splitlines()[-6:]) if LOG.exists() else "(no log yet)"); return
     run()
 
 

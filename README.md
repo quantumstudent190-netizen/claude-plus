@@ -8,6 +8,8 @@ Made by the team behind [Dylem](https://dylem.pages.dev), free and open source (
 - **Account switcher** (`switcher/`): watches your usage on each Claude account, switches when one runs out,
   tells you when a limit resets (even on the account you are not signed in to), and 2 minutes after the reset
   wakes EVERY session the limit stopped, on the signed-in account.
+- **Usage containers** (`logger/watchdog/`): every program on the PC gets a ceiling that sizes itself, so Claude's builds slow down
+  instead of your game. Games and Windows come first, Claude is medium, background programs are low. [How it works](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue)
 - **Memory that stays true**: old notes fold into day summaries (undo any time), and a daily memory updater flags stale
   facts in your agent prompts and memory files. A keeper agent is the only writer of goals and plans and checks every claim.
 

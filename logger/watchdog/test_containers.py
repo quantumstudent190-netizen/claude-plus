@@ -1,0 +1,56 @@
+"""python test_containers.py          rules only, touches nothing
+python test_containers.py live     also starts a short full-speed load and checks the running watchdog holds it down"""
+import subprocess, sys, time
+import psutil
+import containers as k
+
+k.N = 12
+C = {**k.DEFAULT, "limits": {"comet": 25}}
+S = {1: (0, "explorer", 1, 0, 0, 1), 2: (1, "claude", 2, 0, 0, 1), 3: (2, "bash", 3, 0, 0, 1), 4: (3, "link", 4, 0, 0, 1),
+     5: (1, "forza_gaming.desktop.x64_release_final", 5, 0, 0, 1), 6: (1, "whatsapp.root", 6, 0, 0, 1), 7: (1, "comet", 7, 0, 0, 1),
+     8: (999, "git", 8, 0, 0, 1), 9: (0, "services", 1, 0, 0, 0), 10: (2, "newgame", 9, 0, 0, 1), 11: (1, "wallpaper64", 9, 0, 0, 1),
+     12: (4, "cl", 1, 0, 0, 1), 13: (2, "forza_test", 9, 0, 0, 1), 99: (1, "pythonw", 1, 0, 0, 1)}
+b = k.Containers(); b.me = 99; b.path = lambda pid, born: {10: "d:\\xboxgames\\new\\newgame.exe", 11: "c:\\steamapps\\common\\wallpaper_engine\\wallpaper64.exe"}.get(pid, "")
+k.job_pids = lambda: {3}
+box, work = b.sort(S, C)
+want = {1: "windows", 2: "claude", 3: "claude", 4: "claude", 5: "game", 6: "apps", 7: "comet", 8: "claude", 9: "windows", 11: "apps", 12: "apps", 13: "game", 99: "windows"}
+for pid, w in want.items(): assert box[pid] == w, (pid, S[pid][1], box[pid], w)
+assert work == {3, 4}, work                                   # 12 is older than its "parent": a reused number, not family
+del S[3]; S[14] = (3, "ld", 20, 0, 0, 1); assert b.sort(S, C)[0][14] == "claude"   # its shell has ended, still Claude's
+
+box = b.sort(S, C, "whatsapp.root")[0]; assert box[6] == "front" and box[2] == "claude" and box[7] == "comet" and box[5] == "game"
+
+t = lambda **u: {n: len(x) for n, x in k.ceilings(C, u.pop("gaming", False), u, u.get("game", 0)).items()}
+assert t()["claude"] == 7 and t()["front"] == 10 and t()["apps"] == 2          # background apps start small ...
+assert t(apps=17)["apps"] == 4 and t(apps=33)["apps"] == 6                     # ... and grow with what they need
+assert t(claude=58)["claude"] == 7                            # its own use never shrinks it
+assert t(apps=30)["claude"] == 3 and t(apps=100)["claude"] == 1
+for u in range(0, 101, 5):                                    # the 60 and 90 rules hold at every load (1 and 2 threads always stay)
+    r = t(windows=u); assert r["claude"] == 1 or u + r["claude"] / 12 * 100 <= 60.01; assert r["front"] == 2 or u + r["front"] / 12 * 100 <= 90.01
+last = 0
+for g in range(0, 101):                                       # the hungrier the game, the bigger its reserve; two threads stay for the rest
+    r = k.ceilings(C, True, {"game": g}, g); free = 12 - len(set().union(*r.values()))
+    assert free >= max(6, last) and free <= 10 or free >= 10, (g, free); assert free / 12 * 100 >= min(g * 1.2, 83); last = min(free, 10)
+for res in range(1, 91):
+    g = k.ceilings({**C, "reserve": res}, True, {"game": 20}); free = set(range(12)) - set().union(*g.values())
+    assert len(free) >= round(12 * res / 100) and all(g.values()), (res, g)     # nobody else touches the reserve
+for k.N in (1, 2, 3, 4, 6, 16, 64):                          # small and big PCs: every container always keeps a thread
+    for on in (True, False): assert all(k.ceilings(C, on, {"game": 100}, 100).values()), k.N
+k.N = psutil.cpu_count()
+
+snap = k.snapshot(); me = psutil.Process()                    # the cheap process list agrees with psutil
+assert len(set(psutil.pids()) ^ set(snap)) < 25 and snap[me.pid][0] == me.ppid() and snap[me.pid][1].startswith("python")
+assert abs(snap[me.pid][4] - me.memory_info().rss) < 20e6
+q = time.perf_counter(); [k.snapshot() for _ in range(20)]; print(f"process list: {(time.perf_counter() - q) * 50:.1f} ms")
+print("rules ok")
+
+if sys.argv[1:] == ["live"]:
+    kids = [subprocess.Popen([sys.executable, "-c", "while 1: pass"], creationflags=0x08000000 | 0x40) for _ in range(k.N)]
+    try:
+        time.sleep(9); a = [sum(psutil.Process(p.pid).cpu_times()[:2]) for p in kids]; time.sleep(5)
+        use = sum(sum(psutil.Process(p.pid).cpu_times()[:2]) - x for p, x in zip(kids, a)) / 5 / k.N * 100
+        allowed = {len(psutil.Process(p.pid).cpu_affinity()) for p in kids}
+    finally:
+        for p in kids: p.kill()
+    print(f"full-speed load on {k.N} threads was held to {use:.0f}% of the PC (threads allowed: {allowed})")
+    assert use <= k.config()["claude"] + 2 and max(allowed) < k.N
