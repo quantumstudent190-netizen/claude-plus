@@ -15,6 +15,9 @@ Made by the team behind [Dylem](https://dylem.pages.dev), free and open source (
 - **Memory that stays true**: old notes fold into day summaries (undo any time), and a daily memory updater flags stale
   facts in your agent prompts and memory files. A keeper agent is the only writer of goals and plans and checks every claim.
 
+- **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied at 200,000 tokens, repeated and very long command output is
+  cut before Claude sees it, and a helper gets the files it needs with its brief. [How it works](#mind)
+
 Both histories are kept (git subtree), so nothing from the two old projects is lost.
 
 ## Install (Windows, PowerShell)
@@ -23,8 +26,9 @@ Both histories are kept (git subtree), so nothing from the two old projects is l
 irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.ps1 | iex
 ```
 
-This installs the switcher (its own installer) and copies the logger, hooks, jobs and the keeper agent into `~/.claude/`
-(a file you changed is kept beside it as NAME.bak-claudeplus). Then merge `logger/settings.example.json` into `~/.claude/settings.json`.
+This installs the switcher (its own installer) copies the logger, hooks, jobs, mind and the agents into `~/.claude/`
+(a file you changed is kept beside it as NAME.bak-claudeplus) and turns everything on: `logger/merge_settings.py` adds the hooks and settings
+to `~/.claude/settings.json` and the logger to `~/.claude.json`. It only adds, keeps your own values and makes backups. Restart Claude Code once.
 
 ## Old repos
 claude-logger and claude-account-switcher now live only here (their old repos were removed).
@@ -39,6 +43,21 @@ Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its o
 /plugin marketplace add quantumstudent190-netizen/claude-plus
 /plugin install plus-usage-feed@plus-tools
 ```
+
+## Mind
+
+Every step sends the whole chat again, so a long chat is what costs the most. `mind.py` is one file with no extra packages:
+
+- **Smaller chat.** The chat is summarized near 200,000 tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, also for chats already open).
+- **Save card.** Just before that, a program saves your exact messages, the plan and the files. Claude gets the card back afterwards.
+  The full old chat stays on disk: `mind.py windows` lists the parts, `mind.py window N WORD` shows only the lines around a word, so opening one again stays small.
+- **Read guard.** The same output twice becomes one line. Shell output over 10,000 characters keeps its start, end and error lines;
+  the full copy is on disk for 2 days. Add `#full` to a command to see it all.
+- **Mind loading.** A line `LOAD: path; path:10-80; @pack; agent:ID` in a helper's brief hands it the real text, so it does not search.
+  `mind.py load ITEM ITEM` does the same for the main chat (at most 80,000 characters). Key files and secrets are refused.
+- **Light helper.** The `light-helper` agent starts almost empty: 16,752 tokens for a small job where the general helper took 82,031 (one test each).
+
+If a hook fails, Claude sees the normal output. `python ~/.claude/mind/measure.py` shows your own tokens per step. How much you save depends on your work; we have not measured a full week yet.
 
 ## Helper pace
 

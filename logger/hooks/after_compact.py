@@ -11,7 +11,7 @@ try:
     rules = t.split("## MID", 1)[1].split("## END", 1)[0].strip()
     if "## SKILLS" in t: SKILLS = t.split("## SKILLS", 1)[1].split("\n## ", 1)[0].strip()
 except Exception: pass
-print(SKILLS + "\n\nMid-task rules:\n" + rules + "\n\nRead the open goals (logger goals) and the project memory resume file before going on.")
+print(SKILLS + "\n\nMid-task rules:\n" + rules + "\n\nRead the open goals (logger goals) and the project memory resume file before going on. For anything older than this window run logger.py search WORD first (notes, folds, every chat); never re-find it in files or guess.")
 
 try:   # supreme memory: what is live right now (schedules of both accounts, jobs, rigs, facts)
     import sys as _s; _s.path.insert(0, __import__("os").path.expanduser("~/.claude/logger")); import logger as _l

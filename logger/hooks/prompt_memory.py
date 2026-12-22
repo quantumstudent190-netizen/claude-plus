@@ -54,7 +54,10 @@ except Exception as e:
 
 try:   # enforced context (logger kind=context, defaults ship ready-made): printed with every owner prompt
     import logger as _lg
-    if not _auto: print(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "card.txt"), encoding="utf-8").read().strip())
+    _hd = os.path.dirname(os.path.abspath(__file__)); _ct, _cm = os.path.join(_hd, "card.txt"), os.path.join(_hd, f"card-{_sid}")   # card.txt: your own short rules, optional
+    if not _auto and os.path.exists(_ct) and not (_sid and os.path.exists(_cm) and time.time() - os.path.getmtime(_cm) < 600):   # the same card twice within 10 minutes says nothing new
+        print(open(_ct, encoding="utf-8").read().strip())
+        if _sid: open(_cm, "w").close()
 except Exception as e:
     print(f"ENFORCED CONTEXT unreadable: {type(e).__name__}")
 

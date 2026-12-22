@@ -30,7 +30,7 @@ Your rules live in `hooks/directives.md` (`## SKILLS`, `## MID`, `## END`): the 
 ## Install
 
 1. Copy `logger/`, `hooks/` and `jobs/` into `~/.claude/`, and `agents/logger-keeper.md` into `~/.claude/agents/`.
-2. Merge `settings.example.json` into `~/.claude/settings.json` (use full paths if `~` is not expanded on your system).
+2. Run `python merge_settings.py` (adds the hooks, settings and the logger server; keeps your own values, makes backups).
 3. Edit `hooks/directives.md` with your own rules.
 
 Escape hatches: create `~/.claude/hooks/ALLOW_STOP` to turn the stop gate off; `~/.claude/hooks/ASKED` lets one turn end for a real question.

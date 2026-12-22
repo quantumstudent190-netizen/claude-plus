@@ -654,6 +654,83 @@ def _norm(path):
     return str(Path(path).expanduser().resolve()).replace("\\", "/").rstrip("/").lower()
 
 
+def _drop_quotes(t):
+    """the owner's own lines only: a quoted Claude reply (a '<!-- reply N -->' marker, then '> ' lines) is Claude's text"""
+    import re as _re
+    t = _re.sub(r"<!-- reply[^>]*-->", "", t)
+    return "\n".join(l for l in t.splitlines() if not l.lstrip().startswith(">"))
+
+
+def _owner_text(m):
+    """the owner's own typed text of one chat line, or None (tool results, hook text and Claude's lines are not)"""
+    at = m.get("attachment") if m.get("type") == "attachment" else None
+    if isinstance(at, dict):   # a message the owner typed while Claude was working (queued, then shown mid-turn)
+        ok = at.get("type") == "queued_command" and (at.get("origin") or {}).get("kind") == "human" and not m.get("isSidechain")
+        if not ok: return None
+        pr = at.get("prompt") or ""
+        if isinstance(pr, list): pr = "\n".join(b.get("text", "") for b in pr if isinstance(b, dict) and b.get("type") == "text")
+        return _drop_quotes(pr).strip() or None if isinstance(pr, str) else None
+    if m.get("type") != "user" or m.get("isMeta") or m.get("isSidechain") or m.get("isCompactSummary"): return None
+    c = (m.get("message") or {}).get("content")
+    if isinstance(c, str): t = c
+    elif isinstance(c, list):
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c): return None
+        t = "\n".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+    else: return None
+    import re as _re
+    t = _re.sub(r"<system-reminder>.*?</system-reminder>", "", t, flags=_re.S)
+    t = _drop_quotes(t).strip()
+    if not t or t.startswith("This session is being continued from a previous conversation") or t.startswith("<command-") or t.startswith("<task-notification>") or t.startswith("<local-command"): return None
+    return t
+
+def helper_brief(key):
+    """the head of a helper's brief (owner 2026-12-21: main Claude is the keeper of its helpers): the todo's done-when
+    copied word for word from the logger, never retold, and the proof rule the helper must meet before it reports"""
+    r = state_get("todo", key)
+    rows = r if isinstance(r, list) else (r or {}).get("rows") or ([r] if isinstance(r, dict) and r.get("value") else [])
+    row = next((x for x in rows if isinstance(x, dict) and x.get("key") == key), None)
+    if not row: return {"error": f"no todo named {key!r} (logger.py states todo lists them)"}
+    return {"key": key, "brief": (
+        f"You work on \"{key}\". The step, word for word from the plan (main Claude checks you against exactly this):\n"
+        f"  {row['value']}\n"
+        "Your task below is one part of it. Before you reply: run the checks yourself and paste the exact proof lines "
+        "(command + its output line, or job log path + line). If any part of your task is not done, start your reply with "
+        "NOT DONE and say what is missing; never call a part done without its proof line. Report only to main Claude; "
+        "never write to the logger; never commit or push.")}
+
+
+def owner_said(words, session=None, log=True):
+    """PROOF OF OWNER WORDS (owner 2026-12-20: 'add a logger function ... that makes prooving what i said easier').
+    Finds the owner's own chat messages holding `words` (exact text, case and spaces ignored) in every chat file,
+    newest first, and (log=True) saves the newest one WORD FOR WORD as a note 'OWNER WORDS' with its chat file, line
+    and time, so the keeper can check it by reading that one line. Only lines the owner typed count: never Claude's
+    lines, tool output or hook text. Nothing found = an error, never a guess."""
+    import re as _re
+    norm = lambda x: _re.sub(r"\s+", " ", x).strip().lower()
+    want = norm(words or "")
+    if len(want) < 8: return {"error": "give at least 8 characters of the owner's exact words"}
+    hits = []
+    for f in sorted((Path.home() / ".claude" / "projects").glob("*/*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True):
+        try: lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError: continue
+        key = max(_re.findall(r"[a-z0-9]+", want), key=len, default="")   # cheap text check before reading the line
+        for i, ln in enumerate(lines, 1):
+            if key not in ln.lower(): continue
+            try: m = json.loads(ln)
+            except ValueError: continue
+            t = _owner_text(m)
+            if t and want in norm(t): hits.append({"file": str(f), "line": i, "at": m.get("timestamp", ""), "session": m.get("sessionId", ""), "text": t})
+        if len(hits) >= 5: break
+    if not hits: return {"error": f"no owner message holds: {words!r} (only text the owner typed counts)"}
+    hits.sort(key=lambda h: h["at"], reverse=True)
+    h = hits[0]
+    out = {"found": len(hits), "newest": h, "others": [{k: x[k] for k in ("file", "line", "at")} for x in hits[1:]]}
+    if log:
+        out["note"] = log_write("OWNER WORDS (copied from chat by owner-said): " + h["text"][:120],
+                                f"VERBATIM: {h['text']}\nSOURCE: {h['file']} line {h['line']} at {h['at']} (session {h['session']})\n"
+                                f"CHECK: logger.py owner-said \"{words}\" --no-log, or read that line of that file.", session, tags="owner-words")
+    return out
+
 def folder_owner(path):
     """Who owns the acquired folder that contains `path` (None: free)."""
     q = _norm(path)
@@ -719,7 +796,7 @@ def folders():
                  "safe": r["safe"], "safe_at": iso(r["safe_at"]) if r["safe_at"] else None} for r in c.execute("SELECT * FROM folders ORDER BY at")]
 
 
-OPS = {"folders": folders, "folder_owner": folder_owner, "snapshot": snapshot, "duplicate": duplicate, "fold": fold, "unfold": unfold, "fold_read": fold_read, "recall": recall, "search": search, "tx_index": tx_index, "memory_status": memory_status, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
+OPS = {"helper_brief": helper_brief, "owner_said": owner_said, "folders": folders, "folder_owner": folder_owner, "snapshot": snapshot, "duplicate": duplicate, "fold": fold, "unfold": unfold, "fold_read": fold_read, "recall": recall, "search": search, "tx_index": tx_index, "memory_status": memory_status, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_span": log_span, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
        "sessions": sessions, "task_start": task_start, "task_end": task_end, "time_context": time_context,
        "state_set": state_set, "state_get": state_get, "state_del": state_del, "calls_recent": calls_recent, "call_log": call_log,
        "user_goal": user_goal, "loop_break": loop_break, "limit_stopped": limit_stopped, "memory_update": memory_update}
@@ -891,13 +968,17 @@ def cli(argv):
     ug.add_argument("words", nargs="?", default=""); ug.add_argument("--clear", action="store_true")
     mu = s.add_parser("memory-update", help="MEMORY UPDATER: fold days older than --older into title summaries, flag stale facts in prompts/memory files"); mu.add_argument("--older", type=int, default=2); mu.add_argument("--min", type=int, default=15); mu.add_argument("--no-fold", action="store_true")
     ls_ = s.add_parser("limit-stopped", help="sessions stopped by a usage limit (resumed 2 min after the reset by Claude+)"); ls_.add_argument("--hours", type=float, default=24)
+    hb = s.add_parser("helper-brief", help="HELPERS: head of a helper brief: the todo's done-when word for word + the proof rule"); hb.add_argument("key")
+    osd = s.add_parser("owner-said", help="PROOF: copy the owner's own chat message holding WORDS into a note (OWNER WORDS) with file+line"); osd.add_argument("words"); osd.add_argument("--no-log", action="store_true")
     o = a.parse_args(argv)
+    try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # chat text holds arrows etc.; a Windows console code page must not crash a command
+    except (AttributeError, ValueError): pass
     sys.path.insert(0, str(Path(__file__).parent))
     import accounts, timers
     if o.cmd == "serve":
         return serve()
     S = o.session
-    out = {"write": lambda: log_write(o.title, o.body, S, o.project, o.tags), "span": lambda: log_span(o.query, o.project),
+    out = {"helper-brief": lambda: helper_brief(o.key), "owner-said": lambda: owner_said(o.words, S, not o.no_log), "write": lambda: log_write(o.title, o.body, S, o.project, o.tags), "span": lambda: log_span(o.query, o.project),
            "progress-set": lambda: progress_set(o.item, o.pct, o.why, S), "progress": progress, "brief": lambda: brief(S),
            "fold": lambda: fold(o.ids, o.title, o.summary, S, o.project), "unfold": lambda: unfold(o.fold),
            "fold-read": lambda: fold_read(o.fold, o.notes), "recall": lambda: recall(o.query, o.limit), "search": lambda: search(o.keyword, o.where, o.limit, o.insession, o.budget), "tx-index": lambda: tx_index(),
