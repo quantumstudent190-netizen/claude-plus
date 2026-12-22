@@ -68,8 +68,19 @@ body.in header,body.in main,body.in footer{animation:enter var(--slow) var(--eas
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 input,textarea,.inset{border:1px solid transparent!important;transition:box-shadow .3s cubic-bezier(.22,1,.36,1),border-color .3s cubic-bezier(.22,1,.36,1)}
 input:focus,textarea:focus,.inset:focus{border-color:rgb(217 119 87/.55)!important;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo),0 0 0 4px rgb(217 119 87/.12)!important}
+.gear{margin-right:-4px}.gear svg{transition:transform var(--slow) var(--ease)}body.set .gear svg{transform:rotate(90deg)}
+.num{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.num b{font-size:26px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.num span{font-size:12px;color:var(--mute);text-align:right}
+.graph{display:block;width:100%;height:92px;margin-top:10px;overflow:visible}
+.graph .past{stroke:var(--clay);stroke-width:2.2;fill:none;stroke-linejoin:round}.graph .next{stroke:var(--clay);stroke-width:1.8;stroke-dasharray:3 4;fill:none;opacity:.7}
+.graph .goal{stroke:var(--mute);stroke-width:1.2}.graph .rim{stroke:var(--groove);stroke-width:1.2}.graph text{font-size:10px;fill:var(--mute)}
+.row label{display:flex;justify-content:space-between;font-weight:600}.row output{color:var(--clay);font-variant-numeric:tabular-nums}
+.row p{font-size:12px;color:var(--mute);margin-top:8px}
+input[type=range]{appearance:none;height:8px;padding:0;margin-top:14px;border-radius:5px;cursor:pointer;background:linear-gradient(90deg,var(--clay) var(--at,50%),var(--groove) var(--at,50%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;border-radius:50%;background:var(--bg);box-shadow:-2px -2px 5px var(--hi),2px 3px 7px var(--lo),inset 0 0 0 5px var(--clay);transition:transform var(--fast) var(--ease)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
 </style></head><body>
-<header><img class="mark" id="logo" alt="" hidden><h1 id="title">Accounts</h1><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
+<header><img class="mark" id="logo" alt="" hidden><h1 id="title">Accounts</h1><button class="close gear" id="gear" aria-label="Helper pace" title="Helper pace"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5h6M12 5h2M2 11h2M8 11h6"/><circle cx="10" cy="5" r="2"/><circle cx="6" cy="11" r="2"/></svg></button><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
 <main id="grid" role="dialog" aria-labelledby="title" aria-modal="true"></main>
 <footer id="note" aria-live="polite"></footer>
 <script>
@@ -123,6 +134,7 @@ function autoTile(){
 }
 let shown=''
 async function draw(){
+  if(paging)return
   S=await api().state()
   const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.autoSwitch,S.usage])
   if(key===shown){hint();return}                    // nothing changed: keep the grid as it is (no flicker)
@@ -141,9 +153,45 @@ async function go(cmd,name){shown=''
   if(!o.ok){document.body.classList.remove('busy');return note(o.msg,1)}
   setTimeout(close,200)
 }
+// ---- helper pace: its own page behind the gear
+const at=t=>new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),hrs=v=>{const h=Math.floor(v),m=Math.round((v-h)*60);return !h?m+' min':m?h+' h '+m+' min':h+(h===1?' hour':' hours')}
+let paging=false,pollId=0
+function graph(p){                           // used so far, where it is going, and the goal
+  const W=380,H=74,x=t=>(t-p.start)/(p.resets-p.start)*W,y=u=>H-u/100*H+4,now=Date.now()/1000,e=Math.min(p.ends,p.resets),ue=Math.min(100,p.used+p.rate*(e-now)/3600)
+  const past=[[p.start,0],...p.points,[now,p.used]].map(([t,u])=>x(t).toFixed(1)+' '+y(u).toFixed(1)).join('L')
+  return '<svg class="graph" viewBox="0 0 380 92" role="img" aria-label="Usage over the 5-hour window"><path class="rim" d="M0 4H380M0 78H380"/><path class="past" d="M'+past+'"/><path class="next" d="M'+x(now)+' '+y(p.used)+'L'+x(e)+' '+y(ue)+'"/><path class="goal" d="M'+x(p.target)+' 0V78"/><text x="0" y="91">'+at(p.start)+'</text><text x="'+Math.min(330,Math.max(50,x(p.target)-12))+'" y="91">goal</text><text x="380" y="91" text-anchor="end">'+at(p.resets)+'</text></svg>'
+}
+function live(p,t){
+  if(!p.ready){t.innerHTML='<div class="num"><b>'+p.helpers+'</b><span>helpers at work</span></div><p class="use"></p>';t.lastChild.textContent=p.why[0].toUpperCase()+p.why.slice(1)+'.';return}
+  const more=p.want-p.helpers,do_=!p.settings.on?'Turn it on to let the pace decide':more>0?'Room for '+more+' more':more<0?'Too fast: '+-more+' should finish first':'Right on pace'
+  t.innerHTML='<div class="num"><b></b><span></span></div>'+graph(p)+'<div class="use"><span></span><span></span></div>'
+  t.querySelector('b').textContent=p.helpers+' of '+p.want+' helpers';t.querySelector('.num span').textContent=do_
+  const u=t.querySelectorAll('.use span');u[0].textContent=Math.round(p.used)+'% used, '+Math.round(p.rate)+'% an hour';u[1].textContent=p.ends<p.resets?'runs out '+at(p.ends):'lasts past the reset'
+}
+function slider(p,box,key,name,lo,hi,step,show,help){
+  const t=el('div','tile raise wide row','<label><span></span><output></output></label><input type="range"><p></p>'),i=t.querySelector('input'),o=t.querySelector('output')
+  t.querySelector('span').textContent=name;t.querySelector('p').textContent=help;Object.assign(i,{min:lo,max:hi,step});i.value=p.settings[key];i.setAttribute('aria-label',name)
+  const say=()=>{o.textContent=show(+i.value);i.style.setProperty('--at',(i.value-lo)/(hi-lo)*100+'%')};say();i.oninput=say
+  i.onchange=async()=>{const r=await api().pace_set(key,i.value);if(!r.ok)return note(r.msg,1);live(r,box);note('Saved.')}
+  return t
+}
+async function pacePage(){
+  const p=await api().pace(),g=$('grid');g.innerHTML='';$('title').textContent='Helper pace'
+  const box=el('div','tile raise wide');live(p,box)
+  const on=el('label','tile raise wide opt','<span class="txt"><span>Let your usage decide how many helpers run</span><span class="sub">Reads your live usage, learns what one helper costs, and works out how many fit your goal.</span></span><input type="checkbox" class="tg">'),c=on.querySelector('input')
+  c.checked=p.settings.on;c.onchange=async()=>{const r=await api().pace_set('on',c.checked);if(!r.ok){c.checked=!c.checked;return note(r.msg,1)}live(r,box);note(c.checked?'On: new helpers wait when you are too fast.':'Off: nothing is held back.')}
+  g.append(box,on,slider(p,box,'target','Use the 5-hour limit up in',.5,5,.25,hrs,'With one account, 5 hours makes it last to the reset. With two, 2.5 hours each leaves no gap.'),
+    slider(p,box,'most','Most helpers at once',0,20,1,v=>v,'The pace never goes above this.'),
+    slider(p,box,'week','Stop when the week is at',10,100,5,v=>v+'%','No new helpers after this much of the weekly limit.'))
+  note('Helpers are the subagents Claude starts to work side by side.')
+  clearInterval(pollId);pollId=setInterval(async()=>{if(paging&&!document.hidden)live(await api().pace(),box)},15000)
+}
+function toggle(){paging=!paging;document.body.classList.toggle('set',paging);$('gear').title=paging?'Back to accounts':'Helper pace';$('gear').setAttribute('aria-label',$('gear').title)
+  if(paging)pacePage();else{clearInterval(pollId);$('title').textContent='Accounts';shown='';draw()}enter()}
+$('gear').onclick=toggle
 $('x').onclick=close
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){const f=document.querySelector('form.open');if(f){shown='';draw()}else close()}
+  if(e.key==='Escape'){const f=document.querySelector('form.open');if(f){shown='';draw()}else if(paging)toggle();else close()}
   if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)&&!e.target.matches('input')){const r=[...document.querySelectorAll('button.tile,button.addin')].filter(x=>x.offsetParent),i=r.indexOf(document.activeElement)
     const n=r[(i+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1)+r.length)%r.length];if(n){n.focus();e.preventDefault()}}
 })

@@ -40,6 +40,13 @@ class Api:
             return {'ok': False, 'msg': str(e)}
         except Exception as e:                                   # never fail silently
             return {'ok': False, 'msg': f'Could not start: {e}'}
+    def pace(self):
+        import pace
+        return pace.look()
+    def pace_set(self, key, value):
+        import pace
+        try: pace.change(key, value); return {'ok': True, **pace.look()}
+        except (ValueError, OSError) as e: return {'ok': False, 'msg': str(e)}
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
         back_to_claude()
@@ -170,7 +177,7 @@ def watch_visible(win):
             h = u.FindWindowW(None, TITLE); vis = bool(h and u.IsWindowVisible(h))
             if vis and not was:
                 on_shown(win)                                         # centre on Claude
-                win.evaluate_js('draw();window.enter&&enter()')
+                win.evaluate_js('paging?toggle():(draw(),enter())')   # always opens on the accounts
             was = vis; time.sleep(0.05)
     threading.Thread(target=loop, daemon=True).start()
 
