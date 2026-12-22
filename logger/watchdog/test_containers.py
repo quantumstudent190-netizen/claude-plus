@@ -18,18 +18,23 @@ for pid, w in want.items(): assert box[pid] == w, (pid, S[pid][1], box[pid], w)
 assert work == {3, 4}, work                                   # 12 is older than its "parent": a reused number, not family
 del S[3]; S[14] = (3, "ld", 20, 0, 0, 1); assert b.sort(S, C)[0][14] == "claude"   # its shell has ended, still Claude's
 
-box = b.sort(S, C, "whatsapp.root")[0]; assert box[6] == "front" and box[2] == "claude" and box[7] == "comet" and box[5] == "game"
+S[15] = (2, "claude", 21, 0, 0, 1); S[16] = (15, "node", 22, 0, 0, 1); S[17] = (6, "webview", 23, 0, 0, 1)   # app -> command line -> tool
+old = b.path; b.path = lambda pid, born: {2: "app.exe", 15: "cli.exe"}.get(pid) or old(pid, born); b.paths = {}
+box = b.sort(S, C, {2, 6, 7, 5})[0]                           # windows on screen: Claude app, WhatsApp, Comet, the game
+assert box[6] == box[17] == "open" and box[2] == "open" and box[7] == "comet" and box[5] == "game"
+assert box[15] == box[16] == box[4] == "claude", box          # the app is smooth; its command line, tools and jobs stay Claude's work
+assert b.sort(S, C, {5})[0][2] == "claude"                    # minimized: back with the rest
 
 t = lambda **u: {n: len(x) for n, x in k.ceilings(C, u.pop("gaming", False), u, u.get("game", 0)).items()}
-assert t()["claude"] == 7 and t()["front"] == 10 and t()["apps"] == 2          # background apps start small ...
+assert t()["claude"] == 7 and t()["open"] == 10 and t()["apps"] == 2          # background apps start small ...
 assert t(apps=17)["apps"] == 4 and t(apps=33)["apps"] == 6                     # ... and grow with what they need
 assert t(claude=58)["claude"] == 7                            # its own use never shrinks it
-assert t(apps=30)["claude"] == 3 and t(apps=100)["claude"] == 1
-for u in range(0, 101, 5):                                    # the 60 and 90 rules hold at every load (1 and 2 threads always stay)
-    r = t(windows=u); assert r["claude"] == 1 or u + r["claude"] / 12 * 100 <= 60.01; assert r["front"] == 2 or u + r["front"] / 12 * 100 <= 90.01
+assert t(apps=30)["claude"] == 3 and t(apps=100)["claude"] == 2
+for u in range(0, 101, 5):                                    # the 60 and 90 rules hold at every load (2 threads, and half the PC for open windows, always stay)
+    r = t(windows=u); assert r["claude"] == 2 or u + r["claude"] / 12 * 100 <= 60.01; assert r["open"] == 6 or u + r["open"] / 12 * 100 <= 90.01
 last = 0
-for g in range(0, 101):                                       # the hungrier the game, the bigger its reserve; two threads stay for the rest
-    r = k.ceilings(C, True, {"game": g}, g); free = 12 - len(set().union(*r.values()))
+for g in range(0, 101):                                       # the hungrier the game, the bigger its reserve; two threads stay for the rest, half the PC for open windows
+    r = k.ceilings(C, True, {"game": g}, g); assert len(r.pop("open")) == 6; free = 12 - len(set().union(*r.values()))
     assert free >= max(6, last) and free <= 10 or free >= 10, (g, free); assert free / 12 * 100 >= min(g * 1.2, 83); last = min(free, 10)
 for res in range(1, 91):
     g = k.ceilings({**C, "reserve": res}, True, {"game": 20}); free = set(range(12)) - set().union(*g.values())

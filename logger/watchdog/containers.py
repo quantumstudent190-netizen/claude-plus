@@ -1,10 +1,11 @@
 """Usage containers: every program lives in a container that sizes itself to what the program needs and what the PC has.
 
-  game     first in line, never limited: its reserve follows its own peak of the last 3 minutes plus 30% headroom, at
-           least half the PC, and is made by keeping everything else off those processor threads
-  front    the program in the window you are using: normal priority, may fill the PC up to 90%
-  claude   Claude, its helpers and jobs: medium priority, may only fill the PC up to 60%, counting what everyone uses
-  apps     every other program: low priority, gets what it has been using plus room to grow, up to 90% of the PC
+  game     first in line, never limited: its reserve follows its own busy level of the last 3 minutes plus 30% headroom, at
+           least half the PC, and is made by keeping jobs and background programs off those processor threads
+  open     programs with a window on screen (your browser, the Claude app): always at least half the PC, up to 90%, and a
+           full turn on the graphics card; the one you are using has normal priority, the others give way to a game
+  claude   Claude's helpers and jobs: medium priority, may only fill the PC up to 60%, counting what everyone uses
+  apps     every program without a window on screen: low priority, gets what it has been using plus room to grow, up to 90% of the PC
   windows  Windows itself, game launchers, sound, input and graphics drivers: never limited, with a thread kept free
 
 The ceiling is a set of processor threads, which Windows enforces and children inherit, so a program cannot pass it, and
@@ -84,19 +85,28 @@ def threads(percent):
     return max(1, min(N, int(N * percent / 100 + 1e-6)))
 
 
-def front_name(snap):
-    """the program whose window you are using (a Store app hides behind a frame window, so look inside it)"""
-    u = ctypes.WinDLL("user32"); u.GetForegroundWindow.restype = ctypes.c_void_p
-    top, pid, found = u.GetForegroundWindow(), ctypes.c_ulong(), []
-    if not top: return None
-    u.GetWindowThreadProcessId(ctypes.c_void_p(top), ctypes.byref(pid)); found.append(pid.value)
-    if snap.get(pid.value, (0, ""))[1] == "applicationframehost":
-        @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-        def look(w, _):
-            q = ctypes.c_ulong(); u.GetWindowThreadProcessId(ctypes.c_void_p(w), ctypes.byref(q)); found.append(q.value); return True
-        u.EnumChildWindows(ctypes.c_void_p(top), look, None)
-        found = [p for p in found if p != pid.value]
-    return snap[found[0]][1] if found and found[0] in snap else None
+def windows_open(snap):
+    """(pid of the window you are using, pids of every program with a window on screen)"""
+    u, dwm = ctypes.WinDLL("user32"), ctypes.WinDLL("dwmapi"); u.GetForegroundWindow.restype = ctypes.c_void_p
+    each = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def owner(w):
+        q = ctypes.c_ulong(); u.GetWindowThreadProcessId(ctypes.c_void_p(w), ctypes.byref(q)); return q.value
+    def program(w):                                                  # a Store app hides behind a frame window: look inside it
+        pid, inside = owner(w), []
+        if snap.get(pid, (0, ""))[1] != "applicationframehost": return pid
+        def look(x, _): inside.append(owner(x)); return True
+        u.EnumChildWindows(ctypes.c_void_p(w), each(look), None)
+        return next((p for p in inside if p != pid), pid)
+    pids = set()
+    def top(w, _):
+        h, hidden = ctypes.c_void_p(w), ctypes.c_int()
+        if u.IsWindowVisible(h) and not u.IsIconic(h) and u.GetWindowTextLengthW(h):
+            dwm.DwmGetWindowAttribute(h, 14, ctypes.byref(hidden), 4)    # 14 = cloaked: Windows keeps it off the screen
+            if not hidden.value: pids.add(program(w))
+        return True
+    u.EnumWindows(each(top), None)
+    front = u.GetForegroundWindow()
+    return program(front) if front else None, pids & set(snap)
 
 
 def ceilings(c, gaming, used, game_peak=0):
@@ -107,13 +117,15 @@ def ceilings(c, gaming, used, game_peak=0):
     elif gaming: kept = min(N - 1, round(N * c["reserve"] / 100))
     else: kept = 1 if N > 2 else 0                                   # a thread stays free for Windows
     free, total = N - kept, sum(used.values())
-    claude = min(free, threads(c["claude"] - (total - used.get("claude", 0))))
+    claude = min(free, max(min(2, free), threads(c["claude"] - (total - used.get("claude", 0)))))
     others = total - used.get("apps", 0) - used.get("claude", 0)
     most = min(free, max(min(2, free), threads(c["apps"] - others)))
     apps = min(most, max(min(2, free), threads(used.get("apps", 0) * 1.5) + 1))   # what they needed lately, plus room to grow
-    front = min(free, max(min(2, free), threads(c["apps"] - others + used.get("front", 0))))
+    # half the PC is always there for the windows on screen: the game has the other half to itself, and wins ties by priority
+    seen = N - (N // 2 if c["reserve"] == "auto" else kept) if gaming else free
+    front = min(seen, max(min(N - N // 2, seen), threads(c["apps"] - others + used.get("open", 0))))
     out = {"claude": set(range(N - claude, N)), "apps": set(range(N - apps, N)),
-           "front": set(range(N - front, N)) if gaming else set(range(front))}
+           "open": set(range(N - front, N)) if gaming else set(range(front))}
     for name, pct in c["limits"].items(): out[name] = set(range(N - min(free, threads(pct)), N))
     return out
 
@@ -131,9 +143,11 @@ class Containers:
             except (psutil.Error, OSError): self.paths[pid, created] = ""
         return self.paths[pid, created]
 
-    def sort(self, snap, c, front=None):
+    def sort(self, snap, c, seen=()):
         """{pid: container}, and the pids that belong to a background job"""
         jobs, box, work = job_pids(), {}, set()
+        names = {snap[p][1] for p in seen if p in snap}
+        apps = {self.path(p, snap[p][2]) for p in seen if p in snap and snap[p][1] == "claude"}   # the Claude app, not its command line
         mine = snap[self.me][5]
 
         def place(pid, deep=0):
@@ -142,21 +156,23 @@ class Containers:
             ppid, name, born, _, _, session = snap[pid]
             parent = snap.get(ppid)
             family = place(ppid, deep + 1) if parent and parent[2] <= born else None
+            if family == "open" and parent[1] == "claude": family = "claude"      # what the Claude app starts is Claude's work
             if family is None and ppid in self.kin and self.kin[ppid][0] <= born: family = self.kin[ppid][1]   # its parent has ended
             if pid in jobs or (ppid in work and parent and parent[2] <= born): work.add(pid)
             if session != mine or pid == self.me: b = "windows"
             elif any(name.startswith(g) for g in c["games"]): b = "game"
             elif name in c["limits"]: b = name
             elif name.startswith(WINDOWS): b = "windows"
+            elif name == "claude" and self.path(pid, born) in apps: b = "open"
             elif name == "claude" or pid in jobs or family == "claude": b = "claude"
             elif not any(w in name for w in NOT_GAMES) and any(d in self.path(pid, born) for d in GAME_DIRS): b = "game"
             elif parent is None and name in TOOLS: b = "claude"
-            else: b = "front" if name == front or family == "front" and parent and parent[1] == front else "apps"
+            else: b = "open" if name in names or family == "open" else "apps"
             box[pid] = b
             return b
         for pid in snap: place(pid)
         self.kin = {**{p: v for p, v in self.kin.items() if p not in snap and time.time() - v[2] < 600},
-                    **{p: (snap[p][2], b, time.time()) for p, b in box.items()}}
+                    **{p: (snap[p][2], "claude" if snap[p][1] == "claude" else b, time.time()) for p, b in box.items()}}
         return box, work
 
     def apply(self, pid, born, cpus, nice, gpu):
@@ -185,7 +201,7 @@ class Containers:
         """hand memory of the container's biggest programs back to Windows until it is under its ceiling"""
         for pid in sorted((p for p, b in box.items() if b == name), key=lambda p: -snap[p][4]):
             if over <= 0 or snap[pid][4] < 200e6: break
-            if time.time() - self.trimmed.get(pid, 0) < 120: continue
+            if snap[pid][1] == "claude" or time.time() - self.trimmed.get(pid, 0) < 120: continue   # emptying a live chat makes it stutter
             self.trimmed[pid] = time.time()
             k = ctypes.WinDLL("kernel32"); k.OpenProcess.restype = ctypes.c_void_p
             h = k.OpenProcess(0x0500, False, pid)
@@ -204,20 +220,23 @@ class Containers:
 
     def tick(self, snap=None):
         c, snap = config(), snap or snapshot()
-        box, work = self.sort(snap, c, front_name(snap))
+        front, seen = windows_open(snap); front = snap[front][1] if front in snap else None
+        box, work = self.sort(snap, c, seen)
         self.peaks.append(self.usage(snap, box))
         if not c["on"]: return self.release(snap, box, work)
         gaming = "game" in box.values()
         used = {b: max(u.get(b, 0) for u in self.peaks) for b in {b for u in self.peaks for b in u}}
         self.game.append(self.peaks[-1].get("game", 0)) if gaming else self.game.clear()
-        room = ceilings(c, gaming, used, max(self.game, default=0))
+        busy = sorted(self.game)[int(len(self.game) * 0.9)] if self.game else 0      # a short loading spike does not count
+        room = ceilings(c, gaming, used, busy)
         if time.time() - self.checked > 30: self.done, self.checked = {}, time.time()   # something else may have moved them
         for pid, b in box.items():
             if b in room:
                 name = snap[pid][1]
-                nice = (psutil.NORMAL_PRIORITY_CLASS if b == "front" or name == "claude" else
-                        psutil.BELOW_NORMAL_PRIORITY_CLASS if b == "claude" else None if name in SOUND or self.sound(pid, snap[pid][2]) else psutil.IDLE_PRIORITY_CLASS)
-                self.apply(pid, snap[pid][2], room[b], nice, 1 if gaming else 2)
+                nice = (psutil.NORMAL_PRIORITY_CLASS if name == "claude" or b == "open" and (name == front or not gaming) else
+                        psutil.BELOW_NORMAL_PRIORITY_CLASS if b == "claude" else None if name in SOUND or self.sound(pid, snap[pid][2]) else
+                        psutil.BELOW_NORMAL_PRIORITY_CLASS if b == "open" else psutil.IDLE_PRIORITY_CLASS)
+                self.apply(pid, snap[pid][2], room[b], nice, 1 if gaming and b != "open" else 2)
             elif b == "game" and box.get(snap[pid][0]) in room and (pid, snap[pid][2]) not in self.done:
                 self.apply(pid, snap[pid][2], set(range(N)), psutil.NORMAL_PRIORITY_CLASS, 2)   # started from inside a container: let it out
         mem = psutil.virtual_memory()
@@ -229,7 +248,7 @@ class Containers:
         if gaming != self.gaming:
             self.gaming = gaming
             self.log("containers: " + ("game running, everything else moves out of its way" if gaming else "no game running"))
-        now = {"on": True, "game": gaming, "kept": N - max(len(t) for t in room.values()), "threads": {b: len(t) for b, t in room.items()}, "refused": len(self.refused)}
+        now = {"on": True, "game": gaming, "kept": N - max(len(t) for b, t in room.items() if b != "open"), "threads": {b: len(t) for b, t in room.items()}, "refused": len(self.refused)}
         if now != self.shown: self.shown = now; STATE.write_text(json.dumps(now), encoding="utf-8")
 
     def release(self, snap, box, work):
@@ -243,17 +262,17 @@ class Containers:
 
 def show():
     k, c = Containers(), config()
-    a = snapshot(); k.usage(a, k.sort(a, c, front_name(a))[0]); time.sleep(2)
-    b = snapshot(); box, _ = k.sort(b, c, front_name(b)); used = k.usage(b, box)
+    a = snapshot(); k.usage(a, k.sort(a, c, windows_open(a)[1])[0]); time.sleep(2)
+    b = snapshot(); box, _ = k.sort(b, c, windows_open(b)[1]); used = k.usage(b, box)
     try: now = json.loads(STATE.read_text(encoding="utf-8"))
     except (OSError, ValueError): now = {}
     print(f"containers {'on' if c['on'] else 'OFF'}   PC now {psutil.cpu_percent(1):.0f}% processor, {psutil.virtual_memory().percent:.0f}% RAM")
     print(f"{'container':<12}{'programs':>9}{'uses now':>10}{'can use':>9}{'RAM GB':>8}")
-    for n in ["game", "front", "claude", "apps", *c["limits"], "windows"]:
+    for n in ["game", "open", "claude", "apps", *c["limits"], "windows"]:
         pids = [p for p, x in box.items() if x == n]
         t = now.get("threads", {}).get(n)
         print(f"{n:<12}{len(pids):>9}{used.get(n, 0):>9.0f}%{(f'{t / N * 100:.0f}%' if t and c['on'] else 'no limit'):>9}{sum(b[p][4] for p in pids) / 1e9:>8.1f}")
-    if c["on"] and now.get("game"): print(f"kept for the game and Windows only: {now['kept']} of {N} threads")
+    if c["on"] and now.get("game"): print(f"kept away from jobs and background programs: {now['kept']} of {N} threads")
     if now.get("refused"): print(f"{now['refused']} programs refused a limit (they run as administrator)")
 
 
@@ -267,7 +286,7 @@ def main(a):
     elif len(a) == 2 and a[0] == "game": c["games"] = sorted({*c["games"], a[1].lower().removesuffix(".exe")})
     elif len(a) == 3 and a[0] == "limit":
         n = a[1].lower().removesuffix(".exe")
-        if n in ("game", "front", "claude", "apps", "windows") or n.startswith(WINDOWS): sys.exit(f"{n} cannot have its own limit")
+        if n in ("game", "open", "claude", "apps", "windows") or n.startswith(WINDOWS): sys.exit(f"{n} cannot have its own limit")
         c["limits"] = {k: v for k, v in c["limits"].items() if k != n}
         if a[2] != "off": c["limits"][n] = pct(a[2])
     else: sys.exit(__doc__)

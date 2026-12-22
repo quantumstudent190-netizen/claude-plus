@@ -90,9 +90,9 @@ sizes itself every 2 seconds, without closing anything:
 
 | Container | What is in it | What it gets |
 |---|---|---|
-| game | games it finds by name or folder | never limited; its reserve follows its own recent peak, at least half the PC |
+| game | games it finds by name or folder | never limited; its reserve follows its own recent busy level, at least half the PC |
 | windows | Windows, launchers, sound, input and graphics drivers | never limited; a thread stays free for it |
-| front | the window you are using | normal priority, may fill the PC up to 90% |
+| open | programs with a window on screen, the Claude app included | always at least half the PC, up to 90%; the one you are using has normal priority, the others give way to a game |
 | claude | Claude, its helpers and jobs | medium priority, may only fill the PC up to 60% |
 | apps | everything else in the background | low priority, what it lately needed plus room to grow |
 
