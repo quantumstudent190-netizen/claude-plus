@@ -79,12 +79,13 @@ def update(name, **kw):
         if name in r: r[name].update(kw); save(r)
 
 
-def alive(pid):
+def alive(pid, started=None):
     if not pid:
         return False
     import psutil   # (asks Windows directly: no helper program, so no window ever opens)
     try:
-        return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+        p = psutil.Process(pid)   # (Windows gives a dead one's number to a new program: that one began long after the job)
+        return p.status() != psutil.STATUS_ZOMBIE and not (started and p.create_time() > time.mktime(time.strptime(started, "%Y-%m-%d %H:%M:%S")) + 60)
     except psutil.Error:
         return False
 
@@ -94,7 +95,7 @@ def state(name, j):
     if ex.exists():
         code = ex.read_text().strip()
         return ("done" if code == "0" else f"failed (exit {code})")
-    return "running" if alive(j.get("pid")) else "lost (the runner died without an exit code)"
+    return "running" if alive(j.get("pid"), j.get("started")) else "lost (the runner died without an exit code)"
 
 
 HANG_MIN = float(os.environ.get("JOBS_HANG_MIN", 5))
