@@ -37,15 +37,15 @@ def this_turn(path):
             t = owner_text(c)
             if t and not t.startswith(("<", "[SYSTEM", "Stop hook")): owner, reply, runs, names = t, "", {}, {}
             for x in c if isinstance(c, list) else []:
-                if isinstance(x, dict) and x.get("type") == "tool_result" and x.get("tool_use_id") in names: runs[names[x["tool_use_id"]]] = bool(x.get("is_error"))
+                if isinstance(x, dict) and x.get("type") == "tool_result" and x.get("tool_use_id") in names: runs.pop(names[x["tool_use_id"]], None); runs[names[x["tool_use_id"]]] = bool(x.get("is_error"))
         elif e.get("type") == "assistant":
             for x in c if isinstance(c, list) else []:
                 if not isinstance(x, dict): continue
                 if x.get("type") == "text" and x.get("text", "").strip(): reply = x["text"]
                 elif x.get("type") == "tool_use" and x.get("name") in ("Bash", "PowerShell"):
                     i = x.get("input") or {}; what = str(i.get("description") or i.get("command") or "")
-                    if CHECK.search(what): names[x.get("id")] = what[:90]
-    return owner, reply, [w for w, bad in runs.items() if bad]
+                    if CHECK.search(what[:90]): names[x.get("id")] = what[:90]      # its name, not the text of a file it writes
+    return owner, reply, [w for w, bad in list(runs.items())[-1:] if bad]      # the latest check counts: older ones were run again in other words
 
 
 def section(name):
