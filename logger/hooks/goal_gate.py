@@ -149,7 +149,8 @@ def main():
         if not str(ev.get("prompt", "")).lstrip().startswith(("<", "[SYSTEM")):   # not an automated notice
             b = brain(owner_text(str(ev.get("prompt", ""))), "big", "correction"); big = {True: "big", False: "small", None: "?"}[b.get("big")]
             sweep(); fresh = False; ask = owner_text(str(ev.get("prompt", "")))
-            if has_planmode() and "planmode" not in ask:
+            from asks import AUTO
+            if has_planmode() and "planmode" not in ask and not AUTO.match(ask):
                 try: import brain as mini; fresh = mini.new_request(ask, said_last(ev.get("transcript_path") or ""))
                 except Exception: pass                                   # no brain: the reminder below is all
             if fresh:

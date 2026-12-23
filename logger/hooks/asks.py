@@ -49,6 +49,7 @@ def on():
 
 BAD = re.compile(r"^\W*(?:(?:Ran \d+ tests?.*)?FAILED\b|(?:=+ )?[1-9]\d* (?:failed|errors?)\b|(?:fatal|error|cp|mv|rm|bash|curl)[:,] .*|\w*(?:Error|Exception): .*)", re.I)      # a whole line that says so, at the end of an output
 REFUSED = re.compile(r"hook error|user doesn't want|Permission for this|was denied|has not been read|requested permissions", re.I)      # stopped before it ran: nothing failed
+AUTO = re.compile(r"(Claude was closed and reopened by the account switcher|I hit my usage limit while you were working|Something went wrong while you were working|The app was quit while you were working)")      # written by a program, not by you
 words = lambda t: {w[:6] for w in re.findall(r"[^\W\d_]{4,}", t.lower())}
 
 
@@ -109,7 +110,7 @@ def carry(d, did):
 def heard(sid, text, did):
     """a new message: keep its rules and its request"""
     b = on()
-    if not b: return
+    if not b or AUTO.match(text): return
     END[0] = time.time() + MOST_TIME; d = load(sid); carry(d, did)
     p = b.choose(b.YOU + text, "What kind of message is this?", KIND, rest())
     if p[0] >= .3:
