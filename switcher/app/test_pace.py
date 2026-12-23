@@ -26,7 +26,11 @@ def fresh(**s):
     for k, v in {'on': True, 'target': 2.5, 'most': 12, **s}.items(): pace.change(k, v)
 
 
+ACCOUNT = pace.HOME.with_name('.claude.json')
+assert not ACCOUNT.exists()
+
 fresh(); ok(not pace.look(n=0)['ready'] and pace.room(n=0)[0], 'no readings: not ready, nothing is held back')
+world([(20, 0), (20, 2), (20, 4)], 10, 8, t=T0 - 86400, end=END - 86400)         # yesterday is remembered
 now, used = world([(20, 0), (20, 2), (20, 4)], 10, 8); p = pace.look(now, 4)
 ok(abs(p['main'] - 10) < 3 and abs(p['one'] - 8) < 1.5, f"learns the cost of the chat and of one helper ({p['main']}, {p['one']}; true 10, 8)")
 true = ((100 - used) / 1.5 - 10) / 8
@@ -50,7 +54,19 @@ ok('start none' in pace.line(p), 'says so in words')
 fresh(most=2); now, _ = world([(30, 1), (10, 2)], 5, 3); ok(pace.look(now, 2)['want'] == 2, 'never above the most you allow')
 fresh(week=50); now, _ = world([(30, 1), (10, 2)], 5, 3, weekly=50); ok(pace.look(now, 0)['want'] == 0, 'stops at the weekly stop')
 fresh(); now, _ = world([(30, 1), (10, 2)], 5, 3); ok(not pace.look(END + 5, 0)['ready'], 'a new window: old numbers are not used')
-fresh(); now, _ = world([(6, 1)], 5, 3); ok(not pace.look(now, 1)['ready'], 'six minutes of readings are not enough')
+fresh(); now, _ = world([(2, 0)], 20, 6); p = pace.look(now, 0)
+ok(p['ready'] and abs(p['main'] - 20) < 4 and abs(p['one'] - 6) < .5, f"a new user: right from the first reading, by START ({p['main']}, {p['one']})")
+fresh(); world([(40, 4), (40, 2), (40, 3)], 18, 8, t=T0 - 86400, end=END - 86400); now, _ = world([(24, 0)], 40, 8); p = pace.look(now, 1)
+ok(abs(p['one'] - 8) < 2 and p['main'] > 30, f"a busy main chat today is not taken for dear helpers ({p['main']}, {p['one']}; true 40, 8)")
+fresh(); now, _ = world([(60, 0)], 20, 6); clean = pace.look(now, 0)['main']
+rows = (pace.BOX / pace.LOG).read_text().splitlines()
+for l in rows[2::3]: b = json.loads(l); b['t'] += 1; b['used'] = max(0, b['used'] - 3); rows.append(json.dumps(b))
+(pace.BOX / pace.LOG).write_text('\n'.join(rows)); p = pace.look(now + 2, 0)
+ok(abs(p['main'] - clean) < 1 and p['used'] >= 19, 'readings from a chat that is behind change nothing')
+for tier, want in (('default_claude_ai', 1), ('default_claude_max_5x', 5), ('default_claude_max_20x', 20), (None, 1)):
+    ACCOUNT.write_text(json.dumps({'oauthAccount': {'organizationRateLimitTier': tier}})); fresh(); now, _ = world([(2, 0)], 20 / want, 6 / want); p = pace.look(now, 0)
+    ok(pace.size() == want and abs(p['one'] - 6 / want) < .15, f"plan {tier}: starts from {p['one']}% an hour a helper")
+ACCOUNT.write_text('{broken'); ok(pace.size() == 1, 'an unreadable account file: counted as Pro'); ACCOUNT.unlink()
 fresh(); now, _ = world([(30, 1), (10, 2)], 5, 3); world([(4, 0)], 5, 3, who='B', start=90, end=END + 900, t=now)
 ok(pace.look(now + 240, 0)['account'] == 'B' and pace.look(now + 240, 0)['used'] >= 90, 'after a switch the new account counts, the cost stays known')
 fresh(); now, _ = world([(60, 0), (90, 6)], 10, 8); ok(pace.look(now + 1800, 0)['ready'], 'past the goal: still an answer')

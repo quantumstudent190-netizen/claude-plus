@@ -67,9 +67,10 @@ A limit that runs out too early stops your work; one that resets half used is wa
 - **Most helpers at once** and **Stop when the week is at**: your own ceilings.
 - The graph shows what is used, where it is going, and your goal.
 
-There is no fixed number of helpers. Every live reading is kept with the number of helpers at work at that moment, a least-squares fit
-splits the cost between the main chat and one helper (newer readings count more), and the count that reaches your goal follows from
-that. It needs about 12 minutes of readings; until then only your own ceiling counts. A new helper waits when the pace is too
+There is no fixed number of helpers. Every live reading is kept with the number of helpers at work at that moment. What one helper costs
+is learned from all your days and remembered; how fast the main chat goes follows the last hours; the count that reaches your goal follows
+from both. It works from the first reading: new users start from numbers measured on real use, scaled to the plan (Pro, Max 5x, Max 20x),
+and your own readings take over from there. A new helper waits when the pace is too
 fast; running ones are never stopped. It is off until you turn it on.
 
 It needs the `plus-usage-feed` plugin (the live figures) and the `pace_gate.py` hook (`logger/settings.example.json`). In a terminal:
