@@ -66,7 +66,7 @@ Both use one store of sign-ins. Sign in once in a window (`node ~/.claude-plus/b
 If a site signs the hidden browser out, your own browser stays signed in.
 
 **Know this first:** the sign-ins are a plain file on your PC, and Claude can act as you on those sites. `browser off` and uninstalling delete that copy.
-Some sites refuse hidden browsers (Medium and X did in our test). We do not try to get around that.
+Some sites refuse hidden browsers (Medium did in our test). We do not try to get around that. Some sites forbid automation in their rules: X does, and it can suspend the account. Check a site's rules first.
 
 Which chat used which browser: `python ~/.claude-plus/browser/hands/used.py`.
 
