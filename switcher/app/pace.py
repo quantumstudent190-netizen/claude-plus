@@ -101,6 +101,12 @@ def readings():
     return kept
 
 
+def signed_in():
+    """The account signed in now, as the switcher knows it; '' = unknown."""
+    try: return json.loads((BOX / 'state.json').read_text('utf-8')).get('current') or ''
+    except Exception: return ''
+
+
 def cost(rows, now):
     """(% an hour of the main chat, {kind: % an hour of one helper of it}) on the plan of the newest reading.
     A helper's cost: from every window kept (half weight every 14 days), each with its own main chat speed, so a busy main
@@ -133,13 +139,14 @@ def look(now=None, n=None):
     """Everything known now, as a dict. 'fit': how many MORE helpers of each kind fit, taken alone. 'ready': False, 'why':
     ... = no reading of this 5-hour limit yet: then 'fit' is for a limit that begins now."""
     now, s, rows = now or time.time(), settings(), readings()
-    n = by_kind(helpers(now) if n is None else n); last = rows[-1] if rows else {}
+    n = by_kind(helpers(now) if n is None else n); who = signed_in()
+    last = next((r for r in reversed(rows) if not who or r['who'] == who), {})      # after a switch a chat still open on the old account goes on reporting it
     main, one = cost(rows, now); rate = main + sum(one[k] * v for k, v in n.items())
-    out = {'ready': bool(rows) and last['end'] > now, 'settings': s, 'helpers': sum(n.values()), 'kinds': n, 'account': last.get('who', ''),
+    out = {'ready': bool(last) and last['end'] > now, 'settings': s, 'helpers': sum(n.values()), 'kinds': n, 'account': who or last.get('who', ''),
            'rate': round(rate, 1), 'main': round(main, 1), 'one': {k: round(v, 2) for k, v in one.items()}}
     if out['ready']:
         start = last['end'] - 5 * 3600; used = min(100.0, last['used'] + rate * min(now - last['t'], 900) / 3600)      # the reading is a little old: carried on to now
-    else: start, used = now, 0.0; out['why'] = 'a new 5-hour limit has begun, no reading yet' if rows else 'no live reading yet'
+    else: start, used = now, 0.0; out['why'] = 'a new 5-hour limit has begun, no reading yet' if last else 'no live reading yet'
     left, ends = 100 - used, start + s['target'] * 3600
     spare = left / (max(ends - now, 900) / 3600) - rate                # % an hour nobody uses yet; past the goal: what is left within 15 minutes
     out['fit'] = {k: max(0, round(spare / c)) for k, c in one.items()}

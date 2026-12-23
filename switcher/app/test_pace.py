@@ -71,6 +71,9 @@ for tier, want in (('default_claude_ai', 1), ('default_claude_max_5x', 5), ('def
 ACCOUNT.write_text('{broken'); ok(pace.size() == 1, 'an unreadable account file: counted as Pro'); ACCOUNT.unlink()
 fresh(); now, _ = world([(30, 1), (10, 2)], 5, 3); world([(4, 0)], 5, 3, who='B', start=90, end=END + 900, t=now)
 ok(pace.look(now + 240, 0)['account'] == 'B' and pace.look(now + 240, 0)['used'] >= 90, 'after a switch the new account counts, the cost stays known')
+(pace.BOX / 'state.json').write_text('{"current": "A"}'); p = pace.look(now + 240, 0); ok(p['account'] == 'A' and p['used'] < 50, 'a chat still open on the other account does not hide the signed-in one')
+(pace.BOX / 'state.json').write_text('{"current": "C"}'); p = pace.look(now + 240, 0); ok(p['account'] == 'C' and not p['ready'] and p['fit']['haiku'], 'signed in to an account never read: a limit that begins now')
+(pace.BOX / 'state.json').unlink()
 fresh(); now, _ = world([(60, 0), (90, 6)], 10, 8); ok(pace.look(now + 1800, 0)['ready'], 'past the goal: still an answer')
 fresh(on=False); world([(20, 1), (40, 8)], 10, 12); ok(pace.room(n=99)[0], 'off: holds nothing back')
 for k, v in (('target', 9), ('target', 0), ('most', 3), ('week', 101), ('what', 1), ('target', 'x')):
