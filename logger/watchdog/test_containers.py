@@ -47,6 +47,30 @@ snap = k.snapshot(); me = psutil.Process()                    # the cheap proces
 assert len(set(psutil.pids()) ^ set(snap)) < 25 and snap[me.pid][0] == me.ppid() and snap[me.pid][1].startswith("python")
 assert abs(snap[me.pid][4] - me.memory_info().rss) < 20e6
 q = time.perf_counter(); [k.snapshot() for _ in range(20)]; print(f"process list: {(time.perf_counter() - q) * 50:.1f} ms")
+
+# the storm guard: tiny programs that end by themselves are a build, only copies that pile up are a storm
+import watchdog as w
+from collections import defaultdict, deque
+class Fake:
+    line, off = ["zig"], 0
+    def create_time(self): return self.now + self.off
+    def __init__(self, pid): self.pid = pid
+    def cmdline(self): return self.line
+    def children(self, recursive): return []
+    def kill(self): killed.append(self.pid)
+real, w.psutil.Process, w.log, w.notify = w.psutil.Process, Fake, lambda m: None, lambda m: None
+def storm(alive, new, ticks):
+    global killed; Fake.now = time.time(); killed, seen, births, live, pid = [], set(), defaultdict(deque), [], 100
+    for _ in range(ticks):
+        live = [*live, *range(pid, pid + new)][-alive:]; pid += new
+        w.storm_guard({p: (1, "zig", (Fake.now + 11644473600) * 1e7) for p in live}, seen, births)
+    return len(killed)
+assert storm(16, 25, 20) == 0 and storm(39, 39, 1) == 0 and storm(40, 40, 1) == 30 and storm(10 ** 6, 25, 4) == 80
+Fake.line = ["comet.exe", "--type=renderer"]; assert storm(10 ** 6, 25, 4) == 0       # a browser that opens many tabs keeps them all
+Fake.line, Fake.off = ["other"], 5; assert storm(40, 40, 1) == 0                              # its number belongs to another program by now
+Fake.off, killed, seen, births = 0, [], set(), defaultdict(deque); Fake.now = time.time(); at = lambda s: (Fake.now + s + 11644473600) * 1e7
+w.storm_guard({p: (1, "zig", at(0)) for p in range(39)}, seen, births); w.storm_guard({p: (1, "zig" if p == 99 else "word", at(1)) for p in [*range(39), 99]}, seen, births); assert not killed   # reused numbers are not counted
+w.psutil.Process = real
 print("rules ok")
 
 if sys.argv[1:] == ["live"]:

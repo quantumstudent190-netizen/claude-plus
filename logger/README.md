@@ -108,7 +108,9 @@ softer (memory over the ceiling is handed back to Windows), graphics cards have 
 lower turn while a game runs), and programs run as administrator refuse limits. A game is not changed, except one started from
 inside a container, which is let out of it. Tests: `python watchdog/test_containers.py` (add `live` for a real load).
 
-The watchdog also stops process storms. `jobs/jobs.py run NAME --goal N --low` queues heavy jobs: one always runs, more start
+The watchdog also stops process storms: 40 copies of one program, started by the same parent within 20 seconds and all still
+running. It stops the newest, keeps the 10 oldest and shows a notice. Builds (many tiny programs that end by themselves) and
+browser tabs are left alone. `jobs/jobs.py run NAME --goal N --low` queues heavy jobs: one always runs, more start
 while CPU, RAM and GPU have room, and the newest pause when the PC gets busier.
 
 ## Timers

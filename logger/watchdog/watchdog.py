@@ -16,7 +16,7 @@ HOME = Path.home() / ".claude" / "watchdog"
 LOG = HOME / "watchdog.log"
 REG = Path.home() / ".claude" / "jobs" / "registry.json"
 stopped_some = True                # jobs may be paused from before a restart: look once
-STORM_NEW, STORM_SECONDS, STORM_KEEP = 40, 20, 10   # 40 new copies of one program in 20 s = a storm; keep the 10 oldest
+STORM_NEW, STORM_SECONDS, STORM_KEEP = 40, 20, 10   # 40 new copies of one program in 20 s, all still running = a storm; keep the 10 oldest
 MANY_OK = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "svchost.exe", "runtimebroker.exe",
            "code.exe", "claude.exe", "electron.exe", "steamwebhelper.exe", "discord.exe", "system", "registry",
            "csrss.exe", "wininit.exe", "smss.exe", "services.exe", "lsass.exe", "dwm.exe", "explorer.exe"}
@@ -78,26 +78,29 @@ def job_procs(snap):
 def storm_guard(snap, seen, births):
     now = time.time()
     for pid, (ppid, name, born, *_) in snap.items():
-        if pid in seen: continue
-        seen.add(pid)
+        if (pid, born) in seen: continue                       # number AND start time: Windows gives the number of an ended program to a new one
+        seen.add((pid, born)); mark = born
         name, born = name + ".exe", born / 1e7 - 11644473600   # Windows time to seconds since 1970
         if name in MANY_OK or now - born > STORM_SECONDS: continue
-        births[(name, ppid)].append((born, pid))   # a storm: one parent starting the same program again and again
-    seen &= set(snap)
+        births[(name, ppid)].append((born, pid, mark))   # a storm: one parent starting the same program again and again
+    seen &= {(pid, s[2]) for pid, s in snap.items()}
     for (name, parent), q in list(births.items()):
         if not q: births.pop((name, parent)); continue
         while q and now - q[0][0] > STORM_SECONDS: q.popleft()
-        if len(q) >= STORM_NEW:
+        alive = [(pid, born) for born, pid, mark in q if pid in snap and snap[pid][2] == mark]   # a build starts hundreds of tiny programs that end by themselves: only copies that pile up are a storm
+        if len(alive) >= STORM_NEW:
             stopped = 0
-            for _, pid in list(q)[STORM_KEEP:]:
+            for pid, born in alive[STORM_KEEP:]:
                 try:
                     p = psutil.Process(pid)
+                    if abs(p.create_time() - born) > 1: continue               # ended since, another program has its number now
+                    if any(x.startswith("--type=") for x in p.cmdline()): continue   # a tab or helper of a browser or browser-like app (40 tabs opened at once are no storm)
                     for c in [*p.children(recursive=True), p]: c.kill()
                     stopped += 1
                 except psutil.Error:
                     pass
-            log(f"storm: {len(q)} new {name} in {STORM_SECONDS}s; stopped {stopped} newest (kept {STORM_KEEP})")
-            notify(f"{name} was started {len(q)} times in {STORM_SECONDS} s: stopped the extra copies.")
+            if stopped: log(f"storm: {len(alive)} new {name} in {STORM_SECONDS}s; stopped {stopped} newest (kept {STORM_KEEP})")
+            if stopped: notify(f"{name} was started {len(alive)} times in {STORM_SECONDS} s: stopped the extra copies.")
             q.clear()
 
 
@@ -130,7 +133,7 @@ def run():
         pass
     me.write_text(str(os.getpid()))
     psutil.Process().nice(psutil.HIGH_PRIORITY_CLASS)   # it must still run when everything else is stuck
-    seen, births, load, last, boxes = set(psutil.pids()), defaultdict(deque), deque(maxlen=15), 0, containers.Containers(log)
+    seen, births, load, last, boxes = {(pid, s[2]) for pid, s in containers.snapshot().items()}, defaultdict(deque), deque(maxlen=15), 0, containers.Containers(log)
     log("watchdog started")
     while True:
         try:
