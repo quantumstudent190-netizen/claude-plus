@@ -1,6 +1,6 @@
 """PostToolUse hook: every tool call of every session goes to the logger (calls table): tool + a one-line summary.
 Never blocks or fails a tool: any error here is swallowed."""
-import json, os, sys
+import json, os, re, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "logger"))
 try:
@@ -11,9 +11,11 @@ try:
         or i.get("action") or i.get("prompt") or json.dumps(i, ensure_ascii=False)
     r = d.get("tool_response")
     bad = d.get("hook_event_name") == "PostToolUseFailure" or isinstance(r, dict) and (r.get("is_error") or r.get("isError") or r.get("interrupted"))
-    if t == "mcp__logger__goal_set" or (t == "Bash" and __import__("re").search(r"logger\.py[\"']?\s+(--session\s+\S+\s+)?goal\s", str(i.get("command", "")))):
-        with logger.db() as c:   # a goal belongs to the session that set it (the hooks read this)
-            c.execute("UPDATE goals SET session=? WHERE id=(SELECT MAX(id) FROM goals) AND at>?", (d.get("session_id"), __import__("time").time() - 30))   # just made: an older goal keeps its chat
+    said = (r.get("stdout") if isinstance(r, dict) and "stdout" in r else json.dumps(r, ensure_ascii=False)) or ""
+    made = re.search(r'"goal": (\d+),\s*"session_goal": [^}]*', said.replace('\\"', '"').replace("\\n", "\n")) if t in ("mcp__logger__goal_set", "Bash", "PowerShell") else None
+    if made and '"for":' not in made[0] and (t == "mcp__logger__goal_set" or re.search(r"logger\.py[\"']?\s+(--session\s+\S+\s+)?goal\s", str(i.get("command", "")))):
+        with logger.db() as c:   # a goal belongs to the chat that made it (the hooks read this): exactly the one the notebook just reported, never "the newest"
+            c.execute("UPDATE goals SET session=? WHERE id=? AND at>?", (d.get("session_id"), int(made[1]), time.time() - 60))
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
               open(os.path.join(ROOT, "hooks/goal_plan.md"), encoding="utf-8").read()}}))   # owner 2026-12-18
     logger.call_log(t, " ".join(str(pick).split())[:300], not bad, d.get("cwd"), d.get("session_id"))

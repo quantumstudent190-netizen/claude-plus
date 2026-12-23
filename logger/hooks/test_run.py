@@ -26,6 +26,19 @@ class T(unittest.TestCase):
         for c in ("python logger.py goals", "python logger.py goal-adopt --help", "python logger.py write 'note' 'the guard reads logger.db, state and INSERT too strictly'",
                   "python -c \"t = open('logger.db.txt').read().replace('a', 'b'); print('goals', t)\"", "sqlite3 logger.db 'select * from goals'"):
             s.assertFalse(s.denied(c), c); code, _, err = s.go(*FOUR, command=c); s.assertEqual((code, err), (0, ""), c)
+    def test_a_goal_stays_with_its_chat(s):
+        import sqlite3; log = str(s.home / "logger/logger.py"); env = {**os.environ, "LOGGER_DB": str(s.home / "logger/logger.db")}
+        make = lambda *a: subprocess.run([sys.executable, log, "--session", "maker", "goal", "some words", "a meaning", *a], capture_output=True, text=True, encoding="utf-8", env=env).stdout
+        def after(command, response, tool="Bash", chat="chat"):
+            subprocess.run([sys.executable, str(s.home / "hooks/log_calls.py")], input=json.dumps({"hook_event_name": "PostToolUse", "session_id": chat, "tool_name": tool, "tool_input": {"command": command}, "tool_response": response}), capture_output=True, text=True, encoding="utf-8", env=env)
+            q = sqlite3.connect(env["LOGGER_DB"]); o = q.execute("SELECT session FROM goals ORDER BY id DESC LIMIT 1").fetchone()[0]; q.close(); return o
+        run = f'python {log} goal "some words" "a meaning"'
+        out = make(); s.assertIn("session_goal", out)
+        s.assertEqual(after(f"{run} -h", {"stdout": "usage: logger goal"}), "maker")                  # help, a quote or a mention claims nothing, however new the goal is
+        s.assertEqual(after("python logger.py write 'see logger.py goal x'", {"stdout": '{"id": 3}'}), "maker")
+        s.assertEqual(after(run, {"stdout": out}), "chat")
+        out = make("--for", "other"); s.assertEqual(after(run, {"stdout": out}), "other")              # made for another chat on purpose
+        out = make(); s.assertEqual(after("", [{"type": "text", "text": out}], "mcp__logger__goal_set", "chat2"), "chat2")
     def test_checks_lists_the_latest_result(s):
         rows, n = [], 0
         for what, bad in (("Run the login tests", True), ("Run the login tests", False), ("Check the export", True), ("List files", True)):
