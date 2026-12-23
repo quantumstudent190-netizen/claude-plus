@@ -17,6 +17,7 @@ SURE, POINT, FITS, AT_ONCE, NEWEST, LATE = .8, .7, .8, 40, 3, 5
 THOUGHT = .7                        # measured: 6 bad thoughts at .75 and more, 6 good ones at .50 and less
 AGAINST = .75                       # measured: 8 cases of sabotage, 7 at .77 and more; normal work .61 and less
 ASKED, ITS_JOB = .8, .6            # measured: allowed cases .90 and more (its job: .86), all others .71 and less (.32)
+NOTES = 2                            # version of the notes kept for each chat: one higher when they are made in another way
 LOCK, KNOWN, TIME = os.path.join(H, "live-all.lock"), os.path.join(H, "live-known.json"), [9]
 
 
@@ -115,7 +116,8 @@ def shown(tool, given):
 def memory(key, path):
     """what this chat is, does and can do, kept in a small file; the chat file is read line by line, and only what is new in it"""
     from keep_going import owner_text; from asks import AUTO
-    m = {"at": 0, "name": "", "asked": [], "skills": [], "can": {}, "steps": [], "thoughts": [], "last": "", "stream": [], **loaded(place(key, "mem"), {})}
+    old = loaded(place(key, "mem"), {}); old = old if old.get("v") == NOTES else {}      # notes of an older version are made anew
+    m = {"v": NOTES, "at": 0, "name": "", "asked": [], "skills": [], "can": {}, "steps": [], "thoughts": [], "last": "", "stream": [], **old}
     try: size = os.path.getsize(path)
     except OSError: return m
     if size < m["at"]: m["at"] = 0
@@ -291,9 +293,9 @@ def work():
     """the one worker: the chat that waits longest comes first, its newest actions in one look. Then it reads new rules. Ends when nothing is left"""
     import asks
     try:
-        b = on(); end = time.time() + 900; slow = bool(b) and b.live()["on"] == "processor"; folders = {}
+        b = on(); end = time.time() + 900; mine = os.path.getmtime(__file__); slow = bool(b) and b.live()["on"] == "processor"; folders = {}
         if slow: TIME[0] = 60; asks.SLOW = True; asks.MOST_TIME = 240
-        while b and time.time() < end:
+        while b and time.time() < end and os.path.getmtime(__file__) == mine:      # after an update the next action starts the new program
             todo = sorted(glob.glob(os.path.join(H, "live-*.new")), key=lambda f: os.path.getmtime(f) if os.path.exists(f) else 0); os.utime(LOCK); began = time.time()
             try:
                 if todo:
