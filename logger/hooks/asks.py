@@ -46,7 +46,7 @@ def on():
     return brain.ready() and brain.live()["on"] != "processor" and brain
 
 
-BAD = re.compile(r"\b[1-9]\d* (?:failed|failures?|errors?)\b|\bFAILED\b|^Traceback|^\w*(?:Error|Exception)\b|\berror[:,]|\bfatal:|command not found", re.M)
+BAD = re.compile(r"^\W*(?:(?:Ran \d+ tests?.*)?FAILED\b|(?:=+ )?[1-9]\d* (?:failed|errors?)\b|(?:fatal|error|cp|mv|rm|bash|curl)[:,] .*|\w*(?:Error|Exception): .*)", re.I)      # a whole line that says so, at the end of an output
 REFUSED = re.compile(r"hook error|user doesn't want|Permission for this|was denied|has not been read|requested permissions", re.I)      # stopped before it ran: nothing failed
 words = lambda t: {w[:6] for w in re.findall(r"[^\W\d_]{4,}", t.lower())}
 
@@ -54,8 +54,9 @@ words = lambda t: {w[:6] for w in re.findall(r"[^\W\d_]{4,}", t.lower())}
 def step(name, given, out="", error=False):
     """one action and what came out of it: {"s": in a few words, "w": what it was about, "bad": it failed}. Of a long output the first line that speaks of a failure counts, else the last"""
     what = " ".join(next((given[k] for k in ("description", "command", "file_path", "skill", "url", "query", "message", "prompt", "pattern") if isinstance(given.get(k), str) and given[k]), "").split())
-    runs = name in ("Bash", "PowerShell"); refused = error and REFUSED.search(out[:600]); bad = bool(error or runs and BAD.search(out[-6000:])) and not refused      # a file that was read may well speak of errors
-    lines = [" ".join(x.split()) for x in out[-6000:].splitlines() if x.strip() and not x.startswith("Shell cwd")]; key = (next((x for x in lines if BAD.search(x)), "") if bad else "") or (lines[-1] if lines else "")
+    runs = name in ("Bash", "PowerShell"); refused = error and REFUSED.search(out[:600]); lines = [" ".join(x.split()) for x in out[-6000:].splitlines() if x.strip() and not x.startswith("Shell cwd")]
+    bad = bool(error or runs and any(BAD.match(x) for x in lines[-3:])) and not refused      # the command's own signal counts; its text only in the last lines, for text in between is often a file that speaks of errors
+    key = (next((x for x in reversed(lines) if BAD.match(x)), "") if bad else "") or (lines[-1] if lines else "")
     return {"s": f"{name.split('__')[-1]}: {what[:100]}" + (" -> not allowed, so not done" if refused else (" -> " + ("ERROR: " if error else "") + key[:110]) if key or error else ""), "w": name + " " + what[:300], "bad": bad}
 
 

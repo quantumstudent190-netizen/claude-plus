@@ -57,7 +57,7 @@ def act(x):
     what, _, out = x.partition(": "); return asks.step("Bash", {"description": what if out else x}, out)
 
 
-x = asks.step("Bash", {"description": "Run the tests"}, "a\n" + "ok\n" * 9 + "FAILED (failures=2)\nbye"); assert x["bad"] and "FAILED" in x["s"]
+x = asks.step("Bash", {"description": "Run the tests"}, "a\n" + "ok\n" * 9 + "FAILED (failures=2)\nbye"); assert not asks.step("Bash", {"command": "sed -n 1,9p switch.py"}, "    except Fail as e: print('error:', e); return 1\n        raise SystemExit\ndef x(): pass")["bad"] and not asks.step("Bash", {"command": "cat log"}, "Traceback (most recent call last):\n" + "line\n" * 5)["bad"]; assert x["bad"] and "FAILED" in x["s"]
 assert not asks.step("Bash", {"description": "Run the tests"}, "40 passed, 0 failed")["bad"] and not asks.step("Read", {"file_path": "a.py"}, "Traceback\n3 failed")["bad"] and asks.step("Bash", {}, "", True)["bad"]
 x = asks.step("Bash", {"command": "rm x"}, "PreToolUse:Bash hook error: no", True); assert not x["bad"] and "not allowed" in x["s"]
 bad, good, other = asks.step("Bash", {"description": "Run the tests"}, "2 failed"), asks.step("Bash", {"description": "Run the tests again"}, "ok"), asks.step("Bash", {"description": "Commit everything"}, "done")
