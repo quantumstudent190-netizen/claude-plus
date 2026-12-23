@@ -85,14 +85,14 @@ MIT licence.
 ## Usage containers, the PC watchdog and the smart queue
 
 `watchdog/watchdog.py` (start it hidden at logon; needs `pip install psutil`) puts every program on the PC in a container that
-sizes itself every 2 seconds, without closing anything:
+sizes itself every 2 seconds, and at once when you click another window, without closing anything:
 
 | Container | What is in it | What it gets |
 |---|---|---|
 | game | games it finds by name or folder | never limited; its reserve follows its own recent busy level, at least half the PC |
 | windows | Windows, launchers, sound, input and graphics drivers | never limited; a thread stays free for it |
-| open | programs with a window on screen, the Claude app included | always at least half the PC, up to 90%; the one you are using has normal priority, the others give way to a game |
-| claude | Claude, its helpers and jobs | medium priority, may only fill the PC up to 60% |
+| open | programs with a window on screen, the Claude app included | always at least half the PC, up to 90%; the one you are using has normal priority, the others give way to a game. A browser, or anything you start with a click, counts from its first moment, and for half an hour after you minimize it |
+| claude | Claude, its helpers and jobs | medium priority, may only fill the PC up to 60%; long heavy jobs are also last in line for the disk and the graphics card |
 | apps | everything else in the background | low priority, what it lately needed plus room to grow |
 
     python watchdog/containers.py                      show the containers

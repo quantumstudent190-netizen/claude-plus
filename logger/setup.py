@@ -11,7 +11,7 @@ YOURS = {"hooks/directives.md", "brain/rules.json"}                       # file
 VERSION = "2.5.1"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
 MOLI = ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")
-DATA = re.compile(r"\.(db|db-wal|db-shm|npz|key|log|gguf|part|exit|bak[\w-]*)$|^(live|registry|containers-now)\.json$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
+DATA = re.compile(r"\.(db|db-wal|db-shm|npz|key|log|gguf|part|exit|bak[\w-]*)$|^(live|registry|containers-now|containers-known)\.json$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
 

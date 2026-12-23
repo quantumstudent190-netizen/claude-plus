@@ -132,6 +132,7 @@ def run():
     except (OSError, ValueError, psutil.Error):
         pass
     me.write_text(str(os.getpid()))
+    psutil.Process().cpu_affinity([])                   # started from inside a container: out of it
     psutil.Process().nice(psutil.HIGH_PRIORITY_CLASS)   # it must still run when everything else is stuck
     seen, births, load, last, boxes = {(pid, s[2]) for pid, s in containers.snapshot().items()}, defaultdict(deque), deque(maxlen=15), 0, containers.Containers(log)
     log("watchdog started")
@@ -145,7 +146,8 @@ def run():
             if time.time() - last >= (60 if avg >= 70 else 600): snapshot(); last = time.time()   # every minute while busy, else every 10
         except Exception as e:
             log(f"error: {e}")
-        time.sleep(2)
+        front, end = containers.in_front(), time.time() + 2
+        while time.time() < end and containers.in_front() == front: time.sleep(.2)   # you clicked another window: give it its place at once
 
 
 def main(a):

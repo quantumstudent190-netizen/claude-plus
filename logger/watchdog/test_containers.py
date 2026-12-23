@@ -92,3 +92,33 @@ for n, (a, b) in enumerate(ticks):
     if n == 11: assert set(x.heavy) == {(1, 1)}, (x.heavy, x.load)
 x.heavy = {k_: t - 21 for k_, t in x.heavy.items()}; x.usage(x.prev, dict.fromkeys(cpu, "claude")); assert not x.heavy     # quiet: its rank comes back
 print("heavy programs step back, small ones do not")
+
+# a browser that starts, is minimized, or has many tabs
+now = lambda ago: (time.time() - ago + 11644473600) * 1e7
+y = k.Containers(); y.me, y.path, y.known, y.shown_at = 99, lambda pid, born: "", {}, {}
+P = lambda ago: {1: (0, "explorer", 1, 0, 0, 1), 7: (1, "browser", now(ago), 0, 0, 1), 8: (7, "browser", now(ago) + 1, 0, 0, 1), 9: (1, "updater", now(1), 0, 0, 1), 99: (1, "pythonw", 1, 0, 0, 1)}
+place = lambda ago, seen=(): (lambda b: (b[7], b[8], b[9]))(y.sort(P(ago), k.DEFAULT, seen)[0])
+assert place(1) == ("open", "open", "open") and place(200)[0] == "apps"   # just clicked: helped for two minutes
+click = P; P = lambda ago: {**click(ago), 1: (0, "services", 1, 0, 0, 1)}      # from here on started by itself, not by a click
+assert place(1) == ("apps", "apps", "apps")                    # never seen with a window: background
+import tempfile, pathlib
+k.KNOWN = pathlib.Path(tempfile.mkdtemp()) / "known.json"; y.remember({"browser", "python", "cmd"}); assert set(y.known) == {"browser"} == set(k.json.loads(k.KNOWN.read_text()))
+y.shown_at = {}; assert place(1) == ("open", "open", "apps") and place(200)[0] == "apps"   # helped while it starts, not for ever
+y.shown_at = {"browser": time.time() - 60}; assert place(9999)[0] == "open"                 # minimized a minute ago
+y.shown_at = {"browser": time.time() - 1801}; assert place(9999)[0] == "apps" and place(9999, {7})[0] == "open"
+assert k.Containers().known == y.known                         # kept over a restart
+kid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=0x08000000)
+try:
+    q, z, all_ = psutil.Process(kid.pid), k.Containers(), set(range(k.N)); idle, normal, below = psutil.IDLE_PRIORITY_CLASS, psutil.NORMAL_PRIORITY_CLASS, psutil.BELOW_NORMAL_PRIORITY_CLASS
+    z.apply(kid.pid, 1, {0}, idle, 1); assert (q.nice(), int(q.ionice()), q.cpu_affinity()) == (idle, 1, [0])
+    z.apply(kid.pid, 1, all_, normal, 2); assert (q.nice(), int(q.ionice()), len(q.cpu_affinity())) == (normal, 2, k.N)      # opened: everything back
+    q.nice(idle); z.done = {}; z.apply(kid.pid, 1, all_, normal, 2); assert q.nice() == idle                                # the browser put a hidden tab last: left alone
+    z.apply(kid.pid, 1, all_, below, 1); z.apply(kid.pid, 1, all_, normal, 2); assert q.nice() == normal
+finally: kid.kill()
+print("a starting, minimized and many-tab browser keeps its place")
+L = {1: (0, "explorer", 1, 0, 0, 1), 2: (1, "claude", 2, 0, 0, 1), 3: (2, "comet", 3, 0, 0, 1), 4: (3, "comet", 4, 0, 0, 1), 5: (2, "claude", 5, 0, 0, 1), 6: (5, "node", 6, 0, 0, 1),
+     7: (6, "chrome", 7, 0, 0, 1), 8: (6, "blender", 8, 0, 0, 1), 99: (1, "pythonw", 1, 0, 0, 1)}
+y.path, y.paths, y.shown_at = lambda pid, born: {2: "app.exe", 5: "cli.exe"}.get(pid, ""), {}, {}
+box = y.sort(L, k.DEFAULT, {2, 8})[0]; assert box[3] == box[4] == "open" and box[7] == box[8] == "claude", box   # a link opened from the Claude app is yours; Claude's hidden browser is not
+assert y.sort(L, k.DEFAULT, {2, 7})[0][7] == "open"
+print("a browser opened from a link is the owner's")
