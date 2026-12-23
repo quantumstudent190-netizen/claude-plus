@@ -7,7 +7,7 @@ permissions: { contents: read }
 jobs:
   install:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: npm install -g @anthropic-ai/claude-code
@@ -34,6 +34,14 @@ jobs:
           $o = (& "$p\browser\obscura\obscura.exe" fetch https://example.com --dump text | Out-String); if ($o -notmatch 'documentation examples') { throw "the reading browser failed: $o" }
           claude plugin disable claude-plus@claude-plus; if ((Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json).enabledPlugins.'claude-plus@claude-plus' -ne $false) { throw 'disable did not switch it off' }
           claude plugin enable claude-plus@claude-plus; if ($LASTEXITCODE) { throw 'enable failed' }
+      - name: The mini brain works on a PC without a graphics card
+        shell: powershell
+        run: |
+          $p = "$HOME\.claude-plus"
+          python "$p\setup.py" brain on; if ($LASTEXITCODE) { throw 'brain on failed' }
+          if ((python "$p\brain\brain.py" status) -notmatch 'processor') { throw 'it should run on the processor here' }
+          python "$p\brain\test_brain.py"; if ($LASTEXITCODE) { throw 'the mini brain answers wrong' }
+          python "$p\hooks\test_workflows.py"; if ($LASTEXITCODE) { throw 'a workflow went wrong' }
       - name: Uninstall, and everything of theirs is back
         shell: powershell
         run: |

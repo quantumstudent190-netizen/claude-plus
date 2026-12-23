@@ -16,13 +16,14 @@ import glob
 import argparse
 import json, re
 import os
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import sqlite3
 import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-DB = Path(os.environ.get("LOGGER_DB") or Path.home() / ".claude-plus" / "logger" / "logger.db")
+DB = Path(os.environ.get("LOGGER_DB") or Path(__file__).resolve().parent.parent / "logger" / "logger.db")
 ALIVE_MIN = 15  # a session that has not checked in for this many minutes is "recent", not "alive"
 
 
@@ -841,7 +842,7 @@ def brief(session=None):
     """one call instead of five: open goals, each todo split into FREE (nothing to wait on) / waits a running job /
     waits outside / waits a DEAD job (named job not running: a lie to fix), plus finished jobs not yet read"""
     import subprocess
-    jobs = subprocess.run([sys.executable, str(Path.home() / ".claude-plus/jobs/jobs.py"), "ls", "--all"], capture_output=True, text=True).stdout
+    jobs = subprocess.run([sys.executable, str(Path(__file__).resolve().parent.parent / "jobs/jobs.py"), "ls", "--all"], capture_output=True, text=True).stdout
     state = {l.split()[0]: l.split()[1] for l in jobs.splitlines() if l.strip()}
     running = {j for j, st in state.items() if st in ("running", "queued")}
     outside = ("release-ready", "gpu-rig", "owner", "kaggle-slots")

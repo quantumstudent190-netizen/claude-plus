@@ -20,11 +20,11 @@ State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written
 import json, os, sqlite3, subprocess, sys, time
 from pathlib import Path
 
-HOME = Path.home() / ".claude-plus" / "jobs"
+HOME = Path(__file__).resolve().parent.parent / "jobs"
 REG = HOME / "registry.json"
 
 
-DB = Path.home() / ".claude-plus" / "logger" / "logger.db"
+DB = Path(__file__).resolve().parent.parent / "logger" / "logger.db"
 
 
 def open_goals():

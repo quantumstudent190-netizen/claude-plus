@@ -39,6 +39,7 @@ then uninstall it and compare.
 | Switch one part off | `python ~/.claude-plus/setup.py off goal_gate` (`on` brings it back) |
 | Make a small model ask Opus before it starts a goal | `python ~/.claude-plus/setup.py on advisor_gate` (off at first) |
 | Give Claude two hidden browsers that can use your sign-ins | `python ~/.claude-plus/setup.py browser on` (off at first, see [Hidden browsers](#hidden-browsers)) |
+| Give Claude+ a mini brain that reads your messages and Claude's reports | `python ~/.claude-plus/setup.py brain on` (off at first, 620 MB, see [Mini brain](#mini-brain)) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
 | Update | run the install line again |
@@ -54,6 +55,27 @@ The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smar
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
 Not inside, on purpose: skills made by other people (get them from their makers), our own rules and accounts.
+
+## Mini brain
+
+Off until you run `python ~/.claude-plus/setup.py brain on`. A small model on your own PC ([jevos v5](https://github.com/feder-cr/jev), 882 million parameters, MIT, run by [llama.cpp](https://github.com/ggml-org/llama.cpp), MIT) then answers
+small yes/no questions, and Claude+ acts on them instead of on fixed numbers. Nothing leaves your PC and no Claude usage is spent.
+
+| It reads | Claude+ then |
+|---|---|
+| Is your message a small or a big task? | small: Claude just works, up to 120 actions; big: it must plan after 8. Without the brain: 25 for everything |
+| Did you say stop? | lets Claude stop at once |
+| Does Claude's own report say that work is left? | sends Claude back to work, even when no task list says so |
+| Is the report complete, but the task list stale? | asks Claude once, then lets it stop |
+| Did a test fail, and does the report keep quiet about it? | asks for a fix or an honest word |
+| Are you correcting Claude? | tells it to fix exactly that first |
+| Which of your own rules fit this message, or a helper's job? | shows only those, and asks once if no tool call proves a rule was followed. Write yours in `~/.claude-plus/brain/rules.json` (updates never replace it) |
+
+It uses a graphics card if there is one (NVIDIA, AMD or Intel) and the processor if not. While a game runs it stays off the card.
+On our PC (Radeon RX 7600) an answer takes about 20 ms; on the processor (i5-10400F) about 0.3 seconds for a short text, and long reports take longer. An answer that takes over 2 seconds is not waited for.
+
+**What it cannot do:** in our test it was right about short, clear questions (60 invented texts it was not tuned on: 2 wrong, 6 unsure), but close to guessing when asked "did this whole turn break this rule?". So we do not ask it that,
+and money, deleting, folders and browsers stay hard rules. When it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
 
 ## Hidden browsers
 

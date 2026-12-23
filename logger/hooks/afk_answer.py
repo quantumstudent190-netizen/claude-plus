@@ -2,6 +2,7 @@
 the question is not shown; Claude is told to take its own recommended (first) option, log it, and go on. Only
 Claude's own questions: permission prompts are never touched."""
 import ctypes, json, os, subprocess, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 AFK_MIN = 10
 
@@ -22,7 +23,7 @@ def main():
     if m < AFK_MIN: return 0          # owner is here: ask as usual
     qs = (data.get("tool_input") or {}).get("questions") or []
     picks = "; ".join(f"{q.get('question','?')} -> {(q.get('options') or [{}])[0].get('label','?')}" for q in qs)
-    try: subprocess.run([sys.executable, os.path.expanduser("~/.claude-plus/logger/logger.py"), "write", "AFK auto-answer", picks[:900], "--tags", "afk"], timeout=20, capture_output=True)
+    try: subprocess.run([sys.executable, os.path.join(ROOT, "logger/logger.py"), "write", "AFK auto-answer", picks[:900], "--tags", "afk"], timeout=20, capture_output=True)
     except Exception: pass
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": f"Owner is away ({m:.0f} min idle): do not wait. Take your recommended (first) option for each question "

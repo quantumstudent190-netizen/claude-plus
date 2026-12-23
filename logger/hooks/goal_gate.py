@@ -4,7 +4,7 @@
   it serves in its description: "goal N" (N = an open goal of this session). Detached jobs: jobs.py run --goal N.
 Free: look-only tools, the logger-keeper, the logger itself, questions to the owner, loading tools."""
 import json, os, re, sqlite3, sys
-from keep_going import owner_text
+from keep_going import owner_text, brain
 H =os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(os.path.dirname(H), "logger", "logger.db")
 FREE = ("mcp__logger__", "AskUserQuestion", "ToolSearch", "TaskStop", "mcp__ccd_turn__", "SendUserFile")
@@ -26,7 +26,7 @@ PLAN_EVERY = 25   # acting calls allowed between two task-list updates (owner 20
 
 
 
-SIMPLE = 25   # a chat with no goal does a simple ask freely: no keeper, no user goal (owner 2026-12-21)
+SIMPLE = {"small": 120, "?": 25, "big": 8}   # acting calls a chat with no goal gets per request, by what the mini brain read in it ("?" = unsure or off)
 UG_CALLS = 40   # a trivial ask fits in this many tool calls
 
 
@@ -85,9 +85,28 @@ def stamp(sid):
 def asked_at(sid):
     """when the owner's current request came in: every call limit counts from here (owner 2026-12-21: per request)"""
     try:
-        with open(stamp(sid)) as f: return float(f.read())
-    except (OSError, ValueError):
+        with open(stamp(sid)) as f: return float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
         return 0.0
+
+
+def sweep():
+    """once a day: the little marker files of chats that were quiet for two weeks go away"""
+    import time
+    day = os.path.join(H, ".swept")
+    try:
+        if os.path.exists(day) and time.time() - os.path.getmtime(day) < 86400: return
+        open(day, "w").close()
+        for f in os.listdir(H):
+            if re.match(r"(req|fit|card|prompt|toolcount|last-account|memupdate|usage90|waited|advisor)-[\w-]+$", f) and time.time() - os.path.getmtime(os.path.join(H, f)) > 14 * 86400: os.remove(os.path.join(H, f))
+    except OSError: pass
+
+
+def size(sid):
+    try:
+        with open(stamp(sid)) as f: return (f.read().split() + ["?"])[1]
+    except (OSError, IndexError):
+        return "?"
 
 
 def main():
@@ -97,8 +116,12 @@ def main():
         return
     if ev.get("hook_event_name") == "UserPromptSubmit":
         if not str(ev.get("prompt", "")).lstrip().startswith(("<", "[SYSTEM")):   # not an automated notice
-            with open(stamp(str(ev.get("session_id", ""))), "w") as f: f.write(str(__import__("time").time()))
-            print(ASK_EARLY + " The 25-call block is only a backup, per request.")
+            b = brain(owner_text(str(ev.get("prompt", ""))), "big", "correction"); big = {True: "big", False: "small", None: "?"}[b.get("big")]
+            sweep()
+            with open(stamp(str(ev.get("session_id", ""))), "w") as f: f.write(f"{__import__('time').time()} {big}")
+            print((ASK_EARLY.split("Then judge honestly")[0] + "This one reads as SMALL: just do it; if it turns out bigger, plan it." if big == "small" else ASK_EARLY)
+                  + (" This one reads as BIG: plan it before you act." if big == "big" else "")
+                  + (" The owner is CORRECTING you: fix exactly that first, own it in one line, save the lesson." if b.get("correction") else ""))
         return
     tool, inp = ev.get("tool_name", ""), ev.get("tool_input") or {}
     agent = str(ev.get("agent_type") or "")
@@ -178,10 +201,10 @@ def main():
         except Exception:
             rows = []
         used = sum(not (t in LOOK or LOOK_RE.match(t or "") or (t or "").startswith(FREE)) for (t,) in rows)
-        if used == NUDGE:
+        if used == NUDGE < SIMPLE.get(size(sid), 25):      # one answer per call: never a reminder and a refusal together
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": ASK_EARLY}}))
-        if used < SIMPLE:
-            return   # past SIMPLE acting calls it is real work: the rule below asks for a goal
+        if used < SIMPLE.get(size(sid), 25):
+            return   # past that it is real work: the rule below asks for a goal
     if not ids or not tasks:
         # owner's order 2026-12-19: any tool that acts needs a goal AND its tasks, always (no more one-time pass).
         # Open: look-only tools (above), the logger, and the logger-keeper, which is how goals and todos get made.

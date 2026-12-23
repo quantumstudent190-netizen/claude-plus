@@ -4,3 +4,8 @@ token.js
 cookies.json
 last.json
 __pycache__/
+engine/
+*.gguf
+live.json
+starting
+download.part

@@ -40,6 +40,15 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/fit_rules.py",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "Stop": [
@@ -48,6 +57,15 @@
           {
             "type": "command",
             "command": "python ~/.claude-plus/hooks/keep_going.py"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/fit_rules.py",
+            "timeout": 15
           }
         ]
       }
@@ -112,6 +130,16 @@
             "command": "python ~/.claude-plus/hooks/advisor_gate.py"
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/fit_rules.py",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -162,6 +190,15 @@
             "type": "command",
             "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/fit_rules.py",
+            "timeout": 15
           }
         ]
       }

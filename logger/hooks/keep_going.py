@@ -11,6 +11,43 @@ C = os.path.dirname(H)
 DB = os.path.join(C, "logger", "logger.db")
 
 
+def brain(text, *names):
+    """the mini brain's yes/no answers about a text; {} values None when it is off, busy or unsure (then the plain rules decide)"""
+    try:
+        sys.path.insert(0, os.path.join(C, "brain")); import brain as b
+        return b.ask(text, *names)
+    except Exception:
+        return dict.fromkeys(names)
+
+
+CHECK = re.compile(r"\b(tests?|pytest|unittest|check|verify|lint|build|compile|tsc|cargo|validate)\b", re.I)
+def this_turn(path):
+    """since the owner's last message: (their words, the last text Claude wrote, the checks whose latest run failed)"""
+    owner, reply, runs, names = "", "", {}, {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f: lines = f.readlines()[-1500:]
+    except Exception:
+        return owner, reply, []
+    for l in lines:
+        try: e = json.loads(l)
+        except Exception: continue
+        c = (e.get("message") or {}).get("content")
+        if e.get("isSidechain") or e.get("isMeta"): continue
+        if e.get("type") == "user":
+            t = owner_text(c)
+            if t and not t.startswith(("<", "[SYSTEM", "Stop hook")): owner, reply, runs, names = t, "", {}, {}
+            for x in c if isinstance(c, list) else []:
+                if isinstance(x, dict) and x.get("type") == "tool_result" and x.get("tool_use_id") in names: runs[names[x["tool_use_id"]]] = bool(x.get("is_error"))
+        elif e.get("type") == "assistant":
+            for x in c if isinstance(c, list) else []:
+                if not isinstance(x, dict): continue
+                if x.get("type") == "text" and x.get("text", "").strip(): reply = x["text"]
+                elif x.get("type") == "tool_use" and x.get("name") in ("Bash", "PowerShell"):
+                    i = x.get("input") or {}; what = str(i.get("description") or i.get("command") or "")
+                    if CHECK.search(what): names[x.get("id")] = what[:90]
+    return owner, reply, [w for w, bad in runs.items() if bad]
+
+
 def section(name):
     try:
         t = open(os.path.join(H, "directives.md"), encoding="utf-8").read()
@@ -202,6 +239,14 @@ def main():
     again = bool(ev.get("stop_hook_active"))
     sid = str(ev.get("session_id", ""))
     global SID; SID = sid
+    owner, reply, broken = this_turn(ev.get("transcript_path") or ""); reply = str(ev.get("last_assistant_message") or reply)
+    if owner.startswith("[Request interrupted") or brain(owner, "stop")["stop"]:
+        log(sid, os.getcwd(), "stop allowed", "the owner said stop"); return
+    says = brain(reply, "left", "failure")
+    if broken and says["failure"] is False and not again:
+        block("Your report does not say that this check failed: " + "; ".join(broken[:3]) + ". Fix it and run it again, or say plainly that it fails.")
+    if again and says["left"] is False and not broken:   # owner 2026-12-23: the report counts more than a stale list; it was asked once already
+        log(sid, os.getcwd(), "stop allowed", "asked once; the report says nothing is left"); return
     try:   # LOOP BREAK (logger.py loop-break, 30 min): only Stop is let through, nothing else changes
         import time as _t
         with sqlite3.connect(DB) as c:
@@ -319,6 +364,9 @@ def main():
         return
     # owner's order 2026-12-16: a FINAL goal (logger state kind 'final', key = the session that set it: conversation side, never folder side, owner 2026-12-16) outlives the goals
     # under it: with no open goal of this session left, the next step toward it must be set as a new goal
+    if says["left"] and not says["failure"] and not again and not tasks and not my_running and not reply.rstrip().endswith("?"):
+        log(sid, cwd, "stop refused", "the report itself says work is left")
+        block("Your own report says that part of the work is still to do. Do it now, or say what it waits for.")
     if not open_:
         try:
             with sqlite3.connect(DB) as c:

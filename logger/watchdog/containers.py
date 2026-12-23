@@ -26,7 +26,7 @@ import psutil
 
 HOME = Path(__file__).resolve().parent
 CONF, STATE = HOME / "containers.json", HOME / "containers-now.json"
-REG = Path.home() / ".claude-plus" / "jobs" / "registry.json"
+REG = HOME.parent / "jobs" / "registry.json"
 DEFAULT = {"on": True, "claude": 60, "apps": 90, "reserve": "auto", "limits": {},
            "games": ["forza", "robloxplayerbeta", "minecraft.windows", "fortniteclient", "valorant-win64"]}
 GAME_DIRS = ("\\steamapps\\common\\", "\\xboxgames\\", "\\epic games\\", "\\riot games\\", "\\gog galaxy\\games\\")
@@ -135,7 +135,7 @@ class Containers:
         self.log, self.kin, self.paths, self.plays, self.done, self.refused = log, {}, {}, {}, {}, set()
         self.prev, self.when, self.peaks, self.trimmed, self.game = None, 0, deque(maxlen=5), {}, deque(maxlen=90)
         self.checked, self.gaming, self.shown = 0, None, None
-        self.heavy = {}
+        self.heavy, self.load = {}, {}
         self.me = os.getpid()
 
     def path(self, pid, created):
@@ -216,8 +216,11 @@ class Containers:
                 old = self.prev.get(pid)
                 spent = snap[pid][3] - (old[3] if old and old[2] == snap[pid][2] else snap[pid][3])
                 out[b] = out.get(b, 0) + max(0, spent) / (now - self.when) / N * 100
-                if snap[pid][3] > 10 and spent > 0.5 * (now - self.when): self.heavy[pid, snap[pid][2]] = now     # over 10 s of work so far, and busy now
+                k = pid, snap[pid][2]                                # heavy: busy half of the last ~20 s; a helper that answers in short bursts is not
+                self.load[k] = self.load.get(k, 0) * .8 + .2 * max(0, spent) / (now - self.when)
+                if self.load[k] > .5: self.heavy[k] = now
         self.heavy = {k: t for k, t in self.heavy.items() if now - t < 20}
+        self.load = {k: v for k, v in self.load.items() if k[0] in snap and snap[k[0]][2] == k[1]}
         self.prev, self.when = snap, now
         return out
 

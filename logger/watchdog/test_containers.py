@@ -85,9 +85,10 @@ if sys.argv[1:] == ["live"]:
     assert use <= k.config()["claude"] + 2 and max(allowed) < k.N
 
 # inside Claude's container a long-running heavy program is marked, a small or finished one is not
-x = k.Containers(); s0 = {1: (0, "rustc", 5, 30.0, 0, 1), 2: (0, "node", 6, 0.1, 0, 1), 3: (0, "old", 7, 90.0, 0, 1)}
-x.usage(s0, dict.fromkeys(s0, "claude")); x.when -= 2
-s1 = {1: (0, "rustc", 5, 32.0, 0, 1), 2: (0, "node", 6, 1.9, 0, 1), 3: (0, "old", 7, 90.0, 0, 1)}
-x.usage(s1, dict.fromkeys(s1, "claude")); assert set(x.heavy) == {(1, 5)}, x.heavy
-x.heavy = {(1, 5): x.when - 21}; x.usage(s1, dict.fromkeys(s1, "claude")); assert not x.heavy          # quiet for 20 s: its rank comes back
+x = k.Containers(); cpu = {1: 0, 2: 0, 3: 90}; ticks = [(2, 0), (2, .4)] * 6 + [(0, 0)] * 14   # a build that never pauses, a helper in bursts, one that is done
+for n, (a, b) in enumerate(ticks):
+    cpu[1] += a; cpu[2] += b * 4; x.when = time.time() - 2
+    x.usage({p: (0, "x", p, float(c), 0, 1) for p, c in cpu.items()}, dict.fromkeys(cpu, "claude"))
+    if n == 11: assert set(x.heavy) == {(1, 1)}, (x.heavy, x.load)
+x.heavy = {k_: t - 21 for k_, t in x.heavy.items()}; x.usage(x.prev, dict.fromkeys(cpu, "claude")); assert not x.heavy     # quiet: its rank comes back
 print("heavy programs step back, small ones do not")

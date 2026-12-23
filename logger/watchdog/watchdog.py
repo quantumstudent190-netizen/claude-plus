@@ -12,9 +12,9 @@ from pathlib import Path
 import psutil
 import containers
 
-HOME = Path.home() / ".claude-plus" / "watchdog"
+HOME = Path(__file__).resolve().parent.parent / "watchdog"
 LOG = HOME / "watchdog.log"
-REG = Path.home() / ".claude-plus" / "jobs" / "registry.json"
+REG = Path(__file__).resolve().parent.parent / "jobs" / "registry.json"
 stopped_some = True                # jobs may be paused from before a restart: look once
 STORM_NEW, STORM_SECONDS, STORM_KEEP = 40, 20, 10   # 40 new copies of one program in 20 s, all still running = a storm; keep the 10 oldest
 MANY_OK = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "svchost.exe", "runtimebroker.exe",

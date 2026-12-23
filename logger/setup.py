@@ -1,14 +1,14 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
-setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off        CLAUDEPLUS_HOME (tests): use that home folder instead"""
 import hashlib, http.client, io, json, os, re, secrets, shutil, sqlite3, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
 PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
-CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser")
-YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.3.0"
+CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain")
+YOURS = {"hooks/directives.md", "brain/rules.json"}                       # files you write in: never replaced
+VERSION = "2.4.0"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
 MOLI = ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
@@ -164,6 +164,12 @@ Or share all sign-ins of your browser: extensions page, developer mode, Load unp
 The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off` deletes them.""" if on else "The hidden browsers are off and their copy of your sign-ins is deleted.")
 
 
+def brain(on):
+    """the mini brain: a small model on this PC that reads each message and each report (see brain/brain.py)"""
+    if not (PLUS / "installed.json").exists(): sys.exit("Install Claude+ first.")
+    if subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "install" if on else "remove"]).returncode: sys.exit(1)
+
+
 def forget_browser():
     """stop the bridge, then delete the sign-ins and the downloads"""
     b = PLUS / "browser"; t = b / "obscura-sync/token.txt"; (b / "on").unlink(missing_ok=True)
@@ -198,6 +204,7 @@ def uninstall(everything):
         elif raw and {k: v for k, v in json.loads(raw.decode("utf-8-sig") or "{}").items() if v != {} or k not in ("enabledPlugins", "extraKnownMarketplaces")} == s: own.write_bytes(raw)
         first.unlink()
     if (PLUS / "browser").exists(): forget_browser()
+    if (PLUS / "brain/brain.py").exists(): subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "remove"], stdout=subprocess.DEVNULL)
     if everything: shutil.rmtree(PLUS, ignore_errors=True)
     else:
         for name, h in was.get("files", {}).items():
@@ -222,5 +229,6 @@ if __name__ == "__main__":
     elif a[:1] == ["uninstall"] and set(a[1:]) <= {"--all"}: uninstall("--all" in a)
     elif a[:1] in (["on"], ["off"]) and len(a) == 2: switch(a[1], a[0] == "on")
     elif a in (["browser", "on"], ["browser", "off"]): browser(a[1] == "on")
+    elif a in (["brain", "on"], ["brain", "off"]): brain(a[1] == "on")
     elif a == ["parts"]: print("off: " + ((PLUS / "off.txt").read_text(encoding="utf-8").replace("\n", ", ") if (PLUS / "off.txt").exists() else "nothing"))
     else: print(__doc__)

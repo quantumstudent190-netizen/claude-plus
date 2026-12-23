@@ -1,6 +1,7 @@
 """UserPromptSubmit hook: with every prompt of the owner, a short reminder to keep the supreme memory (logger state)
 current, and what it holds now (live schedules, jobs, accounts), so both Claude accounts work from the same list."""
 import json, os, sys, time
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _backup_notebook(db, keep=7):
@@ -16,7 +17,7 @@ def _backup_notebook(db, keep=7):
     for old in sorted(glob.glob(os.path.join(d, "notebook-*.db")))[:-keep]: os.remove(old)
 
 
-sys.path.insert(0, os.path.expanduser("~/.claude-plus/logger"))
+sys.path.insert(0, os.path.join(ROOT, "logger"))
 try:   # owner's order 2026-12-16: every request goes on the to-do list; keep_going checks that one was written since
     _ev = json.load(sys.stdin)
     _sid = str(_ev.get("session_id", ""))[:12]
@@ -45,7 +46,7 @@ except Exception as e:
 
 try:   # an owner prompt on this account: it works again, so its usage-limit mark is cleared (logger/accounts.py)
     import os as _o, sys as _s
-    _s.path.insert(0, _o.path.join(_o.path.expanduser("~"), ".claude-plus", "logger")); import accounts as _a; _a.working()
+    _s.path.insert(0, os.path.join(ROOT, "logger")); import accounts as _a; _a.working()
 except Exception:
     pass
 
@@ -96,32 +97,32 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
     _sid = (_ev or {}).get("session_id") if "_ev" in globals() else None
     if _sid and not str(_sid).startswith("t"):
         open(os.path.expanduser("~/.claude/claude-switch/main_session.txt"), "w").write(_sid)
-    _jp = os.path.expanduser("~/.claude-plus/jobs/jobs.py")
+    _jp = os.path.join(ROOT, "jobs/jobs.py")
     if _sp.run(["python", _jp, "done", "reset-watch"], capture_output=True, timeout=20).returncode == 0 or \
-       "reset-watch" not in open(os.path.expanduser("~/.claude-plus/jobs/registry.json"), encoding="utf-8").read():
+       "reset-watch" not in open(os.path.join(ROOT, "jobs/registry.json"), encoding="utf-8").read():
         _sp.run(["python", _jp, "forget", "reset-watch"], capture_output=True, timeout=20)
         import sqlite3 as _sq   # jobs need an open goal: use the newest open one (never a fixed number that later closes)
-        _og = [r[0] for r in _sq.connect(os.path.expanduser("~/.claude-plus/logger/logger.db")).execute("SELECT id FROM goals WHERE done IS NULL")]
+        _og = [r[0] for r in _sq.connect(os.path.join(ROOT, "logger/logger.db")).execute("SELECT id FROM goals WHERE done IS NULL")]
         if _og:
             _sp.run(["python", _jp, "run", "reset-watch", "--goal", str(max(_og)), "--", "python", "-u",
                      os.path.expanduser("~/.claude/claude-switch/reset_watch.py")], capture_output=True, timeout=30)
     # owner 2026-12-19: MEMORY UPDATER once a day (folds old days, flags stale facts in prompts/memory), detached
-    _mu = os.path.expanduser(f"~/.claude-plus/hooks/memupdate-{time.strftime('%Y%m%d')}")
+    _mu = os.path.join(ROOT, f"hooks/memupdate-{time.strftime('%Y%m%d')}")
     if not os.path.exists(_mu):
         open(_mu, "w").close()
         try: _backup_notebook(logger.DB)
         except Exception as e: print(f"NOTEBOOK BACKUP FAILED: {type(e).__name__}: {e}")
-        _sp.Popen(["python", "-u", os.path.expanduser("~/.claude-plus/logger/logger.py"), "memory-update"],   # no goal tie: runs every day forever
-                  stdout=open(os.path.expanduser("~/.claude-plus/logger/memory_update.log"), "a"), stderr=_sp.STDOUT,
+        _sp.Popen(["python", "-u", os.path.join(ROOT, "logger/logger.py"), "memory-update"],   # no goal tie: runs every day forever
+                  stdout=open(os.path.join(ROOT, "logger/memory_update.log"), "a"), stderr=_sp.STDOUT,
                   stdin=_sp.DEVNULL, creationflags=0x08000000 | 0x00000200)
     # owner 2026-12-19/20: each meter on its own; a meter whose reset passed counts as 0; warnings name account + meter + date
     _now = _dt.datetime.now(); _hi = sorted({a for a, *_ in _warn})
     _top = lambda v: max([_uv.state(e, _now)[0] for k, _n in _uv.METERS if (e := _uv.meter(v, k))] or [0])   # worst meter now
     for k in _hi:
-        _m = os.path.expanduser(f"~/.claude-plus/hooks/usage90-{k}-{_now:%Y%m%d}")
+        _m = os.path.join(ROOT, f"hooks/usage90-{k}-{_now:%Y%m%d}")
         if not os.path.exists(_m):
             open(_m, "w").close()
-            _sp.run(["python", os.path.expanduser("~/.claude-plus/logger/logger.py"), "write",
+            _sp.run(["python", os.path.join(ROOT, "logger/logger.py"), "write",
                      "USAGE WARNING: " + "; ".join(f"{a} {m}: {w}" for a, m, _, w in _warn if a == k)], capture_output=True, timeout=20)
     if _warn:
         print("USAGE WARNING (90%+): " + "; ".join(f"{a} ({'signed in' if a == _cur else 'not signed in'}) {m} meter: {w}" for a, m, _, w in _warn)
