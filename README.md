@@ -37,6 +37,8 @@ then uninstall it and compare.
 | You want to | Do this |
 |---|---|
 | Switch one part off | `python ~/.claude-plus/setup.py off goal_gate` (`on` brings it back) |
+| Make a small model ask Opus before it starts a goal | `python ~/.claude-plus/setup.py on advisor_gate` (off at first) |
+| Allow one Sonnet helper at a time, and the Opus worker only alone | `python ~/.claude-plus/setup.py on opus_solo` (off at first) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
 | Update | run the install line again |

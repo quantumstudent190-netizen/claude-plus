@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
 
@@ -107,7 +107,9 @@ def plugin():
 
 def install():
     read(CLAUDE / "settings.json"); read(ROOT / ".claude.json")          # a broken file stops us before anything is written
-    PLUS.mkdir(parents=True, exist_ok=True); move_old(); files = copy_code(); want = plugin()
+    PLUS.mkdir(parents=True, exist_ok=True)
+    if not (PLUS / "off.txt").exists(): (PLUS / "off.txt").write_text("advisor_gate\nopus_solo", encoding="utf-8")     # strict rules: yours to switch on
+    move_old(); files = copy_code(); want = plugin()
     s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
     for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
         if k == "env":

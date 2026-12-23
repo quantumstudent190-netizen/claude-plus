@@ -71,7 +71,7 @@ def quiet_turn(path):
         m = e.get("message") or {}; c = m.get("content")
         if e.get("type") == "user" and not e.get("isMeta") and (isinstance(c, str) or (isinstance(c, list) and any(x.get("type") == "text" for x in c if isinstance(x, dict)))):
             tools = []                     # a new owner message: count from here
-            LAST_OWNER = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+            LAST_OWNER = owner_text(c)
         elif e.get("type") == "assistant" and tools is not None and isinstance(c, list):
             tools += [x.get("name", "") for x in c if isinstance(x, dict) and x.get("type") == "tool_use"]
     return tools is not None and all(READ_ONLY.match(t) for t in tools)
@@ -109,6 +109,13 @@ def running_tasks(path):
     return {k: v for k, v in started.items() if k not in done}
 
 
+def owner_text(content):
+    """The owner's own words in a user message. The app puts its <system-reminder> notes in the same message, often as the
+    first block (2026-12-21); they are cut greedily, so a note's text can never pass as the owner's words."""
+    parts = [content] if isinstance(content, str) else [x.get("text", "") for x in content or [] if isinstance(x, dict) and x.get("type") == "text"]
+    return " ".join(re.sub(r"<system-reminder>.*</system-reminder>", " ", p, flags=re.S) for p in parts).strip()
+
+
 SID = ""
 LAST_OWNER = ""   # the owner's latest words (quiet_turn reads them)
 ASKING = re.compile(r"\?|^\s*(what|how|why|when|where|which|who|is|are|can|could|do|does|did|should|explain|tell me|gimme|give me|show me)\b", re.I)
@@ -125,6 +132,25 @@ def free_todos(tds, ids, running, tasks):
         if any(k in txt for txt in tasks.values()): continue
         out.append((k, v))
     return out
+
+
+def listed(path):
+    """the chat task list's steps still to do; "[Waiting] ..." steps are the only ones a stop may leave open
+    (owner 2026-12-21: a simple-ask pass must never let work that IS there be left undone)"""
+    from advisor_gate import step
+    items, seen = [], set()
+    try:
+        for line in open(path, encoding="utf-8", errors="ignore"):
+            if "update_plan" not in line or '"tool_use"' not in line: continue
+            try: d = json.loads(line)
+            except ValueError: continue
+            for b in (d.get("message") or {}).get("content") or []:
+                if isinstance(b, dict) and b.get("type") == "tool_use" and "update_plan" in b.get("name", "") and b.get("id") not in seen:
+                    seen.add(b.get("id")); items = step(items, b.get("input") or {})
+    except OSError:
+        pass
+    return [str(i.get("content", "")) for i in items if i.get("status") != "completed"
+            and not str(i.get("content", "")).lower().startswith("[waiting")]
 
 
 def block(reason):
@@ -184,6 +210,10 @@ def main():
     except Exception:
         pass
     learn_past(ev.get("transcript_path") or "")
+    left = listed(ev.get("transcript_path") or "")
+    if left and not any(t.startswith("[agent] ") for t in running_tasks(ev.get("transcript_path") or "").values()):
+        block("Do not stop: your own task list still has work: " + "; ".join(left[:5]) + ". Do it now, or, only if it truly "
+              "waits on something outside, rename it '[Waiting] ...' and say on what.")
     cwd = os.path.normcase(os.path.abspath(ev.get("cwd") or os.getcwd()))
     try:
         with sqlite3.connect(DB) as c:
@@ -284,7 +314,7 @@ def main():
     if free:
         log(sid, cwd, "stop refused", f"todo {free[0][0]} can run now")
         block("Do not stop: there is work that does not wait on any running job. Next: " + "; ".join(f"[{k}] {v}" for k, v in free[:5])
-              + ". Do it now; when a step is done: logger.py state-del todo KEY (add new ones with the logger-keeper for: todo 'goal N/what' 'step')."
+              + ". Do it now; when a step is done, send its proof to the logger-keeper, which closes it (and adds new ones: todo 'goal N/what' 'step')."
               + "\nMid-task rules:\n" + section("MID"))
         return
     # owner's order 2026-12-16: a FINAL goal (logger state kind 'final', key = the session that set it: conversation side, never folder side, owner 2026-12-16) outlives the goals

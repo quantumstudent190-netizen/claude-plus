@@ -1,6 +1,21 @@
 """UserPromptSubmit hook: with every prompt of the owner, a short reminder to keep the supreme memory (logger state)
 current, and what it holds now (live schedules, jobs, accounts), so both Claude accounts work from the same list."""
 import json, os, sys, time
+
+
+def _backup_notebook(db, keep=7):
+    """Once a day (2026-12-21): a safe copy of the notebook in backups/ beside it, checked before older copies go; newest `keep` stay."""
+    import glob, sqlite3
+    d = os.path.join(os.path.dirname(str(db)), "backups"); os.makedirs(d, exist_ok=True)
+    a, b = sqlite3.connect(str(db)), sqlite3.connect(os.path.join(d, f"notebook-{time.strftime('%Y%m%d')}.db"))
+    try:
+        a.backup(b)
+        if b.execute("PRAGMA integrity_check").fetchone()[0] != "ok": raise RuntimeError("the copy is damaged")
+    finally:
+        a.close(); b.close()
+    for old in sorted(glob.glob(os.path.join(d, "notebook-*.db")))[:-keep]: os.remove(old)
+
+
 sys.path.insert(0, os.path.expanduser("~/.claude-plus/logger"))
 try:   # owner's order 2026-12-16: every request goes on the to-do list; keep_going checks that one was written since
     _ev = json.load(sys.stdin)
@@ -15,7 +30,8 @@ except Exception:
 try:
     import logger
     now = logger.account()   # owner's order 2026-12-16: the account in use, by his name for it, with every prompt
-    mark = os.path.join(os.path.dirname(os.path.abspath(__file__)), "last-account")
+    _ms = globals().get("_sid") or ""      # one mark per session, or two sessions on different accounts keep saying the account changed
+    mark = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"last-account-{_ms}" if _ms else "last-account")
     before = open(mark, encoding="utf-8").read().strip() if os.path.exists(mark) else now
     if now and before != now:
         print(f"ACCOUNT CHANGED: {logger.account_name(before)} -> {logger.account_name(now)}. Run the /switch skill now "
@@ -89,6 +105,8 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
     _mu = os.path.expanduser(f"~/.claude-plus/hooks/memupdate-{time.strftime('%Y%m%d')}")
     if not os.path.exists(_mu):
         open(_mu, "w").close()
+        try: _backup_notebook(logger.DB)
+        except Exception as e: print(f"NOTEBOOK BACKUP FAILED: {type(e).__name__}: {e}")
         _sp.Popen(["python", "-u", os.path.expanduser("~/.claude-plus/logger/logger.py"), "memory-update"],   # no goal tie: runs every day forever
                   stdout=open(os.path.expanduser("~/.claude-plus/logger/memory_update.log"), "a"), stderr=_sp.STDOUT,
                   stdin=_sp.DEVNULL, creationflags=0x08000000 | 0x00000200)

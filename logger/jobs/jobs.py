@@ -12,7 +12,7 @@
                                                         a HUNG job also gives 0, with a HANG line naming it and its log
   jobs.py hangs                                         every running job that looks hung (exit 1 if any)
       hung = running (not queued or paused by the queue), no new log output for JOBS_HANG_MIN minutes (default 20),
-      and its whole process tree used under 1 s of CPU in 5 s: a REPL waiting for input, a wait on a job that never
+      and its whole process tree used under 0.2 s of CPU in 20 s (the PC watchdog can leave a job a sliver of the PC): a REPL waiting for input, a wait on a job that never
       ends, a deadlock. A long silent compile still uses CPU, so it is not hung.
   jobs.py rearm                                         prints, for each running job, the Monitor command that watches it
   jobs.py forget NAME                                   drop a finished job from the registry
@@ -119,12 +119,12 @@ def hung(name, j):
             try: c = q.cpu_times(); t[q.pid] = c.user + c.system
             except psutil.Error: pass
         return t
-    a = cpu(); time.sleep(5); b = cpu()
+    psutil.cpu_percent(); a = cpu(); time.sleep(20); b = cpu(); full = psutil.cpu_percent()
     if set(a) != set(b): return None   # a process started or ended: it is moving
     used = sum(b[k] - a[k] for k in b)
-    if used >= 1.0: return None
+    if used >= 0.2 or full >= 80: return None   # a full CPU starves low-priority work: waiting its turn is not a hang
     last = next((l for l in reversed(log.read_text(encoding="utf-8", errors="replace").splitlines()) if l.strip()), "(empty log)") if log.exists() else "(no log)"
-    return f"HANG: job {name} (goal {j.get('goal')}) has written nothing for {quiet:.0f} min and its processes are idle ({used:.1f} s CPU in 5 s). Log: {log}  last line: {last[:200]}"
+    return f"HANG: job {name} (goal {j.get('goal')}) has written nothing for {quiet:.0f} min and its processes are idle ({used:.1f} s CPU in 20 s). Log: {log}  last line: {last[:200]}"
 
 
 LIMIT, CALM, WINDOW = float(os.environ.get("JOBS_LIMIT", 60)), float(os.environ.get("JOBS_CALM", 50)), 30   # % busy above which no new heavy job starts / paused ones resume below; seconds

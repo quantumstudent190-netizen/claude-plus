@@ -18,6 +18,14 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python ~/.claude-plus/hooks/goal_gate.py"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           },
@@ -94,6 +102,23 @@
             "type": "command",
             "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/advisor_gate.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/opus_solo.py"
           }
         ]
       }

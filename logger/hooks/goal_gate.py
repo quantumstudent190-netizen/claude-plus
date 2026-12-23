@@ -4,6 +4,7 @@
   it serves in its description: "goal N" (N = an open goal of this session). Detached jobs: jobs.py run --goal N.
 Free: look-only tools, the logger-keeper, the logger itself, questions to the owner, loading tools."""
 import json, os, re, sqlite3, sys
+from keep_going import owner_text
 H =os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(os.path.dirname(H), "logger", "logger.db")
 FREE = ("mcp__logger__", "AskUserQuestion", "ToolSearch", "TaskStop", "mcp__ccd_turn__", "SendUserFile")
@@ -25,6 +26,7 @@ PLAN_EVERY = 25   # acting calls allowed between two task-list updates (owner 20
 
 
 
+SIMPLE = 25   # a chat with no goal does a simple ask freely: no keeper, no user goal (owner 2026-12-21)
 UG_CALLS = 40   # a trivial ask fits in this many tool calls
 
 
@@ -39,8 +41,7 @@ def scheduled_run(path):
                 e = json.loads(line)
                 if e.get("isMeta"): continue
                 c = (e.get("message") or {}).get("content")
-                t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict)) if isinstance(c, list) else ""
-                return t.lstrip().startswith("<scheduled-task")
+                return owner_text(c).startswith("<scheduled-task")
     except Exception:
         pass
     return False
@@ -59,8 +60,8 @@ def owner_said(path, words):
             except Exception: continue
             if e.get("isMeta"): continue
             c = (e.get("message") or {}).get("content")
-            t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text") if isinstance(c, list) else ""
-            if t and not t.lstrip().startswith("<") and w in norm(t):
+            t = owner_text(c)
+            if t and not t.startswith("<") and w in norm(t):
                 return True
     except Exception:
         return True   # no transcript to check against: never block the owner's own use
@@ -71,10 +72,32 @@ def deny(why):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}))
 
 
+NUDGE = 8   # acting calls in one request before the early reminder (owner 2026-12-21: steer early, block only as fallback)
+ASK_EARLY = ("Judge honestly now: is this request BIG (many files or steps, risk to money, data, security or meaning)? "
+             "Big: ask claude-plus:opus-advisor, give the plan to the logger-keeper, and hand hands-on work to helpers (mechanical: Haiku, some thinking: the one Sonnet). Small: just do it.")
+
+
+def stamp(sid):
+    return os.path.join(H, "req-" + re.sub(r"\W", "", sid)[:12])
+
+
+def asked_at(sid):
+    """when the owner's current request came in: every call limit counts from here (owner 2026-12-21: per request)"""
+    try:
+        with open(stamp(sid)) as f: return float(f.read())
+    except (OSError, ValueError):
+        return 0.0
+
+
 def main():
     try:
         ev = json.load(sys.stdin)
     except Exception:
+        return
+    if ev.get("hook_event_name") == "UserPromptSubmit":
+        if not str(ev.get("prompt", "")).lstrip().startswith(("<", "[SYSTEM")):   # not an automated notice
+            with open(stamp(str(ev.get("session_id", ""))), "w") as f: f.write(str(__import__("time").time()))
+            print(ASK_EARLY + " The 25-call block is only a backup, per request.")
         return
     tool, inp = ev.get("tool_name", ""), ev.get("tool_input") or {}
     agent = str(ev.get("agent_type") or "")
@@ -136,31 +159,46 @@ def main():
                     if k.endswith("/category") and s in PAST]
     except Exception:
         tasks, ug, cats = [], [], []
-    if tool == "Agent" and inp.get("subagent_type") != "logger-keeper":
-        # project size (owner 2026-12-21, doubled): small 0, medium 1, large 3, enormous 4 helper subagents; the keeper sets it
+    if tool == "Agent" and inp.get("subagent_type") not in ("logger-keeper", "opus-advisor"):
+        # project size (owner 2026-12-21, doubled): small 0, medium 1, large 3, enormous 4 Haiku helpers at once (+1 for a "side ask");
+        # the one Sonnet at a time is checked by opus_solo.py; the keeper sets the size
         allow = {"small": 0, "medium": 1, "large": 3, "enormous": 4}
         n = next((allow[w] for v in cats[-1:] for w in allow if w in v.lower()), None)
         if n is None:
             return deny("No project size yet: the logger-keeper sets it (state plan PROJECT/category = small|medium|large|enormous, "
-                        "= 0|1|3|4 helper subagents). Ask the keeper first.")
-        if n == 0:
-            return deny("This project is 'small': no helper subagents. Do it yourself.")
+                        "= 0|1|3|4 Haiku helpers). Ask the keeper first.")
+        from opus_solo import kind, running
+        n += "side ask" in str(inp.get("description", "")).lower()
+        if kind(inp) == "haiku" and list(running(ev["transcript_path"], ev.get("tool_use_id", "")).values()).count("haiku") >= n:
+            return deny(f"This project size allows {n} Haiku helper(s) at once (owner 2026-12-22). Wait for one to finish, or do it yourself.")
     if ug and not (ids and tasks):
         # a user goal is for TRIVIAL asks (owner 2026-12-19): at most UG_CALLS acting calls, then the keeper
         try:
             with sqlite3.connect(DB) as c:
                 n = c.execute("SELECT COUNT(*) FROM calls WHERE session IN (%s) AND at>?" % ",".join("?" * len(PAST)),
-                              list(PAST) + [max(float(r[1]) for r in ug)]).fetchone()[0]
+                              list(PAST) + [max(asked_at(sid), *(float(r[1]) for r in ug))]).fetchone()[0]
         except Exception:
             n = 0
         if n > UG_CALLS:
             return deny(f"This user goal has used {n} calls: not a trivial ask any more. Give it to the logger-keeper as a "
                         "real goal with todos (owner 2026-12-19), or clear it: logger.py user-goal --clear.")
         return
+    if not ids and not ug and tool not in SPAWN:
+        try:
+            with sqlite3.connect(DB) as c:
+                rows = c.execute("SELECT tool FROM calls WHERE at>? AND session IN (%s)" % ",".join("?" * len(PAST)),
+                                 [asked_at(sid)] + list(PAST)).fetchall()
+        except Exception:
+            rows = []
+        used = sum(not (t in LOOK or LOOK_RE.match(t or "") or (t or "").startswith(FREE)) for (t,) in rows)
+        if used == NUDGE:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": ASK_EARLY}}))
+        if used < SIMPLE:
+            return   # past SIMPLE acting calls it is real work: the rule below asks for a goal
     if not ids or not tasks:
         # owner's order 2026-12-19: any tool that acts needs a goal AND its tasks, always (no more one-time pass).
         # Open: look-only tools (above), the logger, and the logger-keeper, which is how goals and todos get made.
-        if tool == "Agent" and inp.get("subagent_type") == "logger-keeper":
+        if tool == "Agent" and inp.get("subagent_type") in ("logger-keeper", "opus-advisor"):
             return
         return deny(PLAN.format(what="no goal" if not ids else f"goal(s) {ids} but no tasks").replace(
             " (it is allowed now; this reminder shows once)", ""))
@@ -170,13 +208,13 @@ def main():
     # PLAN_EVERY acting calls with no update_plan, every acting tool is refused until the list is updated.
     try:
         with sqlite3.connect(DB) as c:
-            rows = c.execute("SELECT tool FROM calls WHERE session IN (%s) ORDER BY id DESC LIMIT 400" % ",".join("?" * len(PAST)),
-                             list(PAST)).fetchall()
+            rows = c.execute("SELECT tool FROM calls WHERE at>? AND session IN (%s) ORDER BY id DESC LIMIT 400" % ",".join("?" * len(PAST)),
+                             [asked_at(sid)] + list(PAST)).fetchall()
         since = 0
         for (t,) in rows:
             if "update_plan" in (t or ""): break
             if not (t in LOOK or LOOK_RE.match(t or "") or (t or "").startswith(FREE)): since += 1
-        if since >= PLAN_EVERY:
+        if since >= PLAN_EVERY and not agent:   # helpers have no task list of their own: main Claude keeps it (2026-12-20)
             return deny(f"{since} actions since your task list was last updated. First call update_plan with the FULL todo "
                         "list, grouped by goal, marking what just finished (owner 2026-12-19), then retry this call.")
     except Exception:
