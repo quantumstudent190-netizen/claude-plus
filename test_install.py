@@ -32,11 +32,15 @@ class T(unittest.TestCase):
         s.assertEqual(json.loads((s.home / ".claude.json").read_text())["mcpServers"]["logger"], {"command": "mine"})
 
     def test_beside_someone_elses_setup(s):
-        own = s.mine(); s.assertIn("is on", s.ps("install.ps1")); s.same(own)
+        own = s.mine(); raw = b"\xef\xbb\xbf" + own["settings.json"].replace("  ", "\t").encode() + b"\r\n\n"; (s.c / "settings.json").write_bytes(raw)      # their own layout
+        s.assertIn("is on", s.ps("install.ps1")); s.same(own)
         d = json.loads((s.c / "settings.json").read_text(encoding="utf-8")); s.assertEqual((d["model"], d["env"]["X"], d["hooks"]), ("m", "\u00e9", json.loads(own["settings.json"])["hooks"]))
         s.assertTrue(d["enabledPlugins"]["claude-plus@claude-plus"])
         s.out("--all"); s.same(own); s.assertFalse(s.p.exists())
-        s.assertEqual(json.loads((s.c / "settings.json").read_text(encoding="utf-8")), json.loads(own["settings.json"]))      # their settings are back as they were
+        s.assertEqual((s.c / "settings.json").read_bytes(), raw)      # their settings are back byte for byte
+
+    def test_empty_home(s):
+        s.ps("install.ps1"); s.ps("install.ps1"); s.out("--all"); s.assertFalse(s.p.exists()); s.assertFalse((s.c / "settings.json").exists())
 
     def test_hooks_work_and_updates_keep_changes(s):
         s.ps("install.ps1"); hooks = json.loads((s.p / "plugin/hooks/hooks.json").read_text())["hooks"]

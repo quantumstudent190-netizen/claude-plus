@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -116,6 +116,8 @@ def install():
     PLUS.mkdir(parents=True, exist_ok=True)
     if not (PLUS / "off.txt").exists(): (PLUS / "off.txt").write_text("advisor_gate", encoding="utf-8")     # a strict rule: yours to switch on
     move_old(); files = copy_code(); want = plugin()
+    first = PLUS / "settings.before"; own = CLAUDE / "settings.json"
+    if not (PLUS / "installed.json").exists(): first.write_bytes(own.read_bytes() if own.exists() else b"")       # uninstall gives exactly this back
     s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
     for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
         if k == "env":
@@ -178,6 +180,12 @@ def uninstall(everything):
     for k in ("enabledPlugins", "extraKnownMarketplaces"):
         if s.get(k) == {}: del s[k]
     if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
+    first, own = PLUS / "settings.before", CLAUDE / "settings.json"
+    if first.exists():                                                   # you changed nothing since: the very same file, or none if there was none
+        raw = first.read_bytes()
+        if not raw and s == {}: own.unlink(missing_ok=True)
+        elif raw and json.loads(raw.decode("utf-8-sig") or "{}") == s: own.write_bytes(raw)
+        first.unlink()
     remover = PLUS / "switcher-uninstall.ps1"
     if remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
         if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)

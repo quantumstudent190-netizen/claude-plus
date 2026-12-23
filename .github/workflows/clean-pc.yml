@@ -1,0 +1,35 @@
+# The real install line on an empty Windows PC (account switcher included), then the real uninstall.
+name: clean PC
+on:
+  push: { branches: [main], paths: ['**.ps1', '**.py', 'logger/settings.example.json', 'switcher/**', '.github/workflows/clean-pc.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @anthropic-ai/claude-code
+        shell: pwsh
+      - name: Install as a person would, over a setup of their own
+        shell: powershell
+        run: |
+          $c = "$HOME\.claude"; New-Item -ItemType Directory -Force "$c\commands", "$c\hooks" | Out-Null
+          [IO.File]::WriteAllText("$c\settings.json", "{`n`t`"model`": `"opus`"`n}`n"); Set-Content "$c\commands\account.md" 'mine'; Set-Content "$c\hooks\goal_gate.py" 'mine'
+          Copy-Item "$c\settings.json" "$env:RUNNER_TEMP\before.json"
+          .\install.ps1
+          $app = "$env:LOCALAPPDATA\claude-account-switcher\app"; $vbs = "$([Environment]::GetFolderPath('Startup'))\Claude account switcher.vbs"
+          foreach ($f in "$app\switch.py", "$app\tray.py", $vbs, "$HOME\.claude-plus\setup.py") { if (-not (Test-Path $f)) { throw "missing after install: $f" } }
+          $list = (claude plugin list | Out-String); foreach ($n in 'claude-plus@claude-plus', 'account-switcher@claude-account-switcher') { if ($list -notmatch $n) { throw "plugin not on: $n`n$list" } }
+          if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
+          python -c "import sys; sys.path.insert(0, r'$app'); import switch, pace; print('switcher loads')"; if ($LASTEXITCODE) { throw 'switcher does not load' }
+      - name: Uninstall, and everything of theirs is back
+        shell: powershell
+        run: |
+          python "$HOME\.claude-plus\setup.py" uninstall --all; if ($LASTEXITCODE) { throw 'uninstall failed' }
+          $c = "$HOME\.claude"
+          foreach ($f in "$env:LOCALAPPDATA\claude-account-switcher", "$([Environment]::GetFolderPath('Startup'))\Claude account switcher.vbs", "$HOME\.claude-plus") { if (Test-Path $f) { throw "left behind: $f" } }
+          if ((Get-FileHash "$c\settings.json").Hash -ne (Get-FileHash "$env:RUNNER_TEMP\before.json").Hash) { Get-Content "$c\settings.json"; throw 'settings are not byte for byte the same' }
+          if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
+          Write-Host 'all theirs, byte for byte'
