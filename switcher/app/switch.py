@@ -132,11 +132,12 @@ def session_info(sid):
     return _read_session(files[0]) if files else None
 
 def _read_session(f):
-    import re
-    with open(f, 'rb') as h:
-        h.seek(max(0, h.seek(0, 2) - 400000)); tail = h.read().decode('utf-8', 'ignore')
-    m = re.findall(r'"cwd":\s*"((?:[^"\\]|\\.)*)"', tail); cwd = json.loads('"' + m[-1] + '"') if m else None
-    m = re.findall(r'"permissionMode":\s*"(\w+)"', tail); mode = m[-1] if m else None
+    for size in (400000, 1 << 40):                               # a long turn can push the mode far up: then read it all
+        with open(f, 'rb') as h:
+            h.seek(max(0, h.seek(0, 2) - size)); tail = h.read().decode('utf-8', 'ignore')
+        m = re.findall(r'"cwd":\s*"((?:[^"\\]|\\.)*)"', tail); cwd = json.loads('"' + m[-1] + '"') if m else None
+        m = re.findall(r'"permissionMode":\s*"(\w+)"', tail); mode = m[-1] if m else None
+        if mode: break
     return f.stem, cwd, mode
 
 OUTBOX = HOME / 'outbox.json'
@@ -147,17 +148,70 @@ def tell(sid, text):
     return f'queued for {sid}'
 
 def flush_outbox(after_switch=False):
-    if not OUTBOX.exists(): return
+    """Send the queued messages; returns the sessions that got one."""
+    told = set()
+    if not OUTBOX.exists(): return told
     box = json.loads(OUTBOX.read_text('utf-8')); OUTBOX.unlink()
     for m in box:
         if after_switch and m['text'].startswith('Usage reset'): continue   # the switch's own resume already says continue
         info = session_info(m['session'])
-        if info: resume(info, m['text'])
+        if info: resume(info, m['text']); told.add(info[0])
+    return told
 
 def latest_session():
     """(session id, folder, permission mode) of the Claude Code session written to last."""
     files = sorted((Path.home() / '.claude' / 'projects').glob('*/*.jsonl'), key=lambda p: p.stat().st_mtime)
     return _read_session(files[-1]) if files else None
+
+def live_sessions():
+    """Claude Code sessions running now, from the notes each one keeps in ~/.claude/sessions: [(session id, status, pid)]."""
+    import psutil
+    out = []
+    for f in (Path.home() / '.claude' / 'sessions').glob('*.json'):
+        try: d = json.loads(f.read_text('utf-8'))
+        except (OSError, ValueError): continue
+        if d.get('sessionId') and psutil.pid_exists(d.get('pid') or 0): out.append((d['sessionId'], d.get('status'), d['pid']))
+    return out
+
+def background_work(sid, pid):
+    """True when an idle session still has a helper or a background command running: closing Claude ends those too."""
+    import psutil
+    files = (Path.home() / '.claude' / 'projects').glob(f'*/{sid}/subagents/*.jsonl')
+    if any(time.time() - f.stat().st_mtime < 120 for f in files): return True
+    try: return any(c.name().lower() in ('bash.exe', 'pwsh.exe', 'powershell.exe') for c in psutil.Process(pid).children())
+    except psutil.Error: return False
+
+def _messages(f):
+    """The chat's own last messages, newest first."""
+    with open(f, 'rb') as h:
+        h.seek(max(0, h.seek(0, 2) - 400000)); tail = h.read().decode('utf-8', 'ignore').splitlines()
+    for line in reversed(tail):
+        try: d = json.loads(line)
+        except ValueError: continue
+        if d.get('type') in ('assistant', 'user') and not d.get('isSidechain'): yield d
+
+def limit_stopped(hours=24):
+    """Sessions whose last message is Claude's own usage-limit error. A scheduled task that ran again since is left out."""
+    out, tasks = [], set()
+    files = [(f, f.stat().st_mtime) for f in (Path.home() / '.claude' / 'projects').glob('*/*.jsonl')]
+    for f, at in sorted(files, key=lambda x: -x[1]):
+        if time.time() - at > hours * 3600: break
+        with open(f, 'rb') as h: task = re.search(rb'<scheduled-task name=\\"([^"\\]+)', h.read(65536))
+        newer = task and task[1] in tasks
+        if task: tasks.add(task[1])
+        last = next(_messages(f), None)
+        if last and last.get('error') == 'rate_limit' and not newer: out.append(_read_session(f))
+    return out
+
+def stopped_sessions():
+    """Every session to wake after a restart; call it while Claude is still open. Those working now (a session that waits for
+    the user's answer is not one), those with work in the background, and those a usage limit stopped."""
+    got = {i[0]: i for i in limit_stopped()}
+    for sid, status, pid in live_sessions():
+        if sid not in got and status != 'waiting' and (status not in (None, 'idle') or background_work(sid, pid)):
+            info = session_info(sid)
+            if info: got[sid] = info
+    return list(got.values())
 
 def resume(session, text):
     """Continue a Claude Code session after a switch or reset: a detached helper waits 45 s (Claude needs a moment to reopen),
@@ -165,14 +219,25 @@ def resume(session, text):
     if not session or not shutil.which('claude'): return 'no session resumed'
     detach(['_resume', json.dumps({'session': list(session), 'text': text})]); return f'will resume session {session[0]} in 45 s'
 
+def working_again(sid, since):
+    """Did the session go on by itself after `since`? Counts messages, not the file's date: closing Claude writes to it too."""
+    import datetime
+    if any(s == sid and status == 'busy' for s, status, _ in live_sessions()): return True
+    f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
+    last = next(_messages(f), None) if f else None
+    if not last or last.get('error') == 'rate_limit' or not last.get('timestamp'): return False
+    return datetime.datetime.fromisoformat(last['timestamp'].replace('Z', '+00:00')).timestamp() > since
+
 def _resume_loop(job):
     sid, cwd, mode = job['session']; exe = shutil.which('claude')
     cmd = [exe, '-p', '--resume', sid, job['text']] + (['--permission-mode', mode] if mode in ('bypassPermissions', 'acceptEdits') else [])
-    time.sleep(45)
+    f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
+    model = next((m for d in (_messages(f) if f else ()) if (m := (d.get('message') or {}).get('model')) and m[0] != '<'), None)
+    if model: cmd += ['--model', model]                          # the chat's own model, not the default one
+    since = time.time(); time.sleep(45)
     with open(HOME / 'resume.log', 'a', encoding='utf-8') as log:
         for n in range(144):
-            f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
-            if f and time.time() - f.stat().st_mtime < 120:      # it is already working again: leave it alone
+            if working_again(sid, since):                        # leave it alone
                 log.write(f'{time.strftime("%H:%M")} {sid}: already running, no message sent\n'); return
             r = subprocess.run(cmd, cwd=cwd if cwd and os.path.isdir(cwd) else None, stdin=subprocess.DEVNULL,
                                capture_output=True, text=True, encoding='utf-8', errors='replace', creationflags=NO_WIN)
@@ -243,18 +308,24 @@ def detach(args):
 
 def main(argv):
     restart = '--no-restart' not in argv
-    want = '--resume-latest' in argv
-    args = [a for a in argv if a not in ('--no-restart', '--here', '--resume-latest')]
+    args = [a for a in argv if a not in ('--no-restart', '--here', '--resume-latest')]   # --resume-latest: old name, every restart wakes all now
     if not args: print(__doc__); return 2
-    if restart and '--here' not in argv and args[0] in ('switch', 'add', 'save'):
+    restarts = restart and args[0] in ('switch', 'add', 'save')
+    if restarts and '--here' not in argv:
         try: run_checks(args[0], args[1] if len(args) > 1 else '')
         except Fail as e: print('error:', e, file=sys.stderr); return 1
-        detach(args + (['--resume-latest'] if want else [])); print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
+        detach(args); print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
     try:
-        session = latest_session() if want and '--here' in argv else None   # read before Claude closes
+        stopped = []
+        if restarts:
+            try: stopped = stopped_sessions()                     # read before Claude closes
+            except Exception as e: print('could not list the working sessions:', repr(e), file=sys.stderr)   # never blocks the switch
         print(run(args[0], ' '.join(args[1:]) if args[0] == 'tell' else (args[1] if len(args) > 1 else ''), restart))
-        if session: print(resume(session, f'Claude account switched to {args[1]} (usage limit reached on the other one). Continue the work where you left off.'))
-        if '--here' in argv and args[0] == 'switch': flush_outbox(after_switch=True)
+        if restarts:
+            told = flush_outbox(after_switch=True)                # a session with a message of its own gets only that one
+            text = f'Claude was closed and reopened by the account switcher ({args[0]} {args[1]}). Helpers and background commands you had running were stopped. Continue the work where you left off.'
+            for s in stopped:
+                if s[0] not in told: print(resume(s, text))
         return 0
     except OSError as e:
         print('error: file problem, nothing half-done is kept:', e, file=sys.stderr)

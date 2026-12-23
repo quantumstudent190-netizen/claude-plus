@@ -18,15 +18,19 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 
 ## Usage tracking and switching by itself
 
-The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. With **Switch by itself at the usage limit** on (the default), reaching 100% moves Claude to an account with room left and continues the session that was working (`claude -p --resume`). If every account is full, it waits for the first reset (hourly, weekly or dated), then switches (or simply resumes if your own account freed first) and sends any queued messages.
+The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. With **Switch by itself at the usage limit** on (the default), reaching 100% moves Claude to an account with room left.
+
+**Every restart wakes your work.** Whenever the switcher closes and reopens Claude (by itself, from the window, the tray or a chat), every Claude Code session that was working, had helpers or commands running, or was stopped by a usage limit in the last 24 hours goes on by itself (`claude -p --resume`). Sessions that were finished, or that wait for your answer, stay quiet. The wake-up uses the account the `claude` command is signed in to; if that one is at its limit, it tries again every 5 minutes.
+
+If every account is full, it waits for the first reset (hourly, weekly or dated), then switches (or simply resumes if your own account freed first) and sends any queued messages.
 
 ## For Claude (and scripts)
 
 ```
 python %LOCALAPPDATA%\claude-account-switcher\app\switch.py json
-python %LOCALAPPDATA%\claude-account-switcher\app\switch.py switch NAME --resume-latest
+python %LOCALAPPDATA%\claude-account-switcher\app\switch.py switch NAME
 ```
-`switch.py tell SESSION_ID text` queues a message for any Claude Code session, sent once usage is free. `json` lists accounts, the current one and usage. `--resume-latest` continues the last Claude Code session once Claude is back.
+`switch.py tell SESSION_ID text` queues a message for any Claude Code session, sent once usage is free. `json` lists accounts, the current one and usage.
 
 ## Use it
 

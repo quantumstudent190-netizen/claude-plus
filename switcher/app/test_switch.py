@@ -12,6 +12,7 @@ def signin(acct, extra='keep'):
 def who():
     cfg = json.loads((S.DATA / 'config.json').read_text())
     return (S.DATA / 'Network/Cookies').read_bytes().decode() if (S.DATA / 'Network/Cookies').exists() else None, cfg.get('oauth:tokenCacheV2'), cfg.get('lastKnownAccountUuid'), cfg.get('other')
+REAL_INFO = S.session_info
 R = lambda *a: S.main(list(a) + ['--no-restart'])
 
 class T(unittest.TestCase):
@@ -141,9 +142,9 @@ class WaitTests(unittest.TestCase):
             self.assertTrue(b.WAIT.exists())
             resumed = []; S.resume = lambda i, t: resumed.append(i[0]); S.flush_outbox = lambda *a: None
             b.stopped_sessions = lambda extra=None: [('s1', None, None), ('s2', None, None)]
-            b.check_wait('Two'); self.assertEqual(resumed, [])                          # 2 min after the switch lands
-            w = json.loads(b.WAIT.read_text()); w['free_at'] -= 125; b.WAIT.write_text(json.dumps(w))
-            b.check_wait('Two'); self.assertEqual(resumed, ['s1', 's2']); self.assertFalse(b.WAIT.exists())   # every stopped one
+            b.check_wait('Two'); self.assertEqual(resumed, []); self.assertFalse(b.WAIT.exists())   # the switch woke them: never twice
+            b.WAIT.write_text(json.dumps({'account': 'Two', 'at': (now - D.timedelta(minutes=3)).isoformat()}))
+            b.check_wait('Two'); self.assertEqual(resumed, ['s1', 's2']); self.assertFalse(b.WAIT.exists())   # own reset: every stopped one
         finally: S.detach = old; S.resume, S.flush_outbox = keep
     def test_wait_edges(self):
         """3 failed switches resume where we are; room seen early waits 2 min; an unknown account means the current one."""
@@ -207,6 +208,59 @@ class ResumeTests(unittest.TestCase):
             (p / 'abc-123.jsonl').write_text(json.dumps({'cwd': str(d), 'permissionMode': 'bypassPermissions'}) + '\n')
             self.assertEqual(S.latest_session(), ('abc-123', str(d), 'bypassPermissions'))
         finally: Path.home = old
+
+class WakeTests(unittest.TestCase):
+    """After a restart every session that was working or stopped by a limit goes on; the others stay quiet."""
+    def setUp(self):
+        import shutil
+        self.home = tmp / 'wakehome'; shutil.rmtree(self.home, ignore_errors=True)
+        self.p = self.home / '.claude' / 'projects' / 'x'; self.p.mkdir(parents=True); (self.home / '.claude/sessions').mkdir()
+        old = Path.home; Path.home = staticmethod(lambda: self.home); self.addCleanup(lambda: setattr(Path, 'home', old)); S.session_info = REAL_INFO
+    def chat(self, sid, status=None, error=None, first='hello', age=0, at='2026-12-22T10:00:00.000Z', pid=None):
+        f = self.p / f'{sid}.jsonl'; f.write_text('\n'.join(json.dumps(x) for x in (
+            {'type': 'user', 'message': {'content': first}, 'cwd': 'C:\\w', 'permissionMode': 'acceptEdits', 'timestamp': at},
+            {'type': 'assistant', 'message': {'content': []}, 'error': error, 'timestamp': at}, {'type': 'cost-state'})) + '\n')
+        t = S.time.time() - age; os.utime(f, (t, t))
+        if status: (self.home / f'.claude/sessions/{sid}.json').write_text(json.dumps({'pid': pid or os.getpid(), 'sessionId': sid, 'status': status}))
+    def test_who_is_woken(self):
+        self.chat('busy', 'busy'); self.chat('busy2', 'busy'); self.chat('idle', 'idle'); self.chat('asks', 'waiting'); self.chat('closed')
+        self.chat('dead', 'busy', pid=2 ** 30); self.chat('limit', error='rate_limit', age=7200); self.chat('limit-old', error='rate_limit', age=90000)
+        self.chat('helper', 'idle'); d = self.p / 'helper' / 'subagents'; d.mkdir(parents=True); (d / 'a.jsonl').write_text('{}')
+        task = '<scheduled-task name="watch" file="x">'
+        self.chat('task-new', first=task, age=60); self.chat('task-old', first=task, error='rate_limit', age=3600)
+        self.chat('task-last', first=task.replace('watch', 'mail'), error='rate_limit', age=3600)
+        got = S.stopped_sessions()
+        self.assertEqual({g[0] for g in got}, {'busy', 'busy2', 'limit', 'helper', 'task-last'})
+        self.assertIn(('busy', 'C:\\w', 'acceptEdits'), got)
+    def test_closing_is_not_going_on(self):
+        """The file was written seconds ago because Claude closed: that is not a session at work (missed wake-ups, 2026-12-22)."""
+        now = S.time.time(); iso = lambda t: S.time.strftime('%Y-%m-%dT%H:%M:%S.000Z', S.time.gmtime(t))
+        self.chat('s', at=iso(now - 5)); self.assertFalse(S.working_again('s', now))
+        self.chat('s', at=iso(now + 20)); self.assertTrue(S.working_again('s', now))
+        self.chat('s', at=iso(now + 20), error='rate_limit'); self.assertFalse(S.working_again('s', now))
+        self.chat('s', 'busy', at=iso(now - 5)); self.assertTrue(S.working_again('s', now))
+        self.assertFalse(S.working_again('gone', now))
+    def test_keeps_the_chats_model(self):
+        import types
+        f = self.p / 'm.jsonl'; f.write_text('\n'.join(json.dumps({'type': 'assistant', 'timestamp': '2026-12-22T10:00:00Z', 'message': {'model': m}}) for m in ('claude-opus-5-6', '<synthetic>')))
+        calls = []; old = (S.subprocess.run, S.time.sleep, S.shutil.which)
+        S.subprocess.run = lambda cmd, **k: (calls.append(cmd), types.SimpleNamespace(stdout='done', stderr=''))[1]
+        S.time.sleep = lambda s: None; S.shutil.which = lambda x: 'claude'; S.HOME.mkdir(parents=True, exist_ok=True)
+        try: S._resume_loop({'session': ['m', None, None], 'text': 'go'})
+        finally: S.subprocess.run, S.time.sleep, S.shutil.which = old
+        self.assertEqual(calls[0][-2:], ['--model', 'claude-opus-5-6'])
+    def test_restart_wakes_each_once(self):
+        log = []; names = ('stopped_sessions', 'close_app', 'open_app', 'sync_chats', 'resume', 'session_info', 'OUTBOX')
+        old = {n: getattr(S, n) for n in names}; self.addCleanup(lambda: [setattr(S, n, v) for n, v in old.items()])
+        import shutil; shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B')
+        S.OUTBOX = S.HOME / 'outbox.json'; S.tell('b', 'own words'); S.session_info = lambda s: (s, None, None)
+        S.stopped_sessions = lambda: (log.append('list'), [('a', None, None), ('b', None, None), ('c', None, None)])[1]
+        S.close_app = lambda: log.append('close'); S.open_app = lambda: log.append('open'); S.sync_chats = lambda: ''
+        S.resume = lambda s, text: log.append((s[0], 'own' if text == 'own words' else 'std'))
+        self.assertEqual(S.main(['--here', 'switch', 'One']), 0)          # no flag needed: tray and window clicks count too
+        self.assertEqual(log, ['list', 'close', 'open', ('b', 'own'), ('a', 'std'), ('c', 'std')])
+        log.clear(); S.stopped_sessions = lambda: 1 / 0                   # a broken list never blocks the switch
+        self.assertEqual(S.main(['--here', 'switch', 'Two']), 0); self.assertEqual(log, ['close', 'open'])
 
 class HookTests(unittest.TestCase):
     def test_hook_reacts_only_to_connection_failures(self):
