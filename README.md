@@ -8,6 +8,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
 - **Account switcher** (`switcher/`): watches your usage on each Claude account, switches when one runs out,
   tells you when a limit resets (even on the account you are not signed in to), and 2 minutes after the reset
   wakes EVERY session the limit stopped, on the signed-in account.
+  When it restarts Claude, it also wakes the sessions that were working. [How it works](switcher/README.md)
 - **Helper pace** (`switcher/app/pace.py`): reads your live usage, learns what one helper (subagent) costs you, and works out how
   many can run so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)
 - **Usage containers** (`logger/watchdog/`): every program on the PC gets a ceiling that sizes itself, so Claude's builds slow down
