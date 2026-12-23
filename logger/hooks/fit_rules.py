@@ -46,8 +46,13 @@ def main():
         if text.startswith(("<", "[SYSTEM")): return
         left, _ = asks.still(sid)
         if left: print(left)
-        try: asks.heard(sid, text, asks.steps(ev.get("transcript_path") or ""))
+        import live
+        if late := live.found(sid): print(late)
+        import brain
+        slow = brain.ready() and brain.live()["on"] == "processor"
+        try: slow or asks.heard(sid, text, asks.steps(ev.get("transcript_path") or ""))
         except (OSError, ValueError, KeyError): pass                      # the brain is busy: this message is not remembered, nothing else is lost
+        if slow: live.later(ev, heard=text)
         fit = fitting(text)
         with open(keep(sid, "main"), "w", encoding="utf-8") as f: json.dump(fit, f)
         if fit: print("RULES THAT FIT THIS MESSAGE (follow each one):\n" + "\n".join("- " + r["say"] for r in fit))
@@ -60,11 +65,11 @@ def main():
         except (OSError, ValueError): return
         if fit: print(json.dumps({"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": "RULES THAT FIT YOUR JOB (follow each one):\n" + "\n".join("- " + r["say"] for r in fit)}}))
     elif what == "Stop" and not ev.get("stop_hook_active"):
-        try:
-            with open(keep(sid, "main"), encoding="utf-8") as f: fit = json.load(f)
-        except (OSError, ValueError): fit = []
-        did = calls(ev.get("transcript_path") or "")
-        left = [r["say"] for r in fit if r.get("need") and not any(re.search(r["need"], c, re.I) for c in did)] if sum(bool(ACTS.match(c)) for c in did) >= 3 else []      # fewer: an answer or a tiny thing, nothing to prove
+        import live
+        did = calls(ev.get("transcript_path") or ""); left, n = live.unmet(sid, ev.get("transcript_path") or ""); left = left if n >= 3 else []      # fewer: an answer or a tiny thing, nothing to prove
+        import brain
+        if any(ACTS.match(c) for c in did) and brain.ready() and brain.live()["on"] == "processor": live.later(ev, reply=str(ev.get("last_assistant_message") or ""))      # judged afterwards; told with the next message
+        if ev.get("last_assistant_message"): live.later(ev, said=str(ev["last_assistant_message"])[-4000:])
         try: seen = asks.judge(sid, asks.steps(ev.get("transcript_path") or ""), str(ev.get("last_assistant_message") or "")) if any(ACTS.match(c) for c in did) else []
         except (OSError, ValueError, KeyError): seen = []
         say = ("These rules fit the owner's message, but no tool call shows that you followed them:\n" + "\n".join("- " + x for x in left) + "\nFollow them now, or say in one line why one does not fit here.\n" if left else "") \

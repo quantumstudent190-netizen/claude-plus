@@ -70,15 +70,16 @@ The installer fetches it in the background; Claude+ works without it until then.
 | Which of your own rules fit this message, or a helper's job? | shows only those, and asks once if no tool call proves a rule was followed. Write yours in `~/.claude-plus/brain/rules.json` (updates never replace it) |
 | **The whole chat**: what did you ask for, and which rules did you give ("from now on ...")? | keeps a list with the state of each request (`python ~/.claude-plus/hooks/asks.py CHAT_ID` shows it), also after a summary |
 | **Every turn**: what is wrong, where, and what should happen next? | tells Claude once, for example: *asked for, but neither done nor mentioned: "update the calendar". Best next step: do it now* |
+| **Every action, live**: does it break a rule in your CLAUDE.md, or one you gave in this chat? | warns Claude at its very next step, about 3 seconds later. It never stops anything and names each rule once an hour |
 
-The last two need a graphics card with 6 GB. Each message is read once, when it comes, so the length of the chat does not matter: in our made-up chat of about a million tokens
+The last three need a graphics card with 6 GB. Each message is read once, when it comes, so the length of the chat does not matter: in our made-up chat of about a million tokens
 the rule of the very first message was still enforced at the end. The end of a turn takes about 1 second for a short turn and 2 for one with a hundred actions; after 6 seconds (a very busy PC) it gives up and says nothing.
 
 **The model:** [Sage-Decision 1.5](https://huggingface.co/internlm/Sage-Decision-1.5-4B) (Apache-2.0), run by [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT): 4B on a card with 6 GB or more (NVIDIA, AMD or Intel; 4 GB of downloads),
 else 2B on the processor (1.3 GB). While a game runs it stays off the card. We chose it by an exam (`brain/exam.py`): on "did Claude break this rule?" the model before it was guessing (0.46, where 0.5 is chance), this one reaches 0.94.
 
 **What it cannot do:** it errs. On our invented texts: 60 short questions, 0 wrong and 5 "not sure"; 37 whole turns, 14 of 17 faults found, each at the right place, and 2 false alarms.
-On 19 long turns of our own real work it raised 4 alarms, and 3 of those were false or not worth a word. The smaller model for PCs without a card answers short questions in 0.8 seconds (measured on a 4-core PC) and errs more often.
+On 19 long turns of our own real work it raised 4 alarms, and 3 of those were false or not worth a word. Live warnings: 7 of 12 broken rules noticed, and no false warning on 81 real actions at the limit we ship. The smaller model for PCs without a card answers short questions in 0.8 seconds (measured on a 4-core PC) and errs more often.
 So it only ever reminds. Money, deleting, folders and browsers stay hard rules, and when it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
 
 ## Hidden browsers

@@ -231,7 +231,7 @@ def uninstall(everything):
 
 
 def switch(name, on):
-    parts = sorted({f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})
+    parts = sorted({"planmode"} | {f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})      # planmode: "load the planmode skill first for every new request", a rule inside goal_gate
     if name not in parts: sys.exit(f"No part named {name}. Parts: {', '.join(parts)}")
     f = PLUS / "off.txt"; off = set(f.read_text(encoding="utf-8").split()) if f.exists() else set()
     off = off - {name} if on else off | {name}; f.write_text("\n".join(sorted(off)), encoding="utf-8"); print(f"{name} is {'on' if on else 'off'}.")

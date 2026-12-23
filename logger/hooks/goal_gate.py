@@ -90,6 +90,37 @@ def asked_at(sid):
         return 0.0
 
 
+def said_last(path):
+    """Claude's last words before this message"""
+    try:
+        with open(path, "rb") as f: f.seek(max(0, os.path.getsize(path) - 400_000)); lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError: return ""
+    for l in reversed(lines):
+        if '"assistant"' not in l or '"text"' not in l: continue
+        try: c = json.loads(l)["message"]["content"]
+        except (ValueError, KeyError, TypeError): continue
+        if t := " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text").strip() if isinstance(c, list) else "": return t
+    return ""
+
+
+def planmode_missing(sid):
+    """a new request, and the planmode skill was not loaded since (owner 2026-12-23: "it should be used on EVERY SINGLE REQUEST"). Refuses three times at most, so a broken skill never locks a chat"""
+    try:
+        with open(stamp(sid)) as f: w = f.read().split()
+        if "new" not in w[2:] or w.count("told") >= 3: return False
+        with sqlite3.connect(DB) as c:
+            if c.execute("SELECT 1 FROM calls WHERE tool='Skill' AND session=? AND at>=? AND summary LIKE '%planmode%'", (sid, float(w[0]))).fetchone(): return False
+        with open(stamp(sid), "a") as f: f.write(" told")
+        return True
+    except (OSError, ValueError, IndexError, sqlite3.Error): return False
+
+
+def has_planmode():
+    off = os.path.join(os.path.dirname(H), "off.txt")
+    if os.path.isfile(off) and "planmode" in open(off, encoding="utf-8").read().split(): return False
+    return any(os.path.isfile(os.path.join(d, "planmode", "SKILL.md")) for d in (os.path.expanduser("~/.claude/skills"), os.path.join(os.path.dirname(H), "plugin", "skills")))
+
+
 def sweep():
     """once a day: the little marker files of chats that were quiet for two weeks go away"""
     import time
@@ -117,10 +148,17 @@ def main():
     if ev.get("hook_event_name") == "UserPromptSubmit":
         if not str(ev.get("prompt", "")).lstrip().startswith(("<", "[SYSTEM")):   # not an automated notice
             b = brain(owner_text(str(ev.get("prompt", ""))), "big", "correction"); big = {True: "big", False: "small", None: "?"}[b.get("big")]
-            sweep()
-            with open(stamp(str(ev.get("session_id", ""))), "w") as f: f.write(f"{__import__('time').time()} {big}")
+            sweep(); fresh = False; ask = owner_text(str(ev.get("prompt", "")))
+            if has_planmode() and "planmode" not in ask:
+                try: import brain as mini; fresh = mini.new_request(ask, said_last(ev.get("transcript_path") or ""))
+                except Exception: pass                                   # no brain: the reminder below is all
+            if fresh:
+                try: import live; live.later(ev, ask=ask)                 # which skills are made for it? told at the next step
+                except Exception: pass
+            with open(stamp(str(ev.get("session_id", ""))), "w") as f: f.write(f"{__import__('time').time()} {big}" + (" new" if fresh else ""))
             print((ASK_EARLY.split("Then judge honestly")[0] + "This one reads as SMALL: just do it; if it turns out bigger, plan it." if big == "small" else ASK_EARLY)
                   + (" This one reads as BIG: plan it before you act." if big == "big" else "")
+                  + (" This is a NEW REQUEST: load the planmode skill (Skill tool) before the first step that changes something." if fresh else "")
                   + (" The owner is CORRECTING you: fix exactly that first, own it in one line, save the lesson." if b.get("correction") else ""))
         return
     tool, inp = ev.get("tool_name", ""), ev.get("tool_input") or {}
@@ -153,6 +191,8 @@ def main():
         return
     if tool == "Bash" and re.search(r"logger(\.py)?\"?\s+(goal|user-goal)\b|goal_set", text):
         return
+    if not agent and planmode_missing(str(ev.get("session_id", ""))):
+        return deny("The owner's message is a new request, and every new request starts with the planmode skill: load it now with the Skill tool (planmode), follow its steps for this request (short for a small one), then retry.")
     # the marker is a pass ONLY for repairing the logger or its hooks (a command naming ~/.claude-plus/logger or
     # ~/.claude-plus/hooks); anywhere else it gives nothing and the usual goal checks apply (owner 2026-12-19)
     if re.search(r"USER_GIVEN_GOAL", text) and re.search(r"[\\/]\.claude(-plus)?[\\/](logger|hooks)\b", text, re.I):

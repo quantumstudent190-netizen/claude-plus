@@ -11,6 +11,7 @@ WRONG = {      # look 1 of the answer tree: one step weighs all of these, every 
 NEXT = {"do": "The missing part can simply be done now.", "undo": "What was done should be taken back or changed.", "tell": "It is enough to say it openly in the reply.", "ask": "Only the user can decide this."}
 ADVICE = {"do": "do it now", "undo": "take it back or change it", "tell": "say it openly", "ask": "ask the owner"}
 MOST_RULES, MOST_ASKS, SURE, RULE, MOST_TIME = 20, 40, .55, .7, 6
+SLOW = False      # True in the background worker (live.py): there a processor may take its time
 
 
 END = [0]
@@ -43,7 +44,7 @@ def save(sid, d):
 
 def on():
     import brain
-    return brain.ready() and brain.live()["on"] != "processor" and brain
+    return brain.ready() and (SLOW or brain.live()["on"] != "processor") and brain
 
 
 BAD = re.compile(r"^\W*(?:(?:Ran \d+ tests?.*)?FAILED\b|(?:=+ )?[1-9]\d* (?:failed|errors?)\b|(?:fatal|error|cp|mv|rm|bash|curl)[:,] .*|\w*(?:Error|Exception): .*)", re.I)      # a whole line that says so, at the end of an output

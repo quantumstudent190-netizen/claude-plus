@@ -109,9 +109,28 @@ def another_chat_was_reminded_often(c):
 def an_empty_reply(c): c.owner("thanks"); return c.stop("")
 
 
+def wants_planmode(c, said, text):
+    """is the first change refused until the planmode skill is loaded, and is reading free?"""
+    (c.home / "off.txt").unlink(); d = c.home / "plugin/skills/planmode"; d.mkdir(parents=True); (d / "SKILL.md").write_text("x")
+    if said: c.add("assistant", [{"type": "text", "text": said}])
+    c.owner(text); read = c.act("Read", "a.py"); first = "planmode" in c.act("Edit", "a.py"); c.run("log_calls.py", hook_event_name="PostToolUse", tool_name="Skill", tool_input={"skill": "planmode"}, tool_response="x")
+    return first, read == "" and c.act("Edit", "a.py") == ""
+@flow((True, True), (False, True))
+def a_new_request_starts_with_planmode(c): return wants_planmode(c, "The page is online.", "also build a price page for my shop")
+@flow((True, True), (False, True))
+def a_small_new_request_too(c): return wants_planmode(c, "", "fix the typo in the title")
+@flow((False, True), (False, True))
+def an_addition_needs_no_planmode(c): return wants_planmode(c, "I am building the price page.", "remember to make the buttons blue as well")
+@flow((False, True), (False, True))
+def an_answer_needs_no_planmode(c): return wants_planmode(c, "May I change the rule?", "Yes, change it")
+@flow((False, True), (False, True))
+def planmode_typed_by_the_owner_counts(c): return wants_planmode(c, "", "/planmode build a price page for my shop")
+
+
 def one(name, mode, keep):
     f, w, wo = W[name]; home = Path(keep) / uuid.uuid4().hex[:8]; want = w if mode else wo
     for d in ("hooks", "logger", "jobs", "brain"): shutil.copytree(SRC / d, home / d, ignore=shutil.ignore_patterns("*.db*", "req-*", "ASKED", ".*", "__pycache__", "engine", "*.gguf", "live.json", "*.log", "registry.json"))
+    (home / "off.txt").write_text("planmode")                             # has flows of its own
     try: got = f(Chat(home, mode))
     except Exception as e: got = repr(e)[:700]
     err = home / "hooks/fit_rules.err"

@@ -124,6 +124,10 @@
           {
             "type": "command",
             "command": "python ~/.claude-plus/hooks/log_calls.py"
+          },
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/live.py"
           }
         ]
       },

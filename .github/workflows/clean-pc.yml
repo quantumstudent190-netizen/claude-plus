@@ -44,6 +44,12 @@ jobs:
           if ((python "$p\brain\brain.py" status) -notmatch 'processor') { throw 'it should run on the processor here' }
           python "$p\brain\test_brain.py"; if ($LASTEXITCODE) { throw 'the mini brain answers wrong' }
           python "$p\hooks\test_workflows.py"; if ($LASTEXITCODE) { throw 'a workflow went wrong' }
+      - name: Live warnings, fitting skills and thoughts work without a graphics card
+        shell: powershell
+        timeout-minutes: 15
+        run: |
+          $env:BRAIN_HOME = "$HOME\.claude-plus\brain"
+          python -u "$HOME\.claude-plus\hooks\test_live.py" skills thoughts goal alone; if ($LASTEXITCODE) { throw 'live warnings went wrong' }
       - name: Switched off, the mini brain stays off after an update
         shell: powershell
         run: |
