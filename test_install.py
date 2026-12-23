@@ -1,38 +1,63 @@
-"""Run: python test_install.py   The real install.ps1 into temporary homes (CLAUDEPLUS_HOME): touches nothing real."""
-import json, os, shutil, subprocess, tempfile, unittest
+"""Run: python test_install.py [T.test_name]   The real installer and the real `claude plugin` commands, in temporary homes (CLAUDEPLUS_HOME)."""
+import json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 REPO = Path(__file__).parent
 
 
 class T(unittest.TestCase):
-    def go(s, home, src):
-        return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(src / "install.ps1")], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(home)})
-
     def setUp(s):
-        s.t = tempfile.TemporaryDirectory(); s.addCleanup(s.t.cleanup); s.src = Path(s.t.name) / "src"
+        s.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); s.addCleanup(s.t.cleanup); s.src = Path(s.t.name) / "src"
         shutil.copytree(REPO, s.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "media"))
+        s.home = Path(s.t.name) / "a b"; s.c, s.p = s.home / ".claude", s.home / ".claude-plus"; s.c.mkdir(parents=True)
 
-    def test_empty_home_twice(s):
-        home = Path(s.t.name) / "a b"; c = home / ".claude"; home.mkdir()
-        r = s.go(home, s.src); s.assertEqual(r.returncode, 0, r.stderr); s.assertIn("Everything is on", r.stdout)
-        for p in (p for d in ("logger", "hooks", "jobs", "watchdog", "agents", "mind") for p in (s.src / "logger" / d).rglob("*") if p.is_file()):
-            f = p.relative_to(s.src / "logger"); s.assertEqual((c / f).read_bytes(), p.read_bytes(), f)
-        all_ = lambda: {p.relative_to(home): p.read_bytes() for p in home.rglob("*") if p.is_file()}
-        a = all_(); s.assertEqual(s.go(home, s.src).returncode, 0); s.assertEqual(all_(), a)            # nothing changes
+    def ps(s, name, *a, ok=True):
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(s.src / name), *a], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)})
+        s.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr); return r.stdout + r.stderr
 
-    def test_own_files_survive_updates(s):
-        home = Path(s.t.name) / "own"; c = home / ".claude"; (c / "hooks").mkdir(parents=True); gate, rules = c / "hooks/goal_gate.py", c / "hooks/directives.md"
-        gate.write_text("mine 1"); rules.write_text("my rules"); (c / "CLAUDE.md").write_text("my claude"); s.assertEqual(s.go(home, s.src).returncode, 0)
-        new = s.src / "logger/hooks/goal_gate.py"; new.write_text(new.read_text(encoding="utf-8") + "# v2\n", encoding="utf-8"); (s.src / "logger/hooks/directives.md").write_text("v2")
-        gate.write_text("mine 2"); s.go(home, s.src); s.assertEqual(gate.read_bytes(), new.read_bytes())
-        s.assertEqual({p.read_text() for p in (c / "hooks").glob("goal_gate.py.bak-claudeplus*")}, {"mine 1", "mine 2"})   # every version the person wrote
-        s.assertEqual((rules.read_text(), (c / "CLAUDE.md").read_text()), ("my rules", "my claude"))
+    def mine(s):
+        """a home full of somebody's own things, with the same names as ours"""
+        own = {"hooks/goal_gate.py": "mine", "hooks/keep_going.py": "mine", "mind/mind.py": "mine", "agents/logger-keeper.md": "---\nname: logger-keeper\ndescription: mine\n---\nmine",
+               "skills/robustness/SKILL.md": "---\nname: robustness\ndescription: mine\n---\nmine", "commands/account.md": "mine", "CLAUDE.md": "my rules",
+               "settings.json": json.dumps({"model": "m", "env": {"X": "\u00e9"}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python D:/me/keep_going.py"}]}]}}, indent=2)}
+        for n, x in own.items(): f = s.c / n; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(x, encoding="utf-8")
+        (s.home / ".claude.json").write_text(json.dumps({"mcpServers": {"logger": {"command": "mine"}}})); return own
 
-    def test_settings_backups(s):
-        home = Path(s.t.name) / "set"; f = home / ".claude/settings.json"; f.parent.mkdir(parents=True); f.write_text(json.dumps({"model": "m"})); s.go(home, s.src)
-        d = json.loads(f.read_text()); d["hooks"].pop("Stop"); f.write_text(json.dumps(d)); s.go(home, s.src)
-        s.assertEqual(json.loads((f.parent / "settings.json.bak-claudeplus").read_text()), {"model": "m"})  # the first one is still the person's own
-        f.write_text("{broken"); r = s.go(home, s.src); s.assertNotEqual(r.returncode, 0); s.assertEqual(f.read_text(), "{broken")
+    def same(s, own):
+        for n, x in own.items():
+            if n != "settings.json": s.assertEqual((s.c / n).read_text(encoding="utf-8"), x, n)
+        s.assertEqual(json.loads((s.home / ".claude.json").read_text())["mcpServers"]["logger"], {"command": "mine"})
+
+    def test_beside_someone_elses_setup(s):
+        own = s.mine(); s.assertIn("is on", s.ps("install.ps1")); s.same(own)
+        d = json.loads((s.c / "settings.json").read_text(encoding="utf-8")); s.assertEqual((d["model"], d["env"]["X"], d["hooks"]), ("m", "\u00e9", json.loads(own["settings.json"])["hooks"]))
+        s.assertTrue(d["enabledPlugins"]["claude-plus@claude-plus"])
+        s.ps("uninstall.ps1", "-All"); s.same(own); s.assertFalse(s.p.exists())
+        s.assertEqual(json.loads((s.c / "settings.json").read_text(encoding="utf-8")), json.loads(own["settings.json"]))      # their settings are back as they were
+
+    def test_hooks_work_and_updates_keep_changes(s):
+        s.ps("install.ps1"); hooks = json.loads((s.p / "plugin/hooks/hooks.json").read_text())["hooks"]
+        for ev, groups in hooks.items():                                                        # every command really starts, from a home with a space
+            for h in (h for g in groups for h in g["hooks"]):
+                e = {"hook_event_name": ev, "session_id": "t", "transcript_path": str(s.home / "none.jsonl"), "tool_name": "Read", "tool_input": {}, "tool_response": {}, "prompt": "hi", "cwd": str(s.home), "source": "compact"}
+                r = subprocess.run(["bash", "-c", h["command"]], input=json.dumps(e), capture_output=True, text=True, encoding="utf-8", env={**os.environ, "USERPROFILE": str(s.home), "HOME": str(s.home)}); s.assertEqual((r.returncode, r.stderr), (0, ""), h["command"])
+        gate = s.p / "hooks/goal_gate.py"; rules = s.p / "hooks/directives.md"; gate.write_text("changed"); rules.write_text("my rules")
+        s.ps("install.ps1"); s.assertEqual(gate.read_bytes(), (s.src / "logger/hooks/goal_gate.py").read_bytes()); s.assertEqual(Path(f"{gate}.bak-claudeplus").read_text(), "changed"); s.assertEqual(rules.read_text(), "my rules")
+        d = json.loads((s.c / "settings.json").read_text()); d["bashOutputMaxChars"] = 7; (s.c / "settings.json").write_text(json.dumps(d))
+        s.ps("uninstall.ps1"); d = json.loads((s.c / "settings.json").read_text()); s.assertEqual(d, {"bashOutputMaxChars": 7})   # changed later = the person's
+        s.assertTrue(rules.exists()); s.assertFalse(gate.exists())
+
+    def test_from_the_old_claude_plus(s):
+        for d in ("logger", "hooks", "mind"): shutil.copytree(REPO / "logger" / d, s.c / d, ignore=shutil.ignore_patterns("__pycache__"))
+        import sqlite3; q = sqlite3.connect(s.c / "logger/logger.db"); q.execute("CREATE TABLE x(a)"); q.execute("INSERT INTO x VALUES(5)"); q.commit(); q.close()
+        (s.c / "hooks/directives.md").write_text("my rules"); old = f"python {s.c.as_posix()}/hooks/goal_gate.py"
+        (s.c / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": old}, {"type": "command", "command": "python D:/me/goal_gate.py"}]}]}}))
+        (s.home / ".claude.json").write_text(json.dumps({"k": 1, "mcpServers": {"logger": {"args": [f"{s.c.as_posix()}/logger/logger.py", "serve"]}}}))
+        s.assertIn("Moved the old", s.ps("install.ps1")); d = json.loads((s.c / "settings.json").read_text())
+        s.assertEqual([h["command"] for g in d["hooks"]["Stop"] for h in g["hooks"]], ["python D:/me/goal_gate.py"]); s.assertEqual(json.loads((s.home / ".claude.json").read_text()), {"k": 1, "mcpServers": {}})
+        q = sqlite3.connect(s.p / "logger/logger.db"); s.assertEqual(q.execute("SELECT a FROM x").fetchall(), [(5,)]); q.close(); s.assertEqual((s.p / "hooks/directives.md").read_text(), "my rules")
+
+    def test_broken_settings_stop_it(s):
+        (s.c / "settings.json").write_text("{broken"); s.assertIn("not valid JSON", s.ps("install.ps1", ok=False)); s.assertEqual((s.c / "settings.json").read_text(), "{broken"); s.assertFalse(s.p.exists())
 
 
 if __name__ == "__main__": unittest.main()

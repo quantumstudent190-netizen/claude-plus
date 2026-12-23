@@ -5,16 +5,16 @@
    are left alone.
 2. Usage containers (containers.py): every program has a ceiling that moves with the PC, and games keep a reserve.
    Switch: python watchdog.py on | off     python watchdog.py status shows the containers and the last actions.
-Log: ~/.claude/watchdog/watchdog.log"""
+Log: ~/.claude-plus/watchdog/watchdog.log"""
 import json, os, sys, time
 from collections import defaultdict, deque
 from pathlib import Path
 import psutil
 import containers
 
-HOME = Path.home() / ".claude" / "watchdog"
+HOME = Path.home() / ".claude-plus" / "watchdog"
 LOG = HOME / "watchdog.log"
-REG = Path.home() / ".claude" / "jobs" / "registry.json"
+REG = Path.home() / ".claude-plus" / "jobs" / "registry.json"
 stopped_some = True                # jobs may be paused from before a restart: look once
 STORM_NEW, STORM_SECONDS, STORM_KEEP = 40, 20, 10   # 40 new copies of one program in 20 s, all still running = a storm; keep the 10 oldest
 MANY_OK = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "svchost.exe", "runtimebroker.exe",

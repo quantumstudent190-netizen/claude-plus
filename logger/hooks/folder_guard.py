@@ -34,4 +34,4 @@ if bad:
     f = bad[0]["folder"]
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": f"{f} is acquired by another session (logger folders). Do not write there: run "
-        f"`python ~/.claude/logger/logger.py duplicate \"{f}\"` and work in the copy it gives you."}}))
+        f"`python ~/.claude-plus/logger/logger.py duplicate \"{f}\"` and work in the copy it gives you."}}))

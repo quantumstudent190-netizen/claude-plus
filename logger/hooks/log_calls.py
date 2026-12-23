@@ -1,7 +1,7 @@
 """PostToolUse hook: every tool call of every session goes to the logger (calls table): tool + a one-line summary.
 Never blocks or fails a tool: any error here is swallowed."""
 import json, os, sys
-sys.path.insert(0, os.path.expanduser("~/.claude/logger"))
+sys.path.insert(0, os.path.expanduser("~/.claude-plus/logger"))
 try:
     import logger
     d = json.loads(sys.stdin.read() or "{}")
@@ -14,7 +14,7 @@ try:
         with logger.db() as c:   # a goal belongs to the session that set it (the hooks read this)
             c.execute("UPDATE goals SET session=? WHERE id=(SELECT MAX(id) FROM goals)", (d.get("session_id"),))
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
-              open(os.path.expanduser("~/.claude/hooks/goal_plan.md"), encoding="utf-8").read()}}))   # owner 2026-12-18
+              open(os.path.expanduser("~/.claude-plus/hooks/goal_plan.md"), encoding="utf-8").read()}}))   # owner 2026-12-18
     logger.call_log(t, " ".join(str(pick).split())[:300], not bad, d.get("cwd"), d.get("session_id"))
 except Exception:
     pass

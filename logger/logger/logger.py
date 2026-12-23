@@ -1,6 +1,6 @@
 """Logger: a shared notebook for every Claude session on this PC.
 
-One SQLite file (~/.claude/logger/logger.db) holds three things:
+One SQLite file (~/.claude-plus/logger/logger.db) holds three things:
   logs      - notes anyone writes (title + body), found by date span -> day -> titles -> read
   sessions  - who is alive and where they work (heartbeats), so sessions never clash
   tasks     - started/ended tasks, for time context (what ran, when, for how long)
@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-DB = Path(os.environ.get("LOGGER_DB") or Path.home() / ".claude" / "logger" / "logger.db")
+DB = Path(os.environ.get("LOGGER_DB") or Path.home() / ".claude-plus" / "logger" / "logger.db")
 ALIVE_MIN = 15  # a session that has not checked in for this many minutes is "recent", not "alive"
 
 
@@ -406,7 +406,7 @@ def state_del(kind, key):
 # Enforced context: kind=context entries are printed with EVERY owner prompt (hooks/prompt_memory.py) so each
 # session always holds them. Defaults ship ready-made; a value "file:PATH#SECTION" is read live from that file.
 DEFAULT_CONTEXT = {
-    "mid-task": "file:~/.claude/hooks/directives.md#MID",
+    "mid-task": "file:~/.claude-plus/hooks/directives.md#MID",
     "startup-skills": "New codebase project or big task, BEFORE any plan or code: 1 /laziness (reuse what exists), "
         "2 /ponytail (smallest code), 3 /generalize (reach every case), 4 /robustness (never a quiet wrong answer), "
         "5 Spec Kit if the goal is vague: `specify init . --ai claude` then /speckit.specify -> /speckit.clarify -> "
@@ -841,7 +841,7 @@ def brief(session=None):
     """one call instead of five: open goals, each todo split into FREE (nothing to wait on) / waits a running job /
     waits outside / waits a DEAD job (named job not running: a lie to fix), plus finished jobs not yet read"""
     import subprocess
-    jobs = subprocess.run([sys.executable, str(Path.home() / ".claude/jobs/jobs.py"), "ls", "--all"], capture_output=True, text=True).stdout
+    jobs = subprocess.run([sys.executable, str(Path.home() / ".claude-plus/jobs/jobs.py"), "ls", "--all"], capture_output=True, text=True).stdout
     state = {l.split()[0]: l.split()[1] for l in jobs.splitlines() if l.strip()}
     running = {j for j, st in state.items() if st in ("running", "queued")}
     outside = ("release-ready", "gpu-rig", "owner", "kaggle-slots")

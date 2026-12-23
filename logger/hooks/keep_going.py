@@ -2,7 +2,7 @@
 - an open goal of this folder with no running job behind it -> refused: continue that goal (named, with its words);
 - every open goal has a job running -> allowed (waiting is not stopping), after one reminder of the mid-task rules;
 - a goal of this folder finished in the last day and nothing running -> allowed after one reminder of the end-of-task rules.
-Way out: ~/.claude/hooks/ASKED (written just before a real question)."""
+Way out: ~/.claude-plus/hooks/ASKED (written just before a real question)."""
 import time, re
 OUTSIDE = ('release-ready', 'gpu-rig', 'owner', 'kaggle-slots')   # waits no job here can end: a release, hardware this PC lacks, the owner, Kaggle's 5 busy slots
 import json, os, sqlite3, subprocess, sys, time
@@ -270,7 +270,7 @@ def main():
     my_running = [j for j, g in running.items() if str(g) in mygoals]   # only this session's jobs need a watcher (goal 68)
     if my_running and (not os.path.exists(hb) or time.time() - os.path.getmtime(hb) > 180):
         block("Do not stop: jobs run but nothing watches them. Arm ONE Monitor (timeout 30 min, re-arm on expiry) whose loop touches "
-              "~/.claude/jobs/.watcher every 30 s and prints every job that turns done/failed/lost (jobs.py ls --all).")
+              "~/.claude-plus/jobs/.watcher every 30 s and prints every job that turns done/failed/lost (jobs.py ls --all).")
     # owner's order 2026-12-16: a running job is no excuse when other work is listed. Todos live in logger state
     # (kind 'todo', key 'goal N/what', value = the step, optionally 'waits: JOB'); any todo whose job is not running blocks
     try:
@@ -298,7 +298,7 @@ def main():
         if fin:
             log(sid, cwd, "stop refused", f"final goal open: {fin[0][0]}")
             block(f"Do not stop: the final goal of this conversation is still open: \"{fin[0][1]}\". Set the next goal toward it "
-                  "(the logger-keeper (Agent subagent_type logger-keeper) for: goal \"WORDS\" \"MEANING\") with its full todo list, then work on it. When the final goal is "
+                  "(the logger-keeper (Agent subagent_type claude-plus:logger-keeper) for: goal \"WORDS\" \"MEANING\") with its full todo list, then work on it. When the final goal is "
                   f"truly reached: logger.py state-del final \"{fin[0][0]}\".\nMid-task rules:\n" + section("MID"))
             return
 

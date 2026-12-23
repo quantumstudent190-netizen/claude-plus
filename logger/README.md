@@ -33,17 +33,17 @@ Your rules live in `hooks/directives.md` (`## SKILLS`, `## MID`, `## END`): the 
 2. Run `python merge_settings.py` (adds the hooks, settings and the logger server; keeps your own values, makes backups).
 3. Edit `hooks/directives.md` with your own rules.
 
-Escape hatches: create `~/.claude/hooks/ALLOW_STOP` to turn the stop gate off; `~/.claude/hooks/ASKED` lets one turn end for a real question.
+Escape hatches: create `~/.claude-plus/hooks/ALLOW_STOP` to turn the stop gate off; `~/.claude-plus/hooks/ASKED` lets one turn end for a real question.
 
 ## Use
 
 Same functions, two doors: the `logger` MCP server and the command line (`logger.py -h` lists every command).
 
 ```
-python ~/.claude/logger/logger.py goal "the user's exact words" "what done looks like"
-python ~/.claude/logger/logger.py state todo "goal 3/tests" "run the suite; waits: testjob"
-python ~/.claude/logger/logger.py state final "C:/work/myapp" "1.0 shipped and announced"
-python ~/.claude/logger/logger.py -h
+python ~/.claude-plus/logger/logger.py goal "the user's exact words" "what done looks like"
+python ~/.claude-plus/logger/logger.py state todo "goal 3/tests" "run the suite; waits: testjob"
+python ~/.claude-plus/logger/logger.py state final "C:/work/myapp" "1.0 shipped and announced"
+python ~/.claude-plus/logger/logger.py -h
 ```
 
 Several Claude accounts on one PC share the same logger: `accounts`, `account-add EMAIL`, `account-del EMAIL`. The

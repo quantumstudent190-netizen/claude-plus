@@ -26,7 +26,7 @@ import psutil
 
 HOME = Path(__file__).resolve().parent
 CONF, STATE = HOME / "containers.json", HOME / "containers-now.json"
-REG = Path.home() / ".claude" / "jobs" / "registry.json"
+REG = Path.home() / ".claude-plus" / "jobs" / "registry.json"
 DEFAULT = {"on": True, "claude": 60, "apps": 90, "reserve": "auto", "limits": {},
            "games": ["forza", "robloxplayerbeta", "minecraft.windows", "fortniteclient", "valorant-win64"]}
 GAME_DIRS = ("\\steamapps\\common\\", "\\xboxgames\\", "\\epic games\\", "\\riot games\\", "\\gog galaxy\\games\\")

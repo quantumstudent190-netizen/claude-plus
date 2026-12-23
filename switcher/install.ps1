@@ -37,7 +37,9 @@ Start-Process $pyw "`"$dest\app\tray.py`"" -WindowStyle Hidden
 # 4. /account in Claude, and the Claude Code plugin (right-click menu rows)
 $cmds = Join-Path $env:USERPROFILE '.claude\commands'
 New-Item -ItemType Directory -Force $cmds | Out-Null
-Copy-Item "$src\commands\account.md" $cmds -Force
+$acc = "$cmds\account.md"      # your own /account command stays yours
+if (-not (Test-Path $acc) -or (Select-String -Path $acc -Pattern 'claude-account-switcher|claude-switch' -Quiet)) { Copy-Item "$src\commands\account.md" $cmds -Force }
+else { Write-Host '  You have your own /account command, so ours was not added. Use the tray icon.' -ForegroundColor Yellow }
 if (Get-Command claude -EA SilentlyContinue) {
   $mk = $src   # the switcher's marketplace is its own folder (Claude+ keeps it under switcher/)
   claude plugin marketplace add $mk 2>&1 | Out-Null

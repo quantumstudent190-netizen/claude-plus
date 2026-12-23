@@ -33,7 +33,7 @@ def session_account(names, current):
     email = os.environ.get('CLAUDE_CODE_USER_EMAIL', '').strip().lower()
     if email:
         try:
-            sys.path.insert(0, os.path.expanduser('~/.claude/logger')); import logger
+            sys.path.insert(0, os.path.expanduser('~/.claude-plus/logger')); import logger
             label = ((logger.state_get('accountname', email) or [{}])[0].get('value') or '').lower()
         except Exception: label = ''
         hit = [n for n in names if label.split()[:1] == [n.lower()]]

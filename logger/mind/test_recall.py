@@ -1,7 +1,7 @@
 """Run: python test_recall.py   (needs `recall.py install` once; its own temp folders, touches nothing real)"""
 import json, os, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
-HERE = Path(__file__).parent; MODEL = Path(os.environ.get("MIND_MODEL") or Path.home() / ".claude/mind/model")
+HERE = Path(__file__).parent; MODEL = Path(os.environ.get("MIND_MODEL") or Path.home() / ".claude-plus/mind/model")
 
 
 class T(unittest.TestCase):

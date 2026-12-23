@@ -16,4 +16,4 @@ bad = t in ("mcp__logger__goal_set", "mcp__logger__goal_done") or \
       (t in ("Edit", "Write", "NotebookEdit") and str(ti.get("file_path", "")).replace("\\", "/").lower().endswith("logger/logger.db"))
 if bad:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": "Plans, todos (and their waits), goals, the final goal and folder acquire/release go through the logger-keeper subagent only (owner 2026-12-19): Agent(subagent_type='logger-keeper', run_in_background=true) with the plan or the result + proof. Notes, facts and all other logger use stay yours."}}))
+        "permissionDecisionReason": "Plans, todos (and their waits), goals, the final goal and folder acquire/release go through the logger-keeper subagent only (owner 2026-12-19): Agent(subagent_type='claude-plus:logger-keeper', run_in_background=true) with the plan or the result + proof. Notes, facts and all other logger use stay yours."}}))

@@ -18,7 +18,7 @@ while True:
                 msg = f"Usage reset: the {k} account went from {last[k]:.0f}% to {p:.0f}% used. Continue the work where you left off."
                 print(time.strftime("%H:%M"), msg, flush=True)
                 pass  # no headless resume: it spent usage (owner 2026-12-18) #, capture_output=True, timeout=60)
-                subprocess.run([sys.executable, os.path.expanduser("~/.claude/logger/logger.py"), "write", msg], capture_output=True, timeout=30)
+                subprocess.run([sys.executable, os.path.expanduser("~/.claude-plus/logger/logger.py"), "write", msg], capture_output=True, timeout=30)
             last[k] = p
             # an account not signed in is never re-measured: when a meter's reset moment (full date + time, so a reset
             # passed while the PC was off still counts, owner 2026-12-19) is behind us, that meter has reset; mark it 0
@@ -30,7 +30,7 @@ while True:
                 if at is None or datetime.datetime.now() < at: continue
                 msg = f"Usage reset: the {k} account's {m} limit reset at {at:%Y-%m-%d %H:%M} (time passed; not measured). Continue the work where you left off."
                 print(time.strftime("%H:%M"), msg, flush=True)
-                subprocess.run([sys.executable, os.path.expanduser("~/.claude/logger/logger.py"), "write", msg], capture_output=True, timeout=30)
+                subprocess.run([sys.executable, os.path.expanduser("~/.claude-plus/logger/logger.py"), "write", msg], capture_output=True, timeout=30)
                 u2 = json.load(open(U, encoding="utf-8")); u2[k][m].update(percent=0, assumed=f"reset {at:%Y-%m-%d %H:%M}, not measured")
                 full = next((u2[k][x] for x in ('weekly', 'hourly') if isinstance(u2[k].get(x), dict) and u2[k][x].get('percent', 0) >= 100), None)
                 top = full or u2[k].get('hourly') or u2[k][m]      # the summary is the meter that blocks: a full weekly stays shown

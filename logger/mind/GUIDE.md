@@ -1,7 +1,7 @@
 # Mind: how to use it
 
 Every step sends the whole chat again, so the goal is a small chat with nothing lost.
-All commands: `python ~/.claude/mind/mind.py ...` (one file, only Python needed).
+All commands: `python ~/.claude-plus/mind/mind.py ...` (one file, only Python needed).
 
 ## Works by itself
 | What | When | What Claude sees |
@@ -22,7 +22,7 @@ All commands: `python ~/.claude/mind/mind.py ...` (one file, only Python needed)
 | Know what another helper learned | `mind.py load agent:ID` |
 | Find something from before a summary | `mind.py windows`, then `mind.py window N WORD` (always give the word: only lines around it come back) |
 | Start a cheap helper | agent `light-helper` for file, code and command work; not for browser or app work. It tidies near 97,000 tokens, because Haiku 5.5 costs more per token above 100,000 |
-| See tokens per step | `python ~/.claude/mind/measure.py [FROM] [TO]` (dates as YYYY-MM-DD) |
+| See tokens per step | `python ~/.claude-plus/mind/measure.py [FROM] [TO]` (dates as YYYY-MM-DD) |
 
 Items for `load`: `path`, `path:10-80`, `@pack`, `agent:ID`, `session:ID` (its last save card), `window:N`, `note:N` (logger note).
 
@@ -36,9 +36,9 @@ Items for `load`: `path`, `path:10-80`, `@pack`, `agent:ID`, `session:ID` (its l
 - `skillListingMaxDescChars`: shorter skill descriptions. `bashOutputMaxChars`: lets the read guard see the whole output before it trims.
 - `permissions.deny` with a bare tool name, `mcp__server` or `Agent(name)`: takes a tool you never use out of every step.
 - `env.MIND_PACK` = `0`: no work packs.
-- Old notes by themselves: `python ~/.claude/mind/recall.py install` (once, about 234 MB). A small language model on this PC (bekko-embedding-v1-a25m, MIT) then adds
+- Old notes by themselves: `python ~/.claude-plus/mind/recall.py install` (once, about 234 MB). A small language model on this PC (bekko-embedding-v1-a25m, MIT) then adds
   at most two old notes that fit a new message, each once per chat. It can be wrong. About 350 MB of memory, ends after an hour without messages. `recall.py ask "text"` tries it,
-  `recall.py stop` ends it, deleting the folder `~/.claude/mind/model` turns it off. Nothing leaves the PC.
+  `recall.py stop` ends it, deleting the folder `~/.claude-plus/mind/model` turns it off. Nothing leaves the PC.
 - Hooks: `mind.py hook` on PreToolUse, UserPromptSubmit, PostToolUse, SubagentStart, PreCompact, PostCompact and SessionStart (compact).
 - Off: remove those hook entries. Numbers to tune (`LONG`, `BUDGET`) are at the top of `mind.py`.
 

@@ -4,8 +4,9 @@ import hashlib, json, os, re, subprocess, sys, time
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 
-HOME = Path(os.environ.get("MIND_HOME") or Path.home() / ".claude" / "mind")
+HOME = Path(os.environ.get("MIND_HOME") or Path.home() / ".claude-plus" / "mind")
 CLAUDE = Path(os.environ.get("MIND_CLAUDE") or Path.home() / ".claude")
+PLUS = Path(os.environ.get("MIND_CLAUDE") or Path.home() / ".claude-plus")
 MODEL = Path(os.environ.get("MIND_MODEL") or HOME / "model")
 SURE, TOP, IDLE, LONG = .45, 2, 3600, 1500        # 0.45: 52 of 61 picks were useful in our test (random notes: 16 of 60)
 FROM = "https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/main/"
@@ -48,7 +49,7 @@ def notes():
     for f in (CLAUDE / "projects").glob("*/memory/*.md"):
         if f.name != "MEMORY.md": out.append((f"memory file {f.as_posix()}", re.sub(r"(?s)\A---.*?\n---\n", lambda m: " ".join(re.findall(r"(?m)^description: *(.+)$", m[0])) + "\n", f.read_text(encoding="utf-8", errors="replace"))[:LONG], ""))
     try:
-        sys.path.insert(0, str(CLAUDE / "logger")); import logger
+        sys.path.insert(0, str(PLUS / "logger")); import logger
         got = logger.log_list("2000-01-01..2099-12-31", limit=5000); got = got if isinstance(got, list) else next((v for v in got.values() if isinstance(v, list)), [])
         ids = [r["id"] for r in got if isinstance(r.get("id"), int)]
         for k in range(0, len(ids), 400): out += [(f"note {r['id']} of {str(r['at'])[:10]}", f"{r['title']} {r['body'] or ''}"[:LONG], r["session"] or "") for r in logger.log_read(ids[k:k + 400])]

@@ -106,9 +106,9 @@ def main():
         return
     if tool == "Bash" and re.search(r"logger(\.py)?\"?\s+(goal|user-goal)\b|goal_set", text):
         return
-    # the marker is a pass ONLY for repairing the logger or its hooks (a command naming ~/.claude/logger or
-    # ~/.claude/hooks); anywhere else it gives nothing and the usual goal checks apply (owner 2026-12-19)
-    if re.search(r"USER_GIVEN_GOAL", text) and re.search(r"[\\/]\.claude[\\/](logger|hooks)\b", text, re.I):
+    # the marker is a pass ONLY for repairing the logger or its hooks (a command naming ~/.claude-plus/logger or
+    # ~/.claude-plus/hooks); anywhere else it gives nothing and the usual goal checks apply (owner 2026-12-19)
+    if re.search(r"USER_GIVEN_GOAL", text) and re.search(r"[\\/]\.claude(-plus)?[\\/](logger|hooks)\b", text, re.I):
         # USER GIVEN GOAL, marker form (owner 2026-12-19): works even when the logger itself is broken. Recorded in a
         # plain file next to the database, never in it, so a broken database cannot block the fix.
         try:

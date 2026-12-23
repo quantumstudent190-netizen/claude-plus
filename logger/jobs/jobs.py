@@ -16,15 +16,15 @@
       ends, a deadlock. A long silent compile still uses CPU, so it is not hung.
   jobs.py rearm                                         prints, for each running job, the Monitor command that watches it
   jobs.py forget NAME                                   drop a finished job from the registry
-State lives in ~/.claude/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
+State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
 import json, os, sqlite3, subprocess, sys, time
 from pathlib import Path
 
-HOME = Path.home() / ".claude" / "jobs"
+HOME = Path.home() / ".claude-plus" / "jobs"
 REG = HOME / "registry.json"
 
 
-DB = Path.home() / ".claude" / "logger" / "logger.db"
+DB = Path.home() / ".claude-plus" / "logger" / "logger.db"
 
 
 def open_goals():

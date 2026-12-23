@@ -13,7 +13,7 @@ import hashlib, json, os, re, sys, time
 from pathlib import Path
 
 HOME = Path(os.environ.get("MIND_HOME") or Path(__file__).resolve().parent)
-CLAUDE = Path.home() / ".claude"
+CLAUDE, PLUS = Path.home() / ".claude", Path.home() / ".claude-plus"
 SELF = f'python "{Path(__file__).resolve().as_posix()}"' if " " in str(Path(__file__).resolve()) else f"python {Path(__file__).resolve().as_posix()}"
 SHELLS = ("Bash", "PowerShell")
 LONG, HEAD, TAIL, SAME = 10000, 3500, 3500, 600     # trim shell output over LONG characters; repeats count from SAME characters
@@ -104,7 +104,7 @@ def cut(t, n): return t if len(t) <= n else t[:n] + f" [...{len(t) - n} more cha
 
 def goals(session):
     """this chat's open goals from the logger, read only; [] when there is no logger"""
-    f = Path(os.environ.get("MIND_LOGGER") or CLAUDE / "logger" / "logger.db")
+    f = Path(os.environ.get("MIND_LOGGER") or PLUS / "logger" / "logger.db")
     if not f.is_file(): return []
     import sqlite3; c = sqlite3.connect(f"file:{f.as_posix()}?mode=ro", uri=True, timeout=10)
     try: return [f"goal {i}: {cut(' '.join(str(m or w).split()), 300)}" for i, w, m in
@@ -183,7 +183,7 @@ def one(item, c, deep=0):
         if not r: raise ValueError(f"no chat window for {item}")
         return [(item, r["card"] + "\n\nSummary:\n" + (r["summary"] or "(none)"))]
     if kind == "note":
-        sys.path.insert(0, str(CLAUDE / "logger")); import logger
+        sys.path.insert(0, str(PLUS / "logger")); import logger
         n = logger.log_read([int(key)]) if key.isdigit() else None
         if not n: raise ValueError(f"no note {item}")
         return [(item, json.dumps(n, ensure_ascii=False, indent=1))]
@@ -306,7 +306,7 @@ def compact(e):
 def forget(e):
     c = db()
     with c: c.execute("DELETE FROM seen WHERE who=? OR at<?", (who(e), time.time() - 7 * 86400))
-    if not e.get("agent_id"): (CLAUDE / "hooks" / f"card-{str(e.get('session_id'))[:12]}").unlink(missing_ok=True)
+    if not e.get("agent_id"): (PLUS / "hooks" / f"card-{str(e.get('session_id'))[:12]}").unlink(missing_ok=True)
 
 
 def folded(e):

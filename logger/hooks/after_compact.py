@@ -14,7 +14,7 @@ except Exception: pass
 print(SKILLS + "\n\nMid-task rules:\n" + rules + "\n\nRead the open goals (logger goals) and the project memory resume file before going on. For anything older than this window run logger.py search WORD first (notes, folds, every chat); never re-find it in files or guess.")
 
 try:   # supreme memory: what is live right now (schedules of both accounts, jobs, rigs, facts)
-    import sys as _s; _s.path.insert(0, __import__("os").path.expanduser("~/.claude/logger")); import logger as _l
+    import sys as _s; _s.path.insert(0, __import__("os").path.expanduser("~/.claude-plus/logger")); import logger as _l
     _rows = _l.state_get(); _k = {}
     for _r in _rows: _k[_r['kind']] = _k.get(_r['kind'], 0) + 1
     print("\nSUPREME MEMORY (read only what you need: logger.py states KIND [KEY]): " + ", ".join(f"{a} {n}" for a, n in sorted(_k.items())))

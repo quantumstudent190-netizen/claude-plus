@@ -4,22 +4,13 @@
   },
   "bashOutputMaxChars": 150000,
   "skillListingMaxDescChars": 300,
-  "mcpServers": {
-    "logger": {
-      "command": "python",
-      "args": [
-        "~/.claude/logger/logger.py",
-        "serve"
-      ]
-    }
-  },
   "hooks": {
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/prompt_memory.py"
+            "command": "python ~/.claude-plus/hooks/prompt_memory.py"
           }
         ]
       },
@@ -27,17 +18,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook",
+            "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook 2",
+            "command": "python ~/.claude-plus/mind/mind.py hook 2",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook 3",
+            "command": "python ~/.claude-plus/mind/mind.py hook 3",
             "timeout": 20
           }
         ]
@@ -48,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/keep_going.py"
+            "command": "python ~/.claude-plus/hooks/keep_going.py"
           }
         ]
       }
@@ -58,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/goal_gate.py"
+            "command": "python ~/.claude-plus/hooks/goal_gate.py"
           }
         ]
       },
@@ -66,7 +57,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/logger_guard.py"
+            "command": "python ~/.claude-plus/hooks/logger_guard.py"
           }
         ]
       },
@@ -74,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/folder_guard.py"
+            "command": "python ~/.claude-plus/hooks/folder_guard.py"
           }
         ]
       },
@@ -83,7 +74,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/pace_gate.py"
+            "command": "python ~/.claude-plus/hooks/pace_gate.py"
           }
         ]
       },
@@ -92,7 +83,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/afk_answer.py"
+            "command": "python ~/.claude-plus/hooks/afk_answer.py"
           }
         ]
       },
@@ -101,7 +92,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook",
+            "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           }
         ]
@@ -112,7 +103,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/log_calls.py"
+            "command": "python ~/.claude-plus/hooks/log_calls.py"
           }
         ]
       },
@@ -121,7 +112,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook",
+            "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           }
         ]
@@ -133,7 +124,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/hooks/after_compact.py"
+            "command": "python ~/.claude-plus/hooks/after_compact.py"
           }
         ]
       },
@@ -142,7 +133,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook",
+            "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           }
         ]
@@ -153,7 +144,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook",
+            "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           }
         ]
@@ -164,7 +155,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook",
+            "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           }
         ]
@@ -175,7 +166,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude/mind/mind.py hook",
+            "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           }
         ]

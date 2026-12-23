@@ -1,0 +1,157 @@
+"""Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
+setup.py install | uninstall [--all] | on NAME | off NAME | parts        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+import hashlib, json, os, re, shutil, sqlite3, subprocess, sys
+from pathlib import Path
+
+ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
+PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
+SRC = Path(__file__).resolve().parent
+CODE = ("logger", "hooks", "jobs", "watchdog", "mind")
+YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
+VERSION = "2.0.0"
+hash_ = lambda b: hashlib.sha256(b).hexdigest()
+
+
+def read(p):
+    if not p.exists(): return {}
+    try: d = json.loads(p.read_text(encoding="utf-8-sig") or "{}")
+    except ValueError as e: sys.exit(f"{p} is not valid JSON ({e}). Nothing was changed; repair it and run this again.")
+    if not isinstance(d, dict): sys.exit(f"{p} does not hold a JSON object. Nothing was changed.")
+    return d
+
+
+def keep(p):
+    """a copy of what is there now; a copy is never written over"""
+    b, n = Path(f"{p}.bak-claudeplus"), 1
+    while b.exists() and b.read_bytes() != p.read_bytes(): n += 1; b = Path(f"{p}.bak-claudeplus-{n}")
+    if not b.exists(): shutil.copy2(p, b)
+
+
+def save(p, d):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if p.exists(): keep(p)
+    t = Path(f"{p}.tmp-claudeplus"); t.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8"); os.replace(t, p)
+
+
+def claude(*a, need=True):
+    exe = shutil.which("claude")
+    if not exe:
+        if need: sys.exit("Claude Code was not found. Install it, then run this again.")
+        return ""
+    env = {**os.environ, **({"CLAUDE_CONFIG_DIR": str(CLAUDE)} if os.environ.get("CLAUDEPLUS_HOME") else {})}
+    r = subprocess.run([exe, "plugin", *a], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, stdin=subprocess.DEVNULL)
+    if need and r.returncode: sys.exit(f"Claude Code refused `plugin {' '.join(a)}`: {(r.stderr or r.stdout).strip()[-400:]}")
+    return r.stdout
+
+
+def copy_code():
+    """the program files; a file you changed is kept beside the new one"""
+    was = read(PLUS / "installed.json").get("files", {}); now = {}
+    for f in [SRC / "run.py", SRC / "setup.py", SRC / "settings.example.json"] + [f for d in CODE for f in sorted((SRC / d).rglob("*")) if f.is_file() and "__pycache__" not in f.parts]:
+        name = f.relative_to(SRC).as_posix(); to = PLUS / name; new = f.read_bytes(); now[name] = hash_(new)
+        if to.exists():
+            old = to.read_bytes()
+            if old == new or name in YOURS: continue
+            if hash_(old) != was.get(name): keep(to)
+        to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(new)
+    return now
+
+
+def ours_before(command):
+    """a hook that Claude+ 1 wrote into settings.json: our script at our old place, not someone's file with the same name"""
+    m = re.search(r"\.claude[/\\](hooks|mind)[/\\]([\w-]+\.py)", command)
+    return bool(m) and (SRC / m[1] / m[2]).is_file() and f"{CLAUDE.as_posix()}/{m[1]}/{m[2]}" in command.replace("\\", "/")
+
+
+def move_old():
+    """Claude+ 1 lived inside ~/.claude: bring its notes and jobs over once, and take its entries out of the settings, or every hook runs twice"""
+    if not (CLAUDE / "logger/logger.py").is_file(): return
+    s, c = read(CLAUDE / "settings.json"), read(ROOT / ".claude.json"); gone = 0
+    for ev, groups in list(s.get("hooks", {}).items()):
+        for g in groups:
+            left = [h for h in g.get("hooks", []) if not ours_before(str(h.get("command", "")))]; gone += len(g.get("hooks", [])) - len(left); g["hooks"] = left
+        s["hooks"][ev] = [g for g in groups if g["hooks"]]
+        if not s["hooks"][ev]: del s["hooks"][ev]
+    if not gone: return
+    for name in ("logger/logger.db", "logger/tx.db", "mind/mind.db"):
+        a, b = CLAUDE / name, PLUS / name
+        if a.is_file() and not b.exists():
+            b.parent.mkdir(parents=True, exist_ok=True); x, y = sqlite3.connect(a), sqlite3.connect(b); x.backup(y); x.close(); y.close()
+    for name in ("jobs/registry.json", "watchdog/containers.json", "hooks/directives.md"):
+        a, b = CLAUDE / name, PLUS / name
+        if a.is_file() and not b.exists(): b.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(a, b)
+    if (CLAUDE / "mind/model").is_dir() and not (PLUS / "mind/model").exists(): shutil.copytree(CLAUDE / "mind/model", PLUS / "mind/model")
+    save(CLAUDE / "settings.json", s)
+    old = c.get("mcpServers", {}).get("logger")
+    if old and f"{CLAUDE.as_posix()}/logger/logger.py" in " ".join(map(str, old.get("args", []))).replace("\\", "/"): del c["mcpServers"]["logger"]; save(ROOT / ".claude.json", c)
+    print(f"Moved the old Claude+ to its own folder ({gone} old settings entries taken out). Its old files stay in {CLAUDE} and are no longer used.")
+
+
+def plugin():
+    """the plugin that switches everything on, written for this PC"""
+    out = PLUS / "plugin"; shutil.rmtree(out, ignore_errors=True); shutil.copytree(SRC / "plugin", out)
+    for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
+    want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
+    for groups in want["hooks"].values():
+        for g in groups:
+            for h in g["hooks"]: h["command"] = re.sub(r"^python (?:-S )?~/\.claude-plus/", lambda m: f'{py} "{PLUS.as_posix()}/run.py" ', h["command"])
+    (out / "hooks").mkdir(exist_ok=True); (out / "hooks/hooks.json").write_text(json.dumps({"hooks": want["hooks"]}, indent=1), encoding="utf-8")
+    server = {"logger": {"command": Path(sys.executable).as_posix(), "args": [(PLUS / "logger/logger.py").as_posix(), "serve"]}}
+    for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
+    (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "MIT", "mcpServers": server}, indent=1), encoding="utf-8")
+    (PLUS / ".claude-plugin/marketplace.json").write_text(json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}]}, indent=1), encoding="utf-8")
+    return want
+
+
+def install():
+    read(CLAUDE / "settings.json"); read(ROOT / ".claude.json")          # a broken file stops us before anything is written
+    PLUS.mkdir(parents=True, exist_ok=True); move_old(); files = copy_code(); want = plugin()
+    s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
+    for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
+        if k == "env":
+            for n, x in v.items():
+                if n not in s.get("env", {}): s.setdefault("env", {})[n] = x; mine[f"env.{n}"] = x
+        elif k != "hooks" and k not in s: s[k] = v; mine[k] = v
+    if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
+    (PLUS / "installed.json").write_text(json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1), encoding="utf-8")
+    claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
+    claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+    print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.")
+
+
+def uninstall(everything):
+    was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json")
+    claude("uninstall", "claude-plus@claude-plus", need=False); claude("marketplace", "remove", "claude-plus", need=False)
+    s = read(CLAUDE / "settings.json"); before = json.dumps(s)
+    for k, v in was.get("settings", {}).items():                         # only what we added and you did not change since
+        if k.startswith("env."):
+            if s.get("env", {}).get(k[4:]) == v: del s["env"][k[4:]]
+            if s.get("env") == {}: del s["env"]
+        elif s.get(k) == v: del s[k]
+    for k in ("enabledPlugins", "extraKnownMarketplaces"):
+        if s.get(k) == {}: del s[k]
+    if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
+    if everything: shutil.rmtree(PLUS, ignore_errors=True)
+    else:
+        for name, h in was.get("files", {}).items():
+            f = PLUS / name
+            if f.is_file() and hash_(f.read_bytes()) == h: f.unlink()
+        for d in ("plugin", ".claude-plugin"): shutil.rmtree(PLUS / d, ignore_errors=True)
+        (PLUS / "installed.json").unlink(missing_ok=True)
+    print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; add --all to delete them too."))
+
+
+def switch(name, on):
+    parts = sorted({f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})
+    if name not in parts: sys.exit(f"No part named {name}. Parts: {', '.join(parts)}")
+    f = PLUS / "off.txt"; off = set(f.read_text(encoding="utf-8").split()) if f.exists() else set()
+    off = off - {name} if on else off | {name}; f.write_text("\n".join(sorted(off)), encoding="utf-8"); print(f"{name} is {'on' if on else 'off'}.")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a == ["install"]: install()
+    elif a[:1] == ["uninstall"] and set(a[1:]) <= {"--all"}: uninstall("--all" in a)
+    elif a[:1] in (["on"], ["off"]) and len(a) == 2: switch(a[1], a[0] == "on")
+    elif a == ["parts"]: print("off: " + ((PLUS / "off.txt").read_text(encoding="utf-8").replace("\n", ", ") if (PLUS / "off.txt").exists() else "nothing"))
+    else: print(__doc__)

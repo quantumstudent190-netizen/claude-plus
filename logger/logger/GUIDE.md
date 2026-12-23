@@ -1,8 +1,8 @@
 # Logger: shared notebook, session radar and clock for every Claude on this PC
 
-One file, `~/.claude/logger/logger.py`, one database, `~/.claude/logger/logger.db` (SQLite, safe for many sessions at once).
+One file, `~/.claude-plus/logger/logger.py`, one database, `~/.claude-plus/logger/logger.db` (SQLite, safe for many sessions at once).
 Registered for every project as the user-scope MCP server `logger` (`claude mcp add --scope user logger -- python
-~/.claude/logger/logger.py serve`). If the MCP tools are not loaded in a session, use the command line: same
+~/.claude-plus/logger/logger.py serve`). If the MCP tools are not loaded in a session, use the command line: same
 database, same answers.
 
 ## Why
@@ -13,7 +13,7 @@ database, same answers.
 
 ## Tools (MCP name / command line)
 
-| What | MCP tool | Command line (`python ~/.claude/logger/logger.py ...`) |
+| What | MCP tool | Command line (`python ~/.claude-plus/logger/logger.py ...`) |
 |---|---|---|
 | Write a note | `log_write(title, body, session, project, tags)` | `write "TITLE" "BODY" --tags a,b` |
 | Which days have notes | `log_span(query, project)` | `span [--query X]` |
