@@ -43,7 +43,7 @@ def points(cases, name):
     for owner, did, reply, want in cases:
         sid = uuid.uuid4().hex; asks.save(sid, {"rules": list(RULES), "asks": [{"t": owner, "did": [], "state": "new"}]}); t = time.time()
         try: got = asks.judge(sid, [act(x) for x in did], reply)
-        except OSError: slow += 1; print("  too slow    ", owner[:44], "(the PC is busy; the brain said nothing)"); got = [want] if want else []
+        except OSError: slow += 1; print("  too slow    ", owner[:44], "(the PC is busy; the brain said nothing)"); got = []
         finally: os.remove(asks.path(sid))
         took.append(time.time() - t); bad = "missed" if want and not got else "FALSE ALARM" if got and not want else "wrong place" if got and want not in got[0] else ""
         missed += bad == "missed"; false += bad == "FALSE ALARM"; place += bad == "wrong place"
