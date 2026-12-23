@@ -99,7 +99,7 @@ def plugin():
     want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
     for groups in want["hooks"].values():
         for g in groups:
-            for h in g["hooks"]: h["command"] = re.sub(r"^python (?:-S )?~/\.claude-plus/", lambda m: f'{py} "{PLUS.as_posix()}/run.py" ', h["command"])
+            for h in g["hooks"]: h["command"] = re.sub(r"^python (?:-S )?~/\.claude-plus/(?:run\.py )?", lambda m: f'{py} "{PLUS.as_posix()}/run.py" ', h["command"])
     (out / "hooks").mkdir(exist_ok=True); (out / "hooks/hooks.json").write_text(json.dumps({"hooks": want["hooks"]}, indent=1), encoding="utf-8")
     server = {"logger": {"command": Path(sys.executable).as_posix(), "args": [(PLUS / "logger/logger.py").as_posix(), "serve"]}}
     b = PLUS / "browser"

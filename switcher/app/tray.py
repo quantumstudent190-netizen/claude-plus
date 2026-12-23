@@ -28,7 +28,7 @@ def go(n):
     except S.Fail: open_window()
 
 def items():
-    cur = S.state()['current']
+    S.state()['current']
     rows = [pystray.MenuItem(a, (lambda n: lambda *_: go(n))(a), checked=(lambda n: lambda _: S.state()['current'] == n)(a), radio=True)
             for a in S.accounts()]
     return rows + [pystray.Menu.SEPARATOR, pystray.MenuItem('Manage accounts…', open_window, default=True),

@@ -1,6 +1,6 @@
 """Tests for the Claude+ additions: the live usage feed and the add-account button CSS. Throwaway notebook and usage file: the real ones are never touched.
 Run: python -u test_plus.py"""
-import time, datetime as D, json, os, re, sqlite3, sys, tempfile, time, unittest
+import datetime as D, json, os, re, sqlite3, sys, tempfile, time, unittest
 from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
@@ -97,7 +97,7 @@ class Page(unittest.TestCase):
 
 class Busy(unittest.TestCase):
     def test_busy_by_transcript_age(self):
-        import badge, tempfile, os, time
+        import badge, tempfile, os
         d = Path(tempfile.mkdtemp()); (d / 'p').mkdir(); f = d / 'p' / 's.jsonl'; f.write_text('x')
         old = badge.PROJECTS; badge.PROJECTS = d
         try:

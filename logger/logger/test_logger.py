@@ -79,7 +79,7 @@ class NewVerbs(unittest.TestCase):
         r = L.memory_update(older=0, min_notes=1, do_fold=False, home=h)
         whys = sorted((x["line"], x["why"].split(" ")[0]) for x in r["flags_list"])
         self.assertEqual(whys, [(2, "missing"), (4, "time-bound")])
-        ids = [L.log_write(f"old {i}", session="S")["id"] for i in range(3)]
+        [L.log_write(f"old {i}", session="S")["id"] for i in range(3)]
         r = L.memory_update(older=0, min_notes=1, home=h)
         self.assertTrue(r["folded"]) ; self.assertIn("old 0", L.fold_read(r["folded"][0]["fold"])["summary"])
         self.assertFalse(L.memory_update(older=0, min_notes=1, home=h)["folded"])          # nothing left: no double fold

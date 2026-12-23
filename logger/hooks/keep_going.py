@@ -5,7 +5,7 @@
 Way out: ~/.claude-plus/hooks/ASKED (written just before a real question)."""
 import time, re
 OUTSIDE = ('release-ready', 'gpu-rig', 'owner', 'kaggle-slots')   # waits no job here can end: a release, hardware this PC lacks, the owner, Kaggle's 5 busy slots
-import json, os, sqlite3, subprocess, sys, time
+import json, os, sqlite3, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__))
 C = os.path.dirname(H)
 DB = os.path.join(C, "logger", "logger.db")
@@ -197,7 +197,7 @@ def block(reason):
     f = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".block_seen.json")
     try: seen = json.load(open(f))
     except Exception: seen = {}
-    k = hashlib.md5(reason[:60].encode()).hexdigest(); now = time.time()
+    k = hashlib.md5((SID + reason[:60]).encode()).hexdigest(); now = time.time()   # per chat: what other chats were told does not count here
     hits = [t for t in (seen.get(k) if isinstance(seen.get(k), list) else []) if now - t < 300]
     if len(hits) >= 3:
         return   # this kind is quieted; let the later checks still speak

@@ -315,7 +315,6 @@ def memory_update(older=2, min_notes=15, do_fold=True, home=None):
     scan of agent prompts, CLAUDE.md files, skills and memory files: removes memory-index lines whose memory file is gone; flags lines naming a local path that no longer
     exists, and lines with time-bound words ('currently', 'right now', ...). Flags are only reported (state
     memory/last-update): a person or main Claude removes the stale fact, so nothing true is ever deleted by a guess."""
-    import re
     folded = []
     if do_fold:
         for cand in memory_status(older, min_notes)["fold_candidates"]:
@@ -372,7 +371,6 @@ def limit_stopped(hours=24.0, quiet=120, root=None):
     """Claude Code sessions stopped by a usage limit (owner 2026-12-19): the last message in the chat file is Claude's
     own 'rate_limit' error, written in the last `hours`, and quiet for `quiet` seconds. Each: id, folder, permission mode.
     The account switcher (Claude+) resumes them all 2 minutes after the signed-in account's limit resets."""
-    import re
     out, now = [], time.time()
     for f in Path(root or Path.home() / ".claude" / "projects").glob("*/*.jsonl"):
         try:

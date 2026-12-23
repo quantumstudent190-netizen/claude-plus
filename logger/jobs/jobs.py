@@ -11,7 +11,7 @@
   jobs.py done NAME                                     exit 0 when finished (for a watcher loop), 1 while running;
                                                         a HUNG job also gives 0, with a HANG line naming it and its log
   jobs.py hangs                                         every running job that looks hung (exit 1 if any)
-      hung = running (not queued or paused by the queue), no new log output for JOBS_HANG_MIN minutes (default 20),
+      hung = running (not queued or paused by the queue), no new log output for JOBS_HANG_MIN minutes (default 5),
       and its whole process tree used under 0.2 s of CPU in 20 s (the PC watchdog can leave a job a sliver of the PC): a REPL waiting for input, a wait on a job that never
       ends, a deadlock. A long silent compile still uses CPU, so it is not hung.
   jobs.py rearm                                         prints, for each running job, the Monitor command that watches it
@@ -95,6 +95,7 @@ def state(name, j):
     if ex.exists():
         code = ex.read_text().strip()
         return ("done" if code == "0" else f"failed (exit {code})")
+    if not j.get("pid") and time.time() - time.mktime(time.strptime(j["started"], "%Y-%m-%d %H:%M:%S")) < 60: return "running"   # its runner is starting this instant
     return "running" if alive(j.get("pid"), j.get("started")) else "lost (the runner died without an exit code)"
 
 

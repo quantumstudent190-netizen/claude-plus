@@ -75,23 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/hooks/goal_gate.py"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/logger_guard.py"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/folder_guard.py"
+            "command": "python ~/.claude-plus/run.py hooks/goal_gate.py hooks/logger_guard.py hooks/folder_guard.py hooks/advisor_gate.py"
           }
         ]
       },
@@ -120,14 +104,6 @@
             "type": "command",
             "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/advisor_gate.py"
           }
         ]
       },
@@ -221,6 +197,16 @@
             "type": "command",
             "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/log_calls.py"
           }
         ]
       }

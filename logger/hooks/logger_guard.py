@@ -9,10 +9,10 @@ t, ti = i.get("tool_name", ""), i.get("tool_input") or {}
 cmd = ti.get("command", "") if t in ("Bash", "PowerShell") else ""
 bad = t in ("mcp__logger__goal_set", "mcp__logger__goal_done") or \
       (t in ("mcp__logger__state_set", "mcp__logger__state_del") and re.fullmatch(K, str(ti.get("kind", "")).lower())) or \
-      re.search(r"logger\.py[\"']?\s+(--session\s+\S+\s+)?(goal|goal-done|goal-adopt)\s", cmd) or \
+      re.search(r"logger\.py[\"']?\s+(--session\s+\S+\s+)?(goal|goal-done|goal-adopt)\s+(?!--?h)", cmd) or \
       re.search(r"logger\.py[\"']?\s+(--session\s+\S+\s+)?state(-del)?\s+[\"']?" + K + r"\b", cmd) or \
       re.search(r"logger\.py[\"']?\s+(--session\s+\S+\s+)?(acquire|release)\s", cmd) or \
-      (re.search(r"logger\.db", cmd) and re.search(r"\b(goals|state)\b", cmd) and re.search(r"\b(insert|update|delete|replace|drop)\b", cmd, re.I)) or \
+      (re.search(r"logger\.db", cmd) and re.search(r"\b(insert\s+(or\s+\w+\s+)?into|replace\s+into|update(\s+or\s+\w+)?|delete\s+from|(drop|alter)\s+table(\s+if\s+exists)?)\s+[\"'`\[\\]*(goals|state)\b", cmd, re.I)) or \
       (t in ("Edit", "Write", "NotebookEdit") and str(ti.get("file_path", "")).replace("\\", "/").lower().endswith("logger/logger.db"))
 if bad:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",

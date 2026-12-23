@@ -10,7 +10,7 @@ try:
     pick = i.get("description") or i.get("command") or i.get("file_path") or i.get("pattern") or i.get("query") or i.get("url") \
         or i.get("action") or i.get("prompt") or json.dumps(i, ensure_ascii=False)
     r = d.get("tool_response")
-    bad = isinstance(r, dict) and (r.get("is_error") or r.get("isError") or r.get("interrupted"))
+    bad = d.get("hook_event_name") == "PostToolUseFailure" or isinstance(r, dict) and (r.get("is_error") or r.get("isError") or r.get("interrupted"))
     if t == "mcp__logger__goal_set" or (t == "Bash" and __import__("re").search(r"logger\.py[\"']?\s+(--session\s+\S+\s+)?goal\s", str(i.get("command", "")))):
         with logger.db() as c:   # a goal belongs to the session that set it (the hooks read this)
             c.execute("UPDATE goals SET session=? WHERE id=(SELECT MAX(id) FROM goals) AND at>?", (d.get("session_id"), __import__("time").time() - 30))   # just made: an older goal keeps its chat

@@ -315,7 +315,7 @@ def run(cmd, name, restart):
         if restart: open_app()
         return f'saved current sign-in as {name}'
     if restart: close_app()
-    leaving = s['current']
+    s['current']
     if s['current'] and s['current'] != name and any(k in read_config() for k in KEYS[:2]):
         save(s['current'])                       # tokens refresh: keep the leaving account's newest copy
     if cmd == 'switch': restore(name); s = state(); s['current'] = name

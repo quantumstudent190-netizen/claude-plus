@@ -70,7 +70,7 @@ def start():
     for gpu in ([name, ""] if name else [""]):                           # a card that fails: the processor
         with socket.socket() as s: s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
         key = secrets.token_hex(16)
-        p = subprocess.Popen([str(EXE), "-m", str(GGUF), "--host", "127.0.0.1", "--port", str(port), "-c", "4096", "-np", "1", "-t", "2", "-tb", "2", "--no-webui", "--sleep-idle-seconds", str(IDLE), "-ngl", "99" if gpu else "0", *([] if gpu else ["--device", "none"])],
+        p = subprocess.Popen([str(EXE), "-m", str(GGUF), "--host", "127.0.0.1", "--port", str(port), "-c", "4096", "-np", "1", "-t", "2", "-tb", "2", "--no-webui", "--sleep-idle-seconds", str(IDLE), "-ngl", "99" if gpu else "0", *([] if gpu else ["--device", "none", "-b", "128", "-ub", "128"])],
                              env={**os.environ, "LLAMA_API_KEY": key}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=HIDDEN | 0x200, close_fds=True)
         at = {"port": port, "key": key, "pid": p.pid, "on": gpu or "processor"}
         try:
@@ -93,8 +93,8 @@ def wake():
 
 
 def read(text, question, timeout=2.0, at=None):
-    text = text.strip()
-    if len(text) > 6000: text = text[:3000] + "\n...\n" + text[-3000:]
+    text = text.strip(); most = 1200 if (at or live() or {}).get("on") == "processor" else 6000      # a processor reads about 300 words a second: a long text would keep everybody waiting
+    if len(text) > most: text = text[:most // 2] + "\n...\n" + text[-most // 2:]
     body = {"prompt": f"<evidence>\n{text}\n</evidence>\n\nQuestion: {question}\nAnswer:", "n_predict": 1, "n_probs": 1, "post_sampling_probs": True, "cache_prompt": True, "temperature": 1, "samplers": ["temperature"], "logit_bias": [["1", LIFT]]}
     for seed in range(9):                                               # the engine leaves the numbers out when it happens to draw half a letter
         got = call("/completion", {**body, "seed": seed}, timeout, at).get("completion_probabilities")
