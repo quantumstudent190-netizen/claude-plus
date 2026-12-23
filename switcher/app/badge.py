@@ -141,10 +141,12 @@ def check_wait(current):
     S.flush_outbox()
 
 def account():
-    try: return json.loads(STATE.read_text('utf-8')).get('current')
-    except (OSError, ValueError): return None
+    import switch as S
+    try: S.heal(); return S.state()['current']                # the real sign-in, not only what the last switch wrote down
+    except (OSError, ValueError, S.Fail): return None
 
 def watch():
+    global _UIA; last = None
     import uiautomation as a
     u = ctypes.windll.user32
     with a.UIAutomationInitializerInThread():
@@ -155,7 +157,9 @@ def watch():
                 except Exception as e: sys.stderr.write(f'wait: {e!r}\n')
                 h = claude_window()                       # the bar scan is the costly part: only when Claude is in front
                 if h and not u.IsIconic(h) and u.GetForegroundWindow() == h: track_usage(find_buttons(h), name)
-            except Exception as e: sys.stderr.write(f'watch: {e!r}\n')
+            except Exception as e:
+                _UIA = None                                   # Windows' screen reader service lost us: connect again next time
+                if repr(e) != last: last = repr(e); sys.stderr.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} watch: {last}\n')
             time.sleep(5)                                 # usage labels change in minutes; the usage-feed plugin covers the rest
 
 if __name__ == '__main__': watch()

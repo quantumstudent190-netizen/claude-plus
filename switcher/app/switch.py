@@ -20,10 +20,31 @@ APP = 'shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude'
 NO_WIN = 0x08000000
 
 class Fail(Exception): pass
+class Busy(Fail): pass
 
 def state():
+    """the switcher's notes, with `current` corrected by who is really signed in: a sign-in by hand never told us"""
     p = HOME / 'state.json'
-    return json.loads(p.read_text()) if p.exists() else {'current': None}
+    s = json.loads(p.read_text()) if p.exists() else {'current': None}
+    s['current'] = really(s.get('current')); return s
+
+def really(noted):
+    """the saved account whose id is the one Claude is signed in with; None when it is an account we do not know"""
+    try: now = read_config().get('lastKnownAccountUuid')
+    except (Fail, OSError, ValueError): return noted
+    if not now: return noted
+    hit = [a for a in accounts() if owner_id(a) == now]
+    if hit: return noted if noted in hit else hit[0]
+    return noted if noted and not owner_id(noted) else None            # just added and not saved yet, or a stranger
+
+def owner_id(name):
+    try: return json.loads((HOME / 'accounts' / name / 'auth.json').read_text()).get('lastKnownAccountUuid')
+    except (OSError, ValueError): return None
+
+def heal():
+    """write the corrected name down, for the programs that read the notes themselves"""
+    p = HOME / 'state.json'
+    if p.exists() and json.loads(p.read_text()).get('current') != (s := state())['current']: put_state(s)
 
 def put_state(s):
     HOME.mkdir(parents=True, exist_ok=True)
@@ -50,7 +71,8 @@ def save(name):
     check_name(name)
     cfg = read_config()
     if not any(k in cfg for k in KEYS[:2]): raise Fail('Claude is not signed in: nothing to save')
-    dst = HOME / 'accounts' / name; tmp = dst.with_name(name + '.tmp')
+    dst = HOME / 'accounts' / name; tmp = dst.with_name(name + '.tmp'); was, now = owner_id(name), cfg.get('lastKnownAccountUuid')
+    if was and now and was != now: raise Fail(f'{name!r} holds the sign-in of another account: remove it first if you want to replace it')
     shutil.rmtree(tmp, ignore_errors=True); (tmp / 'Network').mkdir(parents=True)
     try:
         for f in FILES:
@@ -69,12 +91,17 @@ def restore(name):
     bak = HOME / 'last-before-switch'; shutil.rmtree(bak, ignore_errors=True); (bak / 'Network').mkdir(parents=True)
     for f in FILES + ['config.json']:
         if (DATA / f).exists(): shutil.copy2(DATA / f, bak / f)
-    for f in FILES:
-        if (src / f).exists(): shutil.copy2(src / f, DATA / f)
-        elif (DATA / f).exists(): os.remove(DATA / f)
-    cfg = read_config(); auth = json.loads((src / 'auth.json').read_text())
-    for k in KEYS: cfg.pop(k, None)
-    cfg.update(auth); write_config(cfg)
+    try:
+        for f in FILES:
+            if (src / f).exists(): shutil.copy2(src / f, DATA / f)
+            elif (DATA / f).exists(): os.remove(DATA / f)
+        cfg = read_config(); auth = json.loads((src / 'auth.json').read_text())
+        for k in KEYS: cfg.pop(k, None)
+        cfg.update(auth); write_config(cfg)
+    except (OSError, ValueError):                                      # half of one account and half of another is worse than none
+        for f in FILES + ['config.json']:
+            if (bak / f).exists(): shutil.copy2(bak / f, DATA / f)
+        raise
 
 def sign_out_locally():
     """Empty sign-in for adding a new account, without /logout (which can revoke the saved token)."""
@@ -95,18 +122,23 @@ def app_pids():
     return out
 
 def close_app():
-    """Ask Claude to close, give it 1.5 s to save, then end what is left. Files are touched only after."""
+    """Ask Claude to close, give it 1.5 s to save, then end what is left, again and again for 25 s: on a busy PC a
+    program needs seconds to end, and a part of Claude can start another one meanwhile. Files are touched only after."""
     import psutil
-    pids = app_pids()
-    if not pids: return
-    subprocess.run(['taskkill'] + sum([['/PID', str(p)] for p in pids], []), capture_output=True, creationflags=NO_WIN)
-    procs = [psutil.Process(p) for p in pids if psutil.pid_exists(p)]
-    _, alive = psutil.wait_procs(procs, timeout=1.5)
-    for p in alive:
-        try: p.kill()
-        except psutil.NoSuchProcess: pass
-    psutil.wait_procs(alive, timeout=3)
-    if app_pids(): raise Fail('Claude would not close; nothing was changed')
+    pids = app_pids(); end = time.time() + 25; wait = 1.5
+    if pids: subprocess.run(['taskkill'] + sum([['/PID', str(p)] for p in pids], []), capture_output=True, creationflags=NO_WIN)
+    while pids:
+        procs = []
+        for p in pids:
+            try: procs.append(psutil.Process(p))
+            except psutil.Error: pass
+        _, alive = psutil.wait_procs(procs, timeout=wait)
+        for p in alive:
+            try: p.kill()
+            except psutil.Error: pass
+        psutil.wait_procs(alive, timeout=3)
+        pids = app_pids(); wait = .3
+        if pids and time.time() > end: raise Fail(f'Claude would not close ({len(pids)} parts still run); nothing was changed')
 
 def sync_chats():
     """Claude is closed: copy the newest chat list to every account (the chat sync's own script, when it is installed)."""
@@ -294,6 +326,15 @@ def run(cmd, name, restart):
     if restart: open_app()
     return f'{cmd} {name}: done' + note + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
 
+class one_at_a_time:
+    """two clicks must never run two switches; a lock older than 5 minutes was left by a crash"""
+    def __enter__(s):
+        HOME.mkdir(parents=True, exist_ok=True); s.f = HOME / 'switching'
+        if s.f.exists() and time.time() - s.f.stat().st_mtime > 300: s.f.unlink(missing_ok=True)
+        try: os.close(os.open(s.f, os.O_CREAT | os.O_EXCL))
+        except FileExistsError: raise Busy('another switch is running')
+    def __exit__(s, *_): s.f.unlink(missing_ok=True)
+
 def detach(args):
     """Run this command again outside Claude's process tree, so closing Claude does not stop it."""
     HOME.mkdir(parents=True, exist_ok=True)
@@ -315,24 +356,31 @@ def main(argv):
         try: run_checks(args[0], args[1] if len(args) > 1 else '')
         except Fail as e: print('error:', e, file=sys.stderr); return 1
         detach(args); print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
+    if not restarts:
+        try: print(run(args[0], ' '.join(args[1:]) if args[0] == 'tell' else (args[1] if len(args) > 1 else ''), restart)); return 0
+        except OSError as e: print('error: file problem, nothing half-done is kept:', e, file=sys.stderr); return 1
+        except Fail as e: print('error:', e, file=sys.stderr); return 1
     try:
-        stopped = []
-        if restarts:
-            try: stopped = stopped_sessions()                     # read before Claude closes
-            except Exception as e: print('could not list the working sessions:', repr(e), file=sys.stderr)   # never blocks the switch
-        print(run(args[0], ' '.join(args[1:]) if args[0] == 'tell' else (args[1] if len(args) > 1 else ''), restart))
-        if restarts:
-            told = flush_outbox(after_switch=True)                # a session with a message of its own gets only that one
-            text = f'Claude was closed and reopened by the account switcher ({args[0]} {args[1]}). Helpers and background commands you had running were stopped. Continue the work where you left off.'
-            for s in stopped:
-                if s[0] not in told: print(resume(s, text))
-        return 0
-    except OSError as e:
-        print('error: file problem, nothing half-done is kept:', e, file=sys.stderr)
-        if restart and '--here' in argv and not app_pids(): open_app()
-        return 1
-    except Fail as e:
-        print('error:', e, file=sys.stderr); return 1
+        with one_at_a_time(): return _restart(args)
+    except Busy as e: print('error:', e, file=sys.stderr); return 1
+
+def _restart(args):
+    """close Claude, swap, open it, wake the chats. Whatever goes wrong, Claude is opened again and the chats go on."""
+    stopped, bad = [], 0
+    try: stopped = stopped_sessions()                                  # read before Claude closes
+    except Exception as e: print('could not list the working sessions:', repr(e), file=sys.stderr)   # never blocks the switch
+    was = app_pids()
+    try: print(run(args[0], args[1] if len(args) > 1 else '', True))
+    except Exception as e:
+        bad = 1; print('error:' if isinstance(e, Fail) else 'error, nothing half-done is kept:', e if isinstance(e, Fail) else repr(e), file=sys.stderr)
+        if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
+        open_app()
+    try: told = flush_outbox(after_switch=True)                        # a session with a message of its own gets only that one
+    except Exception as e: told = set(); print('outbox:', repr(e), file=sys.stderr)
+    text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'
+    for s in stopped:
+        if s[0] not in told: print(resume(s, text))
+    return bad
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

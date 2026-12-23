@@ -3,11 +3,11 @@ from pathlib import Path
 tmp = Path(tempfile.mkdtemp()); os.environ['CLAUDE_SWITCH_DATA'] = str(tmp / 'data'); os.environ['CLAUDE_SWITCH_HOME'] = str(tmp / 'home')
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 
-def signin(acct, extra='keep'):
+def signin(acct, extra='keep', uuid=None):
     d = S.DATA; (d / 'Network').mkdir(parents=True, exist_ok=True)
     (d / 'Network/Cookies').write_bytes(b'COOKIE-' + acct.encode()); (d / 'Network/Cookies-journal').write_bytes(b'J-' + acct.encode())
     cfg = json.loads((d / 'config.json').read_text()) if (d / 'config.json').exists() else {}
-    cfg.update({'oauth:tokenCache': 'T1-' + acct, 'oauth:tokenCacheV2': 'T2-' + acct, 'lastKnownAccountUuid': 'U-' + acct, 'lastActiveOrgUuid': 'O-' + acct, 'other': extra})
+    cfg.update({'oauth:tokenCache': 'T1-' + acct, 'oauth:tokenCacheV2': 'T2-' + acct, 'lastKnownAccountUuid': 'U-' + (uuid or acct), 'lastActiveOrgUuid': 'O-' + acct, 'other': extra})
     (d / 'config.json').write_text(json.dumps(cfg))
 def who():
     cfg = json.loads((S.DATA / 'config.json').read_text())
@@ -24,11 +24,11 @@ class T(unittest.TestCase):
         signin('B', extra='changed-while-B')
         self.assertEqual(R('switch', 'Quantum'), 0)                  # B auto-saved on leaving
         self.assertEqual(who(), ('COOKIE-A', 'T2-A', 'U-A', 'changed-while-B'))
-        signin('A2', extra='x')                                      # token refresh while on Quantum
+        signin('A2', extra='x', uuid='A')                            # token refresh while on Quantum: same account, new token
         self.assertEqual(R('switch', 'Ablit'), 0)
         self.assertEqual(who(), ('COOKIE-B', 'T2-B', 'U-B', 'x'))
         self.assertEqual(R('switch', 'Quantum'), 0)
-        self.assertEqual(who()[:3], ('COOKIE-A2', 'T2-A2', 'U-A2'))   # newest copy came back
+        self.assertEqual(who()[:3], ('COOKIE-A2', 'T2-A2', 'U-A'))   # newest copy came back
         self.assertEqual(S.accounts(), ['Ablit', 'Quantum']); self.assertEqual(S.state()['current'], 'Quantum')
         self.assertTrue((S.HOME / 'last-before-switch/config.json').exists())
     def test_refusals(self):
@@ -42,6 +42,54 @@ class T(unittest.TestCase):
         self.assertEqual(R('save', 'Again'), 1)                      # not signed in -> refused
         R('switch', 'Q'); self.assertNotIn('Empty', S.accounts())     # never signed in -> nothing to keep
         self.assertEqual(R('remove', 'Q'), 0); self.assertEqual(S.state()['current'], None)
+    def saved(self, n): return json.loads((S.HOME / 'accounts' / n / 'auth.json').read_text())['lastKnownAccountUuid']
+    def two(self): signin('A'); R('save', 'Ablit'); R('add', 'Quantum'); signin('B'); R('save', 'Quantum')
+    def test_signed_in_by_hand(self):                                # 2026-12-23: the note said Ablit, Claude was on Quantum
+        self.two(); s = S.state(); s['current'] = 'Ablit'; S.put_state(s)
+        self.assertEqual(S.state()['current'], 'Quantum')
+        S.heal(); self.assertEqual(json.loads((S.HOME / 'state.json').read_text())['current'], 'Quantum')
+        s['current'] = 'Ablit'; S.put_state(s)
+        self.assertEqual(R('switch', 'Quantum'), 1); self.assertEqual(R('switch', 'Ablit'), 0)
+        self.assertEqual((self.saved('Ablit'), self.saved('Quantum'), who()[2]), ('U-A', 'U-B', 'U-A'))
+    def test_a_stranger_signed_in(self):
+        self.two(); signin('C'); self.assertIsNone(S.state()['current'])
+        self.assertEqual(R('switch', 'Ablit'), 1); self.assertEqual(who()[2], 'U-C')      # C would be lost
+        self.assertEqual(R('save', 'Ablit'), 1); self.assertEqual(self.saved('Ablit'), 'U-A')
+        R('save', 'Third'); self.assertEqual(R('switch', 'Ablit'), 0); self.assertEqual(self.saved('Third'), 'U-C')
+    def test_added_but_an_old_account_signed_in(self):
+        self.two(); R('add', 'New'); signin('A'); self.assertEqual(S.state()['current'], 'Ablit')
+        self.assertEqual(R('switch', 'Quantum'), 0); self.assertNotIn('New', S.accounts())
+    def test_a_broken_swap_goes_back(self):
+        self.two(); real = S.write_config
+        def boom(c): raise PermissionError(32, 'in use')
+        S.write_config = boom
+        try: self.assertEqual(R('switch', 'Ablit'), 1)
+        finally: S.write_config = real
+        self.assertEqual((who()[0], who()[2], S.state()['current']), ('COOKIE-B', 'U-B', 'Quantum'))
+    def test_restart_always_brings_claude_back(self):
+        self.two(); keep = {n: getattr(S, n) for n in ('app_pids', 'close_app', 'open_app', 'stopped_sessions', 'resume', 'sync_chats')}; seen = []
+        pids = [[1, 2]]
+        def half(): pids[0] = [2]; raise S.Fail('Claude would not close')
+        S.app_pids = lambda: pids[0]; S.open_app = lambda: seen.append('open'); S.stopped_sessions = lambda: [('sid', '', '')]; S.resume = lambda s, t: seen.append('woke'); S.sync_chats = lambda: ''
+        try:
+            S.close_app = half; self.assertEqual(S.main(['switch', 'Ablit', '--here']), 1); self.assertEqual(seen, ['open', 'woke']); self.assertEqual(who()[2], 'U-B')
+            seen.clear(); pids[0] = [1, 2]
+            def no(): raise S.Fail('Claude would not close')
+            S.close_app = no; self.assertEqual(S.main(['switch', 'Ablit', '--here']), 1); self.assertEqual(seen, [])
+            S.close_app = lambda: None; self.assertEqual(S.main(['switch', 'Ablit', '--here']), 0); self.assertEqual(seen, ['open', 'woke']); self.assertEqual(who()[2], 'U-A')
+            (S.HOME / 'switching').touch(); seen.clear(); self.assertEqual(S.main(['switch', 'Quantum', '--here']), 1); self.assertEqual(seen, [])
+            os.utime(S.HOME / 'switching', (1, 1)); self.assertEqual(S.main(['switch', 'Quantum', '--here']), 0); self.assertFalse((S.HOME / 'switching').exists())
+        finally: [setattr(S, n, f) for n, f in keep.items()]
+    def test_close_keeps_trying(self):
+        import subprocess, psutil
+        p = [subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']) for _ in range(2)]; keep = S.app_pids; late = []
+        def pids():
+            live = [x.pid for x in p + late if x.poll() is None]
+            if not live and not late: late.append(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])); return [late[0].pid]
+            return live
+        S.app_pids = pids
+        try: S.close_app(); self.assertTrue(late and all(x.poll() is not None for x in p + late))
+        finally: S.app_pids = keep; [x.kill() for x in p + late if x.poll() is None]
     def test_unnamed_signin_is_protected(self):
         signin('A')
         self.assertEqual(R('add', 'New'), 1)                         # would lose A's sign-in

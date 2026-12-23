@@ -82,7 +82,8 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
     _u = json.load(open(os.path.expanduser("~/.claude/claude-switch/usage.json"), encoding="utf-8"))
     _w = os.path.expanduser("~/.claude/claude-switch/waiting.json")
     import usage_view as _uv   # owner 2026-12-20: per account, per meter (5-hour / weekly), full dates, signed-in account named
-    try: _cur = json.load(open(os.path.expanduser("~/.claude/claude-switch/state.json"), encoding="utf-8")).get("current")
+    try:
+        sys.path.insert(0, os.path.expandvars(r"%LOCALAPPDATA%\claude-account-switcher\app")); import switch as _sw; _cur = _sw.state().get("current")
     except Exception: _cur = None
     _lines, _warn = _uv.report(_u, _cur)
     try:   # gain or loss against the plan, and which helpers fit now (Claude+ helper pace, when it is on)

@@ -98,8 +98,10 @@ def readings():
 
 
 def signed_in():
-    """The account signed in now, as the switcher knows it; '' = unknown."""
-    try: return json.loads((BOX / 'state.json').read_text('utf-8')).get('current') or ''
+    """The account really signed in now (the switcher's note can be old after a sign-in by hand); '' = unknown."""
+    try:
+        import switch as S
+        return (S.state() if S.HOME == BOX else json.loads((BOX / 'state.json').read_text('utf-8'))).get('current') or ''
     except Exception: return ''
 
 
