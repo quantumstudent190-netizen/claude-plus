@@ -10,7 +10,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
   wakes EVERY session the limit stopped, on the signed-in account.
   When it restarts Claude, it also wakes the sessions that were working. [How it works](switcher/README.md)
 - **Helper pace** (`switcher/app/pace.py`): reads your live usage, learns what one helper (subagent) costs you, and works out how
-  many can run so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)
+  many can run, and of which model, so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)
 - **PC watchdog** (`logger/watchdog/`), with usage containers: every program on the PC gets a ceiling that sizes itself, so Claude's builds slow down
   instead of your game. Games and Windows come first, Claude is medium, background programs are low. [How it works](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue)
 - **Memory that stays true**: old notes fold into day summaries (undo any time), and a daily memory updater flags stale
@@ -38,7 +38,6 @@ then uninstall it and compare.
 |---|---|
 | Switch one part off | `python ~/.claude-plus/setup.py off goal_gate` (`on` brings it back) |
 | Make a small model ask Opus before it starts a goal | `python ~/.claude-plus/setup.py on advisor_gate` (off at first) |
-| Allow one Sonnet helper at a time, and the Opus worker only alone | `python ~/.claude-plus/setup.py on opus_solo` (off at first) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
 | Update | run the install line again |
@@ -95,12 +94,13 @@ If a hook fails, Claude sees the normal output. `python ~/.claude-plus/mind/meas
 A limit that runs out too early stops your work; one that resets half used is wasted. Type **/account** and press the sliders button:
 
 - **Use the 5-hour limit up in**: 5 hours makes one account last to the reset; with two accounts, 2.5 hours each leaves no gap.
-- **Most helpers at once** and **Stop when the week is at**: your own ceilings.
+- **Stop when the week is at**: your own ceiling for the weekly limit.
+- **Gain or loss**: how much less (gain) or more (loss) you have used than an even pace to your goal would have by now.
 - The graph shows what is used, where it is going, and your goal.
 
-There is no fixed number of helpers. Every live reading is kept with the number of helpers at work at that moment. What one helper costs
-is learned from all your days and remembered; how fast the main chat goes follows the last hours; the count that reaches your goal follows
-from both. It works from the first reading: new users start from numbers measured on real use, scaled to the plan (Pro, Max 5x, Max 20x),
+There is no fixed number of helpers, for no model: the forecast alone decides. Every live reading is kept with the helpers at work at that
+moment, counted by model (Haiku, Sonnet, Opus, Fable). What one of each costs is learned from all your days and remembered; how fast the main chat goes follows the last hours; how many more of each kind fit follows
+from both. Claude sees it as one line with each of your messages ("GAIN 11% ... SAFE to add 20+ Haiku or 5 Sonnet or 2 Opus"), so it can pick a better model when there is room. It works from the first reading: new users start from numbers measured on real use, scaled to the plan (Pro, Max 5x, Max 20x),
 and your own readings take over from there. A new helper waits when the pace is too
 fast; running ones are never stopped. It is off until you turn it on.
 

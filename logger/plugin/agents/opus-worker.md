@@ -1,6 +1,6 @@
 ---
 name: opus-worker
-description: Opus 5.6 does one VERY hard job itself. Only when there is no clear path, or the plan cannot find a direct way, and it needs a big smart thinker. Runs alone - no other agent while it works.
+description: Opus 5.6 does one VERY hard job itself. Only when there is no clear path, or the plan cannot find a direct way, and it needs a big smart thinker.
 model: claude-opus-5-6
 effort: high
 ---

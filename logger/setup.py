@@ -108,7 +108,7 @@ def plugin():
 def install():
     read(CLAUDE / "settings.json"); read(ROOT / ".claude.json")          # a broken file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
-    if not (PLUS / "off.txt").exists(): (PLUS / "off.txt").write_text("advisor_gate\nopus_solo", encoding="utf-8")     # strict rules: yours to switch on
+    if not (PLUS / "off.txt").exists(): (PLUS / "off.txt").write_text("advisor_gate", encoding="utf-8")     # a strict rule: yours to switch on
     move_old(); files = copy_code(); want = plugin()
     s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
     for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none

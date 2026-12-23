@@ -49,8 +49,8 @@ Replaces the neumorphic cards. The report is a small playable world where the pi
 
 ## Sections (always this order; each one is a card that opens for detail)
 1. **The answer:** Are we done? Yes / Not yet. One big % to perfect, one sentence, a ring.
-   Next to it, always: the **project size** from `states plan PROJECT/category` (small, medium, large or enormous) and how
-   many Haiku helpers it allows (0, 1, 3 or 4; the keeper sets it), plus one Sonnet at a time. Missing = say "size not set yet".
+   Next to it, always: the **project size** from `states plan PROJECT/category` (small, medium, large or enormous; the keeper sets it)
+   and the PACE line (gain or loss, which helpers fit now). Missing = say "size not set yet".
 2. **The final goal:** the owner's words (verbatim), the meaning in one sentence, and the done rule above.
 3. **The faces of the goal:** one card per feature, each with: its name in plain words, a one-line picture of what
    it does, its % to perfect, a status chip, and a "What perfect means" line (the measurable definition, in plain

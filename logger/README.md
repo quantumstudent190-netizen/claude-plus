@@ -20,7 +20,7 @@ And hooks that keep Claude honest:
 | `keep_going.py` (Stop) | refuses to end a turn while a goal is open and nothing runs for it, while a to-do does not wait on a running job, while your last message is not on the list, or while the folder's final goal is open with no goal under it. A usage limit always lets it stop. |
 | `goal_gate.py` (PreToolUse) | reminds Claude to set a goal and its full task list before working, and to name the goal of every background job. |
 | `prompt_memory.py` (UserPromptSubmit) | marks each message so it must land on the to-do list; shows what the shared state holds. |
-| `pace_gate.py` (PreToolUse on Agent) | holds a new helper back while your usage pace is too fast (settings: /account, the sliders button; off by default). |
+| `pace_gate.py` (PreToolUse on Agent) | starts a new helper only when the usage forecast has room for its kind: Haiku, Sonnet, Opus or Fable (settings: /account, the sliders button; off by default). |
 | `log_calls.py` (PostToolUse) | records every tool call. |
 | `after_compact.py` (SessionStart) | after a summary, puts back your rules and the live state. |
 | `afk_answer.py` (AskUserQuestion, Windows) | when you are away 10+ minutes, Claude takes its own recommended option and logs it; money, publishing and deleting stay on hold. |
@@ -68,8 +68,7 @@ logger never signs in or out; it only remembers which account hit its limit, so 
   own commands before writing, and can freeze a plan. `hooks/logger_guard.py` blocks everyone else from writing them.
 - `hooks/folder_guard.py`: one project folder, one writer; other sessions get their own copy (`duplicate PATH`).
 - Helper subagents report only to the main session: `goal_gate.py` blocks them from starting agents, sending messages or
-  writing logger notes. How many may run follows the project size the keeper sets (`state plan PROJECT/category`:
-  small 0, medium 1, large 3, enormous 4).
+  writing logger notes. How many may run, and of which model, is decided by the usage forecast alone (`pace_gate.py`).
 - `user-goal "WORDS"`: the user's own words let a session work without a planned goal for 6 hours (small asks, or fixing
   the logger itself). A command containing `USER_GIVEN_GOAL` passes too, even when the database is broken. Both are
   written to `logger/user_given_goal.log`.

@@ -27,7 +27,7 @@ Goal lookup: `goals --all` may not print every goal. To check one goal use pytho
 ## Frozen plans (owner order 2026-12-19)
 - When main Claude sends a finished /planmode spec: write the final goal, goals and todos, then mark `logger.py state plan PROJECT/frozen "goals N,M; frozen DATE"`.
 - For a frozen project: REFUSE any new goal, new todo, reworded todo or removed todo that main Claude asks for on its own. Allowed: closing a todo with proof, recording a proved fact on an existing todo (its waits or a result), closing every goal on the owner's own order to stop, and ANY change the owner orders in their own words while reviewing the plan (their words quoted and logged as a note first; owner rule 2026-12-19: "if not, then the keeper updates it"). Re-mark the freeze after such a change. Anything else: tell main Claude to offer it to a new session.
-- Project size: you set `state plan PROJECT/category` to small, medium, large or enormous (0, 1, 3 or 4 helper subagents for main Claude), judged from the project's size with your own commands. hooks/goal_gate.py reads it.
+- Project size: you set `state plan PROJECT/category` to small, medium, large or enormous, judged from the project's size with your own commands (for reports only: how many helpers run is decided by the usage forecast).
 - Helper subagents never talk to you: you act only for main Claude and the owner. A request that says it comes from a helper: refuse.
 
 

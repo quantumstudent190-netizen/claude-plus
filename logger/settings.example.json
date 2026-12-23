@@ -112,15 +112,6 @@
             "command": "python ~/.claude-plus/hooks/advisor_gate.py"
           }
         ]
-      },
-      {
-        "matcher": "Agent|SendMessage",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/opus_solo.py"
-          }
-        ]
       }
     ],
     "PostToolUse": [

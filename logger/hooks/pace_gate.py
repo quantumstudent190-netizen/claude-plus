@@ -1,15 +1,17 @@
-"""PreToolUse on Agent: a new helper (subagent) waits while your usage pace is too fast. The goal, the most helpers and the
-on switch are in the Claude+ window (type /account, then the slider button); off = this hook does nothing."""
+"""PreToolUse on Agent: a new helper (subagent) starts only if the usage forecast has room for its kind (Haiku, Sonnet, Opus, Fable).
+There is no fixed count. The goal and the on switch are in the Claude+ window (type /account, then the slider button);
+off = this hook does nothing. The keeper and the advisor always start: other rules wait for them."""
 import json, os, sys
 sys.path.insert(0, os.path.expandvars(r'%LOCALAPPDATA%\claude-account-switcher\app'))
 
 
 def main():
-    e = json.load(sys.stdin)
+    e = json.load(sys.stdin); i = e.get('tool_input') or {}; who = str(i.get('subagent_type') or '')
     if e.get('tool_name') != 'Agent' or e.get('agent_id'): return      # (only the main chat's own starts)
+    if who.split(':')[-1] in ('logger-keeper', 'opus-advisor'): return
     import pace
-    ok, why = pace.start()
-    if not ok: print('No new helper now, the usage pace is full. ' + why + '. Wait for one to finish, or do this step yourself.', file=sys.stderr); sys.exit(2)
+    what = pace.kind(i.get('model') or who); ok, why = pace.start(what=what)
+    if not ok: print(f'No new {what.capitalize()} helper now, the usage forecast has no room for one. {why}. Take a cheaper kind that fits, wait, or do this step yourself.', file=sys.stderr); sys.exit(2)
 
 
 if __name__ == '__main__':

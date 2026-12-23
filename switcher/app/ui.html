@@ -163,10 +163,11 @@ function graph(p){                           // used so far, where it is going, 
 }
 function live(p,t){
   if(!p.ready){t.innerHTML='<div class="num"><b>'+p.helpers+'</b><span>helpers at work</span></div><p class="use"></p>';t.lastChild.textContent=p.why[0].toUpperCase()+p.why.slice(1)+'.';return}
-  const more=p.want-p.helpers,do_=!p.settings.on?'Turn it on to let the pace decide':more>0?'Room for '+more+' more':more<0?'Too fast: '+-more+' should finish first':'Right on pace'
-  t.innerHTML='<div class="num"><b></b><span></span></div>'+graph(p)+'<div class="use"><span></span><span></span></div>'
-  t.querySelector('b').textContent=p.helpers+' of '+p.want+' helpers';t.querySelector('.num span').textContent=do_
-  const u=t.querySelectorAll('.use span');u[0].textContent=Math.round(p.used)+'% used, '+Math.round(p.rate)+'% an hour';u[1].textContent=p.ends<p.resets?'runs out '+at(p.ends):'lasts past the reset'
+  const up=p.gain>=0,name=k=>k[0].toUpperCase()+k.slice(1),fit=Object.entries(p.fit).filter(([,v])=>v).map(([k,v])=>(v>20?'20+':v)+' '+name(k)),work=Object.entries(p.kinds).filter(([,v])=>v).map(([k,v])=>v+' '+name(k))
+  t.innerHTML='<div class="num"><b></b><span></span></div>'+graph(p)+'<div class="use"><span></span><span></span></div><p class="use"></p><p class="use"></p>'
+  t.querySelector('b').textContent=Math.abs(Math.round(p.gain))+'% '+(up?'gain':'loss');t.querySelector('.num span').textContent=up?'less used than planned by now':'more used than planned by now'
+  const say=t.querySelectorAll('p.use');say[0].textContent='At work: '+(work.join(', ')||'no helpers');say[1].textContent=!p.settings.on?'Turn it on to let the forecast decide.':fit.length?'Room for '+fit.join(' or ')+' more':'No room for a new helper'+(p.stop?': '+p.stop:' now')
+  const u=t.querySelectorAll('div.use span');u[0].textContent=Math.round(p.used)+'% used, '+Math.round(p.rate)+'% an hour';u[1].textContent=p.ends<p.resets?'runs out '+at(p.ends):'lasts past the reset'
 }
 function slider(p,box,key,name,lo,hi,step,show,help){
   const t=el('div','tile raise wide row','<label><span></span><output></output></label><input type="range"><p></p>'),i=t.querySelector('input'),o=t.querySelector('output')
@@ -178,10 +179,9 @@ function slider(p,box,key,name,lo,hi,step,show,help){
 async function pacePage(){
   const p=await api().pace(),g=$('grid');g.innerHTML='';$('title').textContent='Helper pace'
   const box=el('div','tile raise wide');live(p,box)
-  const on=el('label','tile raise wide opt','<span class="txt"><span>Let your usage decide how many helpers run</span><span class="sub">Reads your live usage, learns what one helper costs, and works out how many fit your goal.</span></span><input type="checkbox" class="tg">'),c=on.querySelector('input')
+  const on=el('label','tile raise wide opt','<span class="txt"><span>Let your usage decide how many helpers run</span><span class="sub">Reads your live usage, learns what a Haiku, Sonnet, Opus or Fable helper costs you, and works out which still fit your goal. No fixed limits.</span></span><input type="checkbox" class="tg">'),c=on.querySelector('input')
   c.checked=p.settings.on;c.onchange=async()=>{const r=await api().pace_set('on',c.checked);if(!r.ok){c.checked=!c.checked;return note(r.msg,1)}live(r,box);note(c.checked?'On: new helpers wait when you are too fast.':'Off: nothing is held back.')}
   g.append(box,on,slider(p,box,'target','Use the 5-hour limit up in',.5,5,.25,hrs,'With one account, 5 hours makes it last to the reset. With two, 2.5 hours each leaves no gap.'),
-    slider(p,box,'most','Most helpers at once',0,20,1,v=>v,'The pace never goes above this.'),
     slider(p,box,'week','Stop when the week is at',10,100,5,v=>v+'%','No new helpers after this much of the weekly limit.'))
   note('Helpers are the subagents Claude starts to work side by side.')
   clearInterval(pollId);pollId=setInterval(async()=>{if(paging&&!document.hidden)live(await api().pace(),box)},15000)

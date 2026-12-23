@@ -74,7 +74,7 @@ def deny(why):
 
 NUDGE = 8   # acting calls in one request before the early reminder (owner 2026-12-21: steer early, block only as fallback)
 ASK_EARLY = ("Judge honestly now: is this request BIG (many files or steps, risk to money, data, security or meaning)? "
-             "Big: ask claude-plus:opus-advisor, give the plan to the logger-keeper, and hand hands-on work to helpers (mechanical: Haiku, some thinking: the one Sonnet). Small: just do it.")
+             "Big: ask claude-plus:opus-advisor, give the plan to the logger-keeper, and hand hands-on work to helpers (mechanical: Haiku, some thinking: Sonnet, hard: Opus; the PACE line says which fit). Small: just do it.")
 
 
 def stamp(sid):
@@ -155,22 +155,8 @@ def main():
             # USER GIVEN GOAL, logger form (logger.py user-goal "WORDS"): lasts 6 hours for this conversation
             ug = [r for r in c.execute("SELECT key, at FROM state WHERE kind='usergoal'").fetchall()
                   if r[0] in PAST and __import__('time').time() - float(r[1]) < 6 * 3600]
-            cats = [v for (k, v, s) in c.execute("SELECT key, value, session FROM state WHERE kind='plan'").fetchall()
-                    if k.endswith("/category") and s in PAST]
     except Exception:
-        tasks, ug, cats = [], [], []
-    if tool == "Agent" and inp.get("subagent_type") not in ("logger-keeper", "opus-advisor"):
-        # project size (owner 2026-12-21, doubled): small 0, medium 1, large 3, enormous 4 Haiku helpers at once (+1 for a "side ask");
-        # the one Sonnet at a time is checked by opus_solo.py; the keeper sets the size
-        allow = {"small": 0, "medium": 1, "large": 3, "enormous": 4}
-        n = next((allow[w] for v in cats[-1:] for w in allow if w in v.lower()), None)
-        if n is None:
-            return deny("No project size yet: the logger-keeper sets it (state plan PROJECT/category = small|medium|large|enormous, "
-                        "= 0|1|3|4 Haiku helpers). Ask the keeper first.")
-        from opus_solo import kind, running
-        n += "side ask" in str(inp.get("description", "")).lower()
-        if kind(inp) == "haiku" and list(running(ev["transcript_path"], ev.get("tool_use_id", "")).values()).count("haiku") >= n:
-            return deny(f"This project size allows {n} Haiku helper(s) at once (owner 2026-12-22). Wait for one to finish, or do it yourself.")
+        tasks, ug = [], []
     if ug and not (ids and tasks):
         # a user goal is for TRIVIAL asks (owner 2026-12-19): at most UG_CALLS acting calls, then the keeper
         try:
