@@ -30,7 +30,7 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
 
 **Your own setup stays yours.** Your hooks, agents, skills, commands and `CLAUDE.md` are not changed, even when they have the same names as ours: ours are called
-`claude-plus:NAME`. Only two numbers go into your `settings.json`, and only if you have none there (when a long chat is summarized, and how much output Claude may see).
+`claude-plus:NAME`. Only three numbers go into your `settings.json`, and only if you have none there (when a long chat is summarized, how much output Claude may see, and how long skill descriptions may be).
 If you already use a server named `logger`, it stays. An older Claude+ is moved over, with its notes. Our tests install it over a home full of other files with the same names,
 then uninstall it and compare.
 
@@ -40,7 +40,7 @@ then uninstall it and compare.
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
 | Update | run the install line again |
-| Uninstall | `irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/uninstall.ps1 \| iex` (your notes stay) |
+| Uninstall | `python "$HOME/.claude-plus/setup.py" uninstall` (your notes and saved accounts stay; add `--all` to delete the notes too) |
 
 Good to know: your hooks and ours both run. If you already have a hook that stops Claude from ending early, switch ours off with `off keep_going`.
 The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue) controls your whole PC, so you start it yourself.

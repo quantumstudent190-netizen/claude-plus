@@ -14,6 +14,10 @@ class T(unittest.TestCase):
         r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(s.src / name), *a], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)})
         s.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr); return r.stdout + r.stderr
 
+    def out(s, *a):
+        """uninstalled with the copy that lies on the person's PC"""
+        r = subprocess.run([sys.executable, str(s.p / "setup.py"), "uninstall", *a], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)}); s.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def mine(s):
         """a home full of somebody's own things, with the same names as ours"""
         own = {"hooks/goal_gate.py": "mine", "hooks/keep_going.py": "mine", "mind/mind.py": "mine", "agents/logger-keeper.md": "---\nname: logger-keeper\ndescription: mine\n---\nmine",
@@ -31,7 +35,7 @@ class T(unittest.TestCase):
         own = s.mine(); s.assertIn("is on", s.ps("install.ps1")); s.same(own)
         d = json.loads((s.c / "settings.json").read_text(encoding="utf-8")); s.assertEqual((d["model"], d["env"]["X"], d["hooks"]), ("m", "\u00e9", json.loads(own["settings.json"])["hooks"]))
         s.assertTrue(d["enabledPlugins"]["claude-plus@claude-plus"])
-        s.ps("uninstall.ps1", "-All"); s.same(own); s.assertFalse(s.p.exists())
+        s.out("--all"); s.same(own); s.assertFalse(s.p.exists())
         s.assertEqual(json.loads((s.c / "settings.json").read_text(encoding="utf-8")), json.loads(own["settings.json"]))      # their settings are back as they were
 
     def test_hooks_work_and_updates_keep_changes(s):
@@ -43,7 +47,7 @@ class T(unittest.TestCase):
         gate = s.p / "hooks/goal_gate.py"; rules = s.p / "hooks/directives.md"; gate.write_text("changed"); rules.write_text("my rules")
         s.ps("install.ps1"); s.assertEqual(gate.read_bytes(), (s.src / "logger/hooks/goal_gate.py").read_bytes()); s.assertEqual(Path(f"{gate}.bak-claudeplus").read_text(), "changed"); s.assertEqual(rules.read_text(), "my rules")
         d = json.loads((s.c / "settings.json").read_text()); d["bashOutputMaxChars"] = 7; (s.c / "settings.json").write_text(json.dumps(d))
-        s.ps("uninstall.ps1"); d = json.loads((s.c / "settings.json").read_text()); s.assertEqual(d, {"bashOutputMaxChars": 7})   # changed later = the person's
+        s.out(); d = json.loads((s.c / "settings.json").read_text()); s.assertEqual(d, {"bashOutputMaxChars": 7})   # changed later = the person's
         s.assertTrue(rules.exists()); s.assertFalse(gate.exists())
 
     def test_from_the_old_claude_plus(s):

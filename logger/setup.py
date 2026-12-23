@@ -54,6 +54,8 @@ def copy_code():
             if old == new or name in YOURS: continue
             if hash_(old) != was.get(name): keep(to)
         to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(new)
+    remover = SRC.parent / "switcher/uninstall.ps1"       # so that uninstalling needs no download
+    if remover.is_file(): (PLUS / "switcher-uninstall.ps1").write_bytes(remover.read_bytes()); now["switcher-uninstall.ps1"] = hash_(remover.read_bytes())
     return now
 
 
@@ -131,6 +133,9 @@ def uninstall(everything):
     for k in ("enabledPlugins", "extraKnownMarketplaces"):
         if s.get(k) == {}: del s[k]
     if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
+    remover = PLUS / "switcher-uninstall.ps1"
+    if remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
+        if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
     if everything: shutil.rmtree(PLUS, ignore_errors=True)
     else:
         for name, h in was.get("files", {}).items():
