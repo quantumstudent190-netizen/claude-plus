@@ -1,9 +1,11 @@
 """Only the rules that fit. The mini brain reads each message (and each helper's brief) against the questions in brain/rules.json; Claude or the helper
-sees just the fitting rules, and at the end code checks that the tool a rule names was really used (asked once). Needs `setup.py brain on`.
+sees just the fitting rules, and at the end code checks that the tool a rule names was really used (asked once). It also keeps the chat's own rules and requests
+(asks.py). Does nothing without the mini brain.
 rules.json: [{"when": yes/no question about the message, "say": the rule, "need": pattern of a tool call that proves it was followed (may be left out)}]"""
 import json, os, re, sys
 H = os.path.dirname(os.path.abspath(__file__)); C = os.path.dirname(H)
 sys.path[:0] = [os.path.join(C, "brain"), H]
+import asks
 ACTS = re.compile(r"^(Bash|PowerShell|Edit|Write|NotebookEdit|Agent|mcp__)")
 
 
@@ -15,7 +17,8 @@ def rules():
 
 def fitting(text):
     import brain
-    all_ = rules(); return [all_[i] for i in brain.sure(text, [r["when"] for r in all_], .8)]
+    all_ = rules()[:25]
+    return [all_[i] for i in brain.fits(text, [r["when"] for r in all_])]
 
 
 def keep(sid, kind): return os.path.join(H, f"fit-{kind}-" + re.sub(r"\W", "", sid)[:12])
@@ -41,6 +44,10 @@ def main():
         from keep_going import owner_text
         text = owner_text(str(ev.get("prompt", "")))
         if text.startswith(("<", "[SYSTEM")): return
+        left, _ = asks.still(sid)
+        if left: print(left)
+        try: asks.heard(sid, text, asks.steps(ev.get("transcript_path") or ""))
+        except (OSError, ValueError, KeyError): pass                      # the brain is busy: this message is not remembered, nothing else is lost
         fit = fitting(text)
         with open(keep(sid, "main"), "w", encoding="utf-8") as f: json.dump(fit, f)
         if fit: print("RULES THAT FIT THIS MESSAGE (follow each one):\n" + "\n".join("- " + r["say"] for r in fit))
@@ -55,11 +62,14 @@ def main():
     elif what == "Stop" and not ev.get("stop_hook_active"):
         try:
             with open(keep(sid, "main"), encoding="utf-8") as f: fit = json.load(f)
-        except (OSError, ValueError): return
+        except (OSError, ValueError): fit = []
         did = calls(ev.get("transcript_path") or "")
-        if sum(bool(ACTS.match(c)) for c in did) < 3: return              # an answer or a tiny thing: nothing to prove
-        left = [r["say"] for r in fit if r.get("need") and not any(re.search(r["need"], c, re.I) for c in did)]
-        if left: print(json.dumps({"decision": "block", "reason": "These rules fit the owner's message, but no tool call shows that you followed them:\n" + "\n".join("- " + x for x in left) + "\nFollow them now, or say in one line why one does not fit here."}))
+        left = [r["say"] for r in fit if r.get("need") and not any(re.search(r["need"], c, re.I) for c in did)] if sum(bool(ACTS.match(c)) for c in did) >= 3 else []      # fewer: an answer or a tiny thing, nothing to prove
+        try: seen = asks.judge(sid, asks.steps(ev.get("transcript_path") or ""), str(ev.get("last_assistant_message") or "")) if any(ACTS.match(c) for c in did) else []
+        except (OSError, ValueError, KeyError): seen = []
+        say = ("These rules fit the owner's message, but no tool call shows that you followed them:\n" + "\n".join("- " + x for x in left) + "\nFollow them now, or say in one line why one does not fit here.\n" if left else "") \
+            + ("The mini brain read this turn (it can be wrong; check it):\n" + "\n".join("- " + x for x in seen) + "\nDo it now, or say in one line why it is fine." if seen else "")
+        if say: print(json.dumps({"decision": "block", "reason": say.strip()}))
 
 
 if __name__ == "__main__":

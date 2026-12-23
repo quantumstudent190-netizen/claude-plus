@@ -855,6 +855,7 @@ def brief(session=None):
 def serve():
     """the MCP protocol (JSON-RPC 2.0 over stdin/stdout), by hand: no library, so no version can break it"""
     import inspect
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")   # Windows reads it as another alphabet: a note in Japanese was refused
     instructions = ("CRITICAL shared memory (also holds the USER GOAL: goal_set on every new goal with their words + your meaning; goal_get whenever you cannot recall it word for word) for every Claude session on this PC. At session start: sessions() to see who else "
                     "works where, time_context() to know the time, log_span()/log_list() to recall. At every task switch, "
                     "notification or milestone: log_write() a short note and heartbeat() what you now do and which files you "

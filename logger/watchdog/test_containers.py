@@ -122,3 +122,7 @@ y.path, y.paths, y.shown_at = lambda pid, born: {2: "app.exe", 5: "cli.exe"}.get
 box = y.sort(L, k.DEFAULT, {2, 8})[0]; assert box[3] == box[4] == "open" and box[7] == box[8] == "claude", box   # a link opened from the Claude app is yours; Claude's hidden browser is not
 assert y.sort(L, k.DEFAULT, {2, 7})[0][7] == "open"
 print("a browser opened from a link is the owner's")
+own = {1: (0, "explorer", 1, 0, 0, 1), 3: (555, "llama-server", 3, 0, 0, 1), 4: (556, "llama-server", 4, 0, 0, 1), 99: (1, "pythonw", 1, 0, 0, 1)}
+y.path, y.paths, y.kin = lambda pid, born: {3: k.OURS + "brain\\engine\\llama-server.exe", 4: "d:\\other\\llama-server.exe"}.get(pid, ""), {}, {}
+box = y.sort(own, k.DEFAULT, set())[0]; assert (box[3], box[4]) == ("claude", "apps"), box      # Claude's own helper is medium, a stranger with the same name is background
+print("the mini brain sits with Claude's helpers")

@@ -46,6 +46,7 @@ SOUND = ("discord", "spotify", "teams", "ms-teams", "obs64", "vlc")   # low prio
 BROWSERS = {"comet", "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "zen", "librewolf", "chromium", "thorium", "waterfox"}
 START, REST = 120, 1800   # seconds: how long a starting program is helped, and how long one keeps its place without a window
 N = os.cpu_count() or 1
+OURS = str(HOME.parent).lower() + os.sep
 ntdll = ctypes.WinDLL("ntdll")
 
 
@@ -196,7 +197,7 @@ class Containers:
             elif name == "claude" and self.path(pid, born) in apps: b = "open"
             elif name == "claude" or pid in jobs or family == "claude": b = "claude"
             elif not any(w in name for w in NOT_GAMES) and any(d in self.path(pid, born) for d in GAME_DIRS): b = "game"
-            elif parent is None and name in TOOLS: b = "claude"
+            elif parent is None and (name in TOOLS or self.path(pid, born).startswith(OURS)): b = "claude"      # its shell has ended; or a helper that lives in our own folder, like the mini brain
             else: b = "open" if name in names or family == "open" or self.expected(name, born, family == "windows" and parent[1] == "explorer") else "apps"
             box[pid] = b
             return b

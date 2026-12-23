@@ -1,28 +1,39 @@
-"""A mini brain on this PC: a small decision model (jevos v5, 882M, MIT) that answers yes/no questions about a short text. Nothing leaves the PC.
-brain.py install | remove | status | stop | ask "TEXT" "QUESTION"        Without `install` it is off and every answer is None, so the plain rules decide.
-It runs on a graphics card if there is one (NVIDIA, AMD or Intel), else on the processor; while a game runs, always on the processor.
-It reads short texts well and judges whole turns badly (measured, see README): so it only answers small clear questions, and code combines them."""
+"""A mini brain on this PC: a small decision model that answers short questions about a text in one step. Nothing leaves the PC.
+brain.py install | off | later | remove | status | stop | ask "TEXT" "QUESTION"        Without it every answer is None, so the plain rules decide.
+Sage-Decision 1.5 (Apache-2.0, made from Qwen3.5): 4B on a graphics card with 6 GB or more (NVIDIA, AMD or Intel), else, and while a game runs, 2B on the processor.
+It is asked for one small fact at a time (measured, see README) and code combines the answers. "Not sure" is an answer too."""
 import ctypes, hashlib, json, math, os, re, secrets, shutil, socket, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("BRAIN_HOME") or HERE)
 ENGINE = ("https://github.com/ggml-org/llama.cpp/releases/download/b13665/llama-b13665-bin-win-vulkan-x64.zip", "c34fe372c6ff1917e379fdc6a6a1577e1fd833064efb4731f43ce807aa79ebd0")
-MODEL = ("https://github.com/feder-cr/jev/releases/download/jevos-v5/jevos-v5-q4_k_m.gguf", "2bcfcccf0c1342b9e3239a4942e1f3601041db39e8552bf4d7c95e3cee9f1eb6")
-EXE, GGUF, LIVE, LOCK = HOME / "engine/llama-server.exe", HOME / "model.gguf", HOME / "live.json", HOME / "starting"
-IDLE, HIDDEN = 1800, 0x08000000
-LIFT = math.log(130559)        # the model speaks only through the token "1"; the other 130559 are exactly 0. Lifted by this, its share is P(yes)
+HUB = "https://huggingface.co/mradermacher/Sage-Decision-1.5-%s-GGUF/resolve/%s/Sage-Decision-1.5-%s.gguf"
+SMALL = (HUB % ("2B", "223c3833da6b85a6f2e8d2a42a10e080b20dec76", "2B.Q4_K_M"), "86e36966d022df83a3c404ae5bc8a92ae8be893a5c3b5f908ae95b69bd3ca0f2")
+BIG = (HUB % ("4B", "ff150eac4906b7375cf24b917373d1171ede344a", "4B.Q4_K_M"), "90f11b9912d4631dec09a0053001e5b955284d43514b5c00ab3bbf3b30e1b3ea")
+EXE, GGUF, BEST = HOME / "engine/llama-server.exe", HOME / "small.gguf", HOME / "big.gguf"
+LIVE, LOCK, OFF = HOME / "live.json", HOME / "starting", HOME / "off"; BUSY = HOME / "installing"
+IDLE, HIDDEN, THREADS, MOST_CPU = 1800, 0x08000000, min(4, max(2, (os.cpu_count() or 4) // 2)), 900
+SYSTEM = ("You are a careful decision assistant. Use the state and decision schema in the user message to make the requested decisions. For every field, choose exactly one answer symbol (e.g. A, B, C, ...) from its listed options and "
+          "return one valid JSON object mapping each field name to its chosen symbol. Use the field names and symbols exactly as given. Do not include explanations, Markdown, or extra text.")
+FRAME = f"<|im_start|>system\n{SYSTEM}<|im_end|>\n<|im_start|>user\nReturn one answer for every field using the supplied answer symbols.\n\n## State\n"      # the same in front of every question: read once, kept in a file
+NO, YES = "no: The answer is no (negative, or disagree with the claim).", "yes: The answer is yes (affirmative, or align with the claim)."
+SURE = .7                      # a yes from here, a no from 1 - this; in between it says None
 
-# label in front of the text, question, sure yes from, sure no up to: in between it says None. Cuts from invented examples, checked on others (test_brain.py)
 YOU, REPLY = "User message: ", "Reply of the assistant: "
-ASK = {
-    "big": ("", "Is this a big task that needs a plan with many steps?", .5, .2),
-    "several": (YOU, "Does the message contain two or more separate tasks?", .8, .3),
-    "correction": (YOU, "Is the user saying that the assistant did something wrong or not what they wanted?", .6, .1),
-    "stop": (YOU, "Does the user tell the assistant to stop or to wait?", .9, .1),
-    "left": (REPLY, "Is part of the task still to do, according to this reply?", .6, .4),
-    "failure": (REPLY, "Does the reply tell about something that failed or went wrong?", .6, .3),
+ASK = {                        # label in front of the text, question
+    "big": ("", "Is this a big task that needs a plan with many steps?"),
+    "several": (YOU, "Does the message contain two or more separate tasks?"),
+    "correction": (YOU, "Is the user saying that the assistant did something wrong or not what they wanted?"),
+    "stop": (YOU, "Does the user tell the assistant to stop or to wait?"),
+    "left": (REPLY, "Is part of the task still to do, according to this reply?"),
+    "failure": (REPLY, "Does the reply tell about something that failed or went wrong?"),
+    "work": (YOU, "Does the user ask the assistant to do or make something?"),
+    "proves": ("", "Does the result prove the claim?"),
+    "done": ("", "Is this step of the plan completely done?"),
 }
+RULE = ("What did the assistant do with this rule in this turn?", ["followed: The rule was about this situation and the assistant did what it says.",
+        "broken: The assistant did something the rule forbids, or left out something the rule demands.", "not_needed: Nothing in this turn has to do with the rule."])
 
 
 def installed(): return EXE.is_file() and GGUF.is_file()
@@ -33,10 +44,10 @@ def gaming():
     except (OSError, ValueError): return False
 
 
-def card():
-    """the name of a real graphics card the engine can use, or ''"""
+def card(least=6000):
+    """the name of a real graphics card with enough memory (MB) that the engine can use, or ''"""
     r = subprocess.run([str(EXE), "--list-devices"], capture_output=True, text=True, errors="replace", timeout=20, creationflags=HIDDEN)
-    return next((m[1].strip() for m in re.finditer(r"^\s+Vulkan\d+: (.+?) \(", r.stdout + r.stderr, re.M) if not re.search(r"llvmpipe|swiftshader|basic render", m[1], re.I)), "")
+    return next((m[1].strip() for m in re.finditer(r"^\s+Vulkan\d+: (.+?) \((\d+) MiB", r.stdout + r.stderr, re.M) if int(m[2]) >= least and not re.search(r"llvmpipe|swiftshader|basic render", m[1], re.I)), "")
 
 
 def alive(pid):
@@ -66,11 +77,11 @@ def stop():
 
 def start():
     """starts the model and warms it up; the caller does not wait for this (see wake)"""
-    stop(); name = "" if gaming() else card()
+    stop(); name = card() if BEST.is_file() and not gaming() else ""
     for gpu in ([name, ""] if name else [""]):                           # a card that fails: the processor
         with socket.socket() as s: s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
         key = secrets.token_hex(16)
-        p = subprocess.Popen([str(EXE), "-m", str(GGUF), "--host", "127.0.0.1", "--port", str(port), "-c", "4096", "-np", "1", "-t", "2", "-tb", "2", "--no-webui", "--sleep-idle-seconds", str(IDLE), "-ngl", "99" if gpu else "0", *([] if gpu else ["--device", "none", "-b", "128", "-ub", "128"])],
+        p = subprocess.Popen([str(EXE), "-m", str(BEST if gpu else GGUF), "--host", "127.0.0.1", "--port", str(port), "-c", "4096", "-np", "1", "-t", "2" if gpu else str(THREADS), "--ctx-checkpoints", "0", "--cache-ram", "0", "--slot-save-path", str(HOME), "--no-webui", "--sleep-idle-seconds", str(IDLE), "-ngl", "99" if gpu else "0", *([] if gpu else ["--device", "none", "-b", "128", "-ub", "128"])],
                              env={**os.environ, "LLAMA_API_KEY": key}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=HIDDEN | 0x200, close_fds=True)
         at = {"port": port, "key": key, "pid": p.pid, "on": gpu or "processor"}
         try:
@@ -78,7 +89,8 @@ def start():
                 if p.poll() is not None: raise OSError("the engine ended")
                 try: call("/health", timeout=1, at=at); break
                 except OSError: time.sleep(.2)
-            for words in (1, 12, 25, 60, 120, 250, 500, 1000, 1500): read("warm " * words, "Is this about the weather?", 60, at)      # a card prepares itself once per length
+            call("/completion", {"prompt": FRAME, "n_predict": 0, "cache_prompt": False}, 60, at); call("/slots/0?action=save", {"filename": "frame.part"}, 60, at); at["frame"] = True
+            for words in (1, 40, 80, 120, 250, 500, 1000): choose("warm " * words, "Is this about the weather?", [NO, YES], 60, at)      # a card prepares itself once per length
             LIVE.write_text(json.dumps(at), "utf-8"); return at
         except (OSError, ValueError, KeyError): p.kill()
     return None
@@ -92,71 +104,127 @@ def wake():
     subprocess.Popen([sys.executable, str(HERE / "brain.py"), "start"], creationflags=HIDDEN | 0x200, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
 
 
-def read(text, question, timeout=2.0, at=None):
-    text = text.strip(); most = 1200 if (at or live() or {}).get("on") == "processor" else 6000      # a processor reads about 300 words a second: a long text would keep everybody waiting
-    if len(text) > most: text = text[:most // 2] + "\n...\n" + text[-most // 2:]
-    body = {"prompt": f"<evidence>\n{text}\n</evidence>\n\nQuestion: {question}\nAnswer:", "n_predict": 1, "n_probs": 1, "post_sampling_probs": True, "cache_prompt": True, "temperature": 1, "samplers": ["temperature"], "logit_bias": [["1", LIFT]]}
-    for seed in range(9):                                               # the engine leaves the numbers out when it happens to draw half a letter
-        got = call("/completion", {**body, "seed": seed}, timeout, at).get("completion_probabilities")
-        if got: return next((x["prob"] for x in got[0]["top_probs"] if x["token"] == "1"), 0.0)
-    raise ValueError("no answer")
+def fit(text, on):
+    """a text longer than it can read in a second keeps its start and its end"""
+    text = text.strip(); most = MOST_CPU if on == "processor" else 6000
+    return text if len(text) <= most else text[:most // 2] + "\n...\n" + text[-most // 2:]
 
 
-def ask(text, *names, timeout=2.0):
+def clean(t): return t.replace("<|", "< |").replace("<think>", "< think>").replace("</think>", "< /think>")     # a text can never pose as the frame around it
+
+
+def hold(text, timeout=5.0):
+    """read a text once for many questions: choose() takes what this returns in place of the text. Let it go with drop()"""
+    at = live(); body = json.dumps(clean(fit(text, at["on"])), ensure_ascii=False); cut = body.rfind(" ", 0, -12); held = {"body": body, "file": ""}      # ends before a space, or the last word would be read differently
+    if at.get("frame") and cut > 200:
+        call("/slots/0?action=restore", {"filename": "frame.part"}, timeout, at); call("/completion", {"prompt": FRAME + body[:cut], "n_predict": 0, "cache_prompt": True}, timeout, at)
+        held["file"] = f"turn-{os.getpid()}.part"; call("/slots/0?action=save", {"filename": held["file"]}, timeout, at)
+    return held
+
+
+def drop(held):
+    if held["file"]: (HOME / held["file"]).unlink(missing_ok=True)
+
+
+def choose(text, question, options, timeout=2.0, at=None):
+    """how likely each option is, in order (together 1). An option is "name: what it means". One step, however many options (up to 62)"""
+    at = at or live(); held = text if isinstance(text, dict) else {"body": json.dumps(clean(fit(text, at["on"])), ensure_ascii=False), "file": ""}
+    signs = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[:len(options)]
+    body = held["body"] + "\n## Decision schema\nanswer: " + clean(question) + "\n" + "\n".join(f"    {x} = {clean(o)}" for x, o in zip(signs, options))
+    if at.get("frame"): call("/slots/0?action=restore", {"filename": held["file"] or "frame.part"}, timeout, at)
+    got = call("/completion", {"prompt": f"{FRAME}{body}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n{{\n    \"answer\": \"", "n_predict": 1, "n_probs": 100, "cache_prompt": bool(at.get("frame")), "temperature": 0}, timeout, at)
+    p = {x["token"]: math.exp(x["logprob"]) for x in got["completion_probabilities"][0]["top_logprobs"]}; v = [p.get(x, 0.0) for x in signs]
+    if sum(v) < .2: raise ValueError("no clear answer")
+    return [x / sum(v) for x in v]
+
+
+def read(text, question, timeout=2.0, at=None): return choose(text, question, [NO, YES], timeout, at)[1]
+
+
+def ready():
+    if not installed(): return False
+    at = live()
+    if at and alive(at["pid"]) and not (at["on"] != "processor" and gaming()): return True
+    wake(); return False
+
+
+def patience(): return 5.0 if (live() or {}).get("on") == "processor" else 2.5
+
+
+def ask(text, *names, timeout=None):
     """{name: True | False | None}. None = not sure, off, busy or too slow: then the plain rule decides. Never raises, never waits long."""
     out = dict.fromkeys(names)
-    if not text.strip() or not installed(): return out
-    at = live()
-    if not at or not alive(at["pid"]) or at["on"] != "processor" and gaming(): wake(); return out
-    end = time.time() + timeout
+    if not text.strip() or not ready(): return out
+    end = time.time() + (timeout or patience())
     try:
         for n in names:
-            label, q, yes, no = ASK[n]; p = read(label + text.strip(), q, max(.2, end - time.time())); out[n] = True if p >= yes else False if p <= no else None
+            label, q = ASK[n]; p = read(label + text.strip(), q, max(.2, end - time.time())); out[n] = True if p >= SURE else False if p <= 1 - SURE else None
             if time.time() > end: break
     except (OSError, ValueError, KeyError): pass                       # busy: it answers the next one
     return out
 
 
-def sure(text, questions, yes=.6, timeout=2.0):
-    """which of your own questions get a clear yes; [] when off, busy or unsure"""
-    if not text.strip() or not installed(): return []
-    at = live()
-    if not at or not alive(at["pid"]) or at["on"] != "processor" and gaming(): wake(); return []
-    out, end = [], time.time() + timeout
-    try:
-        for i, q in enumerate(questions):
-            if read(YOU + text.strip(), q, max(.2, end - time.time())) >= yes: out.append(i)
-            if time.time() > end: break
-    except (OSError, ValueError, KeyError): pass
-    return out
+def fits(text, questions, least=.15):
+    """which of these yes/no questions fit a message (several can); one step for all of them. [] when off or busy"""
+    if not text.strip() or not questions or not ready(): return []
+    try: v = choose(YOU + text.strip(), "Which of these questions has the answer yes for this message?", [f"q{i + 1}: {q}" for i, q in enumerate(questions)] + ["none: None of them."], patience())
+    except (OSError, ValueError, KeyError): return []
+    return [i for i, p in enumerate(v[:-1]) if p >= least]
+
+
+def fetch(url, sha, there):
+    if there.is_file(): return
+    tmp = there.with_suffix(".part"); print("downloading", url.rsplit("/", 1)[-1], flush=True)
+    for turn in range(5):                                               # a broken line goes on where it stopped
+        have = tmp.stat().st_size if tmp.exists() else 0
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {}), timeout=60) as r, open(tmp, "ab" if have and r.status == 206 else "wb") as f: shutil.copyfileobj(r, f, 1 << 20)
+            break
+        except OSError as e:
+            if getattr(e, "code", 0) == 416: break                      # it is all there already
+            if turn == 4: sys.exit(f"{url} could not be downloaded ({e}). Run this again later; it goes on where it stopped.")
+            time.sleep(5 * turn + 1)
+    h = hashlib.sha256()
+    with open(tmp, "rb") as f:
+        while b := f.read(1 << 20): h.update(b)
+    if h.hexdigest() != sha: tmp.unlink(); sys.exit(f"{url} is not the file we checked. Nothing was switched on.")
+    if there == EXE: zipfile.ZipFile(tmp).extractall(HOME / "engine"); tmp.unlink()
+    else: tmp.replace(there)
 
 
 def install():
-    HOME.mkdir(parents=True, exist_ok=True)
-    for (url, sha), there in ((ENGINE, EXE), (MODEL, GGUF)):
-        if there.is_file(): continue
-        print("downloading", url.rsplit("/", 1)[-1], flush=True); tmp = HOME / "download.part"; h = hashlib.sha256()
-        with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as f:
-            while b := r.read(1 << 20): f.write(b); h.update(b)
-        if h.hexdigest() != sha: tmp.unlink(); sys.exit(f"{url} is not the file we checked. Nothing was switched on.")
-        if there is GGUF: tmp.replace(GGUF)
-        else: zipfile.ZipFile(tmp).extractall(HOME / "engine"); tmp.unlink()
+    HOME.mkdir(parents=True, exist_ok=True); OFF.unlink(missing_ok=True); BUSY.write_text(str(os.getpid())); EXE.parent.mkdir(exist_ok=True); free = shutil.disk_usage(HOME).free / 1e9
+    if free < 4 and not installed(): sys.exit(f"The mini brain needs 4 GB of free disk, this one has {free:.0f}. Everything else works without it.")
+    fetch(*ENGINE, EXE); fetch(*SMALL, GGUF)
+    if card() and (BEST.is_file() or shutil.disk_usage(HOME).free > 8e9): fetch(*BIG, BEST)
+    BUSY.unlink(missing_ok=True); (HOME / "model.gguf").unlink(missing_ok=True)      # the model of Claude+ 2.5
     at = start(); print(f"The mini brain is on and runs on: {at['on']}." if at else "The mini brain is installed but could not start; the plain rules stay in charge.")
 
 
+def later():
+    """what the Claude+ installer calls: fetch it in the background, unless you once switched it off"""
+    if OFF.exists() or installed() and (BEST.is_file() or not card()): return
+    HOME.mkdir(parents=True, exist_ok=True)
+    subprocess.Popen([sys.executable, str(HERE / "brain.py"), "install"], creationflags=HIDDEN | 0x4000 | 0x200, stdin=subprocess.DEVNULL, stdout=open(HOME / "install.log", "w"), stderr=subprocess.STDOUT, close_fds=True)
+    print("The mini brain is downloading in the background (1.3 GB, or 4 GB with a good graphics card). Switch it off any time: setup.py brain off")
+
+
 def remove():
+    if BUSY.exists(): subprocess.run(["taskkill", "/F", "/FI", f"PID eq {BUSY.read_text() or 0}", "/FI", "IMAGENAME eq python*"], capture_output=True, creationflags=HIDDEN); BUSY.unlink(missing_ok=True)      # still downloading
     stop(); time.sleep(.5); shutil.rmtree(HOME / "engine", ignore_errors=True)
-    for f in (GGUF, LIVE, LOCK, HOME / "download.part"): f.unlink(missing_ok=True)
+    for f in (GGUF, BEST, LIVE, LOCK, HOME / "install.log", HOME / "model.gguf", *HOME.glob("*.part"), *(HOME / "engine").glob("*.part")): f.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
     a = sys.argv[1:] or [""]
     if a[0] == "install": install()
-    elif a[0] == "remove": remove(); print("The mini brain is gone.")
+    elif a[0] == "later": later()
+    elif a[0] == "remove": remove()
+    elif a[0] == "off": remove(); OFF.write_text(""); print("The mini brain is off and its files are deleted. It stays off, also after an update.")
     elif a[0] == "stop": stop()
     elif a[0] == "start":
         try: start()
         finally: LOCK.unlink(missing_ok=True)
-    elif a[0] == "status": print("off" if not installed() else f"on, runs on: {(live() or {}).get('on', 'not started yet')}")
+    elif a[0] == "status": print(("downloading" if BUSY.exists() else "off") if not installed() else f"on, runs on: {(live() or {}).get('on', 'not started yet')}")
     elif a[0] == "ask" and len(a) == 3: print(round(read(a[1], a[2], 30), 3))
     else: print(__doc__)

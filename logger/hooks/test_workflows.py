@@ -4,7 +4,7 @@ import json, os, shutil, subprocess, sys, tempfile, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent
-REAL = next((p for p in (os.environ.get("BRAIN_HOME"), SRC / "brain", Path.home() / ".claude-plus/brain", Path.home() / ".claude/brain") if p and (Path(p) / "model.gguf").is_file()), None)
+REAL = next((p for p in (os.environ.get("BRAIN_HOME"), SRC / "brain", Path.home() / ".claude-plus/brain", Path.home() / ".claude/brain") if p and (Path(p) / "small.gguf").is_file()), None)
 
 
 class Chat:

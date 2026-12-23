@@ -38,11 +38,20 @@ jobs:
         shell: powershell
         run: |
           $p = "$HOME\.claude-plus"
-          python "$p\setup.py" brain on; if ($LASTEXITCODE) { throw 'brain on failed' }
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$p\brain\live.json"); $i++) { Start-Sleep 5 }      # the installer started it by itself, in the background
+          Get-Content "$p\brain\install.log"; python "$p\brain\brain.py" status
+          if (-not (Test-Path "$p\brain\live.json")) { throw 'the installer did not switch the mini brain on' }
           if ((python "$p\brain\brain.py" status) -notmatch 'processor') { throw 'it should run on the processor here' }
           python "$p\brain\test_brain.py"; if ($LASTEXITCODE) { throw 'the mini brain answers wrong' }
-          python -c "import sys,json,time; sys.path.insert(0, r'$p\brain'); import brain; R=json.load(open(r'$p\brain\rules.json', encoding='utf8')); [print(round(brain.read(brain.YOU + 'make the homepage nicer, new colors', r['when'], 30), 3), round(time.time() % 1000, 1), r['when']) for r in R]; print('fits:', brain.sure('make the homepage nicer, new colors', [r['when'] for r in R], .8), brain.live()['on'])"
           python "$p\hooks\test_workflows.py"; if ($LASTEXITCODE) { throw 'a workflow went wrong' }
+      - name: Switched off, the mini brain stays off after an update
+        shell: powershell
+        run: |
+          $p = "$HOME\.claude-plus"
+          python "$p\setup.py" brain off; if ($LASTEXITCODE) { throw 'brain off failed' }
+          if (Test-Path "$p\brain\small.gguf") { throw 'the model was not deleted' }
+          python "$p\setup.py" install; if ($LASTEXITCODE) { throw 'the update failed' }
+          Start-Sleep 5; if ((python "$p\brain\brain.py" status) -notmatch '^off') { throw 'an update switched it on again' }
       - name: Uninstall, and everything of theirs is back
         shell: powershell
         run: |

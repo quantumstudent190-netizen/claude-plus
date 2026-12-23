@@ -14,6 +14,7 @@ def one(script, args, said):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")            # Windows would write and read other letters than Claude Code does
     names = [a for a in sys.argv[1:] if a.endswith(".py")]; args = [a for a in sys.argv[1:] if not a.endswith(".py")]
     f = PLUS / "off.txt"; off = f.read_text(encoding="utf-8").split() if f.is_file() else []
     todo = [PLUS / n for n in names if (PLUS / n).is_file() and Path(n).stem not in off]

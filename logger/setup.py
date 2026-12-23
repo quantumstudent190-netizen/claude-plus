@@ -1,5 +1,5 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
-setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off (on by itself; off stays off)        CLAUDEPLUS_HOME (tests): use that home folder instead"""
 import hashlib, http.client, io, json, os, re, secrets, shutil, sqlite3, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
@@ -8,10 +8,10 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain")
 YOURS = {"hooks/directives.md", "brain/rules.json"}                       # files you write in: never replaced
-VERSION = "2.5.1"
+VERSION = "2.6.0"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
 MOLI = ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")
-DATA = re.compile(r"\.(db|db-wal|db-shm|npz|key|log|gguf|part|exit|bak[\w-]*)$|^(live|registry|containers-now|containers-known)\.json$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
+DATA = re.compile(r"\.(db|db-wal|db-shm|npz|key|log|gguf|part|exit|bak[\w-]*)$|^(live|registry|containers-now|containers-known|asks-\w+)\.json$|^(off|installing|starting)$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
 
@@ -135,6 +135,7 @@ def install():
     (PLUS / "installed.json").write_text(json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1), encoding="utf-8")
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+    if not os.environ.get("CLAUDEPLUS_HOME"): subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "later"])      # whatever happens to it, Claude+ itself is installed
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.")
 
 
@@ -168,7 +169,7 @@ The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off
 def brain(on):
     """the mini brain: a small model on this PC that reads each message and each report (see brain/brain.py)"""
     if not (PLUS / "installed.json").exists(): sys.exit("Install Claude+ first.")
-    if subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "install" if on else "remove"]).returncode: sys.exit(1)
+    if subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "install" if on else "off"]).returncode: sys.exit(1)
 
 
 def forget_browser():
