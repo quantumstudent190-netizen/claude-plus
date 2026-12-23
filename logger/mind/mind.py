@@ -183,7 +183,9 @@ def one(item, c, deep=0):
         if not r: raise ValueError(f"no chat window for {item}")
         return [(item, r["card"] + "\n\nSummary:\n" + (r["summary"] or "(none)"))]
     if kind == "note":
-        sys.path.insert(0, str(PLUS / "logger")); import logger
+        sys.path.insert(0, str(PLUS / "logger"))
+        try: import logger
+        except ImportError: raise ValueError(f"the notebook is not installed: {item}")
         n = logger.log_read([int(key)]) if key.isdigit() else None
         if not n: raise ValueError(f"no note {item}")
         return [(item, json.dumps(n, ensure_ascii=False, indent=1))]

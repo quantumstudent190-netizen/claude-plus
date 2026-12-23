@@ -29,9 +29,8 @@ Your rules live in `hooks/directives.md` (`## SKILLS`, `## MID`, `## END`): the 
 
 ## Install
 
-1. Copy `logger/`, `hooks/` and `jobs/` into `~/.claude/`, and `agents/logger-keeper.md` into `~/.claude/agents/`.
-2. Run `python merge_settings.py` (adds the hooks, settings and the logger server; keeps your own values, makes backups).
-3. Edit `hooks/directives.md` with your own rules.
+Use the one install line in the [main README](../README.md#install-windows-powershell). By hand, from this folder: `python setup.py install`.
+Then write your own rules in `~/.claude-plus/hooks/directives.md`.
 
 Escape hatches: create `~/.claude-plus/hooks/ALLOW_STOP` to turn the stop gate off; `~/.claude-plus/hooks/ASKED` lets one turn end for a real question.
 
@@ -65,7 +64,7 @@ logger never signs in or out; it only remembers which account hit its limit, so 
 
 ## Keeper, guards and helpers
 
-- `agents/logger-keeper.md`: a subagent that is the only writer of goals, to-dos and plans. It checks every claim with its
+- `plugin/agents/logger-keeper.md`: a subagent that is the only writer of goals, to-dos and plans. It checks every claim with its
   own commands before writing, and can freeze a plan. `hooks/logger_guard.py` blocks everyone else from writing them.
 - `hooks/folder_guard.py`: one project folder, one writer; other sessions get their own copy (`duplicate PATH`).
 - Helper subagents report only to the main session: `goal_gate.py` blocks them from starting agents, sending messages or

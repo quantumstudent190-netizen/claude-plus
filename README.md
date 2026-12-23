@@ -27,9 +27,31 @@ Both histories are kept (git subtree), so nothing from the two old projects is l
 irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.ps1 | iex
 ```
 
-This installs the switcher (its own installer), copies the logger, hooks, jobs, mind and the agents into `~/.claude/`
-(a file you changed is kept beside it as NAME.bak-claudeplus) and turns it on (the usage containers you start yourself, see [how](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue)): `logger/merge_settings.py` adds the hooks and settings
-to `~/.claude/settings.json` and the logger to `~/.claude.json`. It only adds, keeps your own values and makes backups. Restart Claude Code once.
+Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
+
+**Your own setup stays yours.** Your hooks, agents, skills, commands and `CLAUDE.md` are not changed, even when they have the same names as ours: ours are called
+`claude-plus:NAME`. Only two numbers go into your `settings.json`, and only if you have none there (when a long chat is summarized, and how much output Claude may see).
+If you already use a server named `logger`, it stays. An older Claude+ is moved over, with its notes. Our tests install it over a home full of other files with the same names,
+then uninstall it and compare.
+
+| You want to | Do this |
+|---|---|
+| Switch one part off | `python ~/.claude-plus/setup.py off goal_gate` (`on` brings it back) |
+| Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
+| Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
+| Update | run the install line again |
+| Uninstall | `irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/uninstall.ps1 \| iex` (your notes stay) |
+
+Good to know: your hooks and ours both run. If you already have a hook that stops Claude from ending early, switch ours off with `off keep_going`.
+The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue) controls your whole PC, so you start it yourself.
+
+## What is inside
+
+- **Skills** (`/claude-plus:NAME`): `planmode` (plan once, then freeze), `laziness` (reuse before building), `generalize`, `robustness`, `ship-everywhere`, `pstatus` (a clear status report), `resume-jobs`, `keeper`.
+- **Agents**: `logger-keeper` (checks every claim before a goal is closed), `light-helper` (cheap file work), `opus-advisor` (a second opinion), `opus-worker` (one very hard job).
+- **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
+
+Not inside, on purpose: skills made by other people (get them from their makers), our own rules and accounts, and anything that copies browser sign-ins.
 
 ## Old repos
 claude-logger and claude-account-switcher now live only here (their old repos were removed).
