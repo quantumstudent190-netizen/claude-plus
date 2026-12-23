@@ -8,6 +8,7 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'logger'))) { 
 # CLAUDEPLUS_HOME (tests): install into that folder instead, and leave the switcher, Startup and running programs alone
 if (-not $env:CLAUDEPLUS_HOME) {
   Write-Host 'Claude+: installing the account switcher...' -ForegroundColor Cyan
+  if (Get-Command python -EA SilentlyContinue) { python (Join-Path $src 'logger\setup.py') remember }   # your settings file, before anything is added
   & (Join-Path $src 'switcher\install.ps1') }
 Write-Host 'Claude+: installing into its own folder, .claude-plus...' -ForegroundColor Cyan
 python (Join-Path $src 'logger\setup.py') install

@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.2.2"
+VERSION = "2.2.3"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -111,13 +111,18 @@ def plugin():
     return want
 
 
+def remember():
+    """the settings file as it was before us; uninstall gives exactly this back. install.ps1 asks for it before the switcher is added"""
+    first, own = PLUS / "settings.before", CLAUDE / "settings.json"
+    if (PLUS / "installed.json").exists() or first.exists(): return
+    PLUS.mkdir(parents=True, exist_ok=True); first.write_bytes(own.read_bytes() if own.exists() else b"")
+
+
 def install():
     read(CLAUDE / "settings.json"); read(ROOT / ".claude.json")          # a broken file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
     if not (PLUS / "off.txt").exists(): (PLUS / "off.txt").write_text("advisor_gate", encoding="utf-8")     # a strict rule: yours to switch on
-    move_old(); files = copy_code(); want = plugin()
-    first = PLUS / "settings.before"; own = CLAUDE / "settings.json"
-    if not (PLUS / "installed.json").exists(): first.write_bytes(own.read_bytes() if own.exists() else b"")       # uninstall gives exactly this back
+    move_old(); remember(); files = copy_code(); want = plugin()
     s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
     for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
         if k == "env":
@@ -171,6 +176,9 @@ def forget_browser():
 def uninstall(everything):
     was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json")
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("marketplace", "remove", "claude-plus", need=False)
+    remover = PLUS / "switcher-uninstall.ps1"
+    if remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
+        if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
     s = read(CLAUDE / "settings.json"); before = json.dumps(s)
     for k, v in was.get("settings", {}).items():                         # only what we added and you did not change since
         if k.startswith("env."):
@@ -184,11 +192,8 @@ def uninstall(everything):
     if first.exists():                                                   # you changed nothing since: the very same file, or none if there was none
         raw = first.read_bytes()
         if not raw and s == {}: own.unlink(missing_ok=True)
-        elif raw and json.loads(raw.decode("utf-8-sig") or "{}") == s: own.write_bytes(raw)
+        elif raw and {k: v for k, v in json.loads(raw.decode("utf-8-sig") or "{}").items() if v != {} or k not in ("enabledPlugins", "extraKnownMarketplaces")} == s: own.write_bytes(raw)
         first.unlink()
-    remover = PLUS / "switcher-uninstall.ps1"
-    if remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
-        if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
     if (PLUS / "browser").exists(): forget_browser()
     if everything: shutil.rmtree(PLUS, ignore_errors=True)
     else:
@@ -210,6 +215,7 @@ def switch(name, on):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a == ["install"]: install()
+    elif a == ["remember"]: remember()
     elif a[:1] == ["uninstall"] and set(a[1:]) <= {"--all"}: uninstall("--all" in a)
     elif a[:1] in (["on"], ["off"]) and len(a) == 2: switch(a[1], a[0] == "on")
     elif a in (["browser", "on"], ["browser", "off"]): browser(a[1] == "on")

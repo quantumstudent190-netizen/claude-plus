@@ -22,7 +22,7 @@ class T(unittest.TestCase):
         """a home full of somebody's own things, with the same names as ours"""
         own = {"hooks/goal_gate.py": "mine", "hooks/keep_going.py": "mine", "mind/mind.py": "mine", "agents/logger-keeper.md": "---\nname: logger-keeper\ndescription: mine\n---\nmine",
                "skills/robustness/SKILL.md": "---\nname: robustness\ndescription: mine\n---\nmine", "commands/account.md": "mine", "CLAUDE.md": "my rules",
-               "settings.json": json.dumps({"model": "m", "env": {"X": "\u00e9"}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python D:/me/keep_going.py"}]}]}}, indent=2)}
+               "settings.json": json.dumps({"model": "m", "env": {"X": "\u00e9"}, "enabledPlugins": {}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python D:/me/keep_going.py"}]}]}}, indent=2)}
         for n, x in own.items(): f = s.c / n; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(x, encoding="utf-8")
         (s.home / ".claude.json").write_text(json.dumps({"mcpServers": {"logger": {"command": "mine"}}})); return own
 
