@@ -1,0 +1,6 @@
+node_modules/
+token.txt
+token.js
+cookies.json
+last.json
+__pycache__/

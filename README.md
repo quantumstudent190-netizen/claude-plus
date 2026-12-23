@@ -38,6 +38,7 @@ then uninstall it and compare.
 |---|---|
 | Switch one part off | `python ~/.claude-plus/setup.py off goal_gate` (`on` brings it back) |
 | Make a small model ask Opus before it starts a goal | `python ~/.claude-plus/setup.py on advisor_gate` (off at first) |
+| Give Claude two hidden browsers that can use your sign-ins | `python ~/.claude-plus/setup.py browser on` (off at first, see [Hidden browsers](#hidden-browsers)) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
 | Update | run the install line again |
@@ -52,7 +53,22 @@ The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smar
 - **Agents**: `logger-keeper` (checks every claim before a goal is closed), `light-helper` (cheap file work), `opus-advisor` (a second opinion), `opus-worker` (one very hard job).
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
-Not inside, on purpose: skills made by other people (get them from their makers), our own rules and accounts, and anything that copies browser sign-ins.
+Not inside, on purpose: skills made by other people (get them from their makers), our own rules and accounts.
+
+## Hidden browsers
+
+Off until you run `python ~/.claude-plus/setup.py browser on` (needs Node.js). Claude then gets two browsers without a window, so it leaves yours alone:
+
+- **[Obscura](https://github.com/h4ckf0r0day/obscura)** (Apache-2.0) reads pages. It is small and quick, but in our test it could not write in a rich text box.
+- **hands** clicks, types and fills in forms: Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) on the Edge or Chrome you already have.
+
+Both use one store of sign-ins. Sign in once in a window (`node ~/.claude-plus/browser/hands/hands.js login https://SITE`), or load our small extension to share your browser's sign-ins, both ways.
+If a site signs the hidden browser out, your own browser stays signed in.
+
+**Know this first:** the sign-ins are a plain file on your PC, and Claude can act as you on those sites. `browser off` and uninstalling delete that copy.
+Some sites refuse hidden browsers (Medium and X did in our test). We do not try to get around that.
+
+Which chat used which browser: `python ~/.claude-plus/browser/hands/used.py`.
 
 ## Old repos
 claude-logger and claude-account-switcher now live only here (their old repos were removed).

@@ -1,14 +1,15 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
-setup.py install | uninstall [--all] | on NAME | off NAME | parts        CLAUDEPLUS_HOME (tests): use that home folder instead"""
-import hashlib, json, os, re, shutil, sqlite3, subprocess, sys
+setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+import hashlib, http.client, io, json, os, re, secrets, shutil, sqlite3, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
 PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
-CODE = ("logger", "hooks", "jobs", "watchdog", "mind")
+CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.1.0"
+VERSION = "2.2.0"
+OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
 
@@ -91,7 +92,8 @@ def move_old():
 
 def plugin():
     """the plugin that switches everything on, written for this PC"""
-    out = PLUS / "plugin"; shutil.rmtree(out, ignore_errors=True); shutil.copytree(SRC / "plugin", out)
+    out = PLUS / "plugin"
+    if SRC != PLUS: shutil.rmtree(out, ignore_errors=True); shutil.copytree(SRC / "plugin", out)      # run from the installed copy, the source is this folder
     for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
     want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
     for groups in want["hooks"].values():
@@ -99,6 +101,10 @@ def plugin():
             for h in g["hooks"]: h["command"] = re.sub(r"^python (?:-S )?~/\.claude-plus/", lambda m: f'{py} "{PLUS.as_posix()}/run.py" ', h["command"])
     (out / "hooks").mkdir(exist_ok=True); (out / "hooks/hooks.json").write_text(json.dumps({"hooks": want["hooks"]}, indent=1), encoding="utf-8")
     server = {"logger": {"command": Path(sys.executable).as_posix(), "args": [(PLUS / "logger/logger.py").as_posix(), "serve"]}}
+    b = PLUS / "browser"
+    if (b / "on").exists():
+        server["hands"] = {"command": "node", "args": [(b / "hands/hands.js").as_posix()]}
+        server["obscura"] = {"command": (b / "obscura/obscura.exe").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
     (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "MIT", "mcpServers": server}, indent=1), encoding="utf-8")
     (PLUS / ".claude-plugin/marketplace.json").write_text(json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}]}, indent=1), encoding="utf-8")
@@ -123,6 +129,43 @@ def install():
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.")
 
 
+def browser(on):
+    """two hidden browsers: Obscura reads pages, hands (your own Edge or Chrome, hidden) clicks and types; both use one store of sign-ins on this PC"""
+    b = PLUS / "browser"
+    if not (PLUS / "installed.json").exists(): sys.exit("Install Claude+ first.")
+    if on:
+        npm = shutil.which("npm")
+        if not npm: sys.exit("Node.js was not found. Install it from nodejs.org, then run this again.")
+        if not (b / "obscura/obscura.exe").exists():
+            data = urllib.request.urlopen(OBSCURA[0], timeout=120).read()
+            if hash_(data) != OBSCURA[1]: sys.exit("The Obscura download is not the file we checked. Nothing was switched on.")
+            zipfile.ZipFile(io.BytesIO(data)).extractall(b / "obscura")
+            if not (b / "obscura/obscura.exe").exists(): sys.exit("The Obscura download holds no obscura.exe. Nothing was switched on.")
+        r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "hands", capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
+        t = b / "obscura-sync/token.txt"
+        if not t.exists(): t.write_text(secrets.token_hex(24))
+        (b / "obscura-sync/extension/token.js").write_text(f"export const TOKEN = '{t.read_text().strip()}';\n"); (b / "on").write_text("")
+    else: forget_browser()
+    plugin(); claude("marketplace", "update", "claude-plus", need=False)
+    claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+    print(f"""The hidden browsers are on. Restart Claude Code once.
+Sign in to a site for Claude:  node "{(b / 'hands/hands.js').as_posix()}" login https://SITE
+Or share all sign-ins of your browser: extensions page, developer mode, Load unpacked, {b / 'obscura-sync' / 'extension'}
+The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off` deletes them.""" if on else "The hidden browsers are off and their copy of your sign-ins is deleted.")
+
+
+def forget_browser():
+    """stop the bridge, then delete the sign-ins and the downloads"""
+    b = PLUS / "browser"; t = b / "obscura-sync/token.txt"; (b / "on").unlink(missing_ok=True)
+    if t.exists():
+        try: c = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("HANDS_PORT", 8765)), timeout=3); c.request("POST", "/stop", "[]", {"X-Token": t.read_text().strip()}); c.getresponse()
+        except (OSError, http.client.HTTPException): pass          # not running, or it just stopped
+    for d in ("cookies", "obscura", "hands/node_modules"): shutil.rmtree(b / d, ignore_errors=True)
+    for f in ("token.txt", "last.json", "extension/token.js"): (b / "obscura-sync" / f).unlink(missing_ok=True)
+    if (b / "cookies").exists(): sys.exit(f"The sign-ins in {b / 'cookies'} could not be deleted. Close Claude Code and run this again.")
+
+
 def uninstall(everything):
     was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json")
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("marketplace", "remove", "claude-plus", need=False)
@@ -138,6 +181,7 @@ def uninstall(everything):
     remover = PLUS / "switcher-uninstall.ps1"
     if remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
         if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
+    if (PLUS / "browser").exists(): forget_browser()
     if everything: shutil.rmtree(PLUS, ignore_errors=True)
     else:
         for name, h in was.get("files", {}).items():
@@ -160,5 +204,6 @@ if __name__ == "__main__":
     if a == ["install"]: install()
     elif a[:1] == ["uninstall"] and set(a[1:]) <= {"--all"}: uninstall("--all" in a)
     elif a[:1] in (["on"], ["off"]) and len(a) == 2: switch(a[1], a[0] == "on")
+    elif a in (["browser", "on"], ["browser", "off"]): browser(a[1] == "on")
     elif a == ["parts"]: print("off: " + ((PLUS / "off.txt").read_text(encoding="utf-8").replace("\n", ", ") if (PLUS / "off.txt").exists() else "nothing"))
     else: print(__doc__)

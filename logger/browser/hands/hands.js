@@ -1,0 +1,71 @@
+// Hands: a hidden browser that really clicks and types (Playwright MCP on the Edge or Chrome you already have).
+// It uses the same cookies as Obscura, through the local bridge (../obscura-sync/server.py), in both directions.
+//   node hands.js             MCP server
+//   node hands.js login URL   opens a window once so that you can sign in yourself; close it when done
+const fs = require('fs'), path = require('path'), http = require('http'), { spawn } = require('child_process');
+const { chromium } = require('playwright'), { createConnection } = require('@playwright/mcp');
+const SYNC = process.env.HANDS_SYNC || path.join(__dirname, '..', 'obscura-sync'), PORT = +(process.env.HANDS_PORT || 8765);
+const say = (...a) => console.error('hands:', ...a), sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function bridge(what, body = []) {
+  return new Promise((ok, no) => {
+    const q = http.request({ host: '127.0.0.1', port: PORT, path: '/' + what, method: 'POST', timeout: 8000,
+      headers: { 'X-Token': fs.readFileSync(path.join(SYNC, 'token.txt'), 'utf8').trim() } }, r => {
+      const b = []; r.on('data', x => b.push(x)).on('end', () => r.statusCode === 200 ? ok(JSON.parse(Buffer.concat(b))) : no(new Error('cookie bridge said ' + r.statusCode))); });
+    const s = Buffer.from(JSON.stringify(body)); q.setHeader('Content-Length', s.length);
+    q.on('error', no).on('timeout', () => q.destroy(new Error('cookie bridge is silent'))).end(s);
+  });
+}
+async function shared() {
+  try { return await bridge('get'); } catch (e) { if (e.code !== 'ECONNREFUSED') throw e; }
+  spawn(process.platform === 'win32' ? 'pythonw' : 'python3', [path.join(SYNC, 'server.py')], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', e => say(e.message)).unref();
+  for (let i = 0; ; i++) { await sleep(400); try { return await bridge('get'); } catch (e) { if (i > 20) throw e; } }
+}
+const key = c => [c.name, c.domain.replace(/^\./, ''), c.path || '/'].join('\n');
+const mark = c => c.value + '\n' + Math.floor(c.expires > 0 ? c.expires : 0);
+const into = c => ({ name: c.name, value: c.value, domain: (c.hostOnly ? '' : '.') + c.domain.replace(/^\./, ''), path: c.path || '/', expires: c.expires || -1,
+  httpOnly: !!c.httpOnly, secure: !!c.secure || c.sameSite === 'None', sameSite: c.sameSite || 'Lax' });
+const out = c => ({ name: c.name, value: c.value, domain: c.domain.replace(/^\./, ''), path: c.path, expires: c.expires > 0 ? Math.floor(c.expires) : null,
+  httpOnly: c.httpOnly, secure: c.secure, sameSite: c.sameSite, hostOnly: !c.domain.startsWith('.') });
+
+let ctx, browser, seen = new Map(), timer, turn = Promise.resolve();
+const sync = () => (turn = turn.then(step).catch(e => say('cookies not synced:', e.message)));
+async function step() {
+  if (!ctx) return;
+  // a cookie that disappears here is not removed from your browser: a site that signs this one out must not sign you out
+  const mine = (await ctx.cookies()).filter(c => !c.partitionKey && seen.get(key(c)) !== mark(c)).map(out);
+  if (mine.length) { await bridge('change', mine); for (const c of mine) seen.set(key(c), mark(c)); }
+  const theirs = await shared(), now = Date.now() / 1000, there = new Set(theirs.map(key));
+  const fresh = theirs.filter(c => seen.get(key(c)) !== mark(c) && !(c.expires && c.expires < now));
+  let bad = 0;
+  if (fresh.length) try { await ctx.addCookies(fresh.map(into)); } catch { for (const c of fresh) try { await ctx.addCookies([into(c)]); } catch { bad++; } }
+  for (const c of fresh) seen.set(key(c), mark(c));
+  for (const k of [...seen.keys()]) if (!there.has(k)) {              // signed out in your own browser: signed out here too
+    const [name, domain, p] = k.split('\n'); seen.delete(k);
+    for (const d of [domain, '.' + domain]) await ctx.clearCookies({ name, domain: d, path: p }); }
+  if (bad) say(bad + ' cookies were refused by the browser');
+}
+async function open(headless) {
+  let why;
+  for (const channel of [process.env.HANDS_BROWSER, 'msedge', 'chrome', 'chromium'].filter(Boolean))
+    try { browser = await chromium.launch({ channel, headless }); break; } catch (e) { why = e; }
+  if (!browser) throw new Error('No Edge, Chrome or Chromium could start: ' + why.message.split('\n')[0]);
+  ctx = await browser.newContext({ viewport: headless ? { width: 1280, height: 900 } : null, colorScheme: 'dark' });
+  browser.on('disconnected', () => { ctx = browser = undefined; seen = new Map(); clearInterval(timer); });
+  await sync(); timer = setInterval(sync, 5000); return ctx;
+}
+async function end() { clearInterval(timer); await sync(); if (browser) await browser.close(); process.exit(0); }
+
+(async () => {
+  if (process.argv[2] === 'login') {
+    const c = await open(false), p = await c.newPage(); browser.on('disconnected', () => process.exit(0)); p.on('close', end);
+    return p.goto(process.argv[3] || 'about:blank'); }
+  let opening;
+  const server = await createConnection({ capabilities: ['core'] }, () => ctx ? Promise.resolve(ctx) : (opening ??= open(true).finally(() => { opening = undefined; })));
+  const wire = { async start() {
+      let rest = ''; process.stdin.setEncoding('utf8').on('data', d => { const l = (rest + d).split('\n'); rest = l.pop(); for (const x of l) if (x.trim()) { const m = JSON.parse(x);
+        if (m.method === 'tools/call' && m.params?.name === 'browser_run_code_unsafe') this.send({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'switched off' } }); else this.onmessage?.(m); } }).on('end', end); },
+    async send(m) { if (m.result?.tools) m.result.tools = m.result.tools.filter(t => t.name !== 'browser_run_code_unsafe'); process.stdout.write(JSON.stringify(m) + '\n'); }, async close() { this.onclose?.(); } };
+  await server.connect(wire);
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, end);
+})().catch(e => { say(e.message); process.exit(1); });

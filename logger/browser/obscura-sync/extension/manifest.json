@@ -1,0 +1,17 @@
+{
+ "manifest_version": 3,
+ "name": "Claude+ sign-in sync (local)",
+ "version": "1.0",
+ "description": "Keeps this browser's cookies and Claude's own hidden browsers in step, both ways. Talks only to 127.0.0.1.",
+ "permissions": [
+  "cookies",
+  "alarms"
+ ],
+ "host_permissions": [
+  "<all_urls>"
+ ],
+ "background": {
+  "service_worker": "bg.js",
+  "type": "module"
+ }
+}
