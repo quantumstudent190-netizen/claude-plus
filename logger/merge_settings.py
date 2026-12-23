@@ -36,6 +36,8 @@ def main():
         elif k not in s: s[k] = v; added.append(k)
     for event, groups in new["hooks"].items():
         mine = s.setdefault("hooks", {}).setdefault(event, [])
+        for g in mine:                               # our own setting from before work packs (23 December 2026): the pack comes with any action
+            if event == "PreToolUse" and g.get("matcher") == "Agent|SendMessage" and any(script(h.get("command", "")) == "mind.py" for h in g.get("hooks", [])): g["matcher"] = "*"; added.append("work packs")
         have = {script(h.get("command", "")) for g in mine for h in g.get("hooks", [])}
         for g in groups:
             hooks = [{**h, "command": full(h["command"])} for h in g["hooks"] if script(h["command"]) not in have]

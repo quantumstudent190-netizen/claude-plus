@@ -22,6 +22,25 @@
             "command": "python ~/.claude/hooks/prompt_memory.py"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude/mind/mind.py hook",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "python ~/.claude/mind/mind.py hook 2",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "python ~/.claude/mind/mind.py hook 3",
+            "timeout": 20
+          }
+        ]
       }
     ],
     "Stop": [
@@ -78,7 +97,7 @@
         ]
       },
       {
-        "matcher": "Agent|SendMessage",
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",

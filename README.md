@@ -11,13 +11,13 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
   When it restarts Claude, it also wakes the sessions that were working. [How it works](switcher/README.md)
 - **Helper pace** (`switcher/app/pace.py`): reads your live usage, learns what one helper (subagent) costs you, and works out how
   many can run so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)
-- **Usage containers** (`logger/watchdog/`): every program on the PC gets a ceiling that sizes itself, so Claude's builds slow down
+- **PC watchdog** (`logger/watchdog/`), with usage containers: every program on the PC gets a ceiling that sizes itself, so Claude's builds slow down
   instead of your game. Games and Windows come first, Claude is medium, background programs are low. [How it works](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue)
 - **Memory that stays true**: old notes fold into day summaries (undo any time), and a daily memory updater flags stale
   facts in your agent prompts and memory files. A keeper agent is the only writer of goals and plans and checks every claim.
 
 - **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 267,000 tokens, repeated and very long command output is
-  cut before Claude sees it, and a helper gets the files it needs with its brief. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
+  cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
 
 Both histories are kept (git subtree), so nothing from the two old projects is lost.
 
@@ -27,7 +27,7 @@ Both histories are kept (git subtree), so nothing from the two old projects is l
 irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.ps1 | iex
 ```
 
-This installs the switcher (its own installer) copies the logger, hooks, jobs, mind and the agents into `~/.claude/`
+This installs the switcher (its own installer), copies the logger, hooks, jobs, mind and the agents into `~/.claude/`
 (a file you changed is kept beside it as NAME.bak-claudeplus) and turns it on (the usage containers you start yourself, see [how](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue)): `logger/merge_settings.py` adds the hooks and settings
 to `~/.claude/settings.json` and the logger to `~/.claude.json`. It only adds, keeps your own values and makes backups. Restart Claude Code once.
 
@@ -52,6 +52,10 @@ Every step sends the whole chat again, so a long chat is what costs the most. `m
 - **Smaller chat.** The chat is summarized near 267,000 tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, also for chats already open).
 - **Save card.** Just before that, a program saves your exact messages, the plan and the files. Claude gets the card back afterwards.
   The full old chat stays on disk: `mind.py windows` lists the parts, `mind.py window N WORD` shows only the lines around a word, so opening one again stays small.
+- **Work packs.** While Claude writes the summary it still sees everything, so it also writes a small pack: which lines of which files
+  the job needs, what it just learned, and the exact next step. The pack comes back by itself with Claude's first actions, so it does not
+  search for its place again. One test, 6 runs each on Haiku 5.5: without packs Claude opened 3 or 4 files again before it could go on, with
+  packs none, and it read about half the text (112,000 tokens, not 241,000). Time and cost were about the same. Old packs stay: `mind.py packs` lists them, `mind.py load @NAME` opens one.
 - **Read guard.** The same output twice becomes one line. Shell output over 10,000 characters keeps its start, end and error lines;
   the full copy is on disk for 2 days. Add `#full` to a command to see it all.
 - **Mind loading.** A line `LOAD: path; path:10-80; @pack; agent:ID` in a helper's brief hands it the real text, so it does not search.

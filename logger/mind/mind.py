@@ -7,8 +7,9 @@ ITEM: path | path:10-80 | @pack | agent:ID (what a helper saw and said) | sessio
 In an Agent or SendMessage brief, lines "LOAD: ITEM; ITEM" do the same for the helper.
 
 Hooks (settings.json, `mind.py hook`): PostToolUse = read guard; PreToolUse and SubagentStart = mind loading;
-PreCompact, PostCompact, SessionStart(compact) = chat windows. A hook that fails changes nothing (errors: mind.log)."""
-import hashlib, json, os, re, sqlite3, sys, time
+PreCompact, PostCompact, SessionStart(compact) = chat windows. While a chat is summarized, Claude still sees everything, so the
+summary ends with a PACK (files for the next step + notes); it is saved as @NAME and opened again with one command. A hook that fails changes nothing (errors: mind.log)."""
+import hashlib, json, os, re, sys, time
 from pathlib import Path
 
 HOME = Path(os.environ.get("MIND_HOME") or Path(__file__).resolve().parent)
@@ -17,17 +18,21 @@ SELF = f'python "{Path(__file__).resolve().as_posix()}"' if " " in str(Path(__fi
 SHELLS = ("Bash", "PowerShell")
 LONG, HEAD, TAIL, SAME = 10000, 3500, 3500, 600     # trim shell output over LONG characters; repeats count from SAME characters
 BUDGET = 80000                                       # most characters one load may bring (about 20,000 tokens)
-CARD = 9000                                          # hook text is cut at 10,000 characters
+PACK = 60000                                         # most characters a pack made during a summary may bring
+PART = 8600             # characters of a pack that one hook brings (Claude Code allows 10,000)
+CARD = 8600                                          # hook text is cut at 10,000 characters
 BAD = re.compile(r"\b(errors?|fail(ed|ures?|s)?|warn(ings?)?|exception|traceback|fatal|denied|panic|not ok)\b", re.I)
 SECRET = re.compile(r"(\.pem|\.key|\.pfx|\.p12|\.env(\.[\w-]+)?|credentials[^/]*|PERMANENT\.md|kaggle\.json|id_(rsa|ed25519))$|/\.[\w-]*signing/|/\.ssh/", re.I)
 
 
 def db():
+    import sqlite3                                   # here and not at the top: the hook runs before every action and mostly needs no database
     HOME.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(HOME / "mind.db", timeout=10); c.row_factory = sqlite3.Row
     c.executescript("""CREATE TABLE IF NOT EXISTS seen (who TEXT, hash TEXT, at REAL, copy TEXT, told INTEGER, PRIMARY KEY (who, hash));
         CREATE TABLE IF NOT EXISTS windows (id INTEGER PRIMARY KEY, session TEXT, path TEXT, start INTEGER, stop INTEGER, at REAL, card TEXT, summary TEXT);
-        CREATE TABLE IF NOT EXISTS packs (name TEXT PRIMARY KEY, items TEXT, at REAL);""")
+        CREATE TABLE IF NOT EXISTS packs (name TEXT PRIMARY KEY, items TEXT, at REAL, notes TEXT);""")
+    if "notes" not in [x["name"] for x in c.execute("PRAGMA table_info(packs)")]: c.execute("ALTER TABLE packs ADD COLUMN notes TEXT")   # databases from before 2026-12-23
     return c
 
 
@@ -101,10 +106,37 @@ def goals(session):
     """this chat's open goals from the logger, read only; [] when there is no logger"""
     f = Path(os.environ.get("MIND_LOGGER") or CLAUDE / "logger" / "logger.db")
     if not f.is_file(): return []
-    c = sqlite3.connect(f"file:{f.as_posix()}?mode=ro", uri=True, timeout=10)
+    import sqlite3; c = sqlite3.connect(f"file:{f.as_posix()}?mode=ro", uri=True, timeout=10)
     try: return [f"goal {i}: {cut(' '.join(str(m or w).split()), 300)}" for i, w, m in
                  c.execute("SELECT id, words, meaning FROM goals WHERE done IS NULL AND session=? ORDER BY id DESC LIMIT 5", (session,))]
     finally: c.close()
+
+
+def pack_of(summary):
+    """(name, items, notes) from the PACK block Claude wrote at the end of a summary, None when there is none"""
+    lead = r"^[ \t>*`#-]*(?:\d+[.)][ \t]*)?[>*`#-]*[ \t]*"          # Claude may indent, number or bold it
+    m = re.findall(rf"(?ms){lead}PACK:[ \t]*(.+?)$(.*?){lead}END PACK\b", summary or "")
+    if not m: return None
+    name, body = m[-1]; name = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "work"
+    body = re.sub(rf"(?m){lead}LOAD:[*`]*", "LOAD:", body)
+    return (name, wanted(body), re.sub(r"(?m)^[ \t]*LOAD:.*\n?", "", body).strip())
+
+
+def save_pack(summary):
+    """keeps what can really be opened, names what cannot; '' when the summary has no pack"""
+    p = pack_of(summary)
+    if not p: return ""
+    name, items, notes = p; c = db(); good, size = [], 0
+    for i in dict.fromkeys(items):
+        try:
+            if i.startswith("@"): raise ValueError(f"a pack inside a pack: {i}")
+            n = sum(len(t) for _, t in one(i, c))
+            if size + n > PACK: raise ValueError(f"too big for the pack ({n} characters), open only the lines you need: {i}")
+            good.append(i); size += n
+        except (ValueError, OSError) as x: notes += f"\n(left out: {x})"
+    with c: c.execute("INSERT OR REPLACE INTO packs (name, items, at, notes) VALUES (?,?,?,?)", (name, json.dumps(good), time.time(), notes.strip()))
+    c.close()
+    return name
 
 
 def card_text(g, wid, open_goals=()):
@@ -130,10 +162,15 @@ def card_text(g, wid, open_goals=()):
 def one(item, c, deep=0):
     """[(title, text)] for one item; an item that cannot be loaded raises ValueError with its name"""
     if item.startswith("@"):
-        r = c.execute("SELECT items FROM packs WHERE name=?", (item[1:],)).fetchone()
+        r = c.execute("SELECT items, notes FROM packs WHERE name=?", (item[1:],)).fetchone()
         if not r: raise ValueError(f"no pack named {item}")
         if deep > 5: raise ValueError(f"pack {item} holds itself")
-        return [x for i in json.loads(r["items"]) for x in one(i, c, deep + 1)]
+        if r["notes"] is None: return [x for i in json.loads(r["items"]) for x in one(i, c, deep + 1)]
+        got = [(f"notes of {item}", r["notes"] or "(none)")]
+        for i in json.loads(r["items"]):             # made by a summary: a file that is gone since must not hide the others
+            try: got += one(i, c, deep + 1)
+            except ValueError as x: got.append((f"NOT LOADED {i}", str(x)))
+        return got
     kind, _, key = item.partition(":")
     if kind == "agent":
         if not re.fullmatch(r"[\w-]+", key): raise ValueError(f"bad helper id: {item}")
@@ -227,6 +264,12 @@ def guard(e):
     say("PostToolUse", updatedToolOutput={**r, "stdout": new} if shell else new)
 
 
+def before(e):
+    text = deliver(e)
+    if text: say("PreToolUse", additionalContext=text)
+    elif e.get("tool_name") in ("Agent", "SendMessage"): brief(e)
+
+
 def brief(e):
     i = e.get("tool_input") or {}; key = "prompt" if e.get("tool_name") == "Agent" else "message"
     items = wanted(i[key]) if isinstance(i.get(key), str) else []
@@ -239,16 +282,25 @@ def brief(e):
 
 def compact(e):
     if e.get("agent_id"): return forget(e)
-    path = e["transcript_path"]; stop = os.path.getsize(path); c = db()
+    path = e["transcript_path"]; c = db()
+    stop = os.path.getsize(path) if os.path.isfile(path) else 0       # a chat copied a moment ago has no file yet: it still gets its pack
     with c:
         r = c.execute("SELECT MAX(stop) m FROM windows WHERE path=?", (path,)).fetchone()
         start = r["m"] if r["m"] and r["m"] <= stop else 0
         n = c.execute("INSERT INTO windows (session, path, start, stop, at) VALUES (?,?,?,?,?)", (e["session_id"], path, start, stop, time.time())).lastrowid
-        c.execute("UPDATE windows SET card=? WHERE id=?", (card_text(digest(path, start, stop), n, goals(e["session_id"])), n))
+        c.execute("UPDATE windows SET card=? WHERE id=?", (card_text(digest(path, start, stop) if stop else digest(os.devnull), n, goals(e["session_id"])), n))
     print("A program already saves the owner's exact messages, the files and the plan, and the full chat stays searchable. So do not repeat those. "
           "Keep: the goal, every decision with its reason, exact numbers, names, paths and commands still needed, what was proved and how, "
           "what failed and why, what is unproved, promises to the owner, running jobs and helpers, and the very next step. "
           "Leave out: file contents, long outputs, finished side steps.")
+    if os.environ.get("MIND_PACK") == "0": return     # packs off
+    print("Then end the summary with a work pack. Only you can write it, because you still see everything. A program saves it and opens its files again right after the summary. Exactly this form, plain text, no code fence:\n"
+          "PACK: short-name-of-the-issue\n"
+          "LOAD: C:/full/path/file.py:10-80; C:/full/path/other.md\n"
+          "- up to 12 short notes: where you stopped, what you just learned, traps, what to check, the exact next step\n"
+          "END PACK\n"
+          f"LOAD holds only real files that the next steps need, the most needed first, with the line ranges that matter and at most {PACK} characters in all. "
+          "Never logs, outputs, secrets or files you are done with. Nothing needed: leave the LOAD line out. Same issue as an earlier pack: use its name again.")
 
 
 def forget(e):
@@ -260,6 +312,10 @@ def forget(e):
 def folded(e):
     if e.get("agent_id"): return
     c = db()
+    name = save_pack(e.get("compact_summary"))
+    if not name and "PACK:" in (e.get("compact_summary") or ""): trouble("PostCompact: a pack that could not be read")
+    drop(e["session_id"])
+    if name: lay_out(name, e["session_id"])
     with c: c.execute("UPDATE windows SET summary=? WHERE id=(SELECT MAX(id) FROM windows WHERE session=?)", (e.get("compact_summary"), e["session_id"]))
 
 
@@ -269,12 +325,67 @@ def back(e):
     if r: print(r["card"])
 
 
+def trouble(text):
+    HOME.mkdir(parents=True, exist_ok=True)
+    with open(HOME / "mind.log", "a", encoding="utf-8") as f: f.write(f"{time.strftime('%F %T')} {text}\n")
+
+
+def waiting(session): return sorted(HOME.glob("pack-" + re.sub(r"[^A-Za-z0-9-]", "", str(session)) + ".*"))
+
+
+def drop(session):
+    for f in waiting(session): f.unlink(missing_ok=True)
+
+
+def lay_out(name, session):
+    """cuts a pack into parts, because one hook can bring only 10,000 characters. A piece of a file is kept as its line numbers, so it is read fresh when it comes"""
+    parts, size = [[]], 0
+    for title, body in one("@" + name, db()):
+        m = re.fullmatch(r"(.+) lines (\d+)-\d+ of \d+", title); first = int(m[2]) if m else 0
+        lines, at = body.split("\n"), 0
+        while at < len(lines):
+            stop, n = at + 1, len(lines[at])
+            while stop < len(lines) and n + len(lines[stop]) + 1 <= PART: n += len(lines[stop]) + 1; stop += 1
+            if size + n + len(title) > PART and parts[-1]: parts.append([]); size = 0
+            size += n + len(title) + 20
+            parts[-1].append({"item": f"{m[1]}:{first + at}-{first + stop - 1}"} if m else {"title": title, "text": "\n".join(lines[at:stop])})
+            at = stop
+    base = "pack-" + re.sub(r"[^A-Za-z0-9-]", "", str(session))
+    for n, pieces in enumerate(parts, 1): (HOME / f"{base}.{n:02}").write_text(json.dumps({"name": name, "n": n, "of": len(parts), "pieces": pieces}), encoding="utf-8")
+
+
+def deliver(e):
+    """one part of the pack comes by itself with each action, and up to three with a message. The summary reaches a program only after
+    SessionStart has run, so SessionStart cannot bring it; and a note saying "load your pack" can be ignored."""
+    if e.get("agent_id"): return ""
+    for f in waiting(e.get("session_id")):
+        mine = f.with_name(f"taken-{f.name}")
+        try: os.rename(f, mine)                       # hooks run side by side: a part goes to the one that moves it first
+        except OSError: continue
+        part = json.loads(mine.read_text(encoding="utf-8")); mine.unlink()
+        if "load @" + part["name"] in str((e.get("tool_input") or {}).get("command", "")): drop(e["session_id"]); return ""
+        text = ""
+        for x in part["pieces"]:
+            try: title, body = one(x["item"], None)[0] if "item" in x else (x["title"], x["text"])
+            except ValueError as y: title, body = "NOT LOADED " + x["item"], str(y)
+            text += f"\n\n===== {title} =====\n{body}"
+        more = "" if part["of"] == 1 else (f" This is part {part['n']} of {part['of']}: all parts belong to the same job. The others come with this message or with your next actions. "
+                                           f"Before you answer or finish, check that you have every part from 1 to {part['of']}; if not, run: {SELF} load @{part['name']} (or read the files its notes name).")
+        return cut(f"YOUR WORK PACK @{part['name']}: written during the summary, while everything was still in view. Files are as they are now; do not search for or re-read these lines.{more}{text}", 9800)
+    return ""
+
+
+def message(e):
+    text = deliver(e)
+    if text: say("UserPromptSubmit", additionalContext=text)
+
+
 def helper(e):
     say("SubagentStart", additionalContext=f"If your brief has LOAD: lines and no 'LOADED FOR YOU' part, your first step is one command: {SELF} load ITEM ITEM "
         "(each item in quotes). It prints all those files at once, so do not open them one by one.")
 
 
-HOOKS = {"PostToolUse": guard, "PreToolUse": brief, "PreCompact": compact, "PostCompact": folded, "SessionStart": back, "SubagentStart": helper}
+HOOKS = {"PostToolUse": guard, "PreToolUse": before, "UserPromptSubmit": message, "PreCompact": compact, "PostCompact": folded, "SessionStart": back, "SubagentStart": helper}
 
 
 def main(a):
@@ -283,18 +394,17 @@ def main(a):
         try: e = json.load(sys.stdin); HOOKS[e["hook_event_name"]](e)
         except Exception as x:
             try:
-                HOME.mkdir(parents=True, exist_ok=True)
-                with open(HOME / "mind.log", "a", encoding="utf-8") as f: f.write(f"{time.strftime('%F %T')} {e.get('hook_event_name')} {type(x).__name__}: {x}\n")
+                trouble(f"{e.get('hook_event_name')} {type(x).__name__}: {x}")
             except OSError: pass
         return 0
     try:
         if a[:1] == ["load"] and a[1:]: print(load(a[1:]))
         elif a[:1] == ["pack"] and len(a) > 2:
             load(a[2:]); c = db()
-            with c: c.execute("INSERT OR REPLACE INTO packs VALUES (?,?,?)", (a[1].lstrip("@"), json.dumps(a[2:]), time.time()))
+            with c: c.execute("INSERT OR REPLACE INTO packs (name, items, at) VALUES (?,?,?)", (a[1].lstrip("@"), json.dumps(a[2:]), time.time()))
             print(f"saved @{a[1].lstrip('@')}")
         elif a == ["packs"]:
-            for r in db().execute("SELECT * FROM packs ORDER BY name"): print("@" + r["name"], *json.loads(r["items"]))
+            for r in db().execute("SELECT * FROM packs ORDER BY at DESC"): print("@" + r["name"], time.strftime("%F %H:%M", time.localtime(r["at"])), "(made by a summary)" if r["notes"] is not None else "", *json.loads(r["items"]))
         elif a[:1] == ["windows"]:
             for r in db().execute("SELECT * FROM windows WHERE session LIKE ?||'%' ORDER BY id DESC LIMIT 40", (a[1] if a[1:] else "",)):
                 print(r["id"], time.strftime("%F %H:%M", time.localtime(r["at"])), r["session"][:12], f"{(r['stop'] - r['start']) // 1024} KB")

@@ -81,4 +81,60 @@ class T(unittest.TestCase):
         s.assertIn("THE SUMMARY", s.run_("window", "1").stdout); s.assertIn("boat", s.run_("window", "1", "BOAT").stdout)
         s.assertIn("0 found", s.run_("window", "2", "boat").stdout); s.assertEqual(len(s.run_("windows").stdout.splitlines()), 2)
         s.hook("PreCompact", agent_id="q", **k); s.assertEqual(len(s.run_("windows").stdout.splitlines()), 2); s.assertEqual(s.log(), "")
+
+    def test_pack(s):
+        """the pack Claude writes inside a summary: saved, announced, opened, and never wrong in silence"""
+        f = s.d / "a file.py"; f.write_text("\n".join(f"line {n}" for n in range(1, 101))); big = s.d / "big.txt"; big.write_text("x" * 70000); key = s.d / "my.pem"; key.write_text("TOP")
+        chat = s.d / "c.jsonl"; chat.write_text(json.dumps({"type": "user", "origin": {"kind": "human"}, "message": {"content": "fix the bug"}}) + "\n")
+        def tidy(end, sid="s1"):
+            ask = s.hook("PreCompact", session_id=sid, transcript_path=str(chat)); s.assertIn("END PACK", ask); s.assertLess(len(ask), 10000)
+            s.hook("PostCompact", session_id=sid, compact_summary="All about it.\n" + end); card = s.hook("SessionStart", session_id=sid, source="compact"); s.assertIn("SAVE CARD", card); return s.hook("PreToolUse", session_id=sid, tool_name="Read", tool_input={})
+        out = tidy(f"**PACK:** Login Bug!\nLOAD: {f}:10-12; {s.d / 'gone.py'}; {big}; {key}; @other\n- stopped at line 11\n- next: run the test\nEND PACK")
+        s.assertIn("PACK @login-bug", out); s.assertIn("line 11", out); s.assertIn("stopped at line 11", out); s.assertLess(len(out), 10000)
+        s.assertEqual(s.hook("PreToolUse", session_id="s1", tool_name="Read", tool_input={}), "")      # it comes once
+        got = s.run_("load", "@login-bug"); s.assertEqual(got.returncode, 0, got.stderr)
+        for w in ("11\tline 11", "stopped at line 11", "next: run the test", "no such file", "too big for the pack", "secret file", "a pack inside a pack"): s.assertIn(w, got.stdout)
+        s.assertNotIn("line 13", got.stdout); s.assertNotIn("TOP", got.stdout); s.assertNotIn("xxxx", got.stdout)
+        f.unlink(); s.assertIn("NOT LOADED", s.run_("load", "@login-bug").stdout)              # a file gone later is named, the notes still come
+        s.assertIn("(made by a summary)", s.run_("packs").stdout)
+        s.assertNotIn("WORK PACK", tidy("no pack here"))                                        # an old pack is not announced for a new summary
+        s.assertIn("PACK @work", tidy("PACK: \u00e7\u00e3o\n- only notes\nEND PACK".replace("\u00e7\u00e3o", "\u4fee\u6b63"), "s2")); s.assertIn("only notes", s.run_("load", "@work").stdout)
+        for n, form in enumerate(("     PACK: odd\n     LOAD: %s:1-2\n     - n\n     END PACK", "10. **PACK:** odd\n   - **LOAD:** %s:1-2\n   - n\n**END PACK**", "## PACK: odd\n- LOAD: `%s:1-2`\n- n\n## END PACK", "```\nPACK: odd\nLOAD: %s:1-2\nEND PACK\n```")):
+            f.write_text("one\ntwo\nthree"); out = tidy(form % f, f"odd{n}"); s.assertIn("PACK @odd", out, form); s.assertIn("2\\ttwo", out, form); s.assertNotIn("three", out, form)
+        s.assertNotIn("WORK PACK", tidy("PACK: half\nLOAD: x", "s3"))                          # cut off before its end = not a pack
+        s.assertIn("could not be read", s.log())                                                # and that is written down
+
+    def test_no_chat_file(s):
+        s.assertIn("END PACK", s.hook("PreCompact", session_id="new", transcript_path=str(s.d / "not-there.jsonl")))
+        s.hook("PostCompact", session_id="new", compact_summary="x\nPACK: a\n- n\nEND PACK"); s.assertIn("PACK @a", s.hook("UserPromptSubmit", session_id="new", prompt="go"))
+
+    def test_long_pack(s):
+        """a pack too long for one delivery comes in numbered parts: every line exactly once, also when hooks run side by side"""
+        from concurrent.futures import ThreadPoolExecutor
+        fs = []
+        for n in range(4): f = s.d / f"f{n}.txt"; f.write_text("\n".join(f"f{n}row{k}. " + "y" * 90 for k in range(60))); fs.append(str(f))
+        one_line = s.d / "huge.txt"; one_line.write_text("z" * 20000)
+        def tidy(files): s.hook("PreCompact", session_id="p", transcript_path="none"); s.hook("PostCompact", session_id="p", compact_summary="PACK: long\nLOAD: " + "; ".join(files) + "\n- mynote\nEND PACK")
+        act = lambda *_: s.hook("PreToolUse", session_id="p", tool_name="Read", tool_input={})
+        def whole(got):
+            got = [json.loads(g)["hookSpecificOutput"]["additionalContext"] for g in got if g]; of = len(got)
+            for g in got: s.assertLess(len(g), 10000)
+            s.assertEqual(sorted(int(g.split("This is part ")[1].split()[0]) for g in got), list(range(1, of + 1))); s.assertIn(f"of {of}:", got[0])
+            for w in ["mynote", *(f"f{n}row{k}." for n in range(4) for k in range(60))]: s.assertEqual(sum(g.count(w) for g in got), 1, w)
+            return got
+        tidy(fs); one_by_one = whole([act() for _ in range(6)]); s.assertEqual(act(), "")
+        tidy(fs)
+        with ThreadPoolExecutor(6) as x: s.assertEqual(sorted(whole(list(x.map(act, range(6))))), sorted(one_by_one))
+        tidy([str(one_line)]); got = [act() for _ in range(3)]; s.assertIn("more characters", "".join(got))      # one endless line is cut, and says so
+        tidy(fs); act(); (s.d / "f3.txt").unlink(); s.assertIn("NOT LOADED", "".join(act() for _ in range(6)))      # gone in between: named
+        (s.d / "f3.txt").write_text("back"); tidy(fs); s.assertEqual(s.hook("PreToolUse", session_id="p", tool_name="Bash", tool_input={"command": "python mind.py load @long"}), ""); s.assertEqual(act(), "")
+        tidy(fs[:1]); s.assertEqual(s.hook("PreToolUse", session_id="p", agent_id="h", tool_name="Read", tool_input={}), "")
+        tidy(["x"]); s.assertNotIn("This is part", act()); s.assertEqual(act(), "")
+
+    def test_old_database(s):
+        import sqlite3; (s.d / "m").mkdir(exist_ok=True); c = sqlite3.connect(s.d / "m" / "mind.db"); c.execute("CREATE TABLE packs (name TEXT PRIMARY KEY, items TEXT, at REAL)")
+        f = s.d / "o.txt"; f.write_text("old"); c.execute("INSERT INTO packs VALUES ('o', ?, 0)", (json.dumps([str(f)]),)); c.commit(); c.close()
+        s.assertIn("old", s.run_("load", "@o").stdout)
+
+
 if __name__ == "__main__": unittest.main()

@@ -20,6 +20,8 @@ class T(unittest.TestCase):
             f.write_text(json.dumps(own), encoding="utf-8"); s.go(h); d = json.loads(f.read_text(encoding="utf-8"))   # the person's own choices win
             s.assertEqual((d["env"], d["bashOutputMaxChars"], d["model"], d["hooks"]["Stop"]), (own["env"], 5, "m", own["hooks"]["Stop"])); s.assertEqual(len(d["hooks"]["PreCompact"]), 2)
             s.assertEqual(json.loads(Path(f"{f}.bak-claudeplus").read_text(encoding="utf-8")), own)
+            old = {"hooks": {"PreToolUse": [{"matcher": "Agent|SendMessage", "hooks": [{"type": "command", "command": "python C:/x/mind.py hook"}]}, {"matcher": "Agent|SendMessage", "hooks": [{"type": "command", "command": "mine.sh"}]}]}}
+            f.write_text(json.dumps(old)); s.go(h); d = json.loads(f.read_text()); s.assertEqual([g["matcher"] for g in d["hooks"]["PreToolUse"][:2]], ["*", "Agent|SendMessage"])   # only our own old entry moves
             f.write_text("{broken"); r = s.go(h); s.assertNotEqual(r.returncode, 0); s.assertEqual(f.read_text(), "{broken")   # never overwrite a broken file
 
 
