@@ -1,5 +1,5 @@
 """PreToolUse on Agent: a new helper (subagent) starts only if the usage forecast has room for its kind (Haiku, Sonnet, Opus, Fable).
-There is no fixed count. The goal and the on switch are in the Claude+ window (type /account, then the slider button);
+There is no fixed count; chats that want helpers share the room. The goal and the on switch are in the Claude+ window (type /account, then the slider button);
 off = this hook does nothing. The keeper and the advisor always start: other rules wait for them."""
 import json, os, sys
 sys.path.insert(0, os.path.expandvars(r'%LOCALAPPDATA%\claude-account-switcher\app'))
@@ -10,7 +10,7 @@ def main():
     if e.get('tool_name') != 'Agent' or e.get('agent_id'): return      # (only the main chat's own starts)
     if who.split(':')[-1] in ('logger-keeper', 'opus-advisor'): return
     import pace
-    what = pace.kind(i.get('model') or who); ok, why = pace.start(what=what)
+    what = pace.kind(i.get('model') or who); ok, why = pace.start(what=what, chat=str(e.get('session_id') or ''))
     if not ok: print(f'No new {what.capitalize()} helper now, the usage forecast has no room for one. {why}. Take a cheaper kind that fits, wait, or do this step yourself.', file=sys.stderr); sys.exit(2)
 
 

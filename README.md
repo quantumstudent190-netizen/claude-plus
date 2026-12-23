@@ -9,8 +9,8 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
   tells you when a limit resets (even on the account you are not signed in to), and 2 minutes after the reset
   wakes EVERY session the limit stopped, on the signed-in account.
   When it restarts Claude, it also wakes the sessions that were working. [How it works](switcher/README.md)
-- **Helper pace** (`switcher/app/pace.py`): reads your live usage, learns what one helper (subagent) costs you, and works out how
-  many can run, and of which model, so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)
+- **Helper pace** (`switcher/app/pace.py`): reads your live usage, adds up what every chat and helper really uses, and works out how
+  many more can run, and of which model, so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)
 - **PC watchdog** (`logger/watchdog/`), with usage containers: every program on the PC gets a ceiling that sizes itself, so Claude's builds slow down
   instead of your game. Games and Windows come first, Claude is medium, background programs are low. [How it works](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue)
 - **Memory that stays true**: old notes fold into day summaries (undo any time), and a daily memory updater flags stale
@@ -114,15 +114,18 @@ A limit that runs out too early stops your work; one that resets half used is wa
 - **Gain or loss**: how much less (gain) or more (loss) you have used than an even pace to your goal would have by now.
 - The graph shows what is used, where it is going, and your goal.
 
-There is no fixed number of helpers, for no model: the forecast alone decides. Every live reading is kept with the helpers at work at that
-moment, counted by model (Haiku, Sonnet, Opus, Fable). What one of each costs is learned from all your days and remembered; how fast the main chat goes follows the last hours; how many more of each kind fit follows
-from both. Claude sees it as one line with each of your messages ("GAIN 11% ... SAFE to add 20+ Haiku or 5 Sonnet or 2 Opus"), so it can pick a better model when there is room. It works from the first reading: new users start from numbers measured on real use, scaled to the plan (Pro, Max 5x, Max 20x),
+There is no fixed number of helpers, for no model: the forecast alone decides. Claude Code writes down the tokens of every answer, of each open chat
+and each of its helpers. Claude+ adds them up at the published prices, only to compare them (a re-read cached token weighs far less than a new one), and
+your live readings say what that is in % of your plan's limit. So every chat and helper has its own % an hour, summaries and advisor calls included.
+**Several chats at once** share the room: each that wants helpers may take an even part, and what one does not use the others may.
+Claude sees it as one line with each of your messages ("GAIN 11% ... SAFE to add 20+ Haiku or 5 Sonnet or 2 Opus. % an hour: Website 12 + helpers 6; Game 9"), so it can pick a better model when there is room.
+It works from the first reading: new users start from numbers measured on real use, scaled to the plan (Pro, Max 5x, Max 20x),
 and your own readings take over from there. A new helper waits when the pace is too
 fast; running ones are never stopped. It is off until you turn it on.
 
 It needs the `plus-usage-feed` plugin (the live figures) and the `pace_gate.py` hook (`logger/settings.example.json`). In a terminal:
-`python %LOCALAPPDATA%\claude-account-switcher\app\pace.py` (`json` for all numbers, `set target 2.5` to change one).
-It estimates from what Claude Code reports, so a sudden big task can still end a limit earlier than planned.
+`python %LOCALAPPDATA%\claude-account-switcher\app\pace.py` (`who` for what each chat and helper used, `json` for all numbers, `set target 2.5` to change one).
+It is a forecast: replayed on 145 past moments of one person's real use, the next half hour was 21% off on average (half of them under 13%), so a sudden big task can still end a limit earlier than planned. Only token counts, model names and times are kept, on your PC.
 
 Tests: `python -u switcher/app/test_pace.py`, `python -u switcher/app/test_switch.py`, `python -u switcher/app/test_plus.py`, `claude plugin test usage-feed`.
 

@@ -86,7 +86,7 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
     _lines, _warn = _uv.report(_u, _cur)
     try:   # gain or loss against the plan, and which helpers fit now (Claude+ helper pace, when it is on)
         sys.path.insert(0, os.path.expandvars(r"%LOCALAPPDATA%\claude-account-switcher\app")); import pace as _pc
-        if _pc.settings()["on"]: _lines.append(_pc.line())
+        if _pc.settings()["on"]: _lines.append(_pc.line(chat=_sid))
     except Exception: pass
     print("\n".join(_lines) + ("\n  WAITING: " + open(_w).read() if os.path.exists(_w) else ""))
     # owner 2026-12-18: >=90% on an account = warning (logged once a day per account); all >=90% = finish schedules due
