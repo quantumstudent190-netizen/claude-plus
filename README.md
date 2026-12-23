@@ -27,7 +27,7 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main
 ```
 
 This installs the switcher (its own installer) copies the logger, hooks, jobs, mind and the agents into `~/.claude/`
-(a file you changed is kept beside it as NAME.bak-claudeplus) and turns everything on: `logger/merge_settings.py` adds the hooks and settings
+(a file you changed is kept beside it as NAME.bak-claudeplus) and turns it on (the usage containers you start yourself, see [how](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue)): `logger/merge_settings.py` adds the hooks and settings
 to `~/.claude/settings.json` and the logger to `~/.claude.json`. It only adds, keeps your own values and makes backups. Restart Claude Code once.
 
 ## Old repos
