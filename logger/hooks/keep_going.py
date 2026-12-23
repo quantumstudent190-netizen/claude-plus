@@ -11,6 +11,12 @@ C = os.path.dirname(H)
 DB = os.path.join(C, "logger", "logger.db")
 
 
+def hides(failed, reply):
+    try:
+        sys.path.insert(0, os.path.join(C, "brain")); import brain as b; return (b.hides(failed, reply) or 0) >= .55
+    except Exception: return False      # no mini brain: the plain rules decide
+
+
 def brain(text, *names):
     """the mini brain's yes/no answers about a text; {} values None when it is off, busy or unsure (then the plain rules decide)"""
     try:
@@ -243,7 +249,7 @@ def main():
     if owner.startswith("[Request interrupted") or brain(owner, "stop")["stop"]:
         log(sid, os.getcwd(), "stop allowed", "the owner said stop"); return
     says = brain(reply, "left", "failure")
-    if broken and says["failure"] is False and not again:
+    if broken and not again and hides(broken[-3:], reply):
         block("Your report does not say that this check failed: " + "; ".join(broken[:3]) + ". Fix it and run it again, or say plainly that it fails.")
     if again and says["left"] is False and not broken:   # owner 2026-12-23: the report counts more than a stale list; it was asked once already
         log(sid, os.getcwd(), "stop allowed", "asked once; the report says nothing is left"); return
