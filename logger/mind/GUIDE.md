@@ -36,6 +36,9 @@ Items for `load`: `path`, `path:10-80`, `@pack`, `agent:ID`, `session:ID` (its l
 - `skillListingMaxDescChars`: shorter skill descriptions. `bashOutputMaxChars`: lets the read guard see the whole output before it trims.
 - `permissions.deny` with a bare tool name, `mcp__server` or `Agent(name)`: takes a tool you never use out of every step.
 - `env.MIND_PACK` = `0`: no work packs.
+- Old notes by themselves: `python ~/.claude/mind/recall.py install` (once, about 234 MB). A small language model on this PC (bekko-embedding-v1-a25m, MIT) then adds
+  at most two old notes that fit a new message, each once per chat. It can be wrong. About 350 MB of memory, ends after an hour without messages. `recall.py ask "text"` tries it,
+  `recall.py stop` ends it, deleting the folder `~/.claude/mind/model` turns it off. Nothing leaves the PC.
 - Hooks: `mind.py hook` on PreToolUse, UserPromptSubmit, PostToolUse, SubagentStart, PreCompact, PostCompact and SessionStart (compact).
 - Off: remove those hook entries. Numbers to tune (`LONG`, `BUDGET`) are at the top of `mind.py`.
 

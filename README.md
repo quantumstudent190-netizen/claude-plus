@@ -56,6 +56,8 @@ Every step sends the whole chat again, so a long chat is what costs the most. `m
   the job needs, what it just learned, and the exact next step. The pack comes back by itself with Claude's first actions, so it does not
   search for its place again. One test, 6 runs each on Haiku 5.5: without packs Claude opened 3 or 4 files again before it could go on, with
   packs none, and it read about half the text (112,000 tokens, not 241,000). Time and cost were about the same. Old packs stay: `mind.py packs` lists them, `mind.py load @NAME` opens one.
+- **Old notes by themselves** (optional: `python ~/.claude/mind/recall.py install`, about 234 MB). A small language model on your PC picks at most two
+  old notes that fit your new message. In our test on 60 real messages, another AI judged 52 of its 61 picks useful (word search: 30 of 48, random notes: 16 of 60). Nothing leaves your PC.
 - **Read guard.** The same output twice becomes one line. Shell output over 10,000 characters keeps its start, end and error lines;
   the full copy is on disk for 2 days. Add `#full` to a command to see it all.
 - **Mind loading.** A line `LOAD: path; path:10-80; @pack; agent:ID` in a helper's brief hands it the real text, so it does not search.

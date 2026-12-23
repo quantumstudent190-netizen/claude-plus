@@ -1,0 +1,137 @@
+"""Brings the old notes that fit a new message, picked by a small language model on this PC (bekko-embedding-v1-a25m, MIT). Nothing leaves the PC.
+recall.py install | serve | ask "a message" | stop        Without `install` it is off. One quiet program keeps the model open and ends after an hour without messages."""
+import hashlib, json, os, re, subprocess, sys, time
+from multiprocessing.connection import Client, Listener
+from pathlib import Path
+
+HOME = Path(os.environ.get("MIND_HOME") or Path.home() / ".claude" / "mind")
+CLAUDE = Path(os.environ.get("MIND_CLAUDE") or Path.home() / ".claude")
+MODEL = Path(os.environ.get("MIND_MODEL") or HOME / "model")
+SURE, TOP, IDLE, LONG = .45, 2, 3600, 1500        # 0.45: 52 of 61 picks were useful in our test (random notes: 16 of 60)
+FROM = "https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/main/"
+FILES = {"model.onnx": ("onnx/model.onnx", "d676a3d4f769e63de4bf6778068761eced1721f29b1b6909e94b3f9544e2edd3"), "tokenizer.json": ("tokenizer.json", "8bd47075711f75a143d1b78e01a41cc65c1c591b00d3cfeffc23db07adce1392")}
+PIPE = r"\\.\pipe\claude-recall-" + hashlib.sha256(str(HOME).lower().encode()).hexdigest()[:12]
+
+
+def key():
+    """a random word that only programs of this user can read"""
+    f = HOME / "recall.key"
+    if not f.exists():
+        try: f.touch(exist_ok=False); f.write_bytes(os.urandom(32))
+        except FileExistsError: pass
+    return f.read_bytes()
+
+
+def send(what, wait=2.0):
+    """the answer, or None when the program is not running, busy or too slow: a message never waits long for it"""
+    try:
+        with Client(PIPE, authkey=key()) as c:
+            c.send(what); return c.recv() if c.poll(wait) else None
+    except (OSError, EOFError, ValueError): return None
+
+
+def ask(text, session):
+    """the text to add to a message, '' when nothing fits"""
+    if not (MODEL / "model.onnx").is_file() or len(text) < 25 or text.startswith(("<task-", "<side-", "<ci-", "[SYSTEM", "/")): return ""
+    got = send({"ask": text[:LONG], "session": session})
+    if got is None:
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], creationflags=0x08000000 | 0x00000200, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+        return ""
+    if not got: return ""
+    return ("OLD NOTES THAT MAY FIT THIS MESSAGE (picked by a small model on this PC; it can be wrong, and they are from the past: check before you rely on them):"
+            + "".join(f"\n- {title}: {' '.join(body.split())[:600]}" for title, body in got))
+
+
+def notes():
+    """[(title, text, session)] of every memory file, note and saved fact"""
+    out = []
+    for f in (CLAUDE / "projects").glob("*/memory/*.md"):
+        if f.name != "MEMORY.md": out.append((f"memory file {f.as_posix()}", re.sub(r"(?s)\A---.*?\n---\n", lambda m: " ".join(re.findall(r"(?m)^description: *(.+)$", m[0])) + "\n", f.read_text(encoding="utf-8", errors="replace"))[:LONG], ""))
+    try:
+        sys.path.insert(0, str(CLAUDE / "logger")); import logger
+        got = logger.log_list("2000-01-01..2099-12-31", limit=5000); got = got if isinstance(got, list) else next((v for v in got.values() if isinstance(v, list)), [])
+        ids = [r["id"] for r in got if isinstance(r.get("id"), int)]
+        for k in range(0, len(ids), 400): out += [(f"note {r['id']} of {str(r['at'])[:10]}", f"{r['title']} {r['body'] or ''}"[:LONG], r["session"] or "") for r in logger.log_read(ids[k:k + 400])]
+        out += [(f"saved fact {r['key']}", f"{r['key']} {r['value']}"[:LONG], "") for r in logger.state_get("fact")]
+    except ImportError: pass                                 # no logger: the memory files alone
+    return out
+
+
+def serve():
+    import numpy as np, onnxruntime as ort
+    from tokenizers import Tokenizer
+    try: door = Listener(PIPE, authkey=key())
+    except OSError: return                                    # one is running already
+    import threading
+    last = [time.time()]
+    def watch():
+        while time.time() - last[0] < IDLE: time.sleep(20)
+        os._exit(0)
+    threading.Thread(target=watch, daemon=True).start()
+    o = ort.SessionOptions(); o.intra_op_num_threads = 2
+    net = ort.InferenceSession(str(MODEL / "model.onnx"), o, providers=["CPUExecutionProvider"]); tok = Tokenizer.from_file(str(MODEL / "tokenizer.json")); tok.enable_truncation(384)
+    def vec(t):
+        ids = np.array([tok.encode(t).ids], np.int64); r = net.run(None, {"input_ids": ids, "attention_mask": np.ones_like(ids)})[0][0].mean(0); return (r / np.linalg.norm(r)).astype(np.float32)
+    store = HOME / "recall.npz"; name = lambda t: hashlib.sha256(t.encode()).hexdigest()[:24]; have = {}
+    try:
+        with np.load(store) as z: have = dict(zip(z["k"].tolist(), z["v"]))
+    except (OSError, ValueError, KeyError): pass
+    ready = [[], None]; lock = threading.Lock()
+    def learn():
+        """reads new and changed notes in the background, again after every five minutes of use"""
+        while True:
+            if not ready[0] or time.time() - last[0] < 300:
+                try:
+                    N = notes(); new = 0
+                    for _, t, _s in N:
+                        if name(t) not in have:
+                            with lock: have[name(t)] = vec(t)
+                            new += 1
+                    if N: ready[:] = [N, np.stack([have[name(t)] for _, t, _s in N])]
+                    if new:
+                        keep = {name(t) for _, t, _s in N}
+                        for k in [k for k in have if k not in keep]: del have[k]
+                        tmp = HOME / "recall.tmp.npz"; np.savez(tmp, k=np.array(list(have)), v=np.stack(list(have.values()))); os.replace(tmp, store)
+                except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall {type(x).__name__}: {x}\n")
+            time.sleep(300)
+    threading.Thread(target=learn, daemon=True).start()
+    told = {}
+    while True:
+        try:
+            with door.accept() as c:
+                q = c.recv(); last[0] = time.time()
+                if q == "stop": c.send(True); os._exit(0)
+                N, V = ready
+                if V is None: c.send([]); continue           # still reading the notes for the first time
+                with lock: s = V @ vec(q["ask"])
+                seen, out = told.setdefault(q["session"], set()), []
+                for i in np.argsort(-s)[:30]:
+                    title, text, who = N[i]
+                    if s[i] < SURE or len(out) == TOP: break
+                    if title in seen or (who and str(q["session"]).startswith(who[:8])): continue      # shown before, or this chat wrote it
+                    seen.add(title); out.append((title, text))
+                c.send(out)
+        except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall {type(x).__name__}: {x}\n")
+
+
+def install():
+    import urllib.request
+    miss = [m for m in ("numpy", "onnxruntime", "tokenizers") if __import__("importlib.util").util.find_spec(m) is None]
+    if miss: sys.exit(f"First run: python -m pip install {' '.join(miss)}")
+    MODEL.mkdir(parents=True, exist_ok=True)
+    for n, (path, want) in FILES.items():
+        f, t = MODEL / n, MODEL / (n + ".part"); good = lambda p: p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == want
+        if good(f): continue
+        print(f"Getting {n}"); urllib.request.urlretrieve(FROM + path, t)
+        if not good(t): t.unlink(); sys.exit(f"{n} is not the file we tested. Nothing was turned on.")
+        os.replace(t, f)
+    print("Ready. The first reading of your notes takes a minute or two in the background.")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a == ["serve"]: serve()
+    elif a == ["install"]: install()
+    elif a == ["stop"]: print("stopped" if send("stop") else "it was not running")
+    elif a[:1] == ["ask"] and len(a) == 2: print(ask(a[1], "by-hand") or "(nothing, or still starting)")
+    else: print(__doc__)

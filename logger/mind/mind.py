@@ -377,6 +377,9 @@ def deliver(e):
 
 def message(e):
     text = deliver(e)
+    if not text and sys.argv[2:] == [] and (HOME / "model").is_dir():      # old notes that fit, when `recall.py install` was run
+        sys.path.insert(0, str(Path(__file__).parent)); import recall
+        text = recall.ask(str(e.get("prompt") or ""), str(e.get("session_id")))
     if text: say("UserPromptSubmit", additionalContext=text)
 
 
