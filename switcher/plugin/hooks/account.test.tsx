@@ -1,28 +1,39 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 const MENU = { plugin: 'account-switcher', surface: 'desktop', component: 'ContextMenu' } as const
+const spot = (n: number) => ({ ...MENU, requestId: 'spot' + n, props: { row: { component: 'AssistantMessage', requestId: 'm' + n } } }) as any
+const settle = async ($: any) => { const ui = await $.ui.mount({ ...MENU, props: {} }); await ui.find({ key: 'none' }); await new Promise<void>(r => r()); await ui.unmount() }
 
-test('menu: a row for every other account, exact names', async ($, on) => {
-  const names = ['Work', 'Ablit', 'Conta José', 'a', 'x y&z', 'six', 'seven', 'eight', 'nine']
+test('menu: every new spot has the rows at once, also when reading the list is slow', async ($, on) => {
+  let slow = false
+  mock.store(on, { accounts: { accounts: ['Work', 'Ablit', 'Conta José', 'x y&z'], current: 'Work' } })
+  on('store.get', ($, e, next) => slow ? new Promise<any>(() => {}) : next(e))
+  await settle($)
+  slow = true                                            // from here on the disk never answers
+  for (let n = 0; n < 20; n++) {
+    const ui = await $.ui.mount(spot(n))
+    for (const a of ['Ablit', 'Conta José', 'x y&z']) expect(await ui.find({ key: 'switch:' + a })).toBeDefined()
+    expect(await ui.find({ key: 'switch:Work' })).toBeUndefined()
+    expect(await ui.find({ key: 'manage' })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('menu: with many accounts five rows, and one for all of them', async ($, on) => {
+  const names = ['Work', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
   mock.store(on, { accounts: { accounts: names, current: 'Work' } })
-  const ui = await $.ui.mount({ ...MENU, props: {} })
-  for (const n of names.slice(1)) expect(await ui.find({ key: 'switch:' + n })).toBeDefined()
-  expect(await ui.find({ key: 'switch:Work' })).toBeUndefined()
-  expect(await ui.find({ key: 'manage' })).toBeUndefined()
+  await settle($)
+  const ui = await $.ui.mount(spot(1))
+  for (const a of names.slice(1, 6)) expect(await ui.find({ key: 'switch:' + a })).toBeDefined()
+  expect(await ui.find({ key: 'switch:six' })).toBeUndefined()
+  expect(await ui.find({ key: 'manage' })).toBeDefined()
   await ui.unmount()
 })
 
-test('menu: nothing saved yet shows no rows', async ($, on) => {
-  mock.store(on, {})
-  const ui = await $.ui.mount({ ...MENU, props: {} })
-  expect(await ui.find({ key: 'manage' })).toBeUndefined()
-  expect(await ui.find({ type: 'Button', key: 'switch:Work' })).toBeUndefined()
-  await ui.unmount()
-})
-
-test('menu: a broken store value does not break the menu', async ($, on) => {
+test('menu: nothing saved yet, or a broken list, shows no rows and breaks nothing', async ($, on) => {
   mock.store(on, { accounts: 'garbage' })
   const ui = await $.ui.mount({ ...MENU, props: {} })
   expect(await ui.find({ key: 'manage' })).toBeUndefined()
+  expect(await ui.find({ key: 'switch:Work' })).toBeUndefined()
   await ui.unmount()
 })

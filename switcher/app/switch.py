@@ -299,6 +299,7 @@ def run(cmd, name, restart):
     if cmd == 'auto':
         if name not in ('on', 'off'): raise Fail('auto takes on or off')
         s['autoSwitch'] = name == 'on'; put_state(s); return 'auto switch ' + name
+    if cmd == 'window': import claude_look; claude_look.show_window(); return ''      # the menu's row "All accounts"
     if cmd == '_resume': _resume_loop(json.loads(name)); return ''
     if cmd == 'tell':                            # tell SESSION_ID "text": sent once usage is free
         sid, _, text = name.partition(' '); return tell(sid, text or 'Continue the work.')

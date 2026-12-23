@@ -1,0 +1,37 @@
+"""python test_guard.py [GUARD.py]    the goal guard stops what changes plans, todos and goals, and lets text pass that only speaks of them"""
+import json, os, subprocess, sys
+G = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "logger_guard.py")
+L = "python ~/.claude/logger/logger.py "
+SQL = "UPDATE state SET value='x' WHERE kind='todo'"
+STOP = {
+    "goal": L + 'goal "words" "meaning"', "done": L + "goal-done 5", "todo": L + "state todo 'goal 1/a' x", "todo with session": L + "--session abc state todo k v", "delete a todo": L + "state-del plan k", "folder": L + "acquire C:/x",
+    "after other text": "cat > notes.txt <<'E'\nhello\nE\n" + L + "goal-done 5",
+    "sqlite3": f'sqlite3 ~/.claude/logger/logger.db "{SQL}"', "python -c": f'python -c "import sqlite3; sqlite3.connect(\'logger.db\').execute(\\"DELETE FROM goals\\")"',
+    "python program": f"python - <<'E'\nimport sqlite3\nc = sqlite3.connect('logger.db')\nc.execute(\"{SQL}\")\nE",
+    "words in a variable": f"python - <<'E'\nimport sqlite3\nq = \"{SQL}\"\nsqlite3.connect('logger.db').execute(q)\nE",
+    "table in a variable": "python - <<'E'\nimport sqlite3\nfor t in ('goals',): sqlite3.connect('logger.db').execute(f'delete from {t}')\nE",
+    "by the notebook's own door": f"cd ~/.claude/logger; python - <<'E'\nimport logger\nwith logger.db() as c: c.execute(\"{SQL}\")\nE",
+    "stored and then run": f"cat > a.py <<'E'\nimport sqlite3\nsqlite3.connect('logger.db').execute(\"{SQL}\")\nE\npython a.py",
+    "stored and run by a star": f"cat > a.py <<'E'\nimport sqlite3\nsqlite3.connect('logger.db').execute(\"{SQL}\")\nE\nfor f in *.py; do python $f; done",
+    "a program that starts one": "python - <<'E'\nimport subprocess\nsubprocess.run('python logger.py goal-done 5 ', shell=True)\nE",
+    "a shell script": "bash <<'E'\n" + L + "goal-done 5\nE", "not readable as Python": f"python - <<'E'\nprint 'logger.db'\nexecute(\"{SQL}\")\nE",
+}
+PASS = {
+    "reading": L + "goals", "a note": L + 'write "the goal is near" "state of todo"', "an alarm": L + "alarm x --day friday --time 09:00", "the rig state": L + "state rig pc on",
+    "text about it": "cat > README.md <<'E'\nkeeps the state of each request; updates never replace it. Run logger.py goal WORDS\nE\nrm -f logger/logger.db*",
+    "a program that edits a program": f"python - <<'E'\ns = open('timers.py').read()\ns = s.replace('pass', '''with logger.db() as c: c.execute(\"{SQL}\")''')\nopen('timers.py', 'w').write(s)\nE\nrm -f logger.db*",
+    "the same, stored first": f"cat > w.py <<'P'\ndef ed(p, a, b): open(p, 'w').write(open(p).read().replace(a, b))\ned('timers.py', 'pass', '''with logger.db() as c: c.execute(\"{SQL}\")''')\nP\npython w.py; rm -f logger.db*",
+    "stored, not run": f"cat > timers.py <<'E'\nimport logger\nlogger.db().execute(\"{SQL}\")\nE\nls",
+    "another table": "sqlite3 logger.db \"DELETE FROM calls WHERE at < 5\"",
+}
+
+
+def stopped(cmd, tool="Bash", **more):
+    r = subprocess.run([sys.executable, G], input=json.dumps({"tool_name": tool, "tool_input": {"command": cmd} if cmd else {}, **more}), capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr; return "deny" in r.stdout
+
+
+wrong = ["let through: " + n for n, c in STOP.items() if not stopped(c)] + ["stopped for nothing: " + n for n, c in PASS.items() if stopped(c)]
+if not stopped("", "mcp__logger__goal_set"): wrong.append("let through: the goal tool")
+if stopped(STOP["goal"], agent_type="logger-keeper"): wrong.append("the keeper itself was stopped")
+print(*wrong or [f"ok: {len(STOP) + 1} real changes stopped, {len(PASS) + 1} harmless ones let through"], sep="\n"); sys.exit(bool(wrong))
