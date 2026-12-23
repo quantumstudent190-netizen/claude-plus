@@ -81,3 +81,7 @@ claude plugin test plugin          # plugin tests
 ```
 
 MIT licensed. No Anthropic code, fonts or icons are included: the window borrows the icon from your own installed Claude at run time.
+
+## If you sign in by hand
+
+The switcher looks at who Claude is really signed in as, so a sign-in by hand is noticed within seconds. It never writes one account's saved sign-in over another's, runs one switch at a time, and opens Claude again if a switch fails.

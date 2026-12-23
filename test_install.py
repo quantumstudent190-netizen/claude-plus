@@ -60,9 +60,17 @@ class T(unittest.TestCase):
         (s.c / "hooks/directives.md").write_text("my rules"); old = f"python {s.c.as_posix()}/hooks/goal_gate.py"
         (s.c / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": old}, {"type": "command", "command": "python D:/me/goal_gate.py"}]}]}}))
         (s.home / ".claude.json").write_text(json.dumps({"k": 1, "mcpServers": {"logger": {"args": [f"{s.c.as_posix()}/logger/logger.py", "serve"]}}}))
-        s.assertIn("Moved the old", s.ps("install.ps1")); d = json.loads((s.c / "settings.json").read_text())
+        (s.src / "logger/logger/logger.db").write_text("a used copy"); s.assertIn("Moved the old", s.ps("install.ps1")); d = json.loads((s.c / "settings.json").read_text())
         s.assertEqual([h["command"] for g in d["hooks"]["Stop"] for h in g["hooks"]], ["python D:/me/goal_gate.py"]); s.assertEqual(json.loads((s.home / ".claude.json").read_text()), {"k": 1, "mcpServers": {}})
         q = sqlite3.connect(s.p / "logger/logger.db"); s.assertEqual(q.execute("SELECT a FROM x").fetchall(), [(5,)]); q.close(); s.assertEqual((s.p / "hooks/directives.md").read_text(), "my rules")
+
+    def test_uninstall_stops_a_running_watchdog(s):
+        s.ps("install.ps1"); w = s.p / "watchdog/watchdog.py"
+        w.write_text("import sys, time, pathlib\nif 'off' in sys.argv: pathlib.Path(__file__).with_name('was-off').touch()\nelse: time.sleep(90)")      # a stand-in: a second real one would rule this PC
+        p = subprocess.Popen([sys.executable, str(w)]); (s.p / "watchdog/watchdog.pid").write_text(str(p.pid)); s.addCleanup(p.kill)
+        s.out(); s.assertIsNotNone(p.poll()); s.assertTrue((s.p / "watchdog/was-off").exists())
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(90)"]); s.addCleanup(other.kill)
+        s.ps("install.ps1"); (s.p / "watchdog/watchdog.pid").write_text(str(other.pid)); s.out(); s.assertIsNone(other.poll())      # an old number that is another program now
 
     def test_broken_settings_stop_it(s):
         (s.c / "settings.json").write_text("{broken"); s.assertIn("not valid JSON", s.ps("install.ps1", ok=False)); s.assertEqual((s.c / "settings.json").read_text(), "{broken"); s.assertFalse(s.p.exists())

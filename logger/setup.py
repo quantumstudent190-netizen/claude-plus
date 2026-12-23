@@ -1,6 +1,6 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
 setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off        CLAUDEPLUS_HOME (tests): use that home folder instead"""
-import hashlib, http.client, io, json, os, re, secrets, shutil, sqlite3, subprocess, sys, urllib.request, zipfile
+import hashlib, http.client, io, json, os, re, secrets, shutil, sqlite3, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
@@ -8,9 +8,10 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain")
 YOURS = {"hooks/directives.md", "brain/rules.json"}                       # files you write in: never replaced
-VERSION = "2.4.1"
+VERSION = "2.5.0"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
 MOLI = ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")
+DATA = re.compile(r"\.(db|db-wal|db-shm|npz|key|log|gguf|part|exit|bak[\w-]*)$|^(live|registry|containers-now)\.json$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
 
@@ -49,7 +50,7 @@ def claude(*a, need=True):
 def copy_code():
     """the program files; a file you changed is kept beside the new one"""
     was = read(PLUS / "installed.json").get("files", {}); now = {}
-    for f in [SRC / "run.py", SRC / "setup.py", SRC / "settings.example.json"] + [f for d in CODE for f in sorted((SRC / d).rglob("*")) if f.is_file() and "__pycache__" not in f.parts]:
+    for f in [SRC / "run.py", SRC / "setup.py", SRC / "settings.example.json"] + [f for d in CODE for f in sorted((SRC / d).rglob("*")) if f.is_file() and "__pycache__" not in f.parts and not DATA.search(f.name)]:
         name = f.relative_to(SRC).as_posix(); to = PLUS / name; new = f.read_bytes(); now[name] = hash_(new)
         if to.exists():
             old = to.read_bytes()
@@ -182,8 +183,21 @@ def forget_browser():
     if (b / "cookies").exists(): sys.exit(f"The sign-ins in {b / 'cookies'} could not be deleted. Close Claude Code and run this again.")
 
 
+def stop_watchdog():
+    """a running watchdog first takes its ceilings off every program, then ends"""
+    f = PLUS / "watchdog/watchdog.pid"
+    try: import psutil
+    except ImportError: return
+    try:
+        p = psutil.Process(int(f.read_text()))
+        if not any(str(PLUS / "watchdog").lower() in str(Path(a)).lower() for a in p.cmdline()): return      # that number belongs to another program now
+        subprocess.run([sys.executable, str(PLUS / "watchdog/watchdog.py"), "off"], stdout=subprocess.DEVNULL); time.sleep(5); p.kill(); p.wait(5)
+    except (OSError, ValueError, psutil.Error): return
+    print("The PC watchdog was stopped. If you made it start with Windows, delete that shortcut too.")
+
+
 def uninstall(everything):
-    was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json")
+    was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog()
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("marketplace", "remove", "claude-plus", need=False)
     remover = PLUS / "switcher-uninstall.ps1"
     if remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):

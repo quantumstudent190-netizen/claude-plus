@@ -99,6 +99,12 @@ def old_marker_files_are_tidied(c):
     for f in (old, new): f.write_text("1")
     for f in (old, own): os.utime(f, (1, 1))
     c.owner("thanks"); return old.exists(), new.exists(), own.exists()
+@flow((LIST, LIST), (LIST, LIST))
+def another_chat_was_reminded_often(c):
+    def lazy(x): x.owner("fix a and b"); plan(x, "in_progress"); x.act("Edit", "a.py"); return x.stop("a is fixed.")[:17]
+    first = lazy(c)
+    for _ in range(3): c.stop("a is fixed.")
+    return first, lazy(Chat(c.home, None if "no-brain" in c.env["BRAIN_HOME"] else c.env["BRAIN_HOME"]))
 @flow("", "")
 def an_empty_reply(c): c.owner("thanks"); return c.stop("")
 

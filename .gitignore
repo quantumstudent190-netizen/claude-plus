@@ -9,3 +9,5 @@ engine/
 live.json
 starting
 download.part
+*.db-shm
+*.db-wal
