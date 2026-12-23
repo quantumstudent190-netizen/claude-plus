@@ -40,9 +40,12 @@ def card():
 
 
 def alive(pid):
-    k = ctypes.WinDLL("kernel32"); k.OpenProcess.restype = ctypes.c_void_p; h = k.OpenProcess(0x1000, False, pid); code = ctypes.c_ulong()
+    """is the engine itself still there? (Windows gives old process numbers to other programs)"""
+    k = ctypes.WinDLL("kernel32"); k.OpenProcess.restype = ctypes.c_void_p; h = k.OpenProcess(0x1000, False, pid)
     if not h: return False
-    k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code)); k.CloseHandle(ctypes.c_void_p(h)); return code.value == 259
+    name, n, code = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024), ctypes.c_ulong()
+    k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code)); k.QueryFullProcessImageNameW(ctypes.c_void_p(h), 0, name, ctypes.byref(n)); k.CloseHandle(ctypes.c_void_p(h))
+    return code.value == 259 and name.value.lower().endswith(EXE.name)
 
 
 def live():

@@ -72,7 +72,7 @@ small yes/no questions, and Claude+ acts on them instead of on fixed numbers. No
 | Which of your own rules fit this message, or a helper's job? | shows only those, and asks once if no tool call proves a rule was followed. Write yours in `~/.claude-plus/brain/rules.json` (updates never replace it) |
 
 It uses a graphics card if there is one (NVIDIA, AMD or Intel) and the processor if not. While a game runs it stays off the card.
-On our PC (Radeon RX 7600) an answer takes about 20 ms; on the processor (i5-10400F) about 0.3 seconds for a short text, and long reports take longer. An answer that takes over 2 seconds is not waited for.
+On our PC (Radeon RX 7600) an answer takes about 20 ms; on a processor alone 0.2 to 0.3 seconds for a short text, and long reports take longer. An answer that takes over 2 seconds is not waited for.
 
 **What it cannot do:** in our test it was right about short, clear questions (60 invented texts it was not tuned on: 2 wrong, 6 unsure), but close to guessing when asked "did this whole turn break this rule?". So we do not ask it that,
 and money, deleting, folders and browsers stay hard rules. When it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.

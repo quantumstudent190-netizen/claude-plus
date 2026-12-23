@@ -30,7 +30,7 @@ class T(unittest.TestCase):
         finally: brain.EXE = exe
         real, woke = brain.wake, []; brain.wake = lambda: woke.append(1)
         try:
-            brain.LIVE.write_text(__import__("json").dumps({**port, "pid": 4})); t = time.time()
+            brain.LIVE.write_text(__import__("json").dumps({**port, "pid": os.getpid()})); t = time.time()
             s.assertEqual(brain.ask("Build a shop", "big"), {"big": None}); s.assertLess(time.time() - t, 4); s.assertTrue(woke)
         finally: brain.wake = real; brain.LIVE.write_text(__import__("json").dumps(port))
 unittest.main()
