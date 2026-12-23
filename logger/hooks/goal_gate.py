@@ -73,8 +73,9 @@ def deny(why):
 
 
 NUDGE = 8   # acting calls in one request before the early reminder (owner 2026-12-21: steer early, block only as fallback)
-ASK_EARLY = ("Judge honestly now: is this request BIG (many files or steps, risk to money, data, security or meaning)? "
-             "Big: ask claude-plus:opus-advisor, give the plan to the logger-keeper, and hand hands-on work to helpers (mechanical: Haiku, some thinking: Sonnet, hard: Opus; the PACE line says which fit). Small: just do it.")
+ASK_EARLY = ("PLANMODE, EVERY REQUEST: picture the best result it can reach; list the ways; an unsafe way is no answer: make it safe or find a safe one, and prove it before saying it cannot be done; "
+             "take the safest best way that does ALL of it and do it yourself. Only money, publishing, deleting, sign-ins and security prompts wait for the owner. "
+             "Then judge honestly: BIG (many files or steps, risk to money, data, security or meaning)? Run the planmode skill (or carry on its frozen plan). Big: ask claude-plus:opus-advisor, give the plan to the logger-keeper, and hand hands-on work to helpers (mechanical: Haiku, some thinking: Sonnet, hard: Opus; the PACE line says which fit). Small: just do it.")
 
 
 def stamp(sid):

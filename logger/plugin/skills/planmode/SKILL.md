@@ -7,6 +7,16 @@ description: How to plan any project or big request. First imagine the absolute 
 
 A plan is made ONCE per project and then frozen; after that only the owner's own order changes it. Take time here.
 
+## Every request, big or small (this part is always on)
+A hook repeats it with every message. Small asks need no frozen plan, but always these five steps, quietly:
+1. **Picture the best result** the request can reach, and everything the person could have meant.
+2. **List the ways** to get there. Reuse what exists first.
+3. **An unsafe way is not an answer.** Ask what exactly is unsafe, then change the way until that is gone, or find another.
+   Say "it cannot be done" only with proof, and name what you tried.
+4. **Take the safest way that does all of it**, not the easiest one, and do it yourself. Do not hand steps to the person.
+5. **Check the result** before you report it.
+Only these wait for the person: money, publishing, deleting, sign-ins, and security prompts.
+
 ## 0. Run every startup skill first (never skip one)
 Before steps 1-5, invoke these with the Skill tool, in order, and carry what each finds into the plan:
 1. `/laziness`: who already solved each piece; reuse the original.

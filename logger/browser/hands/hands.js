@@ -1,4 +1,4 @@
-// Hands: a hidden browser that really clicks and types (Playwright MCP on the Edge or Chrome you already have).
+// Hands: a hidden browser that really clicks and types: Playwright MCP on Moli, a light browser made for agents (../moli), or else on the Edge or Chrome you already have.
 // It uses the same cookies as Obscura, through the local bridge (../obscura-sync/server.py), in both directions.
 //   node hands.js             MCP server
 //   node hands.js login URL   opens a window once so that you can sign in yourself; close it when done
@@ -47,16 +47,31 @@ async function step() {
     for (const d of [domain, '.' + domain]) await ctx.clearCookies({ name, domain: d, path: p }); }
   if (bad) say(bad + ' cookies were refused by the browser');
 }
+let engine;
+const free = () => new Promise(ok => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+function moli() {
+  const d = path.join(__dirname, '..', 'moli');
+  if (fs.existsSync(d)) for (const x of ['.', ...fs.readdirSync(d)]) { const f = path.join(d, x, process.platform === 'win32' ? 'moli.exe' : 'moli'); if (fs.existsSync(f)) return f; }
+}
+async function light(exe) {
+  const port = await free();                                    // it says openly that it is an agent: a site that refuses agents may refuse it
+  engine = spawn(exe, ['serve', '--port', port, '--realtime', '--user-agent-suffix', 'ClaudeAgent/1.0 (automated)'], { stdio: 'ignore', windowsHide: true });
+  engine.on('error', e => say(e.message));
+  for (let i = 0; ; i++) { try { return await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 8000 }); } catch (e) { if (i > 20 || engine.exitCode !== null) { engine.kill(); throw e; } await sleep(200); } }
+}
 async function open(headless) {
+  const exe = headless && !process.env.HANDS_BROWSER && moli();
+  if (exe) try { browser = await light(exe); } catch (e) { say('light browser did not start, using Edge or Chrome: ' + e.message.split('\n')[0]); }
   let why;
-  for (const channel of [process.env.HANDS_BROWSER, 'msedge', 'chrome', 'chromium'].filter(Boolean))
+  if (!browser) for (const channel of [process.env.HANDS_BROWSER, 'msedge', 'chrome', 'chromium'].filter(Boolean))
     try { browser = await chromium.launch({ channel, headless }); break; } catch (e) { why = e; }
-  if (!browser) throw new Error('No Edge, Chrome or Chromium could start: ' + why.message.split('\n')[0]);
+  if (!browser) throw new Error('No browser could start: ' + why.message.split('\n')[0]);
   ctx = await browser.newContext({ viewport: headless ? { width: 1280, height: 900 } : null, colorScheme: 'dark' });
-  browser.on('disconnected', () => { ctx = browser = undefined; seen = new Map(); clearInterval(timer); });
+  if (engine) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true, configurable: true }));
+  browser.on('disconnected', () => { ctx = browser = undefined; seen = new Map(); clearInterval(timer); engine?.kill(); engine = undefined; });
   await sync(); timer = setInterval(sync, 5000); return ctx;
 }
-async function end() { clearInterval(timer); await sync(); if (browser) await browser.close(); process.exit(0); }
+async function end() { clearInterval(timer); await sync(); if (browser) await browser.close(); engine?.kill(); process.exit(0); }
 
 (async () => {
   if (process.argv[2] === 'login') {

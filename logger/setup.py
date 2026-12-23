@@ -8,8 +8,9 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.2.3"
+VERSION = "2.3.0"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
+MOLI = ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
 
@@ -137,17 +138,18 @@ def install():
 
 
 def browser(on):
-    """two hidden browsers: Obscura reads pages, hands (your own Edge or Chrome, hidden) clicks and types; both use one store of sign-ins on this PC"""
+    """two hidden browsers: Obscura reads pages, hands (Moli, a light browser made for agents) clicks and types; both use one store of sign-ins on this PC"""
     b = PLUS / "browser"
     if not (PLUS / "installed.json").exists(): sys.exit("Install Claude+ first.")
     if on:
         npm = shutil.which("npm")
         if not npm: sys.exit("Node.js was not found. Install it from nodejs.org, then run this again.")
-        if not (b / "obscura/obscura.exe").exists():
-            data = urllib.request.urlopen(OBSCURA[0], timeout=120).read()
-            if hash_(data) != OBSCURA[1]: sys.exit("The Obscura download is not the file we checked. Nothing was switched on.")
-            zipfile.ZipFile(io.BytesIO(data)).extractall(b / "obscura")
-            if not (b / "obscura/obscura.exe").exists(): sys.exit("The Obscura download holds no obscura.exe. Nothing was switched on.")
+        for name, (url, sha) in (("obscura", OBSCURA), ("moli", MOLI)):
+            if any((b / name).rglob(name + ".exe")): continue
+            data = urllib.request.urlopen(url, timeout=120).read()
+            if hash_(data) != sha: sys.exit(f"The {name} download is not the file we checked. Nothing was switched on.")
+            zipfile.ZipFile(io.BytesIO(data)).extractall(b / name)
+            if not any((b / name).rglob(name + ".exe")): sys.exit(f"The {name} download holds no {name}.exe. Nothing was switched on.")
         r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "hands", capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
         t = b / "obscura-sync/token.txt"
@@ -165,10 +167,11 @@ The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off
 def forget_browser():
     """stop the bridge, then delete the sign-ins and the downloads"""
     b = PLUS / "browser"; t = b / "obscura-sync/token.txt"; (b / "on").unlink(missing_ok=True)
+    if (Path(os.environ.get("APPDATA", "")) / "Mozilla/Firefox/made-by-claude-door").exists(): subprocess.run([sys.executable, str(b / "hands/door.py"), "close"])
     if t.exists():
         try: c = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("HANDS_PORT", 8765)), timeout=3); c.request("POST", "/stop", "[]", {"X-Token": t.read_text().strip()}); c.getresponse()
         except (OSError, http.client.HTTPException): pass          # not running, or it just stopped
-    for d in ("cookies", "obscura", "hands/node_modules"): shutil.rmtree(b / d, ignore_errors=True)
+    for d in ("cookies", "obscura", "moli", "hands/node_modules"): shutil.rmtree(b / d, ignore_errors=True)
     for f in ("token.txt", "last.json", "extension/token.js"): (b / "obscura-sync" / f).unlink(missing_ok=True)
     if (b / "cookies").exists(): sys.exit(f"The sign-ins in {b / 'cookies'} could not be deleted. Close Claude Code and run this again.")
 

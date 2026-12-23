@@ -60,13 +60,16 @@ Not inside, on purpose: skills made by other people (get them from their makers)
 Off until you run `python ~/.claude-plus/setup.py browser on` (needs Node.js). Claude then gets two browsers without a window, so it leaves yours alone:
 
 - **[Obscura](https://github.com/h4ckf0r0day/obscura)** (Apache-2.0) reads pages. It is small and quick, but in our test it could not write in a rich text box.
-- **hands** clicks, types and fills in forms: Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) on the Edge or Chrome you already have.
+- **hands** clicks, types and fills in forms: Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) on [Moli](https://github.com/lexmount/moli) (Apache-2.0), a light browser made for agents (about 180 MB of memory in our test). If Moli cannot start, it uses your Edge or Chrome, hidden.
 
 Both use one store of sign-ins. Sign in once in a window (`node ~/.claude-plus/browser/hands/hands.js login https://SITE`), or load our small extension to share your browser's sign-ins, both ways.
 If a site signs the hidden browser out, your own browser stays signed in.
 
 **Know this first:** the sign-ins are a plain file on your PC, and Claude can act as you on those sites. `browser off` and uninstalling delete that copy.
-Some sites refuse hidden browsers (Medium did in our test). We do not try to get around that. Some sites forbid automation in their rules: X does, and it can suspend the account. Check a site's rules first.
+The clicking browser says openly that it is an automated agent, so a site can refuse it. We do not try to get around that. Some sites forbid automation in their rules: X does, and it can suspend the account. Check a site's rules first.
+
+**The Claude app's own browser panel** can use the same sign-ins, for sites that refuse hidden browsers. Its import window reads only Firefox on Windows, so our small helper puts
+the sites you name, and nothing else, in that form: `python ~/.claude-plus/browser/hands/door.py open SITE`, import them in the panel's Browser settings, then `door.py close` deletes the helper file.
 
 Which chat used which browser: `python ~/.claude-plus/browser/hands/used.py`.
 

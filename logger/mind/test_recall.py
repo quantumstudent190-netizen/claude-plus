@@ -7,6 +7,7 @@ HERE = Path(__file__).parent; MODEL = Path(os.environ.get("MIND_MODEL") or Path.
 class T(unittest.TestCase):
     def test_all(s):
         with tempfile.TemporaryDirectory() as t:
+            s.assertTrue((MODEL / "model.onnx").is_file(), f"no model in {MODEL}: run `recall.py install`, or set MIND_MODEL")
             home, cl = Path(t) / "m", Path(t) / "c"; mem = cl / "projects/p/memory"; mem.mkdir(parents=True); home.mkdir()
             env = {**os.environ, "MIND_HOME": str(home), "MIND_CLAUDE": str(cl), "MIND_MODEL": str(MODEL), "PYTHONIOENCODING": "utf-8"}
             for n, x in {"shutdown": "The PC shuts down every night at 22:00, always respect it.", "prices": "We only sell in reais, never in dollars.", "cat": "The cat eats at noon."}.items(): (mem / f"{n}.md").write_text(x)

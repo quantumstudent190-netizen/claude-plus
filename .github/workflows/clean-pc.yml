@@ -24,6 +24,16 @@ jobs:
           $list = (claude plugin list | Out-String); foreach ($n in 'claude-plus@claude-plus', 'account-switcher@claude-account-switcher') { if ($list -notmatch $n) { throw "plugin not on: $n`n$list" } }
           if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
           python -c "import sys; sys.path.insert(0, r'$app'); import switch, pace; print('switcher loads')"; if ($LASTEXITCODE) { throw 'switcher does not load' }
+      - name: Hidden browsers work, and the off switch works
+        shell: powershell
+        run: |
+          $p = "$HOME\.claude-plus"
+          python "$p\setup.py" browser on; if ($LASTEXITCODE) { throw 'browser on failed' }
+          python "$p\browser\hands\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
+          python "$p\browser\hands\test_door.py"; if ($LASTEXITCODE) { throw 'the sign-in helper failed' }
+          $o = (& "$p\browser\obscura\obscura.exe" fetch https://example.com --dump text | Out-String); if ($o -notmatch 'Example Domain') { throw "the reading browser failed: $o" }
+          claude plugin disable claude-plus@claude-plus; if ((Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json).enabledPlugins.'claude-plus@claude-plus' -ne $false) { throw 'disable did not switch it off' }
+          claude plugin enable claude-plus@claude-plus; if ($LASTEXITCODE) { throw 'enable failed' }
       - name: Uninstall, and everything of theirs is back
         shell: powershell
         run: |

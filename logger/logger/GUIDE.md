@@ -5,6 +5,8 @@ Registered for every project as the user-scope MCP server `logger` (`claude mcp 
 ~/.claude-plus/logger/logger.py serve`). If the MCP tools are not loaded in a session, use the command line: same
 database, same answers.
 
+Hidden browsers for Claude (off at first): `python ~/.claude-plus/setup.py browser on`, see "Hidden browsers" in the README.
+
 ## Why
 
 - Context gets summarized: what is not written down is lost. Logs survive it.

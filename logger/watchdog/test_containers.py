@@ -83,3 +83,11 @@ if sys.argv[1:] == ["live"]:
         for p in kids: p.kill()
     print(f"full-speed load on {k.N} threads was held to {use:.0f}% of the PC (threads allowed: {allowed})")
     assert use <= k.config()["claude"] + 2 and max(allowed) < k.N
+
+# inside Claude's container a long-running heavy program is marked, a small or finished one is not
+x = k.Containers(); s0 = {1: (0, "rustc", 5, 30.0, 0, 1), 2: (0, "node", 6, 0.1, 0, 1), 3: (0, "old", 7, 90.0, 0, 1)}
+x.usage(s0, dict.fromkeys(s0, "claude")); x.when -= 2
+s1 = {1: (0, "rustc", 5, 32.0, 0, 1), 2: (0, "node", 6, 1.9, 0, 1), 3: (0, "old", 7, 90.0, 0, 1)}
+x.usage(s1, dict.fromkeys(s1, "claude")); assert set(x.heavy) == {(1, 5)}, x.heavy
+x.heavy = {(1, 5): x.when - 21}; x.usage(s1, dict.fromkeys(s1, "claude")); assert not x.heavy          # quiet for 20 s: its rank comes back
+print("heavy programs step back, small ones do not")

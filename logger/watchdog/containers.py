@@ -135,6 +135,7 @@ class Containers:
         self.log, self.kin, self.paths, self.plays, self.done, self.refused = log, {}, {}, {}, {}, set()
         self.prev, self.when, self.peaks, self.trimmed, self.game = None, 0, deque(maxlen=5), {}, deque(maxlen=90)
         self.checked, self.gaming, self.shown = 0, None, None
+        self.heavy = {}
         self.me = os.getpid()
 
     def path(self, pid, created):
@@ -215,6 +216,8 @@ class Containers:
                 old = self.prev.get(pid)
                 spent = snap[pid][3] - (old[3] if old and old[2] == snap[pid][2] else snap[pid][3])
                 out[b] = out.get(b, 0) + max(0, spent) / (now - self.when) / N * 100
+                if snap[pid][3] > 10 and spent > 0.5 * (now - self.when): self.heavy[pid, snap[pid][2]] = now     # over 10 s of work so far, and busy now
+        self.heavy = {k: t for k, t in self.heavy.items() if now - t < 20}
         self.prev, self.when = snap, now
         return out
 
@@ -234,7 +237,8 @@ class Containers:
             if b in room:
                 name = snap[pid][1]
                 nice = (psutil.NORMAL_PRIORITY_CLASS if name == "claude" or b == "open" and (name == front or not gaming) else
-                        psutil.BELOW_NORMAL_PRIORITY_CLASS if b == "claude" else None if name in SOUND or self.sound(pid, snap[pid][2]) else
+                        # a big build and a small helper share Claude's threads: the build steps back, or the small one waits seconds just to start
+                        (psutil.IDLE_PRIORITY_CLASS if pid in work or (pid, snap[pid][2]) in self.heavy else psutil.BELOW_NORMAL_PRIORITY_CLASS) if b == "claude" else None if name in SOUND or self.sound(pid, snap[pid][2]) else
                         psutil.BELOW_NORMAL_PRIORITY_CLASS if b == "open" else psutil.IDLE_PRIORITY_CLASS)
                 self.apply(pid, snap[pid][2], room[b], nice, 1 if gaming and b != "open" else 2)
             elif b == "game" and box.get(snap[pid][0]) in room and (pid, snap[pid][2]) not in self.done:
