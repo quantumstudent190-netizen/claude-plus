@@ -64,4 +64,6 @@ def main():
 
 if __name__ == "__main__":
     try: main()
-    except Exception: pass                                                # a helper of the rules, never a wall
+    except Exception:                                                     # a helper of the rules, never a wall; the reason is kept in fit_rules.err
+        import traceback
+        with open(os.path.join(H, "fit_rules.err"), "w", encoding="utf-8") as f: f.write(traceback.format_exc())

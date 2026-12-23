@@ -108,7 +108,8 @@ def one(name, mode, keep):
     for d in ("hooks", "logger", "jobs", "brain"): shutil.copytree(SRC / d, home / d, ignore=shutil.ignore_patterns("*.db*", "req-*", "ASKED", ".*", "__pycache__", "engine", "*.gguf", "live.json", "*.log", "registry.json"))
     try: got = f(Chat(home, mode))
     except Exception as e: got = repr(e)[:700]
-    return "" if got == want else f"  {name}: expected {want!r}, got {got!r}"
+    err = home / "hooks/fit_rules.err"
+    return "" if got == want else f"  {name}: expected {want!r}, got {got!r}" + (" | " + err.read_text("utf-8")[-500:] if err.exists() else "")
 
 
 def twice(name, mode, keep):
