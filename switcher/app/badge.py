@@ -92,7 +92,7 @@ def auto_switch(account, usage):
     import switch as S, datetime as D
     s = S.state()
     if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600 or WAIT.exists(): return
-    target = next((a for a in S.accounts() if a != account and free(usage.get(a))), None)
+    target = next((a for a in S.accounts() if a != account and a not in s.get('ended', []) and free(usage.get(a))), None)      # never to a login page by itself
     if target:
         if busy(): return                               # never switch under a working session: try again next scan
         _last_auto[0] = time.time()

@@ -107,6 +107,7 @@ function tile(a){
   const top=el('div','top','<span class="av"></span><span class="nm"></span>');top.firstChild.textContent=[...a][0].toUpperCase();top.children[1].textContent=a
   if(cur)top.appendChild(el('span','cur','Signed in'))
   t.appendChild(top);usage(t,a)
+  if((S.ended||[]).includes(a))t.appendChild(el('div','use','You logged out of this one: sign in once after the switch'))
   if(!cur){t.setAttribute('aria-label','Switch to '+a);t.onclick=e=>{if(!e.target.closest('.rm,.confirm'))go('switch',a)}
     const x=el('span','rm','<svg width="10" height="10" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>')
     x.title='Remove '+a;x.setAttribute('role','button');x.tabIndex=0
@@ -136,7 +137,7 @@ let shown=''
 async function draw(){
   if(paging)return
   S=await api().state()
-  const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.autoSwitch,S.usage])
+  const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.autoSwitch,S.usage,S.ended])
   if(key===shown){hint();return}                    // nothing changed: keep the grid as it is (no flicker)
   shown=key;document.body.classList.toggle('light',S.theme==='light')
   if(S.logo){$('logo').src=S.logo;$('logo').hidden=false}

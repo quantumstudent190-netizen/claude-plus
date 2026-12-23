@@ -44,7 +44,11 @@ def owner_id(name):
 def heal():
     """write the corrected name down, for the programs that read the notes themselves"""
     p = HOME / 'state.json'
-    if p.exists() and json.loads(p.read_text()).get('current') != (s := state())['current']: put_state(s)
+    if not p.exists() or (HOME / 'switching').exists(): return         # in the middle of a switch the two differ for a moment
+    noted = json.loads(p.read_text()).get('current')
+    if noted == (s := state())['current']: return
+    if noted in accounts(): s['ended'] = sorted({*s.get('ended', []), noted})      # left with Log out, not by us: that ends its sign-in at Anthropic, so the saved copy is dead (2026-12-23)
+    put_state(s)
 
 def put_state(s):
     HOME.mkdir(parents=True, exist_ok=True)
@@ -83,7 +87,7 @@ def save(name):
     old = dst.with_name(name + '.old'); shutil.rmtree(old, ignore_errors=True)
     if dst.exists(): os.replace(dst, old)
     os.replace(tmp, dst); shutil.rmtree(old, ignore_errors=True)
-    s = state(); s['current'] = name; put_state(s)
+    s = state(); s['current'] = name; s['ended'] = [a for a in s.get('ended', []) if a != name]; put_state(s)
 
 def restore(name):
     src = HOME / 'accounts' / name
@@ -222,8 +226,13 @@ def _messages(f):
         except ValueError: continue
         if d.get('type') in ('assistant', 'user') and not d.get('isSidechain'): yield d
 
+def _answer(f):
+    """Claude's last real answer in a chat, a limit error included. What came after it does not count: a helper's notice or a message
+    that got no answer any more (2026-12-23: such a chat was not woken), or the "No response requested." the app writes on opening"""
+    return next((d for d in _messages(f) if d['type'] == 'assistant' and (d.get('error') or (d.get('message') or {}).get('model') != '<synthetic>')), None)
+
 def limit_stopped(hours=24):
-    """Sessions whose last message is Claude's own usage-limit error. A scheduled task that ran again since is left out."""
+    """Sessions whose last answer is Claude's own usage-limit error. A scheduled task that ran again since is left out."""
     out, tasks = [], set()
     files = [(f, f.stat().st_mtime) for f in (Path.home() / '.claude' / 'projects').glob('*/*.jsonl')]
     for f, at in sorted(files, key=lambda x: -x[1]):
@@ -231,7 +240,7 @@ def limit_stopped(hours=24):
         with open(f, 'rb') as h: task = re.search(rb'<scheduled-task name=\\"([^"\\]+)', h.read(65536))
         newer = task and task[1] in tasks
         if task: tasks.add(task[1])
-        last = next(_messages(f), None)
+        last = _answer(f)
         if last and last.get('error') == 'rate_limit' and not newer: out.append(_read_session(f))
     return out
 
@@ -256,7 +265,7 @@ def working_again(sid, since):
     import datetime
     if any(s == sid and status == 'busy' for s, status, _ in live_sessions()): return True
     f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
-    last = next(_messages(f), None) if f else None
+    last = _answer(f) if f else None
     if not last or last.get('error') == 'rate_limit' or not last.get('timestamp'): return False
     return datetime.datetime.fromisoformat(last['timestamp'].replace('Z', '+00:00')).timestamp() > since
 
@@ -295,7 +304,7 @@ def run(cmd, name, restart):
     if cmd == 'current': return s['current'] or '(unknown)'
     if cmd == 'json': return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in read_config() for k in KEYS[:2]),
                                          'theme': read_config().get('userThemeMode', 'system'),
-                                         'autoSwitch': s.get('autoSwitch', True), 'usage': usage()})
+                                         'autoSwitch': s.get('autoSwitch', True), 'ended': [a for a in s.get('ended', []) if a in accounts() and a != s['current']], 'usage': usage()})
     if cmd == 'auto':
         if name not in ('on', 'off'): raise Fail('auto takes on or off')
         s['autoSwitch'] = name == 'on'; put_state(s); return 'auto switch ' + name

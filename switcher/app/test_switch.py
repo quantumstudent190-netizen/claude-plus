@@ -51,6 +51,15 @@ class T(unittest.TestCase):
         s['current'] = 'Ablit'; S.put_state(s)
         self.assertEqual(R('switch', 'Quantum'), 1); self.assertEqual(R('switch', 'Ablit'), 0)
         self.assertEqual((self.saved('Ablit'), self.saved('Quantum'), who()[2]), ('U-A', 'U-B', 'U-A'))
+    def test_logged_out_by_hand(self):                               # 2026-12-23: Log out ended the sign-in, the saved copy led to the login page
+        self.two(); R('switch', 'Ablit'); signin('B'); S.heal(); ended = lambda: S.json.loads(S.run('json', '', False))['ended']
+        self.assertEqual(ended(), ['Ablit'])
+        import badge as b; went = []; keep = (S.detach, b.busy, b.WAIT, b._last_auto[0]); S.detach = lambda a: went.append(a); b.busy = lambda quiet=90: False; b.WAIT = S.HOME / 'w.json'; b._last_auto[0] = 0
+        try: b.auto_switch('Quantum', {'Quantum': {'percent': 100}, 'Ablit': {'percent': 0}})
+        finally: S.detach, b.busy, b.WAIT, b._last_auto[0] = keep
+        self.assertEqual(went, [])                                    # not by itself; by hand it still works
+        self.assertEqual(R('switch', 'Ablit'), 0); signin('A'); S.heal(); self.assertEqual(R('switch', 'Quantum'), 0); self.assertEqual(ended(), [])
+        (S.HOME / 'switching').touch(); signin('A'); S.heal(); self.assertEqual(ended(), []); (S.HOME / 'switching').unlink()      # a switch at work is no log-out
     def test_a_stranger_signed_in(self):
         self.two(); signin('C'); self.assertIsNone(S.state()['current'])
         self.assertEqual(R('switch', 'Ablit'), 1); self.assertEqual(who()[2], 'U-C')      # C would be lost
@@ -280,6 +289,11 @@ class WakeTests(unittest.TestCase):
         got = S.stopped_sessions()
         self.assertEqual({g[0] for g in got}, {'busy', 'busy2', 'limit', 'helper', 'task-last'})
         self.assertIn(('busy', 'C:\\w', 'acceptEdits'), got)
+    def test_a_notice_after_the_limit(self):                         # 2026-12-23: this chat slept on
+        self.chat('n', error='rate_limit')
+        with open(self.p / 'n.jsonl', 'a') as f:
+            for x in ({'type': 'user', 'message': {'content': '<task-notification>a helper failed</task-notification>'}}, {'type': 'assistant', 'message': {'model': '<synthetic>', 'content': []}, 'timestamp': '2099-01-01T00:00:00Z'}): f.write(json.dumps(x) + '\n')
+        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'n'}); self.assertFalse(S.working_again('n', S.time.time()))
     def test_closing_is_not_going_on(self):
         """The file was written seconds ago because Claude closed: that is not a session at work (missed wake-ups, 2026-12-22)."""
         now = S.time.time(); iso = lambda t: S.time.strftime('%Y-%m-%dT%H:%M:%S.000Z', S.time.gmtime(t))

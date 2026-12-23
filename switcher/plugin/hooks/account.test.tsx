@@ -6,8 +6,7 @@ const settle = async ($: any) => { const ui = await $.ui.mount({ ...MENU, props:
 
 test('menu: every new spot has the rows at once, also when reading the list is slow', async ($, on) => {
   let slow = false
-  mock.store(on, { accounts: { accounts: ['Work', 'Ablit', 'Conta José', 'x y&z'], current: 'Work' } })
-  on('store.get', ($, e, next) => slow ? new Promise<any>(() => {}) : next(e))
+  on('store.get', () => slow ? new Promise<any>(() => {}) : ({ value: { accounts: ['Work', 'Ablit', 'Conta José', 'x y&z'], current: 'Work' }, version: 1 }) as any)
   await settle($)
   slow = true                                            // from here on the disk never answers
   for (let n = 0; n < 20; n++) {
