@@ -17,7 +17,10 @@ def read(p):
 
 def save(p, d):
     p.parent.mkdir(parents=True, exist_ok=True)
-    if p.exists(): shutil.copy2(p, f"{p}.bak-claudeplus")
+    if p.exists():                                     # a backup is never written over: the next one gets a number
+        b, n = Path(f"{p}.bak-claudeplus"), 1
+        while b.exists() and b.read_bytes() != p.read_bytes(): n += 1; b = Path(f"{p}.bak-claudeplus-{n}")
+        if not b.exists(): shutil.copy2(p, b)
     t = Path(f"{p}.tmp-claudeplus"); t.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8"); os.replace(t, p)
 
 
