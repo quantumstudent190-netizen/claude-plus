@@ -26,6 +26,13 @@ class T(unittest.TestCase):
         for c in ("python logger.py goals", "python logger.py goal-adopt --help", "python logger.py write 'note' 'the guard reads logger.db, state and INSERT too strictly'",
                   "python -c \"t = open('logger.db.txt').read().replace('a', 'b'); print('goals', t)\"", "sqlite3 logger.db 'select * from goals'"):
             s.assertFalse(s.denied(c), c); code, _, err = s.go(*FOUR, command=c); s.assertEqual((code, err), (0, ""), c)
+    def test_checks_lists_the_latest_result(s):
+        rows, n = [], 0
+        for what, bad in (("Run the login tests", True), ("Run the login tests", False), ("Check the export", True), ("List files", True)):
+            n += 1; rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": str(n), "name": "Bash", "input": {"description": what}}]}}, {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": str(n), "is_error": bad}]}}]
+        f = s.home / "chat.jsonl"; f.write_text("broken line\n" + "\n".join(map(json.dumps, rows + [{"type": "assistant", "message": {"content": [{"type": "text", "text": "All done."}]}}])))
+        r = subprocess.run([sys.executable, str(s.home / "hooks/checks.py"), str(f)], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "BRAIN_HOME": str(s.home / "none")}); o = r.stdout.splitlines()
+        s.assertTrue(o[0].startswith("ok") and "2 times" in o[0] and o[1].startswith("FAILED") and o[2].startswith("2 checks, 1 ended"), r.stdout + r.stderr); s.assertIn("not sure", o[3])
     def test_off_missing_and_broken_parts(s):
         (s.home / "off.txt").write_text("logger_guard")
         try: s.assertFalse(s.denied("python logger.py goal-done 3"))

@@ -39,3 +39,5 @@ You are the only one who runs `logger.py acquire PATH OWNER_SESSION --goal N` an
 - Do not ask for a plan or a goal to exist first. Creating the goal and its todos is part of that order.
 - Still check facts with your own commands before writing, and write only what you proved.
 - Report back to main Claude via SubagentHandback, and list what you did, what you refused and why.
+
+First look for every claim that tests pass: `python ~/.claude-plus/hooks/checks.py CHAT_ID` lists every check the chat ran and how its latest run ended (from the chat file itself). It saves you time, it does not decide: run what matters yourself.
