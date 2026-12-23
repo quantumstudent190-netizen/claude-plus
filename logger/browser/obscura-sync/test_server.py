@@ -30,4 +30,12 @@ class T(unittest.TestCase):
         S.merge([c('sid', '1'), c('b', '1')]); S.change([c('sid', '2')])
         s, r = S.merge([c('sid', '1'), c('b', '1')]); self.assertEqual([x['value'] for x in s], ['2']); self.assertEqual(r, [])
         self.assertEqual(self.obs(), {'sid': '2', 'b': '1'})
+    def test_unreadable_file_never_signs_out(self):
+        S.merge([c('sid', '1')]); S.FILE.write_text('[{')
+        with self.assertRaises(ValueError): S.merge([c('sid', '1')])
+        S.FILE.unlink(); self.assertEqual(S.merge([c('sid', '1')]), ([], [])); self.assertEqual(self.obs(), {'sid': '1'})
+    def test_only_one_bridge(self):
+        a = S.Server(('127.0.0.1', 0), S.H)
+        with self.assertRaises(OSError): S.Server(('127.0.0.1', a.server_address[1]), S.H)
+        a.server_close()
 unittest.main()

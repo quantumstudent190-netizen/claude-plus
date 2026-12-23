@@ -1,6 +1,6 @@
 """Local bridge: the browser extension posts its cookies; Obscura and hands keep them in cookies.json.
 Both ways: changes Obscura made since the last sync go back to the browser. Listens on 127.0.0.1 only, token checked."""
-import json, os, threading
+import json, os, socket, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -12,8 +12,9 @@ LOCK = threading.Lock()
 key = lambda c: (c['name'], c['domain'].lstrip('.'), c.get('path') or '/')
 
 def load(p):
-    try: return {key(c): c for c in json.loads(p.read_text('utf-8'))}
-    except Exception: return {}
+    """a missing file is empty; one that cannot be read raises: taken as empty it would sign the owner out everywhere"""
+    if not p.exists(): return {}
+    return {key(c): c for c in json.loads(p.read_text('utf-8'))}
 
 def save(p, d):
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -22,7 +23,7 @@ def save(p, d):
 def merge(browser):
     """browser: list of cookies from the browser. Returns (to set in browser, to remove from browser)."""
     with LOCK:
-        snap, obs, br = load(SNAP), load(FILE), {key(c): c for c in browser}
+        snap, obs, br = load(SNAP) if FILE.exists() else {}, load(FILE), {key(c): c for c in browser}
         same = lambda a, b: a and b and a.get('value') == b.get('value') and a.get('expires') == b.get('expires')
         obs_new = {k: c for k, c in obs.items() if not same(c, snap.get(k))}          # Obscura set/changed these
         obs_gone = [k for k in snap if k not in obs]                                    # Obscura deleted these
@@ -55,5 +56,11 @@ class H(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(out)
     def log_message(self, *a): pass
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False; request_queue_size = 64      # Windows lets several programs share a port with reuse on: only one bridge may run
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'): self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
 if __name__ == '__main__':
-    ThreadingHTTPServer(('127.0.0.1', int(os.environ.get('HANDS_PORT', 8765))), H).serve_forever()
+    Server(('127.0.0.1', int(os.environ.get('HANDS_PORT', 8765))), H).serve_forever()

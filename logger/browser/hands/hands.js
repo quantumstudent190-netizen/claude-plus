@@ -16,8 +16,10 @@ function bridge(what, body = []) {
     q.on('error', no).on('timeout', () => q.destroy(new Error('cookie bridge is silent'))).end(s);
   });
 }
+let started = 0;
 async function shared() {
-  try { return await bridge('get'); } catch (e) { if (e.code !== 'ECONNREFUSED') throw e; }
+  try { return await bridge('get'); } catch (e) { if (e.code !== 'ECONNREFUSED' || Date.now() - started < 60000) throw e; }
+  started = Date.now();
   spawn(process.platform === 'win32' ? 'pythonw' : 'python3', [path.join(SYNC, 'server.py')], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', e => say(e.message)).unref();
   for (let i = 0; ; i++) { await sleep(400); try { return await bridge('get'); } catch (e) { if (i > 20) throw e; } }
 }
@@ -61,7 +63,7 @@ async function end() { clearInterval(timer); await sync(); if (browser) await br
     const c = await open(false), p = await c.newPage(); browser.on('disconnected', () => process.exit(0)); p.on('close', end);
     return p.goto(process.argv[3] || 'about:blank'); }
   let opening;
-  const server = await createConnection({ capabilities: ['core'] }, () => ctx ? Promise.resolve(ctx) : (opening ??= open(true).finally(() => { opening = undefined; })));
+  const server = await createConnection({ capabilities: ['core'], outputDir: path.join(require('os').tmpdir(), 'claude-hands') }, () => ctx ? Promise.resolve(ctx) : (opening ??= open(true).finally(() => { opening = undefined; })));
   const wire = { async start() {
       let rest = ''; process.stdin.setEncoding('utf8').on('data', d => { const l = (rest + d).split('\n'); rest = l.pop(); for (const x of l) if (x.trim()) { const m = JSON.parse(x);
         if (m.method === 'tools/call' && m.params?.name === 'browser_run_code_unsafe') this.send({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'switched off' } }); else this.onmessage?.(m); } }).on('end', end); },
