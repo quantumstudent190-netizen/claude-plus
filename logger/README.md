@@ -121,7 +121,14 @@ A message for Claude at a PC-clock time or after a countdown, once or repeating:
     python logger/logger.py timer 2h "stretch" --repeat yes          # every 2 hours
     python logger/logger.py timers / timer-del ID
 
+**Alarms** are set by date, and never get lost: if the PC was off or Claude was closed, the message comes as soon as they are back (once,
+however often it was missed). They wake the chat that set them, through the Claude+ tray program, without a Monitor.
+
+    python logger/logger.py alarm "renew the domain" --day 2027-03-01 --time 09:00
+    python logger/logger.py alarm "weekly report" --formula "0 9 * * mon"            # minute hour day month weekday, as in cron
+    python logger/logger.py alarm "pay rent" --day friday --time 7PM --formula "0 19 1 * *"   # first on Friday, then on every 1st
+
 `--repeat`: daily, weekly, monthly, yearly, weekdays, weekends, day names (`mon,fri`), `every 3 days`, `every 45m`.
 Delivery: run `logger.py --session ID timer-watch` as a Claude Code Monitor (it prints the message and ends, which
 wakes Claude); the prompt hook also lists due and upcoming timers. Timers only message Claude; they never run anything.
-MCP tools: timer_set, timer_list, timer_del.
+MCP tools: timer_set, alarm_set, timer_list, timer_del.

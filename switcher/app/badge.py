@@ -145,6 +145,21 @@ def account():
     try: S.heal(); return S.state()['current']                # the real sign-in, not only what the last switch wrote down
     except (OSError, ValueError, S.Fail): return None
 
+def ring():
+    """alarms whose time has come wake their chat; a chat that is busy gets its alarm when it is done"""
+    root = next((r for r in (Path.home() / '.claude-plus/logger', Path.home() / '.claude/logger') if (r / 'timers.py').is_file()), None)
+    if not root: return
+    if str(root) not in sys.path: sys.path.append(str(root))
+    import timers, switch as S
+    if not hasattr(timers, 'alarm_set'): return                          # an older notebook
+    waiting = {x['session'] for x in timers.due(take=False, alarms=True)}
+    if not waiting: return
+    busy = {sid for sid, status, _ in S.live_sessions() if status == 'busy'}
+    for sid in waiting - busy:
+        info = S.session_info(sid)
+        if not info: continue                                             # that chat is gone: the alarm stays in the list
+        for x in timers.due(sid, alarms=True): S.resume(info, f"ALARM {x['id']} ({x['repeat']}, due {x['due']}): {x['message']}")
+
 def watch():
     global _UIA; last = None
     import uiautomation as a
@@ -155,6 +170,8 @@ def watch():
                 name = account()
                 try: check_wait(name)                 # also while Claude is minimised or closed
                 except Exception as e: sys.stderr.write(f'wait: {e!r}\n')
+                try: ring()
+                except Exception as e: sys.stderr.write(f'alarm: {e!r}\n')
                 h = claude_window()                       # the bar scan is the costly part: only when Claude is in front
                 if h and not u.IsIconic(h) and u.GetForegroundWindow() == h: track_usage(find_buttons(h), name)
             except Exception as e:

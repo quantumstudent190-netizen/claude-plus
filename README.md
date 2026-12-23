@@ -39,7 +39,7 @@ then uninstall it and compare.
 | Switch one part off | `python ~/.claude-plus/setup.py off goal_gate` (`on` brings it back) |
 | Make a small model ask Opus before it starts a goal | `python ~/.claude-plus/setup.py on advisor_gate` (off at first) |
 | Give Claude two hidden browsers that can use your sign-ins | `python ~/.claude-plus/setup.py browser on` (off at first, see [Hidden browsers](#hidden-browsers)) |
-| Give Claude+ a mini brain that reads your messages and Claude's reports | `python ~/.claude-plus/setup.py brain on` (off at first, 620 MB, see [Mini brain](#mini-brain)) |
+| Switch the mini brain off (it is on by itself, see [Mini brain](#mini-brain)) | `python ~/.claude-plus/setup.py brain off` |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
 | Update | run the install line again |
@@ -58,24 +58,27 @@ Not inside, on purpose: skills made by other people (get them from their makers)
 
 ## Mini brain
 
-Off until you run `python ~/.claude-plus/setup.py brain on`. A small model on your own PC ([jevos v5](https://github.com/feder-cr/jev), 882 million parameters, MIT, run by [llama.cpp](https://github.com/ggml-org/llama.cpp), MIT) then answers
-small yes/no questions, and Claude+ acts on them instead of on fixed numbers. Nothing leaves your PC and no Claude usage is spent.
+A small model on your own PC that reads along, so that Claude+ acts on what a message means instead of on fixed numbers. Nothing leaves your PC and no Claude usage is spent.
+The installer fetches it in the background; Claude+ works without it until then. Off for good, also after updates: `python ~/.claude-plus/setup.py brain off`.
 
 | It reads | Claude+ then |
 |---|---|
 | Is your message a small or a big task? | small: Claude just works, up to 120 actions; big: it must plan after 8. Without the brain: 25 for everything |
-| Did you say stop? | lets Claude stop at once |
+| Did you say stop? Are you correcting Claude? | lets Claude stop at once; tells it to fix exactly that first |
 | Does Claude's own report say that work is left? | sends Claude back to work, even when no task list says so |
-| Is the report complete, but the task list stale? | asks Claude once, then lets it stop |
-| Did a test fail, and does the report keep quiet about it? | asks for a fix or an honest word |
-| Are you correcting Claude? | tells it to fix exactly that first |
+| Did a check fail, and does the report keep quiet about it? | asks for a fix or an honest word |
 | Which of your own rules fit this message, or a helper's job? | shows only those, and asks once if no tool call proves a rule was followed. Write yours in `~/.claude-plus/brain/rules.json` (updates never replace it) |
+| **The whole chat**: what did you ask for, and which rules did you give ("from now on ...")? | keeps a list with the state of each request (`python ~/.claude-plus/hooks/asks.py CHAT_ID` shows it), also after a summary |
+| **Every turn**: what is wrong, where, and what should happen next? | tells Claude once, for example: *asked for, but neither done nor mentioned: "update the calendar". Best next step: do it now* |
 
-It uses a graphics card if there is one (NVIDIA, AMD or Intel) and the processor if not. While a game runs it stays off the card.
-On our PC (Radeon RX 7600) an answer takes about 20 ms; on a processor alone 0.2 to 0.3 seconds for a short text, and long reports take longer. An answer that takes over 2 seconds is not waited for.
+The last two need a graphics card with 6 GB. Each message is read once, when it comes, so the length of the chat does not matter: in our made-up chat of about a million tokens
+the rule of the very first message was still enforced at the end. The end of a turn takes about 0.7 seconds, and up to 2 when it points at a fault.
 
-**What it cannot do:** in our test it was right about short, clear questions (60 invented texts it was not tuned on: 2 wrong, 6 unsure), but close to guessing when asked "did this whole turn break this rule?". So we do not ask it that,
-and money, deleting, folders and browsers stay hard rules. When it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
+**The model:** [Sage-Decision 1.5](https://huggingface.co/internlm/Sage-Decision-1.5-4B) (Apache-2.0), run by [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT): 4B on a card with 6 GB or more (NVIDIA, AMD or Intel; 4 GB of downloads),
+else 2B on the processor (1.3 GB). While a game runs it stays off the card. We chose it by an exam (`brain/exam.py`): on "did Claude break this rule?" the model before it was guessing (0.46, where 0.5 is chance), this one reaches 0.94.
+
+**What it cannot do:** it errs. On our invented texts: 60 short questions, 0 wrong and 5 "not sure"; 37 whole turns, 14 of 17 faults found, each at the right place, and 1 false alarm.
+So it only ever reminds. Money, deleting, folders and browsers stay hard rules, and when it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
 
 ## Hidden browsers
 

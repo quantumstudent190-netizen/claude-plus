@@ -812,7 +812,7 @@ def _accounts(name, mod="accounts"):
 
 for _n, _f in (("accounts", "listing"), ("account_add", "add"), ("account_del", "remove"), ("limit_hit", "limit_hit")):
     OPS[_n] = _accounts(_f)
-for _n, _f in (("timer_set", "set_timer"), ("timer_list", "list_timers"), ("timer_del", "del_timer")):
+for _n, _f in (("timer_set", "set_timer"), ("timer_list", "list_timers"), ("timer_del", "del_timer"), ("alarm_set", "alarm_set")):
     OPS[_n] = _accounts(_f, "timers")
 
 
@@ -941,6 +941,7 @@ def cli(argv):
     aa = s.add_parser("account-add", help="add an account (its e-mail) to the rotation"); aa.add_argument("email")
     ad = s.add_parser("account-del", help="remove an account from the rotation"); ad.add_argument("email")
     tm = s.add_parser("timer", help="message Claude at a PC-clock time or after a countdown: WHEN MESSAGE [--repeat R] (see timers.py)"); tm.add_argument("when"); tm.add_argument("message"); tm.add_argument("--repeat", default="")
+    al = s.add_parser("alarm", help="ALARM by date, or by a cron formula; late rather than never: MESSAGE --day 2026-12-24 --time 09:00 | --formula '0 9 * * 1-5'"); al.add_argument("message"); al.add_argument("--day", default=""); al.add_argument("--time", default=""); al.add_argument("--formula", default="")
     s.add_parser("timers", help="every timer and its next firing (local PC time)")
     tdl = s.add_parser("timer-del", help="remove a timer"); tdl.add_argument("timer")
     td = s.add_parser("timers-due", help="timers due now (taken: moved on or removed)"); td.add_argument("--peek", action="store_true")
@@ -997,7 +998,7 @@ def cli(argv):
            "calls": lambda: calls_recent(o.n, o.tool, o.query), "context": lambda: context(),
            "accounts": lambda: accounts.listing(), "account-add": lambda: accounts.add(o.email),
            "account-del": lambda: accounts.remove(o.email), "limit-hit": lambda: accounts.limit_hit(),
-           "timer": lambda: timers.set_timer(o.when, o.message, o.repeat, S), "timers": lambda: timers.list_timers(),
+           "timer": lambda: timers.set_timer(o.when, o.message, o.repeat, S), "timers": lambda: timers.list_timers(), "alarm": lambda: timers.alarm_set(o.message, o.day, o.time, o.formula, S),
            "timer-del": lambda: timers.del_timer(o.timer), "timers-due": lambda: timers.due(who(S), not o.peek),
            "timer-watch": lambda: timers.watch(who(S)),
            "user-goal": lambda: user_goal(o.words, o.clear, S),

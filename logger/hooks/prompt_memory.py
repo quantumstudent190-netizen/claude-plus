@@ -52,8 +52,9 @@ except Exception:
 
 try:   # timers (logger timers.py): due ones and the next few, so Claude sees them with every owner prompt
     import timers as _tm
+    for _x in _tm.due(str(_ev.get("session_id")), alarms=True) if _sid else []: print(f"ALARM {_x['id']} (due {_x['due']}): {_x['message']}")      # without the tray program an alarm comes here
     from datetime import datetime as _dt
-    _all = _tm.all_timers()
+    _all = [t for t in _tm.all_timers() if not t.get("alarm")]
     if _all:
         _now = _dt.now()
         from datetime import timedelta as _td
