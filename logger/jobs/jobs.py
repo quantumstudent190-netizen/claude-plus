@@ -15,6 +15,7 @@
       and its whole process tree used under 0.2 s of CPU in 20 s (the PC watchdog can leave a job a sliver of the PC): a REPL waiting for input, a wait on a job that never
       ends, a deadlock. A long silent compile still uses CPU, so it is not hung.
   jobs.py rearm                                         prints, for each running job, the Monitor command that watches it
+  jobs.py stop NAME                                     end a running job and everything it started
   jobs.py forget NAME                                   drop a finished job from the registry
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
 import json, os, sqlite3, subprocess, sys, time
@@ -282,6 +283,15 @@ def main(a):
     if c == "status":
         print(json.dumps(j | {"state": state(n, j)}, indent=1)); print("--- log tail ---")
         main(["tail", n, "15"]); return 0
+    if c == "stop":
+        if state(n, j) != "running": print(f"{n} is not running: {state(n, j)}"); return 0
+        import psutil
+        if not alive(j.get("pid"), j.get("started")): raise SystemExit(f"{n} is starting this moment: try again in a second")
+        p = psutil.Process(j["pid"]); tree = [*p.children(recursive=True), p]                 # its runner first told it to end would write an exit code: end all at once
+        for x in tree:
+            try: x.kill()
+            except psutil.Error: pass
+        psutil.wait_procs(tree, 5); (HOME / f"{n}.exit").write_text("stopped"); print(f"stopped {n} ({len(tree)} programs)"); return 0
     if c == "forget":
         if state(n, j) == "running": raise SystemExit("still running")
         with _Lock():

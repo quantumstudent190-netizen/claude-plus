@@ -17,8 +17,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
   facts in your agent prompts and memory files. A keeper agent is the only writer of goals and plans and checks every claim.
 
 - **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 267,000 tokens, repeated and very long command output is
-  cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. The first message of a chat also brings the names of files that
-  requests like it needed before (a guess, right for about 6 in 10 first messages in our test). [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
+  cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. Old notes and work packs that fit a new message or a helper's job come by themselves. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
 
 Both histories are kept (git subtree), so nothing from the two old projects is lost.
 

@@ -1,6 +1,7 @@
 """Brings the old notes that fit a new message, picked by a small language model on this PC (bekko-embedding-v1-a25m, MIT). Nothing leaves the PC.
 recall.py install | serve | ask "a message" | stop        Without `install` it is off. One quiet program keeps the model open and ends after an hour without messages."""
 import hashlib, json, os, re, subprocess, sys, time
+from multiprocessing import AuthenticationError
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 
@@ -27,11 +28,17 @@ def key():
 
 
 def send(what, wait=2.0):
-    """the answer, or None when the program is not running, busy or too slow: a message never waits long for it"""
-    try:
-        with Client(PIPE, authkey=key()) as c:
-            c.send(what); return c.recv() if c.poll(wait) else None
-    except (OSError, EOFError, ValueError): return None
+    """the answer, or None when the program is not running, busy or too slow: a message never waits long for it, also not while the program starts"""
+    import threading
+    got = []
+    def talk():
+        try:
+            with Client(PIPE, authkey=key()) as c:
+                c.send(what)
+                if c.poll(wait): got.append(c.recv())
+        except (OSError, EOFError, ValueError, AuthenticationError): pass
+    t = threading.Thread(target=talk, daemon=True); t.start(); t.join(wait)
+    return got[0] if got else None
 
 
 def ask(text, session):
@@ -46,17 +53,18 @@ def ask(text, session):
             + "".join(f"\n- {title}: {' '.join(body.split())[:600]}" for title, body in got))
 
 
-def files(text, session, sure=0.0):
-    """paths that a new request will probably need, learned from past chats (filemap.py); [] when it cannot tell"""
-    if not (MODEL / "model.onnx").is_file(): return []
-    return send({"files": text[:LONG], "session": session, "sure": sure}) or []
-
-
 def notes():
     """[(title, text, session)] of every memory file, note and saved fact"""
     out = []
     for f in (CLAUDE / "projects").glob("*/memory/*.md"):
         if f.name != "MEMORY.md": out.append((f"memory file {f.as_posix()}", re.sub(r"(?s)\A---.*?\n---\n", lambda m: " ".join(re.findall(r"(?m)^description: *(.+)$", m[0])) + "\n", f.read_text(encoding="utf-8", errors="replace"))[:LONG], ""))
+    if (HOME / "mind.db").is_file():                         # the work packs of every chat: files and notes of one issue, written by the Claude that knew it best
+        import sqlite3
+        with sqlite3.connect((HOME / "mind.db").as_uri() + "?mode=ro", uri=True) as c: packs = c.execute("SELECT name, items, at, notes FROM packs WHERE notes IS NOT NULL").fetchall()
+        c.close()
+        for n, items, at, text in packs:
+            paths = [re.sub(r":\d+-\d+$", "", i) for i in json.loads(items)]
+            if any(os.path.isfile(p) for p in paths): out.append((f"work pack of {time.strftime('%F', time.localtime(at))}, open its files and notes with: python \"{Path(__file__).with_name('mind.py').as_posix()}\" load @{n}", f"{n.replace('-', ' ')}. {text}"[:LONG], ""))
     try:
         sys.path.insert(0, str(PLUS / "logger")); import logger
         got = logger.log_list("2000-01-01..2099-12-31", limit=5000); got = got if isinstance(got, list) else next((v for v in got.values() if isinstance(v, list)), [])
@@ -74,9 +82,9 @@ def serve():
     except OSError: return                                    # one is running already
     import threading
     last = [time.time()]
-    mine = [Path(__file__), Path(__file__).with_name("filemap.py")]; age = [f.stat().st_mtime for f in mine]
+    mine = Path(__file__); age = mine.stat().st_mtime
     def same():
-        try: return [f.stat().st_mtime for f in mine] == age
+        try: return mine.stat().st_mtime == age
         except OSError: return False
     def watch():
         while time.time() - last[0] < IDLE and same(): time.sleep(20)          # after an update the next message starts the new version
@@ -90,24 +98,11 @@ def serve():
     try:
         with np.load(store) as z: have = dict(zip(z["k"].tolist(), z["v"]))
     except (OSError, ValueError, KeyError): pass
-    ready = [[], None]; lock = threading.Lock(); past = [[], None]
-    sys.path.insert(0, str(Path(__file__).parent)); import filemap
-    def learn_files():
-        f = HOME / "filemap.json"
-        try: old = json.loads(f.read_text("utf-8"))
-        except (OSError, ValueError): old = None
-        size = sum(x["off"] for x in old["files"].values()) if old else -1; got = filemap.scan(CLAUDE / "projects", old); new = 0
-        for j in got["jobs"]:
-            if name(j["ask"]) not in have:
-                with lock: have[name(j["ask"])] = vec(j["ask"])
-                new += 1
-        if got["jobs"]: past[:] = [got["jobs"], np.stack([have[name(j["ask"])] for j in got["jobs"]])]
-        if sum(x["off"] for x in got["files"].values()) != size: tmp = HOME / "filemap.tmp"; tmp.write_text(json.dumps(got), "utf-8"); os.replace(tmp, f)
-        return new
+    ready = [[], None]; lock = threading.Lock()
     def learn():
         """reads new and changed notes in the background, again after every five minutes of use"""
         while True:
-            if not (ready[0] or past[0]) or time.time() - last[0] < 300:
+            if not ready[0] or time.time() - last[0] < 300:
                 try:
                     N = notes(); new = 0
                     for _, t, _s in N:
@@ -115,9 +110,8 @@ def serve():
                             with lock: have[name(t)] = vec(t)
                             new += 1
                     if N: ready[:] = [N, np.stack([have[name(t)] for _, t, _s in N])]
-                    new += learn_files()
                     if new:
-                        keep = {name(t) for _, t, _s in N} | {name(j["ask"]) for j in past[0]}
+                        keep = {name(t) for _, t, _s in N}
                         for k in [k for k in have if k not in keep]: del have[k]
                         tmp = HOME / "recall.tmp.npz"; np.savez(tmp, k=np.array(list(have)), v=np.stack(list(have.values()))); os.replace(tmp, store)
                 except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall {type(x).__name__}: {x}\n")
@@ -129,11 +123,6 @@ def serve():
             with door.accept() as c:
                 q = c.recv(); last[0] = time.time()
                 if q == "stop": c.send(True); os._exit(0)
-                if "files" in q:
-                    J, W = past
-                    if W is None: c.send([]); continue
-                    with lock: s = W @ vec(q["files"])
-                    c.send(filemap.pick(J, s, q["files"], q["sure"])); continue
                 N, V = ready
                 if V is None: c.send([]); continue           # still reading the notes for the first time
                 with lock: s = V @ vec(q["ask"])
@@ -144,6 +133,7 @@ def serve():
                     if title in seen or (who and str(q["session"]).startswith(who[:8])): continue      # shown before, or this chat wrote it
                     seen.add(title); out.append((title, text))
                 c.send(out)
+        except (BrokenPipeError, ConnectionResetError, EOFError): pass          # the message went on without us: it waits 2 seconds at most
         except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall {type(x).__name__}: {x}\n")
 
 

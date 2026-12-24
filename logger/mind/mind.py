@@ -279,8 +279,8 @@ def brief(e):
     if not items:
         if e.get("tool_name") != "Agent" or e.get("permission_mode") == "auto" or not isinstance(i.get(key), str) or not (HOME / "model").is_dir(): return
         sys.path.insert(0, str(Path(__file__).parent)); import recall
-        got = recall.files(i[key], str(e.get("session_id")), 1.2) if recall.usable(i[key]) else []
-        if got: say("PreToolUse", updatedInput={**i, key: i[key] + "\n\nFiles that jobs like this one needed before (a guess, look before you rely on it): " + "; ".join(got)})
+        got = recall.ask(i[key], f"helper {time.time()}") if recall.usable(i[key]) else ""
+        if got: say("PreToolUse", updatedInput={**i, key: i[key] + "\n\n" + got})
         return
     try: text = load(items)
     except ValueError as x: return say("PreToolUse", permissionDecision="deny", permissionDecisionReason=f"LOAD line: {x}. Fix it and send again.")
@@ -383,21 +383,11 @@ def deliver(e):
     return ""
 
 
-def first(e):
-    """is this the first message of a chat? Later ones get no file names: Claude has its files open by then"""
-    try:
-        if os.path.getsize(e["transcript_path"]) > 2_000_000: return False
-        with open(e["transcript_path"], encoding="utf-8", errors="replace") as f: return not any('"type":"assistant"' in l.replace('": "', '":"') for l in f)
-    except (OSError, KeyError, TypeError): return True
-
-
 def message(e):
     text = deliver(e)
     if not text and sys.argv[2:] == [] and (HOME / "model").is_dir():      # old notes that fit, when `recall.py install` was run
         sys.path.insert(0, str(Path(__file__).parent)); import recall
-        ask = str(e.get("prompt") or ""); text = recall.ask(ask, str(e.get("session_id")))
-        if first(e) and recall.usable(ask) and (got := recall.files(ask, str(e.get("session_id")))):
-            text = (text + "\n\n" if text else "") + "FILES THAT REQUESTS LIKE THIS ONE NEEDED BEFORE (a guess by a small model on this PC; often one of them is right, so look at a name before you open it): " + "; ".join(got)
+        text = recall.ask(str(e.get("prompt") or ""), str(e.get("session_id")))
     if text: say("UserPromptSubmit", additionalContext=text)
 
 

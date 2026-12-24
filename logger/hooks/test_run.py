@@ -49,6 +49,15 @@ class T(unittest.TestCase):
         now = lambda ago: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - ago)); jobs.HOME = s.home / "jobs"
         s.assertEqual(jobs.state("fresh", {"started": now(5)}), "running")                             # its runner has not written its number yet
         s.assertTrue(jobs.state("old", {"started": now(300)}).startswith("lost")); s.assertTrue(jobs.state("dead", {"started": now(300), "pid": 2 ** 30}).startswith("lost"))
+    def test_stop_ends_a_job_and_all_it_started(s):
+        import psutil, time; sys.path.insert(0, str(s.home / "jobs")); import jobs
+        p = subprocess.Popen([sys.executable, "-c", "import subprocess,sys; subprocess.run([sys.executable, '-c', 'import time; time.sleep(60)'])"]); one = psutil.Process(p.pid)
+        for _ in range(40):
+            if one.children(): break
+            time.sleep(.25)
+        below = one.children(recursive=True); s.assertTrue(below); old, jobs.HOME, jobs.load = jobs.load, s.home / "jobs", lambda: {"long": {"pid": p.pid, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": "x"}}
+        try: s.assertEqual(jobs.main(["stop", "long"]), 0); s.assertFalse(any(x.is_running() for x in below)); s.assertTrue(jobs.state("long", jobs.load()["long"]).startswith("failed (exit stopped")); s.assertEqual(jobs.main(["stop", "long"]), 0)
+        finally: jobs.load = old; p.wait(5)
     def test_checks_lists_the_latest_result(s):
         rows, n = [], 0
         for what, bad in (("Run the login tests", True), ("Run the login tests", False), ("Check the export", True), ("List files", True)):

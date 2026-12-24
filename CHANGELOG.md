@@ -10,7 +10,7 @@
 | Fitting skills | Names the installed skills that are made for your request, and says so again when they are not used |
 | Planmode on every new request | It must be loaded before the first change; additions and answers need nothing |
 | Forgotten background tasks | A program that does nothing any more is told to the chat that started it, with how to stop it |
-| File map | The first message of a chat brings the names of files that requests like it needed before |
+| Fitting work packs | A message, or the brief of a helper, brings the old notes and work packs that fit it, with one command that opens their files |
 | Gets better by itself | Finds what costs most, cures it, proves it on past cases, and takes it back when it did not help |
 | Daily self-check | Lists every sign of trouble in all chats, with the exact place |
 | Alarms by day and by formula | "Every weekday at 9", "every 90 minutes"; late rather than never |
@@ -37,6 +37,8 @@
 | Planmode was not asked for on the first request of a new install | 80a0af8 | `test_workflows.py` |
 | Forgotten background tasks: named jobs that wait on purpose (9 needless messages in one hour) | 0821348 | `test_stale.py` |
 | Old notes: an update left the old program running | a9df67e | seen on a real PC: the old one ended 17 seconds after the update |
+| Old notes: while the notes program started, a message could wait 4 to 15 seconds for it; now 2 at most | NEXT | `test_recall.py` |
+| Jobs: there was no way to stop one (`jobs.py stop NAME`) | NEXT | `test_run.py` |
 | Leftovers of a test were in the repo (made-up sentences only) | c74cf44 | `.gitignore` |
 
 ### Earlier faults, cured in 2.5 and 2.5.1
@@ -54,7 +56,7 @@
 | `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
 | `logger/improve` | `test_improve.py`, `test_issues.py` |
 | `logger/jobs`, `logger/logger` | `test_logger.py`, `test_timers.py` |
-| `logger/mind` | `test_mind.py`, `test_recall.py`, `test_filemap.py`, clean PC |
+| `logger/mind` | `test_mind.py`, clean PC; `test_recall.py` |
 | `logger/watchdog` | `test_containers.py` |
 | `logger/setup.py`, `logger/run.py`, `logger/plugin`, `install.ps1` | `test_install.py`, clean PC: install, update, off switch, uninstall, everything of theirs back byte for byte |
 | `switcher` | `test_switch.py`, `test_rehearsal.py`, `test_plus.py`, `test_usage.py`, `test_pace.py`, `test_alarm.py`, `account.test.tsx` |
@@ -63,5 +65,6 @@
 "Clean PC" is a fresh Windows computer at GitHub, without a graphics card: `.github/workflows/clean-pc.yml`.
 
 ### Known limits
+- Tried and left out: guessing the files for a request from past chats. It looked right for 26 of 48 first messages, but most hits were one file that nearly every chat opens; only 8 of 48 were a real help.
 - A live warning can be wrong. It is only a hint, and it says so.
 - A real account switch needs an account at its limit; it was tested with a pretend Claude.

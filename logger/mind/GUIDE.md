@@ -11,7 +11,7 @@ All commands: `python ~/.claude-plus/mind/mind.py ...` (one file, only Python ne
 | Work pack | during each summary | Claude writes a PACK (files with line ranges, notes, next step) while it still sees everything. With its first action afterwards the notes and the real text of those lines come by themselves. One hook may bring 10,000 characters, so a longer pack comes in numbered parts: up to three with a message, one with each action |
 | Read guard | after shell and MCP calls | "Same output as ..." for a repeat; long shell and logger output keeps start, end and error lines, with the path of the full copy (kept 2 days) |
 | Loading for helpers | when a brief has a `LOAD:` line | The helper gets the text as "LOADED FOR YOU" |
-| Files for a new request | with the first message of a chat, and in a helper's brief when it is very sure (needs `recall.py install`) | Up to three file names that requests like this one needed before. Learned from this PC's own chats; only names, never the text. Test on 36 first requests it had not seen: 23 got a right file, 1 name in 5 was right. For later messages it was right in only 12%, so it stays silent there |
+| The fitting work pack or note | with a message, and in the brief of a helper that has no `LOAD:` line (needs `recall.py install`) | The old notes, memory files and work packs that fit, picked by a small model on this PC. A pack comes as one command that opens its files and notes |
 
 ## What a summary costs, measured
 From every summary in the real chats of one PC (342 of them, December 2026), counted until the first step that changes something again:
