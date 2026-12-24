@@ -14,6 +14,9 @@ FILES = {"model.onnx": ("onnx/model.onnx", "d676a3d4f769e63de4bf6778068761eced17
 PIPE = r"\\.\pipe\claude-recall-" + hashlib.sha256(str(HOME).lower().encode()).hexdigest()[:12]
 
 
+def usable(t): return 25 <= len(t) and not t.startswith(("<", "[SYSTEM", "/", "This session is"))
+
+
 def key():
     """a random word that only programs of this user can read"""
     f = HOME / "recall.key"
@@ -41,6 +44,12 @@ def ask(text, session):
     if not got: return ""
     return ("OLD NOTES THAT MAY FIT THIS MESSAGE (picked by a small model on this PC; it can be wrong, and they are from the past: check before you rely on them):"
             + "".join(f"\n- {title}: {' '.join(body.split())[:600]}" for title, body in got))
+
+
+def files(text, session, sure=0.0):
+    """paths that a new request will probably need, learned from past chats (filemap.py); [] when it cannot tell"""
+    if not (MODEL / "model.onnx").is_file(): return []
+    return send({"files": text[:LONG], "session": session, "sure": sure}) or []
 
 
 def notes():
@@ -77,11 +86,24 @@ def serve():
     try:
         with np.load(store) as z: have = dict(zip(z["k"].tolist(), z["v"]))
     except (OSError, ValueError, KeyError): pass
-    ready = [[], None]; lock = threading.Lock()
+    ready = [[], None]; lock = threading.Lock(); past = [[], None]
+    sys.path.insert(0, str(Path(__file__).parent)); import filemap
+    def learn_files():
+        f = HOME / "filemap.json"
+        try: old = json.loads(f.read_text("utf-8"))
+        except (OSError, ValueError): old = None
+        size = sum(x["off"] for x in old["files"].values()) if old else -1; got = filemap.scan(CLAUDE / "projects", old); new = 0
+        for j in got["jobs"]:
+            if name(j["ask"]) not in have:
+                with lock: have[name(j["ask"])] = vec(j["ask"])
+                new += 1
+        if got["jobs"]: past[:] = [got["jobs"], np.stack([have[name(j["ask"])] for j in got["jobs"]])]
+        if sum(x["off"] for x in got["files"].values()) != size: tmp = HOME / "filemap.tmp"; tmp.write_text(json.dumps(got), "utf-8"); os.replace(tmp, f)
+        return new
     def learn():
         """reads new and changed notes in the background, again after every five minutes of use"""
         while True:
-            if not ready[0] or time.time() - last[0] < 300:
+            if not (ready[0] or past[0]) or time.time() - last[0] < 300:
                 try:
                     N = notes(); new = 0
                     for _, t, _s in N:
@@ -89,8 +111,9 @@ def serve():
                             with lock: have[name(t)] = vec(t)
                             new += 1
                     if N: ready[:] = [N, np.stack([have[name(t)] for _, t, _s in N])]
+                    new += learn_files()
                     if new:
-                        keep = {name(t) for _, t, _s in N}
+                        keep = {name(t) for _, t, _s in N} | {name(j["ask"]) for j in past[0]}
                         for k in [k for k in have if k not in keep]: del have[k]
                         tmp = HOME / "recall.tmp.npz"; np.savez(tmp, k=np.array(list(have)), v=np.stack(list(have.values()))); os.replace(tmp, store)
                 except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall {type(x).__name__}: {x}\n")
@@ -102,6 +125,11 @@ def serve():
             with door.accept() as c:
                 q = c.recv(); last[0] = time.time()
                 if q == "stop": c.send(True); os._exit(0)
+                if "files" in q:
+                    J, W = past
+                    if W is None: c.send([]); continue
+                    with lock: s = W @ vec(q["files"])
+                    c.send(filemap.pick(J, s, q["files"], q["sure"])); continue
                 N, V = ready
                 if V is None: c.send([]); continue           # still reading the notes for the first time
                 with lock: s = V @ vec(q["ask"])
