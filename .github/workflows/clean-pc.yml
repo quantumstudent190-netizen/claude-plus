@@ -39,6 +39,22 @@ jobs:
             Push-Location $_.DirectoryName; $out = python $_.Name 2>&1; $c = $LASTEXITCODE; Pop-Location
             Write-Host "$(if ($c) { 'WRONG' } else { 'ok' })  $($_.Name)"; if ($c) { Write-Host ($out | Select-Object -Last 12 | Out-String); $_.Name } }
           if ($bad) { throw "wrong: $bad" }
+  beside:                                                                # a person with a full setup of their own, with our names wherever that is possible
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, update, uninstall; everything of theirs stays
+        shell: powershell
+        run: |
+          npm install -g @anthropic-ai/claude-code | Out-Null; $env:PYTHONIOENCODING = 'utf-8'; $p = "$HOME\.claude-plus"
+          python .github\theirs.py make; if ($LASTEXITCODE) { throw 'the test itself could not make the setup' }
+          .\install.ps1; python .github\theirs.py check; if ($LASTEXITCODE) { throw 'after installing' }
+          python "$p\logger\logger.py" time; if ($LASTEXITCODE) { throw 'our notebook does not start beside theirs' }
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$p\mind\model\tokenizer.json"); $i++) { Start-Sleep 5 }
+          python "$p\mind\test_recall.py"; if ($LASTEXITCODE) { throw 'old notes do not come beside a newer helper library' }
+          .\install.ps1; python .github\theirs.py check; if ($LASTEXITCODE) { throw 'after the update' }
+          python "$p\setup.py" uninstall --all; python .github\theirs.py gone; if ($LASTEXITCODE) { throw 'after uninstalling' }
   install:
     runs-on: windows-latest
     timeout-minutes: 30
