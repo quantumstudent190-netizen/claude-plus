@@ -140,7 +140,7 @@ def serve():
 def install():
     import urllib.request
     miss = [m for m in ("numpy", "onnxruntime", "tokenizers") if __import__("importlib.util").util.find_spec(m) is None]
-    if miss: sys.exit(f"First run: python -m pip install {' '.join(miss)}")
+    if miss and __import__("subprocess").run([sys.executable, "-m", "pip", "install", "-q", "--user", *miss], capture_output=True, stdin=-3, creationflags=0x08000000 if os.name == "nt" else 0).returncode: sys.exit(f"First run: python -m pip install {' '.join(miss)}")
     MODEL.mkdir(parents=True, exist_ok=True)
     for n, (path, want) in FILES.items():
         f, t = MODEL / n, MODEL / (n + ".part"); good = lambda p: p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == want
@@ -148,13 +148,16 @@ def install():
         print(f"Getting {n}"); urllib.request.urlretrieve(FROM + path, t)
         if not good(t): t.unlink(); sys.exit(f"{n} is not the file we tested. Nothing was turned on.")
         os.replace(t, f)
-    print("Ready. The first reading of your notes takes a minute or two in the background.")
+    (HOME / "recall.no").unlink(missing_ok=True); print("Ready. The first reading of your notes takes a minute or two in the background.")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a == ["serve"]: serve()
     elif a == ["install"]: install()
+    elif a == ["later"]:                                                  # the installer: in the background, unless you switched it off
+        if not (HOME / "recall.no").exists(): __import__("subprocess").Popen([sys.executable, __file__, "install"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=-3, stdout=-3, stderr=-3)
+    elif a == ["off"]: send("stop"); __import__("shutil").rmtree(MODEL, ignore_errors=True); (HOME / "recall.no").write_text(""); print("Old notes no longer come by themselves, also after an update. On again: recall.py install")
     elif a == ["stop"]: print("stopped" if send("stop") else "it was not running")
     elif a[:1] == ["ask"] and len(a) == 2: print(ask(a[1], "by-hand") or "(nothing, or still starting)")
     else: print(__doc__)

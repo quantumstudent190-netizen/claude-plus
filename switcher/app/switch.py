@@ -201,8 +201,21 @@ def live_sessions():
     for f in (Path.home() / '.claude' / 'sessions').glob('*.json'):
         try: d = json.loads(f.read_text('utf-8'))
         except (OSError, ValueError): continue
-        if d.get('sessionId') and psutil.pid_exists(d.get('pid') or 0): out.append((d['sessionId'], d.get('status'), d['pid']))
+        if d.get('sessionId') and psutil.pid_exists(d.get('pid') or 0): out.append((d['sessionId'], 'idle' if d.get('status') == 'busy' and rests(d['sessionId']) else d.get('status'), d['pid']))
     return out
+
+def rests(sid, quiet=30):
+    """True when the last answer of a chat is finished and nothing came after it. Claude Code calls a chat busy for as long as one of its background tasks runs, also for hours"""
+    for f in (Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'):
+        try:
+            if time.time() - f.stat().st_mtime < quiet: return False
+            with open(f, 'rb') as h: h.seek(max(0, f.stat().st_size - 400_000)); tail = h.read().decode('utf-8', 'replace').splitlines()
+        except OSError: return False
+        for l in reversed(tail):
+            try: e = json.loads(l)
+            except ValueError: continue
+            if isinstance(e, dict) and e.get('type') in ('user', 'assistant'): return e['type'] == 'assistant' and (e.get('message') or {}).get('stop_reason') not in (None, 'tool_use')
+    return False
 
 def helpers_work(sid):
     """True while a helper of this chat is at work"""

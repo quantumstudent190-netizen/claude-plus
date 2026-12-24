@@ -10,7 +10,7 @@ class T(unittest.TestCase):
     def setUpClass(c):
         c.home = Path(tempfile.mkdtemp())
         for d in ("hooks", "logger", "jobs"): shutil.copytree(SRC / d, c.home / d, ignore=shutil.ignore_patterns("*.db*", ".*", "req-*", "__pycache__", "*.log", "registry.json"))
-        shutil.copy(SRC / "run.py", c.home); (c.home / "none.jsonl").write_text("")
+        shutil.copy(SRC / "run.py", c.home); (c.home / "strict").write_text(""); (c.home / "none.jsonl").write_text("")
     @classmethod
     def tearDownClass(c): shutil.rmtree(c.home, ignore_errors=True)
     def go(s, *parts, tool="Bash", **i):

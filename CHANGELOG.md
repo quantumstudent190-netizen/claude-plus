@@ -9,7 +9,7 @@
 | Kaggle runner | Long work runs on a free Kaggle notebook of your own account. Keys and sign-ins are never sent |
 | Full log | What every part did, and what did not happen: failed, cut off, switched off, or should have run and did not |
 | Friendly mode | A new install only gives hints. `setup.py strict on` lets it stop work; an update keeps strict as it was |
-| Everything in one install | Hidden browsers, PC watchdog and the search through old chats come with it. A failed extra is named and never breaks the install |
+| Everything in one install | Hidden browsers, PC watchdog, the search through old chats and old notes that come by themselves are part of it. A failed extra is named and never breaks the install |
 | Chats go on after a reset | When the limit of the account in use resets, every unfinished chat goes on in the app, never hidden. A chat that is done, or archived, stays asleep |
 | New look of the report | `/pstatus` fills one ready template: 12 sections, light and dark, the same every time |
 | Never-list | What you forbade in a project is shown to Claude, in your own words, at each new step (`hooks/never.py`) |
@@ -26,6 +26,7 @@
 | Fault | Proved by |
 |---|---|
 | Claude's own label keeps saying 100% after a reset, and hid the reset | `test_switch.py` |
+| Alarms, and the wake-up after a reset, waited for a chat for as long as one of its background tasks ran | `test_alarm.py` |
 | Hidden browser: after a crash in the middle of a sync, the next page was signed out | `browser/hands/test_again.py` |
 | Hidden browser: a file of 13 MB or more closed the page | `browser/hands/test_again.py` |
 | A chat ended from outside showed up as a crash; no chat is ended that way any more | `test_switch.py`, `test_wake.py` |

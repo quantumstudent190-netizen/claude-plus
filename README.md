@@ -32,7 +32,7 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main
 ```
 
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
-The mini brain, two hidden browsers (they need Node.js), the PC watchdog and the search through your old chats come with it. If one of them cannot be fetched, the installer names it and goes on.
+The mini brain, two hidden browsers (they need Node.js), the PC watchdog, the search through your old chats and the old notes that come by themselves are part of it. If one of them cannot be fetched, the installer names it and goes on.
 
 **It only gives hints.** A new install never stops Claude; it tells Claude what it would have stopped. An update keeps the strict mode of older versions.
 
@@ -102,7 +102,8 @@ A command that does nothing for 5 minutes is stopped. Kaggle's own rules for its
 | `problems` | only what failed, was cut off, is switched off, or should have run and did not |
 | `last 40`, `goal_gate` | the newest lines, of all parts or of one |
 
-It stays on your PC, below about 8 MB, and hides what looks like a key or a password. Off: `python ~/.claude-plus/setup.py off full_log`.
+The sign-in bridge and the hidden browser keep no log of their own: the table only says whether they run; their errors go to Claude, in the chat that used them.
+The log stays on your PC, below about 8 MB, and hides what looks like a key or a password. Off: `python ~/.claude-plus/setup.py off full_log`.
 
 ## Mini brain
 
@@ -194,7 +195,7 @@ Every step sends the whole chat again, so a long chat is what costs the most. `m
   the job needs, what it just learned, and the exact next step. The pack comes back by itself with Claude's first actions, so it does not
   search for its place again. One test, 6 runs each on Haiku 5.5: without packs Claude opened 3 or 4 files again before it could go on, with
   packs none, and it read about half the text (112,000 tokens, not 241,000). Time and cost were about the same. Old packs stay: `mind.py packs` lists them, `mind.py load @NAME` opens one.
-- **Old notes by themselves** (optional: `python ~/.claude-plus/mind/recall.py install`, about 234 MB). A small language model on your PC picks at most two
+- **Old notes by themselves** (about 234 MB, fetched in the background by the installer; `python ~/.claude-plus/mind/recall.py off` removes it for good). A small language model on your PC picks at most two
   old notes that fit your new message. In our test on 60 real messages, another AI judged 52 of its 61 picks useful (word search: 30 of 48, random notes: 16 of 60). Nothing leaves your PC.
 - **Read guard.** The same output twice becomes one line. Shell output over 10,000 characters keeps its start, end and error lines;
   the full copy is on disk for 2 days. Add `#full` to a command to see it all.

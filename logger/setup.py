@@ -156,6 +156,7 @@ def install():
     if not os.environ.get("CLAUDEPLUS_HOME"): subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "later"])      # whatever happens to it, Claude+ itself is installed
     if real:
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
+        attempt("the old notes that come by themselves", lambda: subprocess.run([sys.executable, str(PLUS / "mind/recall.py"), "later"], check=True))
         attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
     if not (PLUS / "strict").exists(): print(f"It only gives hints and stops nothing. Strict mode:  python {(PLUS / 'setup.py').as_posix()} strict on")
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.")
