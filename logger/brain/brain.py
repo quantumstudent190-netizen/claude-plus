@@ -219,12 +219,12 @@ def new_request(text, said=""):
     return None
 
 
-def fits(text, questions, least=.15):
+def fits(text, questions, least=.05):
     """which of these yes/no questions fit a message (several can). One step finds the candidates, a second look at each throws out what only sounds near. [] when off or busy"""
     if not text.strip() or not questions or not ready(): return []
     try:
         v = choose(YOU + text.strip(), "Which of these questions has the answer yes for this message?", [f"q{i + 1}: {q}" for i, q in enumerate(questions)] + ["none: None of them."], patience())
-        return [i for i, p in enumerate(v[:-1]) if p >= least and read(YOU + text.strip(), questions[i], patience()) >= .5]
+        return [i for i, p in enumerate(v[:-1]) if p >= .9 or p >= least and choose(f'User message: "{text.strip()[:2000]}"', questions[i], ["no: No, or the message does not speak of this at all.", "yes: Yes, the message itself says so."], patience())[1] >= .75]      # measured: true ones .95 and more, false ones .56 and less
     except (OSError, ValueError, KeyError): return []
 
 
