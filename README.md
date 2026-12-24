@@ -60,7 +60,7 @@ The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smar
 
 ## What is inside
 
-- **Skills** (`/claude-plus:NAME`): `planmode` (plan once, then freeze), `laziness` (reuse before building), `generalize`, `robustness`, `ship-everywhere`, `pstatus` (a clear status report), `resume-jobs`, `keeper`.
+- **Skills** (`/claude-plus:NAME`): `planmode` (plan once, then freeze), `laziness` (reuse before building), `generalize`, `robustness`, `ship-everywhere`, `pstatus` (a clear status report; in the app Claude closes every finished task with it, off: `setup.py off report_due`), `resume-jobs`, `keeper`.
 - **Agents**: `logger-keeper` (checks every claim before a goal is closed), `light-helper` (cheap file work), `opus-advisor` (a second opinion), `opus-worker` (one very hard job).
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
