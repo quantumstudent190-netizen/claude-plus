@@ -16,6 +16,9 @@ assert i.fault("x\nError: file C:\\a\\b.py line 12 not found") == i.fault("Error
 for k in range(40): step("a.jsonl", -5, "Read", {"file_path": f"/p{k % 2}/big.py"}, "x" * 9000); step("a.jsonl", -5, "Bash", {"command": f"ls {k}"})
 for k in range(6): step("a.jsonl", -5, "Bash", {"command": "npm test"}, "Error: port 80 is in use", True)
 d = i.collect(); top = i.top(d, 5); assert top[0]["key"] == "read: big.py" and top[0]["n"] == 40, top[0]; assert any(x["key"].startswith("fault: Error: port") and x["n"] == 6 for x in d["seen"].values()); assert i.rate(d, "read: big.py")[1] == 86, i.rate(d, "read: big.py")
+assert len({w for w, _ in top[0]["last"]}) == 6, "the same case is shown twice"
+for k in range(30): step("old.jsonl", -24 * 12, "Read", {"file_path": "/old/dead.py"}, "x" * 90000)
+assert not any("dead.py" in x["key"] for x in i.top(i.collect(), 99)), "a finished project still counts"
 again = i.collect(); assert i.top(again, 1)[0]["n"] == 40, "the same lines were counted twice"
 assert "KEY read: big.py" in i.next_(d)
 rules, new = T / "rules.md", T / "skill.md"; rules.write_text("a\nkeep me (PERMANENT)\n")

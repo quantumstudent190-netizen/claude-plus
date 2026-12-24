@@ -11,7 +11,7 @@ improve.py undo ID | list
 Never touched, by code: permissions and settings, hooks that guard, logs, sign-ins, and lines marked PERMANENT."""
 import glob, hashlib, json, os, re, shutil, subprocess, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); STORE = os.path.join(H, "seen.json"); CHATS = os.path.expanduser("~/.claude/projects/*/*.jsonl")
-DAYS, MOST, CHARS = 30, 4000, 3.6                       # how long a repeat counts, how many are kept, characters in one token (rough)
+DAYS, WEEK, MOST, CHARS = 30, 7, 4000, 3.6                       # how long a repeat counts, how many are kept, characters in one token (rough)
 OUT, WRITE, AGAIN = 5, 1.25, .1                         # what a token costs: written by Claude, read the first time, read again with every later step
 
 
@@ -39,9 +39,11 @@ def fault(text):
 NOW = [""]                                              # the hour of the step that is being read
 
 
-def add(seen, key, cost, where, what):
+def add(seen, key, cost, where, what, new=1):
+    """new=0: more cost of a step that was counted already"""
     d = seen.setdefault(hashlib.sha256(key.encode()).hexdigest()[:12], {"key": key, "n": 0, "cost": 0, "days": {}, "last": []}); t = d["days"].setdefault(NOW[0], [0, 0])
-    d["n"] += 1; d["cost"] += cost; t[0] += 1; t[1] = round(t[1] + cost); d["last"] = (d["last"] + [[where, " ".join(what.split())[:300]]])[-6:]
+    d["n"] += new; d["cost"] += cost; t[0] += new; t[1] = round(t[1] + cost)
+    if new: d["last"] = (d["last"] + [[where, " ".join(what.split())[:300]]])[-6:]
 
 
 def read(path, at, seen):
@@ -49,10 +51,9 @@ def read(path, at, seen):
     waiting, steps, name = {}, 0, os.path.basename(path)[:8]; carried = []
 
     def close():
-        for key, start, size, what, n in carried: add(seen, key, size * AGAIN * (steps - start), f"{name}:{n}", what); seen_n(key)
+        for key, start, size, what, n in carried: add(seen, key, size * AGAIN * (steps - start), f"{name}:{n}", what, 0)
         carried.clear()
 
-    def seen_n(key): d = seen[hashlib.sha256(key.encode()).hexdigest()[:12]]; d["n"] -= 1; d["days"][NOW[0]][0] -= 1      # being carried is no new repeat
     with open(path, "rb") as f:
         f.seek(at)
         for l in f:
@@ -71,7 +72,7 @@ def read(path, at, seen):
                     if key: add(seen, key, len(text) / CHARS * OUT, f"{name}:{at}", waiting[x["id"]][1])
                 elif x.get("type") == "tool_result" and x.get("tool_use_id") in waiting:
                     key, what, n = waiting.pop(x["tool_use_id"]); r = x.get("content"); r = r if isinstance(r, str) else "\n".join(y.get("text", "") if y.get("type") != "image" else "I" * 5400 for y in r if isinstance(y, dict)) if isinstance(r, list) else ""; size = len(r) / CHARS
-                    if key: add(seen, key, size * WRITE, f"{name}:{n}", what); seen_n(key); carried.append((key, steps, size, what, n))
+                    if key: add(seen, key, size * WRITE, f"{name}:{n}", what, 0); carried.append((key, steps, size, what, n))
                     if x.get("is_error"): add(seen, fault(r), (size * WRITE + len(what) / CHARS * OUT), f"{name}:{n}", what + " => " + r[:160])
     close(); return at
 
@@ -97,8 +98,12 @@ def collect(most=45):
 
 
 def top(d, n):
-    """repeats, the most expensive first: at least 5 times and in at least one chat"""
-    return [x for x in sorted(d["seen"].values(), key=lambda x: -x["cost"]) if x["n"] >= 5 and x["key"] != "ALL"][:n]
+    """what keeps coming back NOW, the most expensive first: only the last week counts, so finished projects drop out"""
+    since, out = time.strftime("%Y-%m-%dT%H", time.gmtime(time.time() - WEEK * 86400)), []
+    for x in d["seen"].values():
+        new = [v for h, v in x["days"].items() if h >= since]; k, c = sum(v[0] for v in new), sum(v[1] for v in new)
+        if k >= 5 and x["key"] != "ALL": out.append({**x, "n": k, "cost": c})
+    return sorted(out, key=lambda x: -x["cost"])[:n]
 
 
 LEDGER, KEPT = os.path.join(H, "ledger.json"), os.path.join(H, "undo")
@@ -168,7 +173,7 @@ def review(d):
 
 
 def next_(d):
-    l = ledger(); done = {x["key"] for x in l}; all_ = sum(x["cost"] for x in d["seen"].values()) or 1
+    l = ledger(); done = {x["key"] for x in l}; all_ = sum(x["cost"] for x in top(d, MOST)) or 1
     x = next((x for x in top(d, 200) if x["key"] not in done and not GUARDS.search(x["key"])), None)
     if not x: return "Nothing new that is worth it."
     return f"KEY {x['key']}\n{x['n']} times, {x['cost'] / all_ * 100:.1f}% of the cost of all steps. The last cases:\n" + "\n".join(f"- {w}: {t[:220]}" for w, t in x["last"]) \
@@ -179,7 +184,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace"); a = sys.argv[1:]
     if a[:1] == ["collect"]: t = time.time(); d = collect(int(a[1]) if len(a) > 1 else 45); print(f"{len(d['files'])} chats read, {d['left']} left for the next time, {len(d['seen'])} kinds of actions and faults, {time.time() - t:.0f} s")
     elif a[:1] == ["top"]:
-        d = collect(5); all_ = sum(x["cost"] for x in d["seen"].values())
+        d = collect(5); all_ = sum(x["cost"] for x in top(d, MOST)) or 1
         for x in top(d, int(a[1]) if len(a) > 1 else 15): print(f"{x['cost'] / all_ * 100:5.1f}%  {x['n']:5} times  {x['key'][:130]}\n           e.g. {x['last'][-1][1][:150]}")
     elif a == ["next"]: print(next_(collect(5)))
     elif a[:1] == ["begin"] and len(a) > 3: print(begin(collect(5), a[1], a[2], a[3:]))
