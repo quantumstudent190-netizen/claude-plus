@@ -34,12 +34,9 @@ $startup = [Environment]::GetFolderPath('Startup')
 Set-Content "$startup\Claude account switcher.vbs" "CreateObject(`"WScript.Shell`").Run `"`"`"$pyw`"`" `"`"$dest\app\tray.py`"`"`", 0, False" -Encoding ascii
 Start-Process $pyw "`"$dest\app\tray.py`"" -WindowStyle Hidden
 
-# 4. /account in Claude, and the Claude Code plugin (right-click menu rows)
-$cmds = Join-Path $env:USERPROFILE '.claude\commands'
-New-Item -ItemType Directory -Force $cmds | Out-Null
-$acc = "$cmds\account.md"      # your own /account command stays yours
-if (-not (Test-Path $acc) -or (Select-String -Path $acc -Pattern 'claude-account-switcher|claude-switch' -Quiet)) { Copy-Item "$src\commands\account.md" $cmds -Force }
-else { Write-Host '  You have your own /account command, so ours was not added. Use the tray icon.' -ForegroundColor Yellow }
+# 4. The Claude Code plugin: right-click menu rows, "Accounts..." opens the window (our old /account command goes away, your own stays)
+$acc = Join-Path $env:USERPROFILE '.claude\commands\account.md'
+if ((Test-Path $acc) -and (Select-String -Path $acc -Pattern 'claude-account-switcher|claude-switch' -Quiet)) { Remove-Item $acc -Force }
 if (Get-Command claude -EA SilentlyContinue) {
   $mk = $src   # the switcher's marketplace is its own folder (Claude+ keeps it under switcher/)
   claude plugin marketplace add $mk 2>&1 | Out-Null
@@ -48,4 +45,4 @@ if (Get-Command claude -EA SilentlyContinue) {
   Write-Host '  Claude Code plugin installed.'
 } else { Write-Host '  Claude Code CLI not found: the tray icon works; for the in-app menu install Claude Code, then run this again.' -ForegroundColor Yellow }
 
-Write-Host 'Done. Restart Claude once, then type /account in Claude (or use the tray icon) to switch.' -ForegroundColor Green
+Write-Host 'Done. Restart Claude once, then right-click in a chat (or use the tray icon) to switch.' -ForegroundColor Green

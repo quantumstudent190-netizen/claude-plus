@@ -12,7 +12,7 @@ const run = ($: any, ...args: string[]) =>
 // Claude opens the right-click menu without waiting for a slow answer, and asks anew for every new spot. So the rows come
 // from memory at once; the shared list is read behind them, and the menu is drawn again only when it changed.
 let now: Known = { accounts: [], current: null }
-const DIRECT = 5                              // more accounts than this: the rest is in the accounts window
+const DIRECT = 5                              // more accounts than this: the rest is in the accounts window, which always has its own row
 
 const show = ($: any, v: any) => {
   if (!v || !Array.isArray(v.accounts) || JSON.stringify([v.accounts, v.current]) === JSON.stringify([now.accounts, now.current])) return
@@ -54,7 +54,7 @@ export const register: Register = on => {
         {others.slice(0, DIRECT).map(name => (
           <Button key={'switch:' + name} onPress={press(name)}>Switch to {name}</Button>
         ))}
-        {others.length > DIRECT && <Button key="manage" onPress={all}>All accounts…</Button>}
+        <Button key="manage" onPress={all}>Accounts…</Button>
       </Box>
     )
   })

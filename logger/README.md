@@ -20,7 +20,7 @@ And hooks that keep Claude honest:
 | `keep_going.py` (Stop) | refuses to end a turn while a goal is open and nothing runs for it, while a to-do does not wait on a running job, while your last message is not on the list, or while the folder's final goal is open with no goal under it. A usage limit always lets it stop. |
 | `goal_gate.py` (PreToolUse) | reminds Claude to set a goal and its full task list before working, and to name the goal of every background job. |
 | `prompt_memory.py` (UserPromptSubmit) | marks each message so it must land on the to-do list; shows what the shared state holds. |
-| `pace_gate.py` (PreToolUse on Agent) | starts a new helper only when the usage forecast has room for its kind: Haiku, Sonnet, Opus or Fable (settings: /account, the sliders button; off by default). |
+| `pace_gate.py` (PreToolUse on Agent) | starts a new helper only when the usage forecast has room for its kind: Haiku, Sonnet, Opus or Fable (settings: right-click, Accounts…, the sliders button; off by default). |
 | `log_calls.py` (PostToolUse) | records every tool call. |
 | `live.py` (PostToolUse) | live warnings: the mini brain compares each action with your CLAUDE.md files and this chat's rules in the background; a warning reaches Claude at its next step and stops nothing. |
 | `after_compact.py` (SessionStart) | after a summary, puts back your rules and the live state. |

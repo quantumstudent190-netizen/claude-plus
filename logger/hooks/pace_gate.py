@@ -1,5 +1,5 @@
 """PreToolUse on Agent: a new helper (subagent) starts only if the usage forecast has room for its kind (Haiku, Sonnet, Opus, Fable).
-There is no fixed count; chats that want helpers share the room. The goal and the on switch are in the Claude+ window (type /account, then the slider button);
+There is no fixed count; chats that want helpers share the room. The goal and the on switch are in the Claude+ window (right-click in a chat, Accounts…, then the slider button);
 off = this hook does nothing. The keeper and the advisor always start: other rules wait for them."""
 import json, os, sys
 sys.path.insert(0, os.path.expandvars(r'%LOCALAPPDATA%\claude-account-switcher\app'))

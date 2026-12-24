@@ -105,7 +105,7 @@ claude-logger and claude-account-switcher now live only here (their old repos we
 
 ## Accounts pop-up
 
-No bar buttons or logger window any more: type **/account** in Claude to open the accounts (switch) pop-up. Usage tracking and auto-switch keep running quietly in the tray app.
+No bar buttons or logger window any more: right-click in a chat and choose **Accounts…** to open the accounts (switch) pop-up. Usage tracking and auto-switch keep running quietly in the tray app.
 
 Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its own 5-hour and weekly figures to the switcher whenever they move (the on-screen label only shows now and then, so figures went stale):
 
@@ -137,7 +137,7 @@ If a hook fails, Claude sees the normal output. `python ~/.claude-plus/mind/meas
 
 ## Helper pace
 
-A limit that runs out too early stops your work; one that resets half used is wasted. Type **/account** and press the sliders button:
+A limit that runs out too early stops your work; one that resets half used is wasted. Right-click in a chat, choose **Accounts…** and press the sliders button:
 
 - **Use the 5-hour limit up in**: 5 hours makes one account last to the reset; with two accounts, 2.5 hours each leaves no gap.
 - **Stop when the week is at**: your own ceiling for the weekly limit.

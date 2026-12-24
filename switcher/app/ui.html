@@ -97,7 +97,7 @@ function hint(){
 }
 function usage(t,a){                         // groove bar + "N% used · resets T"
   const u=(S.usage||{})[a],bar=el('div','bar'+(u&&u.percent>=100?' full':''),'<i></i>'),txt=el('div','use')
-  if(u){txt.innerHTML='<span><b></b> used</span><span></span>';countUp(txt.querySelector('b'),u.percent);txt.lastChild.textContent=u.resets?'resets '+u.resets:''
+  if(u){txt.innerHTML='<span><b></b> used</span><span></span>';countUp(txt.querySelector('b'),u.percent);txt.lastChild.textContent=u.passed?'limit has reset':u.resets?'resets '+u.resets:''
     requestAnimationFrame(()=>requestAnimationFrame(()=>bar.firstChild.style.setProperty('--w',Math.min(100,u.percent)/100)))}
   else txt.textContent='Usage shows after you use it'
   t.append(bar,txt)

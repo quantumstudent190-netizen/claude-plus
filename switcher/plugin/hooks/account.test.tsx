@@ -13,7 +13,7 @@ test('menu: every new spot has the rows at once, also when reading the list is s
     const ui = await $.ui.mount(spot(n))
     for (const a of ['Ablit', 'Conta José', 'x y&z']) expect(await ui.find({ key: 'switch:' + a })).toBeDefined()
     expect(await ui.find({ key: 'switch:Work' })).toBeUndefined()
-    expect(await ui.find({ key: 'manage' })).toBeUndefined()
+    expect(await ui.find({ key: 'manage' })).toBeDefined()      // the accounts window, at every spot
     await ui.unmount()
   }
 })
@@ -29,10 +29,10 @@ test('menu: with many accounts five rows, and one for all of them', async ($, on
   await ui.unmount()
 })
 
-test('menu: nothing saved yet, or a broken list, shows no rows and breaks nothing', async ($, on) => {
+test('menu: nothing saved yet, or a broken list, shows only the row for the accounts window', async ($, on) => {
   mock.store(on, { accounts: 'garbage' })
   const ui = await $.ui.mount({ ...MENU, props: {} })
-  expect(await ui.find({ key: 'manage' })).toBeUndefined()
+  expect(await ui.find({ key: 'manage' })).toBeDefined()
   expect(await ui.find({ key: 'switch:Work' })).toBeUndefined()
   await ui.unmount()
 })

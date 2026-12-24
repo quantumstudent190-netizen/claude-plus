@@ -32,6 +32,21 @@ def load():
     except Exception: return {}
 
 
+def now(all_):
+    """the usage as it is at this moment: a meter whose reset has passed counts as 0 until it is measured again. For showing only; the file keeps the last measurement"""
+    out = {}
+    for account, e in all_.items():
+        if not isinstance(e, dict): continue
+        def fresh(m):
+            try: r = D.datetime.fromisoformat(m['resets_at']) if m.get('resets_at') else reset_at(m)
+            except (TypeError, ValueError): r = None
+            return {**m, 'percent': 0, 'resets': '', 'passed': True} if r and D.datetime.now() >= r else m
+        meters = {k: fresh(e[k]) for k in ('hourly', 'weekly') if isinstance(e.get(k), dict)}
+        top = next((meters[k] for k in ('weekly', 'hourly') if k in meters and (meters[k].get('percent') or 0) >= 100), meters.get('hourly') or meters.get('weekly') or fresh({k: v for k, v in e.items() if k not in ('hourly', 'weekly')}))
+        out[account] = {**top, **meters}
+    return out
+
+
 def save(account, label, percent, window, resets, resets_at=None):
     """Store one reading; returns the whole file's data. resets_at (datetime) is worked out from `resets` when not given."""
     all_ = load()

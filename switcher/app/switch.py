@@ -159,7 +159,7 @@ def open_app():
 
 def usage():
     p = HOME / 'usage.json'
-    try: return json.loads(p.read_text('utf-8'))
+    try: import usage_store; return usage_store.now(json.loads(p.read_text('utf-8')))      # a limit whose reset has passed is not full any more
     except Exception: return {}
 
 def session_info(sid):

@@ -1,5 +1,5 @@
 """Quiet watcher (no window): reads Claude's bar buttons through UI Automation to track usage
-and auto-switch accounts. The accounts pop-up opens with the /account command."""
+and auto-switch accounts. The accounts pop-up opens from the right-click menu (Accounts...) or the tray icon."""
 import ctypes, json, os, subprocess, sys, threading, time
 from ctypes import wintypes
 from pathlib import Path
