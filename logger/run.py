@@ -18,7 +18,7 @@ class Both(io.TextIOBase):
         if len(s.kept) < 3000: s.kept += t[:3000]
         return s.to.write(t)
     def flush(s): s.to.flush()
-    def reconfigure(s, **k): s.to.reconfigure(**k)
+    def reconfigure(s, **k): getattr(s.to, "reconfigure", lambda **k: None)(**k)      # text kept in memory needs none
     def fileno(s): return s.to.fileno()
     def isatty(s): return False
 

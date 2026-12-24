@@ -5,7 +5,7 @@ SRC = Path(__file__).resolve().parent.parent; T = Path(tempfile.mkdtemp()); [(T 
 shutil.copy2(SRC / "run.py", T); shutil.copy2(SRC / "logger/full_log.py", T / "logger"); sys.path.insert(0, str(T / "logger")); import full_log as L
 P = {"quiet": "", "says": "print('hello token=abcd1234efgh')", "plain": "import json;print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse','additionalContext':'note \\u00fc'}}))",
      "denies": "import json;print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse','permissionDecision':'deny','permissionDecisionReason':'not this'}}))",
-     "stops": "import sys;print('first the list',file=sys.stderr);sys.exit(2)", "breaks": "x = 1/0", "raw": "import sys;sys.stderr.buffer.write('go \\u00fc'.encode());sys.stderr.flush();sys.exit(2)",
+     "stops": "import sys;print('first the list',file=sys.stderr);sys.exit(2)", "breaks": "x = 1/0", "raw": "import sys;sys.stdout.reconfigure(encoding='utf-8');sys.stderr.buffer.write('go \\u00fc'.encode());sys.stderr.flush();sys.exit(2)",
      "blocks": "import json;print(json.dumps({'decision':'block','reason':'work left'}))", "hangs": "import time;time.sleep(60)", "away": "print('never')", "reads": "import json,sys;print(json.load(sys.stdin)['tool_name'])"}
 for n, c in P.items(): (T / f"hooks/{n}.py").write_text(c, encoding="utf-8")
 (T / "off.txt").write_text("away"); (T / "strict").write_text("")
