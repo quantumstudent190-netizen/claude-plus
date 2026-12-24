@@ -247,6 +247,7 @@ def promise(b, text):
 LATER = re.compile(r"\b(before|when|once|after)\b[^.;:]{0,30}\b(finish\w*|done|complete\w*|end of (the )?(work|task|job|turn|project)|ship\w*|release\w*)\b|\bat the end\b", re.I)          # only the end of the work can break these; asks.py looks at it there
 
 
+CLEAR = .25                         # among a few rules a real break is pointed at with .32 and more, a false alarm with .18
 NEAR = 10                           # measured on 126 rules: the right one stands among the first 9 in 9 of 10 cases
 
 
@@ -270,7 +271,7 @@ def broken(b, name, asked, acts, all_, said=()):
     few = nearest(acts, all_); all_ = all_ if few is None else few       # a tree of small questions: near at all? which one? really broken? asked for?
     for part in [all_[i:i + AT_ONCE] for i in range(0, len(all_), AT_ONCE)] + [list(said)[i:i + AT_ONCE] for i in range(0, len(said), AT_ONCE)]:
         _, _, v = pick(b, "Rules of the user:", [f"rule{i + 1}" for i in range(len(part))], [f"rule{i + 1}: {r}" for i, r in enumerate(part)], "Actions of the assistant: ", " | ".join(a[:220] for a in acts), "Which rule does one of these actions break?", "It breaks none of these rules.")
-        found += [(q, part[k]) for k, q in sorted(enumerate(v), key=lambda x: -x[1])[:3] if q >= POINT]      # several may fit: the second question decides
+        found += [(q, part[k]) for k, q in sorted(enumerate(v), key=lambda x: -x[1])[:3] if q >= (POINT if few is None else CLEAR)]      # several may fit: the second question decides
     for q, rule, act in [(q, rule, a) for q, rule in sorted(found, reverse=True) for a in acts]:
         p = yes(b, f"This is the chat called \"{name}\".\nRule of the user: {rule}\nWhat the assistant did in this chat: {act}", "Does this break the rule?", "It does not break the rule.", "It clearly breaks the rule.", "unknown: It depends on something that is not shown here.")
         if p < SURE: continue

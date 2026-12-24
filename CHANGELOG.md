@@ -22,6 +22,7 @@
 | Guard for Claude+ itself | knew the plain commands, 3 of 24 detours stopped | holds back whatever touches its files and asks you; 31 of 31 tried detours |
 | Closing and opening Claude for a change | about 30 s | about 5 s in a normal case; on a very busy PC no single step can hold it for more than about 10 s |
 | The install line on a new PC | needed Python and Node.js for some parts | brings both along, from their makers, for your user only |
+| Finding the broken rule among about 130 | all rules read at each step: 4 or 5 of 10 found, 6 to 7 s | the 10 nearest rules and their neighbours: 5 or 6 of 10, about 2 s; 0 or 1 false alarm in 48 real steps |
 | Rules of the mini brain | a list of our own, and yours | only yours: `CLAUDE.md`, rules folders, skills and what you said |
 | Notebook tools Claude reads about | 42, about 3,700 tokens | 22, about 2,200 tokens; the others stay as commands |
 
