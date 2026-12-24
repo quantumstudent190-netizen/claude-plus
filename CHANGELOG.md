@@ -37,8 +37,8 @@
 | Planmode was not asked for on the first request of a new install | 80a0af8 | `test_workflows.py` |
 | Forgotten background tasks: named jobs that wait on purpose (9 needless messages in one hour) | 0821348 | `test_stale.py` |
 | Old notes: an update left the old program running | a9df67e | seen on a real PC: the old one ended 17 seconds after the update |
-| Old notes: while the notes program started, a message could wait 4 to 15 seconds for it; now 2 at most | NEXT | `test_recall.py` |
-| Jobs: there was no way to stop one (`jobs.py stop NAME`) | NEXT | `test_run.py` |
+| Old notes: while the notes program started, a message could wait 4 to 15 seconds for it; now 2 at most | 19a3b81 | `test_recall.py` |
+| Jobs: there was no way to stop one (`jobs.py stop NAME`) | 19a3b81 | `test_run.py` |
 | Leftovers of a test were in the repo (made-up sentences only) | c74cf44 | `.gitignore` |
 
 ### Earlier faults, cured in 2.5 and 2.5.1
