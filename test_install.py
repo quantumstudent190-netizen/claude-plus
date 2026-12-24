@@ -64,6 +64,12 @@ class T(unittest.TestCase):
         s.assertEqual([h["command"] for g in d["hooks"]["Stop"] for h in g["hooks"]], ["python D:/me/goal_gate.py"]); s.assertEqual(json.loads((s.home / ".claude.json").read_text()), {"k": 1, "mcpServers": {}})
         q = sqlite3.connect(s.p / "logger/logger.db"); s.assertEqual(q.execute("SELECT a FROM x").fetchall(), [(5,)]); q.close(); s.assertEqual((s.p / "hooks/directives.md").read_text(), "my rules")
 
+    def test_someones_own_files_with_our_names(s):                  # 2026-12-24: their hook was taken out of their settings, only because of the names
+        for n in ("logger/logger.py", "hooks/goal_gate.py"): (s.c / n).parent.mkdir(parents=True, exist_ok=True); (s.c / n).write_text("print('mine')")
+        mine = {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": f"python {s.c.as_posix()}/hooks/goal_gate.py"}]}]}}; (s.c / "settings.json").write_text(json.dumps(mine))
+        srv = {"mcpServers": {"logger": {"args": [f"{s.c.as_posix()}/logger/logger.py", "serve"]}}}; (s.home / ".claude.json").write_text(json.dumps(srv))
+        s.assertNotIn("Moved the old", s.ps("install.ps1")); s.assertEqual(json.loads((s.c / "settings.json").read_text())["hooks"], mine["hooks"]); s.assertEqual(json.loads((s.home / ".claude.json").read_text())["mcpServers"], srv["mcpServers"])
+
     def test_friendly_and_strict(s):
         """a new install stops nothing; one command makes it strict; an update of an older, strict one never loosens it; the log tells what ran"""
         def py(*a, **k): return subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "CLAUDEPLUS_HOME": str(s.home), "USERPROFILE": str(s.home), "HOME": str(s.home)}, **k)

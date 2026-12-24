@@ -77,7 +77,8 @@ def ours_before(command):
 
 def move_old():
     """Claude+ 1 lived inside ~/.claude: bring its notes and jobs over once, and take its entries out of the settings, or every hook runs twice"""
-    if not (CLAUDE / "logger/logger.py").is_file(): return
+    f = CLAUDE / "logger/logger.py"; t = f.read_text(encoding="utf-8", errors="replace") if f.is_file() else ""
+    if "def heartbeat(" not in t or "def time_context(" not in t: return      # every notebook we ever shipped has both; a file that only has its name is someone's own
     s, c = read(CLAUDE / "settings.json"), read(ROOT / ".claude.json"); gone = 0
     for ev, groups in list(s.get("hooks", {}).items()):
         for g in groups:
