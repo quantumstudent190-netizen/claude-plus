@@ -126,6 +126,16 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "mcp__ccd_turn__update_plan|TodoWrite|TaskCreate|TaskUpdate",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/run.py hooks/never.py",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -182,6 +192,15 @@
             "timeout": 604800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/run.py hooks/never.py",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "SubagentStart": [
@@ -199,6 +218,15 @@
           {
             "type": "command",
             "command": "python ~/.claude-plus/hooks/fit_rules.py",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/run.py hooks/never.py",
             "timeout": 15
           }
         ]
