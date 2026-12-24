@@ -159,6 +159,7 @@ They come with the install when Node.js is there, without any sign-in; `python ~
 
 Both use one store of sign-ins. Sign in once in a window (`node ~/.claude-plus/browser/hands/hands.js login https://SITE`), or load our small extension to share your browser's sign-ins, both ways.
 If a site signs the hidden browser out, your own browser stays signed in.
+Files can be uploaded: 24 MB worked in our test on a page that sends in pieces, as most video sites do. A page that sends more than about 16 MB in one piece makes Moli close.
 
 **Know this first:** the sign-ins are a plain file on your PC, and Claude can act as you on those sites. `browser off` and uninstalling delete that copy.
 The clicking browser says openly that it is an automated agent, so a site can refuse it. We do not try to get around that. Some sites forbid automation in their rules: X does, and it can suspend the account. Check a site's rules first.
@@ -173,7 +174,7 @@ claude-logger and claude-account-switcher now live only here (their old repos we
 
 ## Accounts pop-up
 
-No bar buttons or logger window any more: right-click in a chat and choose **Accounts…** to open the accounts (switch) pop-up. Usage tracking and auto-switch keep running quietly in the tray app.
+No bar buttons or logger window any more: right-click in a chat and choose **Accounts…** to open the accounts (switch) pop-up. The tray app keeps reading your usage and wakes your unfinished chats when the limit resets.
 
 Live usage: install the tiny `plus-usage-feed` plugin so Claude Code hands its own 5-hour and weekly figures to the switcher whenever they move (the on-screen label only shows now and then, so figures went stale):
 

@@ -78,14 +78,14 @@ logger never signs in or out; it only remembers which account hit its limit, so 
 
 ## After a usage limit
 
-`limit-stopped` lists every session whose last message is a usage-limit error. The Claude+ switcher uses it to wake all of
-them 2 minutes after the limit resets, on the signed-in account (switching first when the reset belongs to another one).
+`limit-stopped` lists every session whose last message is a usage-limit error. The Claude+ switcher wakes the unfinished ones
+in the app, 2 minutes after the limit of the account in use resets. It never changes the account for that.
 
 MIT licence.
 
 ## Usage containers, the PC watchdog and the smart queue
 
-`watchdog/watchdog.py` (start it hidden at logon; needs `pip install psutil`) puts every program on the PC in a container that
+`watchdog/watchdog.py` (comes with the install and starts with Windows; `setup.py watchdog off` ends it; needs `psutil`) puts every program on the PC in a container that
 sizes itself every 2 seconds, and at once when you click another window, without closing anything:
 
 | Container | What is in it | What it gets |

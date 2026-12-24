@@ -5,7 +5,7 @@ description: Full status report of the current project's final goal, as one inte
 
 # /pstatus
 
-The owner is not a programmer. Show the project's FINAL goal and everything about it in one interactive inline widget
+The reader may not be a programmer. Show the project's FINAL goal and everything about it in one interactive inline widget
 that a person understands in seconds, with lots of visuals and very few words.
 
 ## Gather first (one command, real numbers only)
@@ -35,13 +35,31 @@ Never write "done when a report lists...": a report is never the finish line. Sh
 7. **Context next to every number.** Say what it is compared to ("51% of the way to perfect").
 8. **Show what to do next.** Each card ends with one button for its next step.
 
-## Style: explore it, don't read it
-Replaces the neumorphic cards. The report is a small playable world where the picture explains the state:
-- **A journey map** first (stops on a path, a ship that flies to the tapped stop, a "Fly the trip" button): one stop per
-  step or feature, coloured by state, its detail opening under the map.
-- **An instrument per number:** a dial with a needle for speed (goal marked), a field of dots for coverage (tap a kind to
-  light it up), rings, sliders. Never a plain table where a thing to tap or drag can show it.
-- Flat surfaces, theme colours for light and dark, no gradients, glows or emoji. Springs and ease-outs, never linear.
+## Draw it: fill in data, never draw by hand
+The look is ready: pink and wine, and a
+rope of three threads that is twisted as far as the project is done. The engine draws all 12 sections, both themes, buttons and motion.
+1. Call visualize read_me once per session, silently.
+2. Read `widget.html` in this folder (11 KB) and send it with show_widget. Change ONE thing: put your data in place of `DATA`.
+   If `link.html` has a real address in it (not the word ADDRESS), send that short piece instead: same look, 50 times fewer letters.
+3. In data write `<\/` for `</`. Never change the style, the script or the order.
+
+Data (shape: `example.json`; read it once). States: `p` perfect, `w` working, `o` waiting, `b` broken, `n` not started, anything else = not checked.
+| Key | What |
+|---|---|
+| `name`, `answer` {pct, why, size, pace} | section 1. `pct` as "51", "~40" or "?" |
+| `goal` {words, meaning} | 2. The owner's words, verbatim |
+| `faces` [{n, icon, s, pct, d, perfect, proved, left, waits}] | 3. One per feature; `icon` is a Tabler outline name |
+| `plan` {frozen, goals [{n, s, todos [{n, s, d, done, waits}]}]} | 4. Every goal, every step |
+| `problems` [{n, why}], `jobs` / `checks` / `repo` [{n, s, d, t}] | 5 to 8 |
+| `accounts` {use [{n, p, reset}], money, you} | 9 |
+| `risks` ["..."], `next` [{n, d, ask}] | 10, 11. `ask` is what the button sends |
+**Leave a key out = the report says "Not checked". An empty list `[]` = checked, none.** Never send `[]` for something you did not look at.
+"Yes, done" appears by itself, only when all parts and steps are `p`, the number is 100 and `problems` is an empty list.
+
+To change the look: `report.src.css` / `report.src.js`, then `python build.py`, then `python test.py` must say ALL OK.
+Text around the report stays short.
+
+## How much goes in
 - **EXTREMELY EXHAUSTIVE**: every
   section and item below is in it, with its numbers, proof, what is left, what it waits on and what comes next. Size comes from
   more things to explore, never from longer text: at most 2 short sentences together, then a picture, chip or number.
@@ -68,8 +86,7 @@ Replaces the neumorphic cards. The report is a small playable world where the pi
 12. **Your verdict:** "I like it, proceed" and "Keeper, update it" buttons.
 
 ## Rules
-- Draw only with the visualize show_widget tool, inline in chat. Never claude-artifacts. Call visualize read_me once
-  per session before the first draw, silently.
+- Draw only with the visualize show_widget tool, inline in chat. Never claude-artifacts.
 - Show every open goal and every todo, even when there are many (behind "More" if past 7 in a card).
 - Never fill in a number that is not real.
-- EXTENSIVE MEANS ALL: before building the widget, read the project's memory folder; every product, service, promise and outside wait in them gets a row. Missing one = report not done.
+- Extensive means all: read the project's memory folder first; every product, service, promise and outside wait in it gets a row.

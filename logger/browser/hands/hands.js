@@ -30,21 +30,21 @@ const into = c => ({ name: c.name, value: c.value, domain: (c.hostOnly ? '' : '.
 const out = c => ({ name: c.name, value: c.value, domain: c.domain.replace(/^\./, ''), path: c.path, expires: c.expires > 0 ? Math.floor(c.expires) : null,
   httpOnly: c.httpOnly, secure: c.secure, sameSite: c.sameSite, hostOnly: !c.domain.startsWith('.') });
 
-let ctx, browser, seen = new Map(), timer, turn = Promise.resolve();
+let ctx, browser, given = new Map(), timer, turn = Promise.resolve();
 const sync = () => (turn = turn.then(step).catch(e => say('cookies not synced:', e.message)));
 async function step() {
-  if (!ctx) return;
+  const me = ctx, seen = given; if (!me) return;           // it can die at any await: what was given to the old browser never counts for the next one
   // a cookie that disappears here is not removed from your browser: a site that signs this one out must not sign you out
-  const mine = (await ctx.cookies()).filter(c => !c.partitionKey && seen.get(key(c)) !== mark(c)).map(out);
+  const mine = (await me.cookies()).filter(c => !c.partitionKey && seen.get(key(c)) !== mark(c)).map(out);
   if (mine.length) { await bridge('change', mine); for (const c of mine) seen.set(key(c), mark(c)); }
   const theirs = await shared(), now = Date.now() / 1000, there = new Set(theirs.map(key));
   const fresh = theirs.filter(c => seen.get(key(c)) !== mark(c) && !(c.expires && c.expires < now));
   let bad = 0;
-  if (fresh.length) try { await ctx.addCookies(fresh.map(into)); } catch { for (const c of fresh) try { await ctx.addCookies([into(c)]); } catch { bad++; } }
+  if (fresh.length) try { await me.addCookies(fresh.map(into)); } catch { for (const c of fresh) try { await me.addCookies([into(c)]); } catch { bad++; } }
   for (const c of fresh) seen.set(key(c), mark(c));
   for (const k of [...seen.keys()]) if (!there.has(k)) {              // signed out in your own browser: signed out here too
     const [name, domain, p] = k.split('\n'); seen.delete(k);
-    for (const d of [domain, '.' + domain]) await ctx.clearCookies({ name, domain: d, path: p }); }
+    for (const d of [domain, '.' + domain]) await me.clearCookies({ name, domain: d, path: p }); }
   if (bad) say(bad + ' cookies were refused by the browser');
 }
 let engine;
@@ -57,7 +57,7 @@ async function light(exe) {
   const port = await free();                                    // it says openly that it is an agent: a site that refuses agents may refuse it
   engine = spawn(exe, ['serve', '--port', port, '--realtime', '--user-agent-suffix', 'ClaudeAgent/1.0 (automated)'], { stdio: 'ignore', windowsHide: true });
   engine.on('error', e => say(e.message));
-  for (let i = 0; ; i++) { try { return await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 8000 }); } catch (e) { if (i > 20 || engine.exitCode !== null) { engine.kill(); throw e; } await sleep(200); } }
+  for (let i = 0; ; i++) { try { return await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 8000, isLocal: true }); } catch (e) { if (i > 20 || engine.exitCode !== null) { engine.kill(); throw e; } await sleep(200); } }
 }
 async function open(headless) {
   const exe = headless && !process.env.HANDS_BROWSER && moli();
@@ -68,7 +68,7 @@ async function open(headless) {
   if (!browser) throw new Error('No browser could start: ' + why.message.split('\n')[0]);
   ctx = await browser.newContext({ viewport: headless ? { width: 1280, height: 900 } : null, colorScheme: 'dark' });
   if (engine) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true, configurable: true }));
-  browser.on('disconnected', () => { ctx = browser = undefined; seen = new Map(); clearInterval(timer); engine?.kill(); engine = undefined; });
+  browser.on('disconnected', () => { ctx = browser = undefined; given = new Map(); clearInterval(timer); engine?.kill(); engine = undefined; });
   await sync(); timer = setInterval(sync, 5000); return ctx;
 }
 async function end() { clearInterval(timer); await sync(); if (browser) await browser.close(); engine?.kill(); process.exit(0); }
