@@ -1,5 +1,32 @@
 # Changes
 
+## 2.7.0
+
+### New
+| What | What it does |
+|---|---|
+| Skill packs | 92 skills in 7 packs (design, code, video, Blender, Roblox, music, 3D web), fetched from their makers at one checked version. Off until you want them |
+| Kaggle runner | Long work runs on a free Kaggle notebook of your own account. Keys and sign-ins are never sent |
+| Full log | What every part did, and what did not happen: failed, cut off, switched off, or should have run and did not |
+| Friendly mode | A new install only gives hints. `setup.py strict on` lets it stop work; an update keeps strict as it was |
+| Everything in one install | Hidden browsers, PC watchdog and the search through old chats come with it. A failed extra is named and never breaks the install |
+| Chats go on after a reset | When the limit of the account in use resets, every unfinished chat goes on in the app, never hidden. A chat that is done, or archived, stays asleep |
+| Never-list | What you forbade in a project is shown to Claude, in your own words, at each new step (`hooks/never.py`) |
+
+### Changed
+| What | Before | Now |
+|---|---|---|
+| Changing the account | by itself at the limit | only by you |
+| Closing and opening Claude for a change | about 30 s | about 5 s in the first real change |
+| Rules of the mini brain | a list of our own, and yours | only yours: `CLAUDE.md`, rules folders, skills and what you said |
+| Notebook tools Claude reads about | 42, about 3,700 tokens | 22, about 2,200 tokens; the others stay as commands |
+
+### Faults found and cured
+| Fault | Proved by |
+|---|---|
+| Claude's own label keeps saying 100% after a reset, and hid the reset | `test_switch.py` |
+| A chat ended from outside showed up as a crash; no chat is ended that way any more | `test_switch.py`, `test_wake.py` |
+
 ## 2.6.0
 
 ### New

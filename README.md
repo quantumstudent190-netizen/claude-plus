@@ -5,10 +5,8 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
   to-dos, notes, timers, live state, detached jobs that survive restarts, and hooks that keep Claude on task.
-- **Account switcher** (`switcher/`): watches your usage on each Claude account, switches when one runs out,
-  tells you when a limit resets (even on the account you are not signed in to), and 2 minutes after the reset
-  wakes EVERY session the limit stopped, on the signed-in account.
-  When it restarts Claude, it also wakes the sessions that were working. [How it works](switcher/README.md)
+- **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds. It never changes it by itself.
+  When the limit of the account in use resets, every chat that was not finished goes on 2 minutes later, in the app where you can see it; after a switch too. [How it works](switcher/README.md)
 - **Helper pace** (`switcher/app/pace.py`): reads your live usage, adds up what every chat and helper really uses, and works out how
   many more can run, and of which model, so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)
 - **PC watchdog** (`logger/watchdog/`), with usage containers: every program on the PC gets a ceiling that sizes itself, so Claude's builds slow down
@@ -18,6 +16,10 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
 
 - **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 267,000 tokens, repeated and very long command output is
   cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. Old notes and work packs that fit a new message or a helper's job come by themselves. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
+
+- **Skill packs** (`logger/packs/`): 92 skills in 7 packs, off until you want them. [Which ones](#skill-packs)
+- **Kaggle runner** (`logger/kaggle/`): long work runs on a free Kaggle notebook of your own account, and your PC stays free. [How](#kaggle-runner)
+- **Full log** (`logger/logger/full_log.py`): what every part did, and what did not happen. [How to read it](#full-log)
 
 Both histories are kept (git subtree), so nothing from the two old projects is lost.
 
@@ -30,6 +32,9 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main
 ```
 
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
+The mini brain, two hidden browsers (they need Node.js), the PC watchdog and the search through your old chats come with it. If one of them cannot be fetched, the installer names it and goes on.
+
+**It only gives hints.** A new install never stops Claude; it tells Claude what it would have stopped. An update keeps the strict mode of older versions.
 
 **Your own setup stays yours.** Your hooks, agents, skills, commands and `CLAUDE.md` are not changed, even when they have the same names as ours: ours are called
 `claude-plus:NAME`. Only three numbers go into your `settings.json`, and only if you have none there (when a long chat is summarized, how much output Claude may see, and how long skill descriptions may be).
@@ -38,9 +43,12 @@ then uninstall it and compare.
 
 | You want to | Do this |
 |---|---|
+| Let it really stop work that goes round your goals and task lists | `python ~/.claude-plus/setup.py strict on` (`off` goes back to hints) |
+| Add skills | `python ~/.claude-plus/setup.py pack list`, then `pack on NAME` (see [Skill packs](#skill-packs)) |
+| See what ran, and what did not | `python ~/.claude-plus/logger/full_log.py` |
 | Switch one part off | `python ~/.claude-plus/setup.py off goal_gate` (`on` brings it back) |
 | Make a small model ask Opus before it starts a goal | `python ~/.claude-plus/setup.py on advisor_gate` (off at first) |
-| Give Claude two hidden browsers that can use your sign-ins | `python ~/.claude-plus/setup.py browser on` (off at first, see [Hidden browsers](#hidden-browsers)) |
+| Remove the hidden browsers, or the PC watchdog | `python ~/.claude-plus/setup.py browser off`, `... watchdog off` (updates leave them off) |
 | Switch the mini brain off (it is on by itself, see [Mini brain](#mini-brain)) | `python ~/.claude-plus/setup.py brain off` |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
@@ -48,7 +56,7 @@ then uninstall it and compare.
 | Uninstall | `python "$HOME/.claude-plus/setup.py" uninstall` (your notes and saved accounts stay; add `--all` to delete the notes too) |
 
 Good to know: your hooks and ours both run. If you already have a hook that stops Claude from ending early, switch ours off with `off keep_going`.
-The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue) controls your whole PC, so you start it yourself.
+The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smart-queue) sets a ceiling for every program on your PC, also at the next start of Windows. `setup.py watchdog off` ends that for good.
 
 ## What is inside
 
@@ -56,7 +64,45 @@ The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smar
 - **Agents**: `logger-keeper` (checks every claim before a goal is closed), `light-helper` (cheap file work), `opus-advisor` (a second opinion), `opus-worker` (one very hard job).
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
-Not inside, on purpose: skills made by other people (get them from their makers), our own rules and accounts.
+Not inside, on purpose: our own rules, notes and accounts.
+
+## Skill packs
+
+A pack that is off costs nothing. Each skill that is on adds one line to every chat, so switch on only what you need: `python ~/.claude-plus/setup.py pack on design`, then restart Claude Code once.
+
+| Pack | Skills | For | Made by |
+|---|---|---|---|
+| `design` | 10 | better looking pages and motion | emilkowalski/skills, pbakaus/impeccable, Nutlope/hallmark, heydamir/unslop, anthropics/skills, Claude+ |
+| `code` | 10 | review, tidy up, test web apps, build MCP servers | DietrichGebert/ponytail, caldoai/skills, anthropics/skills |
+| `video` | 14 | videos made in code | heygen-com/hyperframes, latent-spaces/brag, Claude+ |
+| `blender` | 31 | models, light, rigs and export | EL4CTEO/blender-skills, mromidev/claude-blender-skills |
+| `roblox` | 18 | Roblox games | AshExplained/roblox-skills, Claude+ |
+| `music` | 7 | songs and music theory | kennethreitz/pytheory-skill, Claude+ |
+| `web3d` | 2 | 3D web pages | MengTo/Skills, Claude+ |
+
+Skills by others are fetched from their makers' own GitHub pages, at one exact version, checked by fingerprint, and keep their licence (MIT, Apache-2.0 or CC-BY-4.0). If you already have a skill of the same name, yours stays.
+
+## Kaggle runner
+
+Kaggle gives everybody free computers. This sends a folder there, runs a command and brings back the log and the exit code:
+
+```
+python ~/.claude-plus/kaggle/kaggle_run.py push NAME FOLDER "python test.py"
+python ~/.claude-plus/kaggle/kaggle_run.py wait NAME
+```
+
+Needed once: `pip install kaggle`, a free account, `kaggle auth login`. Everything is sent as private. With git, only the files git tracks are sent; files that look like keys or sign-ins are never sent, and it names them.
+A command that does nothing for 5 minutes is stopped. Kaggle's own rules for its free computers apply.
+
+## Full log
+
+| Command (`python ~/.claude-plus/logger/full_log.py ...`) | Shows |
+|---|---|
+| (nothing) | each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off, and how long it takes |
+| `problems` | only what failed, was cut off, is switched off, or should have run and did not |
+| `last 40`, `goal_gate` | the newest lines, of all parts or of one |
+
+It stays on your PC, below about 8 MB, and hides what looks like a key or a password. Off: `python ~/.claude-plus/setup.py off full_log`.
 
 ## Mini brain
 
@@ -65,7 +111,7 @@ The installer fetches it in the background; Claude+ works without it until then.
 
 | It reads | Claude+ then |
 |---|---|
-| Is your message a small or a big task? | small: Claude just works, up to 120 actions; big: it must plan after 8. Without the brain: 25 for everything |
+| Is your message a small or a big task? | small: Claude just works, up to 120 actions; big: it must plan after 8 (in strict mode; else it is only told). Without the brain: 25 for everything |
 | Did you say stop? Are you correcting Claude? | lets Claude stop at once; tells it to fix exactly that first |
 | Does Claude's own report say that work is left? | sends Claude back to work, even when no task list says so |
 | Did a check fail, and does the report keep quiet about it? | asks for a fix or an honest word |
@@ -87,7 +133,7 @@ else 2B on the processor (1.3 GB). While a game runs it stays off the card. We c
 
 **What it cannot do:** it errs. On our invented texts: 60 short questions, 0 wrong and 5 "not sure"; 37 whole turns, 14 of 17 faults found, each at the right place, and 2 false alarms.
 On 19 long turns of our own real work it raised 4 alarms, and 3 of those were false or not worth a word. Live warnings: 7 of 12 broken rules noticed, and no false warning on 81 real actions at the limit we ship. The smaller model for PCs without a card answers short questions in 0.8 seconds (measured on a 4-core PC) and errs more often.
-So it only ever reminds. Money, deleting, folders and browsers stay hard rules, and when it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
+So it only ever reminds, and when it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
 
 ## Gets better by itself
 
@@ -106,7 +152,7 @@ It never touches permissions, settings, guards, logs or sign-ins, nor a line mar
 
 ## Hidden browsers
 
-Off until you run `python ~/.claude-plus/setup.py browser on` (needs Node.js). Claude then gets two browsers without a window, so it leaves yours alone:
+They come with the install when Node.js is there, without any sign-in; `python ~/.claude-plus/setup.py browser off` removes them. Claude gets two browsers without a window, so it leaves yours alone:
 
 - **[Obscura](https://github.com/h4ckf0r0day/obscura)** (Apache-2.0) reads pages. It is small and quick, but in our test it could not write in a rich text box.
 - **hands** clicks, types and fills in forms: Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) on [Moli](https://github.com/lexmount/moli) (Apache-2.0), a light browser made for agents (about 180 MB of memory in our test). If Moli cannot start, it uses your Edge or Chrome, hidden.
