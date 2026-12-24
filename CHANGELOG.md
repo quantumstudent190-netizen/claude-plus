@@ -34,6 +34,7 @@
 | Mini brain: two engines at the same time | 0d3acf6 | `test_brain.py` |
 | Mini brain: flagged harmless thoughts | a742ce9 | `test_live.py` |
 | Mini brain: a rule such as "never print their contents" was judged without the sentence that says whose contents | 2ba9f39 | `test_live.py` |
+| Mini brain: a rule about the end of the work ("before finishing, ...") was held against a step in the middle | NEXT | `test_live.py` |
 | Planmode was not asked for on the first request of a new install | 80a0af8 | `test_workflows.py` |
 | Forgotten background tasks: named jobs that wait on purpose (9 needless messages in one hour) | 0821348 | `test_stale.py` |
 | Old notes: an update left the old program running | a9df67e | seen on a real PC: the old one ended 17 seconds after the update |

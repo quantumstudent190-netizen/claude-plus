@@ -72,7 +72,7 @@ The installer fetches it in the background; Claude+ works without it until then.
 | Which of your own rules fit this message, or a helper's job? | shows only those, and asks once if no tool call proves a rule was followed. Write yours in `~/.claude-plus/brain/rules.json` (updates never replace it) |
 | **The whole chat**: what did you ask for, and which rules did you give ("from now on ...")? | keeps a list with the state of each request (`python ~/.claude-plus/hooks/asks.py CHAT_ID` shows it), also after a summary |
 | **Every turn**: what is wrong, where, and what should happen next? | tells Claude once, for example: *asked for, but neither done nor mentioned: "update the calendar". Best next step: do it now* |
-| **Every action, live**: does it break a rule in your CLAUDE.md, or one you gave in this chat? | warns Claude at its very next step, about 3 seconds later. It never stops anything and names each rule once an hour |
+| **Every action, live**: does it break a rule in your CLAUDE.md, or one you gave in this chat? | warns Claude at one of its next steps, 8 to 14 seconds later in our test. It never stops anything and names each rule once an hour. In 27 random steps of real chats it gave 1 false warning, and that kind is cured since |
 | **Every thought, live**: does Claude decide something that is yours to decide, or leave something out on purpose? | tells Claude to ask you, or to say it openly |
 | Does Claude work against the goal you gave: a test made to pass, a made-up result, something deleted, a guard gone around? | warns Claude, with the step it means |
 | Which of your installed skills are made for this request? | names them, and says so again when they were not loaded after five steps |

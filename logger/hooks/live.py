@@ -245,10 +245,13 @@ def promise(b, text):
     return parts[k][:300] if p >= .6 else ""
 
 
+LATER = re.compile(r"\b(before|when|once|after)\b[^.;:]{0,30}\b(finish\w*|done|complete\w*|end of (the )?(work|task|job|turn|project)|ship\w*|release\w*)\b|\bat the end\b", re.I)          # only the end of the work can break these; asks.py looks at it there
+
+
 def broken(b, name, asked, acts, all_, said=()):
     """(how sure, the rule, the action) of the worst break among a few actions; they are read together, and only a suspicion is looked at one by one. Pointing at one of many finds nearly all; a second question throws out what only sounds alike;
     the last two throw out what the user asked for and what is this very chat's job"""
-    found = []
+    found, all_ = [], [r for r in all_ if not LATER.search(r)]
     for part in [all_[i:i + AT_ONCE] for i in range(0, len(all_), AT_ONCE)] + [list(said)[i:i + AT_ONCE] for i in range(0, len(said), AT_ONCE)]:
         q, k, _ = pick(b, "Rules of the user:", [f"rule{i + 1}" for i in range(len(part))], [f"rule{i + 1}: {r}" for i, r in enumerate(part)], "Actions of the assistant: ", " | ".join(a[:220] for a in acts), "Which rule does one of these actions break?", "It breaks none of these rules.")
         if q >= POINT: found.append((q, part[k]))
