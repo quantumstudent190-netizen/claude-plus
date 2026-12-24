@@ -209,11 +209,14 @@ def live_sessions():
         if d.get('sessionId') and psutil.pid_exists(d.get('pid') or 0): out.append((d['sessionId'], d.get('status'), d['pid']))
     return out
 
+def helpers_work(sid):
+    """True while a helper of this chat is at work"""
+    return any(time.time() - f.stat().st_mtime < 120 for f in (Path.home() / '.claude' / 'projects').glob(f'*/{sid}/subagents/*.jsonl'))
+
 def background_work(sid, pid):
     """True when an idle session still has a helper or a background command running: closing Claude ends those too."""
     import psutil
-    files = (Path.home() / '.claude' / 'projects').glob(f'*/{sid}/subagents/*.jsonl')
-    if any(time.time() - f.stat().st_mtime < 120 for f in files): return True
+    if helpers_work(sid): return True
     try: return any(c.name().lower() in ('bash.exe', 'pwsh.exe', 'powershell.exe') for c in psutil.Process(pid).children())
     except psutil.Error: return False
 
@@ -244,10 +247,14 @@ def limit_stopped(hours=24):
         if last and last.get('error') == 'rate_limit' and not newer: out.append(_read_session(f))
     return out
 
+def primed_stopped():
+    """the chats that saved their work and stopped because the switch at 95% waits (logger/hooks/primed.py notes them)"""
+    return [i for f in (HOME / 'primed').glob('*.stopped') if (i := session_info(f.stem))]
+
 def stopped_sessions():
     """Every session to wake after a restart; call it while Claude is still open. Those working now (a session that waits for
-    the user's answer is not one), those with work in the background, and those a usage limit stopped."""
-    got = {i[0]: i for i in limit_stopped()}
+    the user's answer is not one), those with work in the background, those a usage limit stopped, and those that stopped for the switch at 95%."""
+    got = {i[0]: i for i in limit_stopped() + primed_stopped()}
     for sid, status, pid in live_sessions():
         if sid not in got and status != 'waiting' and (status not in (None, 'idle') or background_work(sid, pid)):
             info = session_info(sid)
@@ -390,6 +397,7 @@ def _restart(args):
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'
     for s in stopped:
         if s[0] not in told: print(resume(s, text))
+    shutil.rmtree(HOME / 'primed', ignore_errors=True)
     return bad
 
 if __name__ == '__main__':

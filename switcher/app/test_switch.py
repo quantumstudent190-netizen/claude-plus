@@ -313,6 +313,27 @@ class WakeTests(unittest.TestCase):
         (self.p / 'works.jsonl').unlink(); b.auto_switch('One', full); self.assertEqual(started, [['switch', 'Two']])    # at the very next look
         started.clear(); b._last_auto[0] = 0; st = S.state; S.state = lambda: {**st(), 'ended': ['Two']}; self.addCleanup(setattr, S, 'state', st)
         b.auto_switch('One', full); self.assertEqual(started, []); self.assertTrue(b.WAIT.exists())                   # its sign-in has ended: never to a login page
+    def test_switch_at_95(self):
+        """2026-12-24: a fresh account at hand: all are told, all stop, then the switch, and it wakes those that stopped for it"""
+        import badge as b, importlib, shutil, datetime as D
+        b = importlib.reload(b); self.addCleanup(importlib.reload, b); b.PROJECTS = self.home / '.claude/projects'
+        shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('save', 'Two'); R('switch', 'One')
+        b.WAIT = S.HOME / 'waiting.json'; b.USAGE = S.HOME / 'usage.json'; did = []; d = S.HOME / 'primed'; about = d / 'about.json'
+        for n, f in (('detach', did.append), ('resume', lambda i, t: did.append(i[0]))): self.addCleanup(setattr, S, n, getattr(S, n)); setattr(S, n, f)
+        later = (D.datetime.now() + D.timedelta(hours=1)).isoformat(); past = (D.datetime.now() - D.timedelta(hours=1)).isoformat(); m = lambda h, w, at=later: {'hourly': {'percent': h, 'resets_at': at}, 'weekly': {'percent': w, 'resets_at': at}}
+        def look(one, two): did.clear(); b._last_auto[0] = 0; b.USAGE.write_text(json.dumps({'One': one, 'Two': two})); b.prime('One'); return about.exists()
+        self.assertFalse(look(m(94, 94), m(1, 1)))                                                                # below 95: nothing
+        for two in (m(95, 1), m(1, 95)): self.assertFalse(look(m(96, 1), two))                                    # nowhere to go: nobody stops
+        st = S.state; S.state = lambda: {**st(), 'ended': ['Two']}; self.assertFalse(look(m(96, 1), m(1, 1))); S.state = lambda: {**st(), 'autoSwitch': False}; self.assertFalse(look(m(96, 1), m(1, 1))); S.state = st
+        for one in (m(95, 1), m(1, 95)): self.assertTrue(look(one, m(94, 94))); shutil.rmtree(d)                   # either meter counts
+        self.assertTrue(look(m(96, 1), m(100, 1, past))); self.assertEqual(json.loads(about.read_text()), {'from': 'One', 'to': 'Two', 'percent': 96}); self.assertEqual(did, [])      # a reset that has passed is room; the first look only tells
+        self.chat('works', 'busy'); look(m(96, 1), m(1, 1)); self.assertEqual(did, []); (self.p / 'works.jsonl').unlink()                          # one answers
+        self.chat('saved', 'idle'); self.chat('done', 'idle'); h = self.p / 'saved/subagents'; h.mkdir(parents=True); (h / 'a.jsonl').write_text('{}')
+        look(m(96, 1), m(1, 1)); self.assertEqual(did, [])                                                        # its chat is quiet, but a helper works
+        t = S.time.time() - 200; os.utime(h / 'a.jsonl', (t, t)); (d / 'saved.stopped').touch()
+        look(m(96, 1), m(1, 1)); self.assertEqual(did, [['switch', 'Two']]); b.prime('One'); self.assertEqual(len(did), 1)                         # all quiet: once
+        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'saved'})                                         # who had finished before sleeps on
+        self.assertFalse(look(m(2, 1), m(1, 1))); self.assertEqual(did, ['saved']); self.assertFalse(d.exists())  # room again without a switch: woken here
     def test_closing_is_not_going_on(self):
         """The file was written seconds ago because Claude closed: that is not a session at work (missed wake-ups, 2026-12-22)."""
         now = S.time.time(); iso = lambda t: S.time.strftime('%Y-%m-%dT%H:%M:%S.000Z', S.time.gmtime(t))

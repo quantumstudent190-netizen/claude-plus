@@ -130,15 +130,6 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
         print("USAGE WARNING (90%+): " + "; ".join(f"{a} ({'signed in' if a == _cur else 'not signed in'}) {m} meter: {w}" for a, m, _, w in _warn)
               + (". ALL accounts 90%+: before the limit, run every schedule due before the resets (logger.py states schedule), save todos/state."
                  if len(_hi) == len(_u) else ""))
-    # owner 2026-12-19: at 90%+ on the signed-in account, switch to a fresh one and resume by yourself, never ask
-    try:
-        _me = [r["value"].split()[0] for r in logger.state_get("accountname") if r["key"].lower() == os.environ.get("CLAUDE_CODE_USER_EMAIL", "").lower()]   # names from the logger, no emails in code
-        _free = [k for k, v in _u.items() if _top(v) < 90 and k not in _me]
-        if _me and _u.get(_me[0]) and _top(_u[_me[0]]) >= 90 and _free:
-            print(f"AUTO-SWITCH NOW: {_me[0]} is at 90%+. Save todos/state in the logger, then run detached: python "
-                  + os.path.expandvars("%LOCALAPPDATA%/claude-account-switcher/app/switch.py") + f" switch {_free[0]} --resume-latest")
-    except Exception:
-        pass
     _sd = [r["value"] for r in logger.state_get("fact", "shutdown-at")]   # opt-in: logger.py state fact shutdown-at HH:MM
     _sdt = _dt.datetime.combine(_now.date(), _dt.time(*map(int, _sd[0].split(":")))) if _sd else None
     if _sdt and _u and all(_top(v) >= 99 for v in _u.values()) and _now >= _sdt - _dt.timedelta(minutes=30):

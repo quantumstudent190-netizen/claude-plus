@@ -30,3 +30,6 @@ logger/mind/pack-*
 logger/mind/model/
 *.db
 switcher/app/*.log
+
+# written by the stop hook
+logger/hooks/.*.json

@@ -56,7 +56,7 @@ def track_usage(buttons, account):
     all_ = usage_store.save(account, lab, int(m.group(1)), m.group(2), m.group(3))
     if not free(all_.get(account)): auto_switch(account, all_)
 
-def blocked_until(entry):
+def blocked_until(entry, full=100):
     """None if the account has room now; else when its last full meter frees up (datetime, or datetime.max if unknown).
     Each meter (5-hour, weekly) counts on its own: a passed 5-hour reset never frees an account whose weekly meter is
     full (owner 2026-12-20: never switch to an account whose weekly limit is used up)."""
@@ -65,7 +65,7 @@ def blocked_until(entry):
     meters = [entry[k] for k in ('hourly', 'weekly') if isinstance(entry.get(k), dict)] or [entry]
     now, until = D.datetime.now(), None
     for m in meters:
-        if m.get('percent', 0) < 100: continue
+        if m.get('percent', 0) < full: continue
         try: r = D.datetime.fromisoformat(m['resets_at']) if m.get('resets_at') else reset_at(m)
         except Exception: r = None
         if r and now >= r: continue                      # that meter's reset has passed
@@ -91,7 +91,7 @@ def busy(quiet=90, stuck=600):
             age = now - f.stat().st_mtime
             if age > stuck or live.get(f.stem) in ('idle', 'waiting') or age > quiet and live.get(f.stem) != 'busy': continue
             if (S._answer(f) or {}).get('error') != 'rate_limit': return True
-        return False
+        return any(S.helpers_work(sid) for sid in live)      # its chat may be quiet while a helper works
     except Exception: return True                      # cannot tell: do not switch
 WAIT = STATE.with_name('waiting.json')
 
@@ -114,6 +114,31 @@ def auto_switch(account, usage):
     sess = S.latest_session()
     WAIT.write_text(json.dumps({'account': first, 'at': at.isoformat(timespec='seconds'), 'from': account,
                                 'session': sess[0] if sess else None}))
+
+FULL = 95
+def prime(account):
+    """The switch at 95% (owner 2026-12-24), called every scan: with a fresh account at hand, say so in the folder "primed". Every chat and helper hears it,
+    saves and stops (logger/hooks/primed.py). Once all are quiet: switch, which wakes them. Room again before that: wake them here."""
+    import switch as S, shutil
+    d = S.HOME / 'primed'; f = d / 'about.json'
+    try: u = json.loads(USAGE.read_text('utf-8'))
+    except (OSError, ValueError): return
+    s = S.state(); near = lambda a: blocked_until(u.get(a), FULL) is not None
+    ok = s.get('autoSwitch', True) and account and near(account) and not WAIT.exists()
+    to = next((a for a in S.accounts() if a != account and a not in s.get('ended', []) and u.get(a) and not near(a)), None) if ok else None
+    if to:
+        if not f.exists():
+            if time.time() - _last_auto[0] < 600: return             # a switch has just run or failed
+            try: S.run_checks('switch', to)
+            except S.Fail: return
+        d.mkdir(parents=True, exist_ok=True); tmp = d / 'about.tmp'
+        top = max(m.get('percent', 0) for k in ('hourly', 'weekly') if isinstance(m := u[account].get(k), dict)) if any(isinstance(u[account].get(k), dict) for k in ('hourly', 'weekly')) else u[account].get('percent', 0)
+        new = not f.exists(); tmp.write_text(json.dumps({'from': account, 'to': to, 'percent': top})); os.replace(tmp, f)      # touched every scan: the sign that somebody will do the switch
+        if new or busy() or time.time() - _last_auto[0] < 600: return
+        _last_auto[0] = time.time(); S.detach(['switch', to])
+    elif f.exists() and not (S.HOME / 'switching').exists():             # moved by hand, or room again: nobody may wait for a switch that does not come
+        for info in S.primed_stopped(): S.resume(info, 'The account switch is not needed any more. Continue the work where you left off.')
+        shutil.rmtree(d, ignore_errors=True)
 
 def stopped_sessions(extra=None):
     """Every session stopped by a usage limit, plus the one the wait was made for."""
@@ -178,6 +203,8 @@ def watch():
                 name = account()
                 try: check_wait(name)                 # also while Claude is minimised or closed
                 except Exception as e: sys.stderr.write(f'wait: {e!r}\n')
+                try: prime(name)
+                except Exception as e: sys.stderr.write(f'switch at 95%: {e!r}\n')
                 try: ring()
                 except Exception as e: sys.stderr.write(f'alarm: {e!r}\n')
                 h = claude_window()                       # the bar scan is the costly part: only when Claude is in front
