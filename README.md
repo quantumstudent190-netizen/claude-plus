@@ -66,6 +66,14 @@ The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smar
 
 Not inside, on purpose: our own rules, notes and accounts.
 
+**What we use beside it**, from its makers (each is your choice):
+
+| What | For | How |
+|---|---|---|
+| Anthropic's own plugins: `claude-md-management`, `claude-code-setup`, `feature-dev`, `pr-review-toolkit`, `code-simplifier`, `session-report` | rules files, setup ideas, planning code, reviews, tidying, usage | `/plugin install NAME@claude-plugins-official` |
+| CodeGraph | finds its way in big code | an MCP server from npm |
+| `blender-mcp`, `windows-computer-use-mcp` | Blender, and windows of other programs | MCP servers, run with `uvx NAME` |
+
 ## Skill packs
 
 A pack that is off costs nothing. Each skill that is on adds one line to every chat, so switch on only what you need: `python ~/.claude-plus/setup.py pack on design`, then restart Claude Code once.

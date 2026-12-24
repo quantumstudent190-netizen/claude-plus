@@ -44,6 +44,7 @@ def due():
     return d
 
 
+# the sign-in bridge and the hidden browser keep none: their errors go to Claude, in the chat that used them
 # the programs that run beside the chats keep a log of their own; here is only whether they run, and their last word. name: (its script or exe, its log, its off mark, must it always run?)
 SWITCH = Path.home() / ".claude/claude-switch"
 BESIDE = {"account switcher": ("claude-account-switcher/app/", SWITCH / "tray.log", None, True), "PC watchdog": ("watchdog/watchdog.py", PLUS / "watchdog/watchdog.log", PLUS / "watchdog/no", True),
