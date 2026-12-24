@@ -5,7 +5,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
   to-dos, notes, timers, live state, detached jobs that survive restarts, and hooks that keep Claude on task.
-- **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds. At 100% it goes by itself to a saved account that has room, never while a chat is still answering; a tick box turns that off.
+- **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds (longer while the PC is very busy). At 100% it goes by itself to a saved account that has room, never while a chat is still answering; a tick box turns that off.
   When the limit of the account in use resets, every chat that was not finished goes on 2 minutes later, in the app where you can see it; after a switch too. [How it works](switcher/README.md)
 - **Helper pace** (`switcher/app/pace.py`): reads your live usage, adds up what every chat and helper really uses, and works out how
   many more can run, and of which model, so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)

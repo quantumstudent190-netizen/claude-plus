@@ -18,11 +18,9 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 
 ## Usage tracking
 
-The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. You change the account yourself, with one click; the switcher never does it alone.
+The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. You change the account with one click. At 100% the program also does it alone: it goes to the saved account with the most room, never while a chat is still answering. No account free: it waits, however long, and goes as soon as one is. A tick box in the window (gear) turns this off. A Windows message tells you when a change begins; Claude closes and opens by itself.
 
 **Your work goes on by itself, where you can see it.** Each chat is marked to be woken from your message on until its work is done; a chat can also set this itself (`wakemark.py on` or `off`). When the usage limit of the account in use resets, the marked chats go on two minutes later, and so do the chats a limit stopped. After a switch every chat with open work goes on too. They open in the app; nothing runs hidden, and archived chats stay asleep.
-
-If every account is full, it waits for the first reset (hourly, weekly or dated), then switches (or simply resumes if your own account freed first) and sends any queued messages.
 
 ## For Claude (and scripts)
 
@@ -70,7 +68,7 @@ Your saved accounts are kept unless you run `uninstall.ps1 -Purge`.
 
 ## Requirements
 
-Windows 10/11, the Claude desktop app. Python 3.9+ (installed for you via winget if missing).
+Windows 10/11, the Claude desktop app. Python 3.9+ (installed for you if missing).
 The in-chat button and menu need Claude Code's plugin support; the tray icon works without it.
 
 ## Develop

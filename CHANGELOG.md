@@ -20,7 +20,8 @@
 | Changing the account | at the limit, after chats were told to stop | at 100% by the program alone, to an account with room, never while a chat answers; no reminders to Claude |
 | A new order in a chat with open goals | slipped through as long as any goal was open | needs its own step at the keeper after its free actions |
 | Guard for Claude+ itself | knew the plain commands, 3 of 24 detours stopped | holds back whatever touches its files and asks you; 31 of 31 tried detours |
-| Closing and opening Claude for a change | about 30 s | about 5 s in the first real change |
+| Closing and opening Claude for a change | about 30 s | about 5 s in a normal case; on a very busy PC no single step can hold it for more than about 10 s |
+| The install line on a new PC | needed Python and Node.js for some parts | brings both along, from their makers, for your user only |
 | Rules of the mini brain | a list of our own, and yours | only yours: `CLAUDE.md`, rules folders, skills and what you said |
 | Notebook tools Claude reads about | 42, about 3,700 tokens | 22, about 2,200 tokens; the others stay as commands |
 
@@ -80,6 +81,8 @@
 |---|---|---|
 | A goal was claimed by a chat that did not make it | 3c4443a | `test_run.py` |
 | A new job was shown as lost | cba4e28 | `test_run.py` |
+| The change at 100% hung while it listed the chats, and a second click was refused without a word | `test_switch.py` |
+| Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
 | Failed actions were not logged | cba4e28 | `test_run.py` |
 
 ### How every part was checked
@@ -87,7 +90,7 @@
 |---|---|
 | `logger/brain` | `test_brain.py`, `exam.py`, clean PC |
 | `logger/browser` | `test_browser.py`, `test_door.py`, `test_server.py`, clean PC |
-| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
+| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_orders.py`, `test_own_guard.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
 | `logger/improve` | `test_improve.py`, `test_issues.py` |
 | `logger/jobs`, `logger/logger` | `test_logger.py`, `test_timers.py` |
 | `logger/mind` | `test_mind.py`, clean PC; `test_recall.py` |
@@ -101,4 +104,4 @@
 ### Known limits
 - Tried and left out: guessing the files for a request from past chats. It looked right for 26 of 48 first messages, but most hits were one file that nearly every chat opens; only 8 of 48 were a real help.
 - A live warning can be wrong. It is only a hint, and it says so.
-- A real account switch needs an account at its limit; it was tested with a pretend Claude.
+- The change at 100% ran once for real, on a very busy PC: it began by itself, but took two and a half minutes and said nothing. Both are cured and tested with a pretend Claude; the cured version has not met a real limit yet.
