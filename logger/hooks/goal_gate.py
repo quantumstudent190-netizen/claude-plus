@@ -288,4 +288,4 @@ def main():
                         f"(open goals here: {ids}).")
 
 
-main()
+if __name__ == "__main__": main()
