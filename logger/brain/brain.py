@@ -103,7 +103,7 @@ def launch():
         key = secrets.token_hex(16)
         p = subprocess.Popen([str(EXE), "-m", str(BEST if gpu else GGUF), "--host", "127.0.0.1", "--port", str(port), "-c", "4096", "-np", "1", "-t", "2" if gpu else str(THREADS), "--ctx-checkpoints", "0", "--cache-ram", "0", "--slot-save-path", str(HOME), "--no-webui", "--sleep-idle-seconds", str(IDLE), "-ngl", "99" if gpu else "0", *([] if gpu else ["--device", "none", "-b", "128", "-ub", "128"])],
                              env={**os.environ, "LLAMA_API_KEY": key}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=HIDDEN | 0x200, close_fds=True)
-        at = {"port": port, "key": key, "pid": p.pid, "on": gpu or "processor"}
+        at = {"port": port, "key": key, "pid": p.pid, "on": gpu or "processor", "model": f"{(BEST if gpu else GGUF).stat().st_size}"}      # another model never gets the saved readings of this one
         try:
             for _ in range(200):
                 if p.poll() is not None: raise OSError("the engine ended")
@@ -161,13 +161,18 @@ def drop(held):
     if held["file"]: (HOME / held["file"]).unlink(missing_ok=True)
 
 
+SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+def prompt(body, question, options):
+    """the whole text the model reads; training uses this very function"""
+    return FRAME + body + "\n## Decision schema\nanswer: " + clean(question) + "\n" + "\n".join(f"    {x} = {clean(o)}" for x, o in zip(SIGNS, options)) + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n{\n    \"answer\": \""
+
+
 def choose(text, question, options, timeout=2.0, at=None):
     """how likely each option is, in order (together 1). An option is "name: what it means". One step, however many options (up to 62)"""
     turn(); at = at or live(); held = text if isinstance(text, dict) else {"body": json.dumps(clean(fit(text, at["on"])), ensure_ascii=False), "file": ""}
-    signs = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[:len(options)]
-    body = held["body"] + "\n## Decision schema\nanswer: " + clean(question) + "\n" + "\n".join(f"    {x} = {clean(o)}" for x, o in zip(signs, options))
+    signs = SIGNS[:len(options)]
     if at.get("frame"): call("/slots/0?action=restore", {"filename": held["file"] or "frame.part"}, timeout, at)
-    got = call("/completion", {"prompt": f"{FRAME}{body}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n{{\n    \"answer\": \"", "n_predict": 1, "n_probs": 100, "cache_prompt": bool(at.get("frame")), "temperature": 0}, timeout, at)
+    got = call("/completion", {"prompt": prompt(held["body"], question, options), "n_predict": 1, "n_probs": 100, "cache_prompt": bool(at.get("frame")), "temperature": 0}, timeout, at)
     p = {x["token"]: math.exp(x["logprob"]) for x in got["completion_probabilities"][0]["top_logprobs"]}; v = [p.get(x, 0.0) for x in signs]
     if sum(v) < .2: raise ValueError("no clear answer")
     return [x / sum(v) for x in v]
