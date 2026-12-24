@@ -134,16 +134,16 @@ WAITS = False                   # True in the background worker (live.py): quest
 
 
 def turn():
-    """one engine for all chats: a question somebody waits for says so, and the background holds back until a second after the last one"""
+    """one engine for all chats: a question somebody waits for says so, and the background holds back a moment"""
     want = HOME / "wanted"
     if not WAITS:
         try: want.touch()
         except OSError: pass
         return
-    end = time.time() + 20
+    end = time.time() + 3                                                 # never longer, or with many chats the background would starve
     while time.time() < end:
         try:
-            if time.time() - want.stat().st_mtime > 1: return
+            if time.time() - want.stat().st_mtime > .5: return
         except OSError: return
         time.sleep(.1)
 
