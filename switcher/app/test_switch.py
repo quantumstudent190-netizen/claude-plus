@@ -12,7 +12,7 @@ def signin(acct, extra='keep', uuid=None):
 def who():
     cfg = json.loads((S.DATA / 'config.json').read_text())
     return (S.DATA / 'Network/Cookies').read_bytes().decode() if (S.DATA / 'Network/Cookies').exists() else None, cfg.get('oauth:tokenCacheV2'), cfg.get('lastKnownAccountUuid'), cfg.get('other')
-REAL_INFO = S.session_info; REAL_DETACH = S.detach
+REAL_INFO = S.session_info; REAL_DETACH = S.detach; REAL_WINDOW = S.window_open; S.window_open = lambda: bool(S.app_pids())      # the pretend Claude has no window
 import psutil
 STRAY = []
 def only_own(real):
@@ -280,10 +280,13 @@ class WakeTests(unittest.TestCase):
         for f in ('started', 'switching'):
             S.HOME.mkdir(parents=True, exist_ok=True); (S.HOME / f).touch()
             with self.assertRaisesRegex(S.Fail, 'already'): REAL_DETACH(['switch', 'Two'])
+            os.utime(S.HOME / f, (S.time.time() - 200,) * 2)
+            if f == 'switching': self.assertRaisesRegex(S.Fail, 'already', REAL_DETACH, ['switch', 'Two'])      # as long as the lock itself holds
             (S.HOME / f).unlink()
         keep = S.app_pids, S.open_app; self.addCleanup(lambda: (setattr(S, 'app_pids', keep[0]), setattr(S, 'open_app', keep[1]))); on = []
         S.app_pids = lambda: on; S.open_app = lambda: on.append(1); self.assertTrue(S.opened(.2)); self.assertEqual(on, [1])      # it did not come up: opened again
         on.clear(); S.open_app = lambda: None; self.assertFalse(S.opened(.1))
+        S.app_pids = lambda: [os.getpid()]; self.assertFalse(REAL_WINDOW())      # a program without a window is not an open Claude
 
     def test_at_100_the_program_changes_the_account(self):          # owner 2026-12-24: models work up to 100%, the code does the rest
         import badge as B, datetime as D

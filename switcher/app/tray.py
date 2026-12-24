@@ -2,6 +2,7 @@
 import ctypes, subprocess, sys, threading
 from pathlib import Path
 if sys.stdout is None or sys.stderr is None:      # pythonw has no console: keep output in a log, never crash on a print
+    (Path.home() / '.claude' / 'claude-switch').mkdir(parents=True, exist_ok=True)      # a new PC does not have it yet
     _log = open(Path.home() / '.claude' / 'claude-switch' / 'tray.log', 'a', encoding='utf-8', buffering=1)
     sys.stdout = sys.stdout or _log; sys.stderr = sys.stderr or _log
 import faulthandler; faulthandler.enable(sys.stderr)
@@ -38,7 +39,7 @@ def notes():
     f = S.HOME / 'notice.txt'
     while True:
         try:
-            if f.exists(): t = f.read_text('utf-8'); f.unlink(); note(t)
+            if f.exists(): fresh = time.time() - f.stat().st_mtime < 120; t = f.read_text('utf-8'); f.unlink(); fresh and note(t)      # old news is no news
         except OSError: pass
         time.sleep(1)
 

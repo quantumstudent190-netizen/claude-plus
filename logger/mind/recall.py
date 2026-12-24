@@ -178,7 +178,11 @@ if __name__ == "__main__":
     if a == ["serve"]:
         try: serve()
         except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall did not start, {type(x).__name__}: {x}\n"); raise      # nobody sees its window
-    elif a == ["install"]: install()
+    elif a == ["install"]:
+        try: install()
+        except (Exception, SystemExit) as x:                                 # often in the background, where nobody sees it
+            if not isinstance(x, SystemExit) or x.code: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} the old notes could not be set up: {x}\n")
+            raise
     elif a == ["later"]:                                                  # the installer: in the background, unless you switched it off
         if not (HOME / "recall.no").exists(): __import__("subprocess").Popen([sys.executable, __file__, "install"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=-3, stdout=-3, stderr=-3)
     elif a == ["off"]: send("stop"); __import__("shutil").rmtree(MODEL, ignore_errors=True); __import__("shutil").rmtree(LIB, ignore_errors=True); (HOME / "recall.no").write_text(""); print("Old notes no longer come by themselves, also after an update. On again: recall.py install")

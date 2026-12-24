@@ -2,7 +2,7 @@
 files that hold the sign-in while Claude is closed. Values are moved, never read.
 Usage: switch.py list | current | save NAME | switch NAME | add NAME | remove NAME
        [--no-restart]  (skip closing/reopening Claude; for tests and manual use)"""
-import json, os, re, shutil, subprocess, sys, time
+import ctypes, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 def _find_data():
@@ -295,12 +295,27 @@ def soon(f, seconds, other):
 def marked_only():
     known = chats(); return [i for s, m in marks().items() if m == 'on' and (not known or known.get(s) is False) for i in [session_info(s)] if i]
 
+def window_open():
+    """a window of Claude is there; left-over parts of a program that would not close have none"""
+    from ctypes import wintypes; u, pids, got = ctypes.windll.user32, set(app_pids()), []
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def look(h, _):
+        p = wintypes.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(p))
+        if p.value in pids and u.IsWindowVisible(h) and u.GetWindowTextLengthW(h): got.append(h)
+        return True
+    u.EnumWindows(look, 0); return bool(got)
+
+def notice(text):
+    """the tray shows it as a Windows message"""
+    try: (HOME / 'notice.txt').write_text(text, 'utf-8')
+    except OSError as e: print('message:', repr(e), file=sys.stderr)
+
 def opened(wait=20):
     """Claude is really there again; if not, it is opened once more"""
     for _ in range(3):
         end = time.time() + wait
         while time.time() < end:
-            if app_pids(): return True
+            if window_open(): return True
             time.sleep(.5)
         step('Claude is not open yet: opened again'); open_app()
     return False
@@ -413,9 +428,9 @@ def detach(args):
     """Run this command again outside Claude's process tree, so closing Claude does not stop it."""
     HOME.mkdir(parents=True, exist_ok=True)
     if args[0] in ('switch', 'add', 'save'):
-        for f in (HOME / 'started', HOME / 'switching'):
-            if f.exists() and time.time() - f.stat().st_mtime < 120: raise Fail('The account is being changed already. Claude closes and opens by itself, please wait a moment.')
-        (HOME / 'started').touch(); (HOME / 'notice.txt').write_text(f'Changing to {args[1]}. Claude closes and opens by itself, please do not open it.' if args[0] == 'switch' else 'Claude closes and opens by itself.', 'utf-8')
+        for f, old in ((HOME / 'started', 120), (HOME / 'switching', 300)):
+            if f.exists() and time.time() - f.stat().st_mtime < old: raise Fail('The account is being changed already. Claude closes and opens by itself, please wait a moment.')
+        (HOME / 'started').touch(); notice(f'Changing to {args[1]}. Claude closes and opens by itself, please do not open it.' if args[0] == 'switch' else 'Claude closes and opens by itself.')
     log = open(HOME / 'switch.log', 'a', encoding='utf-8')
     log.write(time.strftime('%Y-%m-%d %H:%M:%S ') + ' '.join(args) + '\n'); log.flush()
     cmd = [sys.executable, '-u', __file__, '--here', '--log'] + args
@@ -452,9 +467,10 @@ def _restart(args):
     try: print(run(args[0], args[1] if len(args) > 1 else '', True))
     except Exception as e:
         bad = 1; print('error:' if isinstance(e, Fail) else 'error, nothing half-done is kept:', e if isinstance(e, Fail) else repr(e), file=sys.stderr)
+        notice(f'The account was not changed: {e}' if isinstance(e, Fail) else 'The account could not be changed. The reason is in switch.log.')
         if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
         open_app()
-    if was and not opened(): bad = 1; step('CLAUDE DID NOT OPEN: open it by hand')
+    if was and not opened(): bad = 1; step('CLAUDE DID NOT OPEN: open it by hand'); notice('Claude did not open by itself. Please open it; your chats then go on.')
     try: told = flush_outbox(after_switch=True)                        # a session with a message of its own gets only that one
     except Exception as e: told = set(); print('outbox:', repr(e), file=sys.stderr)
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'

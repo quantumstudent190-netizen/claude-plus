@@ -67,7 +67,7 @@ def chat(sid, *more, error=None, status=None):
     if status: (HOME / f'.claude/sessions/{sid}.json').write_text(json.dumps({'pid': os.getpid(), 'sessionId': sid, 'status': status}))
 
 
-S.app_pids, S.open_app, S.sync_chats = pids, opened, lambda: ''
+S.app_pids, S.open_app, S.sync_chats = pids, opened, lambda: ''; S.window_open = lambda: bool(pids())
 resume, awake = S.resume, []
 S.resume = lambda s, t: 'noted'; S.detach = lambda a: None
 def link(sid):
