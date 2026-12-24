@@ -51,7 +51,7 @@ def main():
         try:
             sys.path.insert(0, str(PLUS / "logger")); import full_log; e = json.loads(said or "{}")
             base = {"event": str(e.get("hook_event_name") or ""), "tool": str(e.get("tool_name") or ""), "chat": str(e.get("session_id") or "")[:8]}
-            note = lambda **k: full_log.write(**k, **base)
+            note = lambda text="", **k: full_log.write(**k, **({"text": full_log.clean(text)} if text else {}), **base)
             for n in names:
                 if PLUS / n not in todo: note(part=Path(n).stem, id="", what="off" if Path(n).stem in off else "missing")
         except Exception: pass                                            # the log never stops a part
@@ -66,7 +66,7 @@ def main():
             if end is None: b.kept = traceback.format_exc()[-900:] if sys.exc_info()[0] else b.kept
             what = "stopped" if no or end == 2 else "failed" if end else "failed" if end is None else "spoke" if text else "quiet"
             text = (b.kept if end == 2 or what == "failed" else text)
-            note(part=s.stem, id=me, what=what, ms=round((time.time() - t) * 1000), **({"text": full_log.clean(" ".join(text.split())[-230:] if what == "failed" else text)} if text else {}))
+            note(part=s.stem, id=me, what=what, ms=round((time.time() - t) * 1000), text=" ".join(text.split())[-230:] if what == "failed" else text)      # the log may be off: nothing here may need it (a guard that crashes is a guard that is gone)
 
     if not todo: return
     try: now = json.loads(said or "{}").get("hook_event_name", "")

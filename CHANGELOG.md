@@ -11,7 +11,8 @@
 | Friendly mode | A new install only gives hints. `setup.py strict on` lets it stop work; an update keeps strict as it was |
 | Everything in one install | Hidden browsers, PC watchdog, the search through old chats and old notes that come by themselves are part of it. A failed extra is named and never breaks the install |
 | Chats go on after a reset | When the limit of the account in use resets, every unfinished chat goes on in the app, never hidden. A chat that is done, or archived, stays asleep |
-| New look of the report | `/pstatus` fills one ready template: 12 sections, light and dark, the same every time |
+| New look of the report | `/pstatus` fills one ready template: 12 sections as plain text lists under a 3D rope, light and dark, the same every time |
+| A report after every task | When a task list in the Claude app is finished, Claude closes it with the full `/pstatus` report. Off: `setup.py off report_due` |
 | Never-list | What you forbade in a project is shown to Claude, in your own words, at each new step (`hooks/never.py`) |
 
 ### Changed
@@ -22,7 +23,7 @@
 | Guard for Claude+ itself | knew the plain commands, 3 of 24 detours stopped | holds back whatever touches its files and asks you; 31 of 31 tried detours |
 | Closing and opening Claude for a change | about 30 s | about 5 s in a normal case; on a very busy PC no single step can hold it for more than about 10 s |
 | The install line on a new PC | needed Python and Node.js for some parts | brings both along, from their makers, for your user only |
-| Finding the broken rule among about 130 | all rules read at each step: 4 or 5 of 10 found, 6 to 7 s | the 10 nearest rules and their neighbours: 5 or 6 of 10, about 2 s; 0 or 1 false alarm in 48 real steps |
+| Finding the broken rule among about 130 | all rules read at each step: 5 of 10 found, 4.3 s, 1 false alarm in 48 real steps | the 10 nearest rules and their neighbours: 5 of 10, 1.5 s, none in the same 48 |
 | Rules of the mini brain | a list of our own, and yours | only yours: `CLAUDE.md`, rules folders, skills and what you said |
 | Notebook tools Claude reads about | 42, about 3,700 tokens | 22, about 2,200 tokens; the others stay as commands |
 
@@ -84,6 +85,7 @@
 | A new job was shown as lost | cba4e28 | `test_run.py` |
 | The change at 100% hung while it listed the chats, and a second click was refused without a word | `test_switch.py` |
 | On a new PC the old notes never came by themselves: the newest version of a helper library dropped a function. Claude+ now keeps its own tested copies | `test_recall.py`, clean PC |
+| With the full log switched off, every guard crashed in strict mode, and a crashed guard stops nothing | `test_run.py` |
 | Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
 | Failed actions were not logged | cba4e28 | `test_run.py` |
 
@@ -92,7 +94,7 @@
 |---|---|
 | `logger/brain` | `test_brain.py`, `exam.py`, clean PC |
 | `logger/browser` | `test_browser.py`, `test_door.py`, `test_server.py`, clean PC |
-| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_orders.py`, `test_own_guard.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
+| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_orders.py`, `test_own_guard.py`, `test_report_due.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
 | `logger/improve` | `test_improve.py`, `test_issues.py` |
 | `logger/jobs`, `logger/logger` | `test_logger.py`, `test_timers.py` |
 | `logger/mind` | `test_mind.py`, clean PC; `test_recall.py` |

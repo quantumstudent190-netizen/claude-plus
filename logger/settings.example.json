@@ -64,6 +64,14 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python ~/.claude-plus/hooks/report_due.py"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "python ~/.claude-plus/hooks/fit_rules.py",
             "timeout": 15
           }

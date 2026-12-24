@@ -10,4 +10,4 @@
 ## END
 - Re-read the goal word for word (logger goals); anything missing means not done.
 - Re-run every test; clean up temp files and dead code; update the logger; then goal-done.
-- One short final report: what is true now, what is not done or not verified.
+- One final report with the skill pstatus: what is true now, what is not done or not verified; short words around it.

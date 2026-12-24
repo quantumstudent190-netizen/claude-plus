@@ -69,6 +69,10 @@ class T(unittest.TestCase):
         (s.home / "off.txt").write_text("logger_guard")
         try: s.assertFalse(s.denied("python logger.py goal-done 3"))
         finally: (s.home / "off.txt").unlink()
+        (s.home / "off.txt").write_text("full_log")                            # without the log every guard still holds (2026-12-24: it crashed, and a crashed guard stops nothing)
+        try:
+            for parts in (("hooks/logger_guard.py",), ("hooks/logger_guard.py", "hooks/folder_guard.py")): code, out, err = s.go(*parts, command="python logger.py goal-done 3"); s.assertEqual((code, '"deny"' in out, err), (0, True, ""), parts)
+        finally: (s.home / "off.txt").unlink()
         (s.home / "hooks/zz.py").write_text("raise ValueError('broken')")
         _, out, err = s.go("hooks/zz.py", "hooks/gone.py", "hooks/logger_guard.py", command="python logger.py goal-done 3"); s.assertIn('"deny"', out); s.assertIn("broken", err)
     def test_notes_and_refusals_are_put_together(s):
