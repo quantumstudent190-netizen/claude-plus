@@ -251,7 +251,7 @@ class Containers:
             for pid, b in box.items():
                 old = self.prev.get(pid)
                 spent = snap[pid][3] - (old[3] if old and old[2] == snap[pid][2] else snap[pid][3])
-                out[b] = out.get(b, 0) + max(0, spent) / (now - self.when) / N * 100
+                out[b] = out.get(b, 0) + max(0, spent) / max(now - self.when, .001) / N * 100
                 k = pid, snap[pid][2]                                # heavy: busy half of the last ~20 s; a helper that answers in short bursts is not
                 self.load[k] = self.load.get(k, 0) * .8 + .2 * max(0, spent) / (now - self.when)
                 if self.load[k] > .5: self.heavy[k] = now
