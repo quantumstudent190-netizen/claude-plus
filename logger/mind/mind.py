@@ -17,6 +17,7 @@ CLAUDE, PLUS = Path.home() / ".claude", Path.home() / ".claude-plus"
 SELF = f'python "{Path(__file__).resolve().as_posix()}"' if " " in str(Path(__file__).resolve()) else f"python {Path(__file__).resolve().as_posix()}"
 SHELLS = ("Bash", "PowerShell")
 LONG, HEAD, TAIL, SAME = 10000, 3500, 3500, 600     # trim shell output over LONG characters; repeats count from SAME characters
+LONG_TOOL = 20000                                    # answers of other tools: later, for a page or a table is often needed whole; source code (codegraph) never
 BUDGET = 80000                                       # most characters one load may bring (about 20,000 tokens)
 PACK = 60000                                         # most characters a pack made during a summary may bring
 PART = 8600             # characters of a pack that one hook brings (Claude Code allows 10,000)
@@ -258,9 +259,9 @@ def guard(e):
         else:
             copy = keep_copy(text)
             c.execute("INSERT OR REPLACE INTO seen VALUES (?,?,?,?,0)", (who(e), h, time.time(), copy))
-            if not (shell or tool.startswith("mcp__logger__")) or len(text) <= LONG: return   # a fold opened with all its notes can be 200,000
+            if len(text) <= (LONG if shell or tool.startswith("mcp__logger__") else LONG_TOOL) or "codegraph" in tool: return   # a fold opened with all its notes can be 200,000
             mid = text[HEAD:-TAIL]; bad = [cut(l.strip(), 300) for l in mid.splitlines() if BAD.search(l)]
-            new = (text[:HEAD] + f"\n[... {len(mid)} characters left out. Everything: {copy} (load a part with {SELF} load {copy}:10-80, or add #full to the command)"
+            new = (text[:HEAD] + f"\n[... {len(mid)} characters left out. Everything: {copy} (load a part with {SELF} load {copy}:10-80" + (", or add #full to the command)" if shell else ")")
                    + (f". {len(bad)} left-out lines speak of errors or warnings" + (", the first 40" if len(bad) > 40 else "") + ":\n" + "\n".join(bad[:40]) + "\n" if bad else "") + "]\n" + text[-TAIL:])
     if len(new) >= len(text): return
     say("PostToolUse", updatedToolOutput={**r, "stdout": new} if shell else new)

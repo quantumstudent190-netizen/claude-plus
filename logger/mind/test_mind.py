@@ -33,9 +33,13 @@ class T(unittest.TestCase):
         pic = [{"type": "image", "source": {}}, {"type": "text", "text": "x" * 2000}]
         for _ in 1, 2: s.assertEqual(s.hook("PostToolUse", tool_name="mcp__a__b", tool_input={}, tool_response=pic), "")
         for _ in 1, 2: s.assertEqual(s.hook("PostToolUse", tool_name="Read", tool_input={}, tool_response="x" * 2000), "")
-        t = [{"type": "text", "text": "x" * 50000}]
-        s.assertEqual(s.hook("PostToolUse", tool_name="mcp__a__b", tool_input={}, tool_response=t), "")   # never trimmed, only repeats
+        t = [{"type": "text", "text": "x" * 19000}]
+        s.assertEqual(s.hook("PostToolUse", tool_name="mcp__codegraph__codegraph_explore", tool_input={}, tool_response=[{"type": "text", "text": "y" * 50000}]), "")   # source code is needed whole
+        s.assertEqual(s.hook("PostToolUse", tool_name="mcp__a__b", tool_input={}, tool_response=t), "")   # up to 20,000 characters: only repeats
         s.assertIn("Same output", s.hook("PostToolUse", tool_name="mcp__a__b", tool_input={}, tool_response=t)); s.assertEqual(s.log(), "")
+    def test_long_answers_of_tools_are_trimmed(s):
+        whole = "".join(f"line {n}\n" for n in range(9000)); r = json.loads(s.hook("PostToolUse", tool_name="mcp__a__b", tool_input={}, tool_response=[{"type": "text", "text": whole}]))["hookSpecificOutput"]["updatedToolOutput"]
+        s.assertLess(len(r), 8000); s.assertNotIn("#full", r); s.assertEqual(Path(__import__("re").search(r"Everything: (\S+\.txt)", r)[1]).read_text("utf-8"), whole)      # nothing is lost
     def test_logger_trimmed(s):
         r = json.loads(s.hook("PostToolUse", tool_name="mcp__logger__fold_read", tool_input={}, tool_response=[{"type": "text", "text": "note\n" * 40000}]))["hookSpecificOutput"]["updatedToolOutput"]
         s.assertLess(len(r), 8000); s.assertIn("left out", r)                      # a fold opened with all its notes stays small

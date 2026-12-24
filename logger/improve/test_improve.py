@@ -15,7 +15,7 @@ assert S("Bash", {"command": "python - <<'E'\nrm -rf x\nE\ngit commit -m 'a; b'"
 assert i.fault("x\nError: file C:\\a\\b.py line 12 not found") == i.fault("Error: file D:\\zz.py line 7 not found")
 for k in range(40): step("a.jsonl", -5, "Read", {"file_path": f"/p{k % 2}/big.py"}, "x" * 9000); step("a.jsonl", -5, "Bash", {"command": f"ls {k}"})
 for k in range(6): step("a.jsonl", -5, "Bash", {"command": "npm test"}, "Error: port 80 is in use", True)
-d = i.collect(); top = i.top(d, 5); assert top[0]["key"] == "read: big.py" and top[0]["n"] == 40, top[0]; assert any(x["key"].startswith("fault: Error: port") and x["n"] == 6 for x in d["seen"].values()); assert i.rate(d, "read: big.py")[1] == 86, i.rate(d, "read: big.py")
+d = i.collect(); top = i.top(d, 5); assert top[0]["key"] == "read: big.py" and top[0]["n"] == 40, top[0]; assert any(x["key"].startswith("fault: Error: port") and x["n"] == 6 for x in d["seen"].values()); assert i.rate(d, "read: *")[0] >= i.rate(d, "read: big.py")[0] > 0 and i.rate(d, "read: big.py")[1] == 86, i.rate(d, "read: big.py")
 assert len({w for w, _ in top[0]["last"]}) == 6, "the same case is shown twice"
 for k in range(30): step("old.jsonl", -24 * 12, "Read", {"file_path": "/old/dead.py"}, "x" * 90000)
 assert not any("dead.py" in x["key"] for x in i.top(i.collect(), 99)), "a finished project still counts"
@@ -31,6 +31,6 @@ assert "failed" in i.keep(x, "exit 3") and x["state"] == "begun"; assert "On tri
 for k in range(400): step("b.jsonl", 1, "Bash", {"command": "make"})
 step("b.jsonl", 1, "Read", {"file_path": "/p/big.py"}); d = i.collect(); assert "helps" in i.review(d)[0] and i.ledger()[0]["state"] == "helps"
 l = i.ledger(); l[0]["state"] = "on trial"; i.write(l)
-for k in range(1200): step("c.jsonl", 2, "Read", {"file_path": "/p/big.py"})
+for k in range(1200): step("c.jsonl", 2, "Read", {"file_path": "/p/big.py"}, "x" * 9000)
 d = i.collect(); assert "taken back" in i.review(d)[0] and rules.read_text().startswith("a\n") and not new.exists(), "it was not put back"
 assert "changed nothing" in i.ledger()[0]["lesson"]; shutil.rmtree(T, ignore_errors=True); print("ok")

@@ -4,12 +4,12 @@ improve.py collect [SECONDS]   read what is new
 improve.py top [N]             the most expensive repeats, with examples
 Part 2, the improvements: one at a time, each in the cheapest form that works (leave something out, a check, a script, a rule, a skill, a cheaper helper).
 improve.py next                                the most expensive repeat nobody has worked on yet, and what was learned before
-improve.py begin KEY "WHAT" FILE [FILE ...]    notes how often it happens now and keeps a copy of these files, BEFORE they are changed
+improve.py begin KEY "WHAT" FILE [FILE ...]    notes what it costs now and keeps a copy of these files, BEFORE they are changed
 improve.py keep ID "COMMAND"                   the proof: a command that runs it on past cases; only if it succeeds does the improvement count
-improve.py review                              did it really become rarer? helps: kept; does not: everything is put back, and the lesson is noted
+improve.py review                              did it really become cheaper? helps: kept; does not: everything is put back, and the lesson is noted
 improve.py undo ID | list
 Never touched, by code: permissions and settings, hooks that guard, logs, sign-ins, and lines marked PERMANENT."""
-import glob, hashlib, json, os, re, shutil, subprocess, sys, time
+import fnmatch, glob, hashlib, json, os, re, shutil, subprocess, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); STORE = os.path.join(H, "seen.json"); CHATS = os.path.expanduser("~/.claude/projects/*/*.jsonl")
 DAYS, WEEK, MOST, CHARS = 30, 7, 4000, 3.6                       # how long a repeat counts, how many are kept, characters in one token (rough)
 OUT, WRITE, AGAIN = 5, 1.25, .1                         # what a token costs: written by Claude, read the first time, read again with every later step
@@ -123,23 +123,24 @@ def write(l):
 
 
 def rate(d, key, since="", until="~"):
-    """(how often per 1000 steps, steps) between two hours"""
-    def n(k): x = d["seen"].get(hashlib.sha256(k.encode()).hexdigest()[:12]) or {"days": {}}; return sum(v[0] for h, v in x["days"].items() if since <= h < until)
-    all_ = n("ALL"); return (n(key) / all_ * 1000 if all_ else 0), all_
+    """(cost per step, steps) between two hours. A key with * stands for all that fit it"""
+    def total(fits, k): return sum(v[k] for x in d["seen"].values() if fits(x["key"]) for h, v in x["days"].items() if since <= h < until)
+    all_ = total(lambda n: n == "ALL", 0); return (total(lambda n: n != "ALL" and (n == key or "*" in key and fnmatch.fnmatchcase(n, key)), 1) / all_ if all_ else 0), all_
 
 
 def permanent(text): return [l for l in text.splitlines() if "PERMANENT" in l]
 
 
 def begin(d, key, what, files):
-    if not any(x["key"] == key for x in d["seen"].values()): sys.exit("No such repeat: use the exact key from `next` or `top`.")
+    r, n = rate(d, key, time.strftime("%Y-%m-%dT%H", time.gmtime(time.time() - WEEK * 86400)))
+    if not r: sys.exit("No such repeat: use the exact key from `next` or `top`.")
     files = [os.path.abspath(os.path.expanduser(f)) for f in files]
     if bad := [f for f in files if GUARDS.search(f)]: sys.exit("Never by itself: " + ", ".join(bad) + ". Tell the owner what you would change there.")
     l = ledger(); i = max([x["id"] for x in l], default=0) + 1; os.makedirs(os.path.join(KEPT, str(i)))
     for k, f in enumerate(files):
         if os.path.isfile(f): shutil.copy2(f, os.path.join(KEPT, str(i), str(k)))
-    r, n = rate(d, key); l.append({"id": i, "key": key, "what": what, "files": files, "before": round(r, 2), "steps": n, "state": "begun", "at": time.strftime("%Y-%m-%dT%H", time.gmtime())}); write(l)
-    return f"{i}: happens {r:.1f} times in 1000 steps now. Change the files, then: improve.py keep {i} \"COMMAND that runs it on past cases\""
+    l.append({"id": i, "key": key, "what": what, "files": files, "before": round(r, 2), "steps": n, "state": "begun", "at": time.strftime("%Y-%m-%dT%H", time.gmtime())}); write(l)
+    return f"{i}: costs {r:.1f} for each step now. Change the files, then: improve.py keep {i} \"COMMAND that runs it on past cases\""
 
 
 def undo(x, why):
@@ -166,9 +167,9 @@ def review(d):
         r, n = rate(d, x["key"], x["since"]); less = 1 - r / x["before"] if x["before"] else 0
         if n < FEW: out.append(f"{x['id']}: too early ({n} steps): {x['what']}"); continue
         x["after"], x["steps after"] = round(r, 2), n
-        if less >= .3: x.update(state="helps", lesson=f"{x['before']} -> {r:.1f} times in 1000 steps"); out.append(f"{x['id']}: helps, {less * 100:.0f}% rarer: {x['what']}")
-        elif n >= ENOUGH: undo(x, f"changed nothing: {x['before']} -> {r:.1f} times in 1000 steps"); out.append(f"{x['id']}: taken back, it changed nothing: {x['what']}")
-        else: out.append(f"{x['id']}: {less * 100:.0f}% rarer so far ({n} steps): {x['what']}")
+        if less >= .3: x.update(state="helps", lesson=f"cost of a step {x['before']} -> {r:.1f}"); out.append(f"{x['id']}: helps, {less * 100:.0f}% cheaper: {x['what']}")
+        elif n >= ENOUGH: undo(x, f"changed nothing: cost of a step {x['before']} -> {r:.1f}"); out.append(f"{x['id']}: taken back, it changed nothing: {x['what']}")
+        else: out.append(f"{x['id']}: {less * 100:.0f}% cheaper so far ({n} steps): {x['what']}")
     write(l); return out
 
 
@@ -189,7 +190,7 @@ if __name__ == "__main__":
     elif a == ["next"]: print(next_(collect(5)))
     elif a[:1] == ["begin"] and len(a) > 3: print(begin(collect(5), a[1], a[2], a[3:]))
     elif a == ["review"]: print(*review(collect(5)) or ["nothing on trial"], sep="\n")
-    elif a == ["list"]: print(*[f"{x['id']}: {x['state']}: {x['what']} ({x['before']} -> {x.get('after', '?')} in 1000 steps)" for x in ledger()] or ["nothing yet"], sep="\n")
+    elif a == ["list"]: print(*[f"{x['id']}: {x['state']}: {x['what']} ({x['before']} -> {x.get('after', '?')} for each step)" for x in ledger()] or ["nothing yet"], sep="\n")
     elif a[:1] in (["undo"], ["keep"]) and len(a) == (2 if a[0] == "undo" else 3) and a[1].isdigit():
         l = ledger(); x = next((x for x in l if x["id"] == int(a[1])), None) or sys.exit("No improvement with this number.")
         if a[0] == "undo" and x["state"] != "taken back": undo(x, "the owner or Claude took it back")
