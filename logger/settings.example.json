@@ -85,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/run.py hooks/goal_gate.py hooks/logger_guard.py hooks/folder_guard.py hooks/advisor_gate.py"
+            "command": "python ~/.claude-plus/run.py hooks/goal_gate.py hooks/logger_guard.py hooks/folder_guard.py hooks/advisor_gate.py hooks/own_guard.py"
           }
         ]
       },

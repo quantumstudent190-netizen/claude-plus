@@ -36,7 +36,7 @@ def told(text):
     except ValueError: return False, text
     if not isinstance(d, dict): return False, text
     h = d.get("hookSpecificOutput") or {}
-    if h.get("permissionDecision") == "deny" or d.get("decision") == "block": return True, h.get("permissionDecisionReason") or d.get("reason") or ""
+    if h.get("permissionDecision") in ("deny", "ask") or d.get("decision") == "block": return True, h.get("permissionDecisionReason") or d.get("reason") or ""
     return False, h.get("additionalContext") or d.get("systemMessage") or text
 
 
@@ -91,7 +91,7 @@ def main():
         if code == 2: sys.exit(2)                                        # refused, the reason is on stderr
         try: h = json.loads(text)["hookSpecificOutput"] if text else {}
         except (ValueError, KeyError, TypeError): h = {"additionalContext": text}
-        if h.get("permissionDecision") == "deny": print(text); return
+        if h.get("permissionDecision") in ("deny", "ask"): print(text); return
         event = h.get("hookEventName") or event
         if h.get("additionalContext"): notes.append(h["additionalContext"])
     if notes: print(json.dumps({"hookSpecificOutput": {"hookEventName": event or now, "additionalContext": "\n\n".join(notes)}}))

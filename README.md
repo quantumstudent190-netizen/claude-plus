@@ -5,7 +5,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
   to-dos, notes, timers, live state, detached jobs that survive restarts, and hooks that keep Claude on task.
-- **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds. It never changes it by itself.
+- **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds. At 100% it goes by itself to a saved account that has room, never while a chat is still answering; a tick box turns that off.
   When the limit of the account in use resets, every chat that was not finished goes on 2 minutes later, in the app where you can see it; after a switch too. [How it works](switcher/README.md)
 - **Helper pace** (`switcher/app/pace.py`): reads your live usage, adds up what every chat and helper really uses, and works out how
   many more can run, and of which model, so your 5-hour limit ends about when you want it to. [How it works](#helper-pace)
@@ -65,6 +65,13 @@ The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smar
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
 Not inside, on purpose: our own rules, notes and accounts.
+
+### What no guard can do
+
+In strict mode Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 31 ways around it). Two honest limits:
+
+- Claude's programs run as **you**. A program that hides what it does and names nothing of Claude+ cannot be recognised beforehand. Only Windows can stop that: a separate Windows user for Claude.
+- In friendly mode (a new install) nothing is stopped; you only get hints.
 
 **What we use beside it**, from its makers (each is your choice):
 

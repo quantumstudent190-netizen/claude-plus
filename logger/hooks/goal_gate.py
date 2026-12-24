@@ -148,6 +148,22 @@ def size(sid):
         return "?"
 
 
+def order(sid): return stamp(sid) + ".order"
+
+
+def unplanned(sid, ids):
+    """how many steps were done for the newest order while it is no step of any goal. A chat with an open goal let every later order through unseen (2026-12-24)"""
+    try:
+        with open(order(sid)) as f: at, free = float(f.read()), SIMPLE.get(size(sid), 25)
+        with sqlite3.connect(DB) as c:
+            if any(k.split("/", 1)[0].replace("goal ", "").strip() in {str(i) for i in ids} for (k,) in c.execute("SELECT key FROM state WHERE kind='todo' AND at>?", (at,))): os.remove(order(sid)); return 0
+            rows = c.execute("SELECT tool, summary FROM calls WHERE at>? AND session=?", (at, sid)).fetchall()
+    except (OSError, ValueError, sqlite3.Error): return 0
+    n = sum(not (t in LOOK or LOOK_RE.match(t or "") or (t or "").startswith(FREE) or t == "Skill") for t, _ in rows)
+    asked = any(t in ("Agent", "SendMessage") and "keeper" in (w or "").lower() for t, w in rows)      # the keeper needs a few minutes: some room, once. Only a step it wrote clears the order
+    return n if n >= max(free, 25) + 25 * asked else 0
+
+
 def main():
     try:
         ev = json.load(sys.stdin)
@@ -162,6 +178,8 @@ def main():
             elif not fresh and has_planmode() and not AUTO.match(ask):
                 try: import brain as mini; fresh = mini.new_request(ask, said_last(ev.get("transcript_path") or ""))
                 except Exception: pass                                   # no brain: the reminder below is all
+                if fresh:
+                    with open(order(str(ev.get("session_id", ""))), "w") as f: f.write(str(__import__("time").time()))
             if fresh:
                 try: import live; live.later(ev, ask=ask)                 # which skills are made for it? told at the next step
                 except Exception: pass
@@ -279,6 +297,9 @@ def main():
                         "list, grouped by goal, marking what just finished (owner 2026-12-19), then retry this call.")
     except Exception:
         pass
+    n = 0 if agent or tool == "Agent" and inp.get("subagent_type") == "logger-keeper" or tool == "SendMessage" else unplanned(sid, ids)
+    if n: return deny(f"{n} steps for the owner's newest order, and it is no step of any goal yet: other open goals do not cover it. Give it to the logger-keeper now, "
+                      "with the owner's words copied, as a step of the goal it belongs to (or a new goal); then go on. Several orders fit in one visit.")
     spawn = tool in SPAWN or (tool == "Bash" and inp.get("run_in_background"))
     if spawn:
         said = " ".join(str(inp.get(k, "")) for k in ("description", "prompt", "title"))

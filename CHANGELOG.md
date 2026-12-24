@@ -17,7 +17,9 @@
 ### Changed
 | What | Before | Now |
 |---|---|---|
-| Changing the account | by itself at the limit | only by you |
+| Changing the account | at the limit, after chats were told to stop | at 100% by the program alone, to an account with room, never while a chat answers; no reminders to Claude |
+| A new order in a chat with open goals | slipped through as long as any goal was open | needs its own step at the keeper after its free actions |
+| Guard for Claude+ itself | knew the plain commands, 3 of 24 detours stopped | holds back whatever touches its files and asks you; 31 of 31 tried detours |
 | Closing and opening Claude for a change | about 30 s | about 5 s in the first real change |
 | Rules of the mini brain | a list of our own, and yours | only yours: `CLAUDE.md`, rules folders, skills and what you said |
 | Notebook tools Claude reads about | 42, about 3,700 tokens | 22, about 2,200 tokens; the others stay as commands |
