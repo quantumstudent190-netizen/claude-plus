@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
 PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
-CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain")
+CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain", "improve")
 YOURS = {"hooks/directives.md", "brain/rules.json"}                       # files you write in: never replaced
 VERSION = "2.6.0"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
