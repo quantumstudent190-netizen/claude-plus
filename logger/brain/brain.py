@@ -220,10 +220,11 @@ def new_request(text, said=""):
 
 
 def fits(text, questions, least=.15):
-    """which of these yes/no questions fit a message (several can); one step for all of them. [] when off or busy"""
+    """which of these yes/no questions fit a message (several can). One step finds the candidates, a second look at each throws out what only sounds near. [] when off or busy"""
     if not text.strip() or not questions or not ready(): return []
-    try: v = choose(YOU + text.strip(), "Which of these questions has the answer yes for this message?", [f"q{i + 1}: {q}" for i, q in enumerate(questions)] + ["none: None of them."], patience())
-        return [i for i, p in enumerate(v[:-1]) if p >= least and read(YOU + text.strip(), questions[i], patience()) >= .5]      # the second look throws out what only sounds near
+    try:
+        v = choose(YOU + text.strip(), "Which of these questions has the answer yes for this message?", [f"q{i + 1}: {q}" for i, q in enumerate(questions)] + ["none: None of them."], patience())
+        return [i for i, p in enumerate(v[:-1]) if p >= least and read(YOU + text.strip(), questions[i], patience()) >= .5]
     except (OSError, ValueError, KeyError): return []
 
 
