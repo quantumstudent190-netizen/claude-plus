@@ -109,6 +109,7 @@ def owes_planmode(sid):
         with open(stamp(sid)) as f: w = f.read().split()
         if "new" not in w[2:]: return False
         with sqlite3.connect(DB) as c: return not c.execute("SELECT 1 FROM calls WHERE tool='Skill' AND session=? AND at>=? AND summary LIKE '%planmode%'", (sid, float(w[0]))).fetchone()
+    except sqlite3.OperationalError as e: return "no such table" in str(e)          # a new install: nothing was logged yet, so it was not loaded either
     except (OSError, ValueError, IndexError, sqlite3.Error): return False
 
 
