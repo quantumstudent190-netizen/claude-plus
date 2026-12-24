@@ -115,6 +115,15 @@ def wants_planmode(c, said, text):
     if said: c.add("assistant", [{"type": "text", "text": said}])
     c.owner(text); read = c.act("Read", "a.py"); first = "planmode" in c.act("Edit", "a.py"); c.run("log_calls.py", hook_event_name="PostToolUse", tool_name="Skill", tool_input={"skill": "planmode"}, tool_response="x")
     return first, read == "" and c.act("Edit", "a.py") == ""
+def skill_gate(c, *texts):
+    """planmode itself is never refused, and the duty outlives a second message"""
+    (c.home / "off.txt").unlink(); d = c.home / "plugin/skills/planmode"; d.mkdir(parents=True); (d / "SKILL.md").write_text("x")
+    for t in texts: c.owner(t)
+    return '"deny"' in c.run("goal_gate.py", hook_event_name="PreToolUse", tool_name="Skill", tool_input={"skill": "planmode"}), "planmode" in c.act("Edit", "a.py")
+@flow((False, True), (False, False))
+def planmode_itself_is_never_refused(c): return skill_gate(c, "build a price page for my shop")
+@flow((False, True), (False, False))
+def planmode_is_still_owed_after_a_second_message(c): return skill_gate(c, "build a price page for my shop", "make it blue too")
 @flow((True, True), (False, True))
 def a_new_request_starts_with_planmode(c): return wants_planmode(c, "The page is online.", "also build a price page for my shop")
 @flow((True, True), (False, True))
@@ -133,6 +142,7 @@ def one(name, mode, keep):
     (home / "off.txt").write_text("planmode")                             # has flows of its own
     try: got = f(Chat(home, mode))
     except Exception as e: got = repr(e)[:700]
+    (home / "hooks/live.py").unlink(missing_ok=True)                      # its worker ends
     err = home / "hooks/fit_rules.err"
     return "" if got == want else f"  {name}: expected {want!r}, got {got!r}" + (" | " + err.read_text("utf-8")[-500:] if err.exists() else "")
 

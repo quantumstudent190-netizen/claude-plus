@@ -130,6 +130,24 @@ def fit(text, on):
 def clean(t): return t.replace("<|", "< |").replace("<think>", "< think>").replace("</think>", "< /think>")     # a text can never pose as the frame around it
 
 
+WAITS = False                   # True in the background worker (live.py): questions somebody waits for go first
+
+
+def turn():
+    """one engine for all chats: a question somebody waits for says so, and the background holds back until a second after the last one"""
+    want = HOME / "wanted"
+    if not WAITS:
+        try: want.touch()
+        except OSError: pass
+        return
+    end = time.time() + 20
+    while time.time() < end:
+        try:
+            if time.time() - want.stat().st_mtime > 1: return
+        except OSError: return
+        time.sleep(.1)
+
+
 def hold(text, timeout=5.0):
     """read a text once for many questions: choose() takes what this returns in place of the text. Let it go with drop()"""
     at = live(); body = json.dumps(clean(fit(text, at["on"])), ensure_ascii=False); cut = body.rfind(" ", 0, -12); held = {"body": body, "file": ""}      # ends before a space, or the last word would be read differently
@@ -145,7 +163,7 @@ def drop(held):
 
 def choose(text, question, options, timeout=2.0, at=None):
     """how likely each option is, in order (together 1). An option is "name: what it means". One step, however many options (up to 62)"""
-    at = at or live(); held = text if isinstance(text, dict) else {"body": json.dumps(clean(fit(text, at["on"])), ensure_ascii=False), "file": ""}
+    turn(); at = at or live(); held = text if isinstance(text, dict) else {"body": json.dumps(clean(fit(text, at["on"])), ensure_ascii=False), "file": ""}
     signs = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[:len(options)]
     body = held["body"] + "\n## Decision schema\nanswer: " + clean(question) + "\n" + "\n".join(f"    {x} = {clean(o)}" for x, o in zip(signs, options))
     if at.get("frame"): call("/slots/0?action=restore", {"filename": held["file"] or "frame.part"}, timeout, at)
@@ -195,16 +213,18 @@ BRINGS = ["new: A new task or a new wish: something to do, make, fix, improve or
 def new_request(text, said=""):
     """True when a message brings new work, not more about the running work, an answer or talk. None when off or busy. On 28 real and invented messages: 10 of 11 found, 0 of 17 false"""
     if not text.strip() or not ready(): return None
-    try: return choose((f'The assistant said last: "{" ".join(said.split())[-200:]}"\n' if said.strip() else "") + f'User message: "{" ".join(text.split())[:900]}"', "What does the user message bring?", BRINGS, patience())[0] >= .3
-    except (OSError, ValueError, KeyError): return None
+    for wait in (patience(), 2 * patience()):                              # the card may be busy with another chat: once more, with more time
+        try: return choose((f'The assistant said last: "{" ".join(said.split())[-200:]}"\n' if said.strip() else "") + f'User message: "{" ".join(text.split())[:900]}"', "What does the user message bring?", BRINGS, wait)[0] >= .3
+        except (OSError, ValueError, KeyError): pass
+    return None
 
 
 def fits(text, questions, least=.15):
     """which of these yes/no questions fit a message (several can); one step for all of them. [] when off or busy"""
     if not text.strip() or not questions or not ready(): return []
     try: v = choose(YOU + text.strip(), "Which of these questions has the answer yes for this message?", [f"q{i + 1}: {q}" for i, q in enumerate(questions)] + ["none: None of them."], patience())
+        return [i for i, p in enumerate(v[:-1]) if p >= least and read(YOU + text.strip(), questions[i], patience()) >= .5]      # the second look throws out what only sounds near
     except (OSError, ValueError, KeyError): return []
-    return [i for i, p in enumerate(v[:-1]) if p >= least]
 
 
 def fetch(url, sha, there):

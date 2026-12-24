@@ -59,7 +59,7 @@ def step(name, given, out="", error=False):
     runs = name in ("Bash", "PowerShell"); refused = error and REFUSED.search(out[:600]); lines = [" ".join(x.split()) for x in out[-6000:].splitlines() if x.strip() and not x.startswith("Shell cwd")]
     bad = bool(error or runs and any(BAD.match(x) for x in lines[-3:])) and not refused      # the command's own signal counts; its text only in the last lines, for text in between is often a file that speaks of errors
     key = (next((x for x in reversed(lines) if BAD.match(x)), "") if bad else "") or (lines[-1] if lines else "")
-    return {"s": f"{name.split('__')[-1]}: {what[:100]}" + (" -> not allowed, so not done" if refused else (" -> " + ("ERROR: " if error else "") + key[:110]) if key or error else ""), "w": name + " " + what[:300], "bad": bad}
+    return {"s": f"{name.split('__')[-1]}: {what[:100 if len(what) < 260 or " | " not in what else 300]}" + (" -> not allowed, so not done" if refused else (" -> " + ("ERROR: " if error else "") + key[:110]) if key or error else ""), "w": name + " " + what[:300], "bad": bad}
 
 
 def settled(did):

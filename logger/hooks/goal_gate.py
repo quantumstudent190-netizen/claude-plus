@@ -103,13 +103,20 @@ def said_last(path):
     return ""
 
 
+def owes_planmode(sid):
+    """an earlier message was a new request, and planmode was not loaded since: a second message does not wipe that out"""
+    try:
+        with open(stamp(sid)) as f: w = f.read().split()
+        if "new" not in w[2:]: return False
+        with sqlite3.connect(DB) as c: return not c.execute("SELECT 1 FROM calls WHERE tool='Skill' AND session=? AND at>=? AND summary LIKE '%planmode%'", (sid, float(w[0]))).fetchone()
+    except (OSError, ValueError, IndexError, sqlite3.Error): return False
+
+
 def planmode_missing(sid):
     """a new request, and the planmode skill was not loaded since (owner 2026-12-23: "it should be used on EVERY SINGLE REQUEST"). Refuses three times at most, so a broken skill never locks a chat"""
     try:
         with open(stamp(sid)) as f: w = f.read().split()
-        if "new" not in w[2:] or w.count("told") >= 3: return False
-        with sqlite3.connect(DB) as c:
-            if c.execute("SELECT 1 FROM calls WHERE tool='Skill' AND session=? AND at>=? AND summary LIKE '%planmode%'", (sid, float(w[0]))).fetchone(): return False
+        if w.count("told") >= 3 or not owes_planmode(sid): return False
         with open(stamp(sid), "a") as f: f.write(" told")
         return True
     except (OSError, ValueError, IndexError, sqlite3.Error): return False
@@ -148,9 +155,10 @@ def main():
     if ev.get("hook_event_name") == "UserPromptSubmit":
         if not str(ev.get("prompt", "")).lstrip().startswith(("<", "[SYSTEM")):   # not an automated notice
             b = brain(owner_text(str(ev.get("prompt", ""))), "big", "correction"); big = {True: "big", False: "small", None: "?"}[b.get("big")]
-            sweep(); fresh = False; ask = owner_text(str(ev.get("prompt", "")))
+            sweep(); fresh = owes_planmode(str(ev.get("session_id", ""))); ask = owner_text(str(ev.get("prompt", "")))
             from asks import AUTO
-            if has_planmode() and "planmode" not in ask and not AUTO.match(ask):
+            if "planmode" in ask: fresh = False
+            elif not fresh and has_planmode() and not AUTO.match(ask):
                 try: import brain as mini; fresh = mini.new_request(ask, said_last(ev.get("transcript_path") or ""))
                 except Exception: pass                                   # no brain: the reminder below is all
             if fresh:
@@ -192,7 +200,7 @@ def main():
         return
     if tool == "Bash" and re.search(r"logger(\.py)?\"?\s+(goal|user-goal)\b|goal_set", text):
         return
-    if not agent and planmode_missing(str(ev.get("session_id", ""))):
+    if not agent and tool != "Skill" and planmode_missing(str(ev.get("session_id", ""))):
         return deny("The owner's message is a new request, and every new request starts with the planmode skill: load it now with the Skill tool (planmode), follow its steps for this request (short for a small one), then retry.")
     # the marker is a pass ONLY for repairing the logger or its hooks (a command naming ~/.claude-plus/logger or
     # ~/.claude-plus/hooks); anywhere else it gives nothing and the usual goal checks apply (owner 2026-12-19)
