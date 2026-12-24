@@ -17,3 +17,4 @@ logger/hooks/live.err
 logger/brain/wanted
 logger/improve/ledger.json*
 logger/improve/undo/
+logger/improve/issues.json*
