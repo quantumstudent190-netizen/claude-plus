@@ -127,7 +127,7 @@ def fit(text, on):
     return text if len(text) <= most else text[:most // 2] + "\n...\n" + text[-most // 2:]
 
 
-def clean(t): return t.replace("<|", "< |").replace("<think>", "< think>").replace("</think>", "< /think>")     # a text can never pose as the frame around it
+def clean(t): return t.encode("utf-8", "replace").decode("utf-8").replace("<|", "< |").replace("<think>", "< think>").replace("</think>", "< /think>")     # a text can never pose as the frame around it
 
 
 WAITS = False                   # True in the background worker (live.py): questions somebody waits for go first

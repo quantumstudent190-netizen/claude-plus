@@ -114,7 +114,10 @@ def rules(*folders):
     return out[:AT_ONCE * 4]
 
 
-def shown(tool, given, out="", error=False):
+def shown(tool, given, out="", error=False): return line(tool, given, out, error).encode("utf-8", "replace").decode("utf-8")      # half characters happen in cut output
+
+
+def line(tool, given, out, error):
     """an action in one line, with what came out of it; a command also as it is, for its description may sound harmless"""
     import asks
     one, name = (lambda k, n: " ".join(str(given.get(k) or "").split())[:n]), os.path.basename(str(given.get("file_path")))
