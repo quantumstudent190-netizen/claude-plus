@@ -83,7 +83,7 @@ try:
     except PermissionError: pass
 
     notice = {'type': 'user', 'message': {'content': '<task-notification>a helper failed</task-notification>'}}
-    chat('limit'), chat('limit-then-notice', notice, error='rate_limit'), chat('limit', error='rate_limit'), chat('busy', status='busy'), chat('quiet', status='idle'), chat('saved', status='idle'); (S.HOME / 'primed').mkdir(); (S.HOME / 'primed/saved.stopped').touch()      # 'saved' stopped for the switch at 95%
+    chat('limit'), chat('limit-then-notice', notice, error='rate_limit'), chat('limit', error='rate_limit'), chat('busy', status='busy'), chat('quiet', status='idle'), chat('saved', status='idle'); (S.HOME / 'primed').mkdir(); (S.HOME / 'marks').mkdir(); (S.HOME / 'marks/saved.txt').write_text('on')      # 'saved' is idle and not done
     S.resume = resume; assert switch('Quantum') == 'home of U-B'; [(HOME / f'.claude/sessions/{x}.json').unlink() for x in ('busy', 'saved')]; S.wake_all(wait=2); assert sorted(awake) == ['busy', 'limit', 'limit-then-notice', 'saved'], awake; print('woken in the app, once each:', *awake); S.resume = lambda s, t: 'noted'; assert not (S.HOME / 'primed').exists()
 
     assert switch('Ablit') == 'home of U-A'; log_out(); sign_in('U-B'); S.heal(); told = json.loads(S.run('json', '', False)); assert told['ended'] == ['Ablit'] and told['current'] == 'Quantum', told

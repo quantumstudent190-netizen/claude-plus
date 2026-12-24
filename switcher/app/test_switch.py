@@ -21,7 +21,6 @@ def only_own(real):
         return real(p, *a)
     return end
 psutil.Process.kill, psutil.Process.terminate = only_own(psutil.Process.kill), only_own(psutil.Process.terminate)
-REAL_TASKS, S.tasks_of_chats = S.tasks_of_chats, lambda: []      # 2026-12-24: a test of the restart ended the programs of the real open chats
 R = lambda *a: S.main(list(a) + ['--no-restart'])
 
 class T(unittest.TestCase):
@@ -323,18 +322,14 @@ class WakeTests(unittest.TestCase):
         for two in (m(95, 1), m(1, 95)): self.assertFalse(look(m(96, 1), two))                                    # nowhere to go: nobody stops
         st = S.state; S.state = lambda: {**st(), 'ended': ['Two']}; self.assertFalse(look(m(96, 1), m(1, 1))); S.state = lambda: {**st(), 'autoSwitch': False}; self.assertFalse(look(m(96, 1), m(1, 1))); S.state = st
         for one in (m(95, 1), m(1, 95)): self.assertTrue(look(one, m(94, 94))); shutil.rmtree(d)                   # either meter counts
-        self.assertTrue(look(m(96, 1), m(100, 1, past))); self.assertEqual(json.loads(about.read_text()), {'from': 'One', 'to': 'Two', 'percent': 96}); self.assertEqual(did, [])      # a reset that has passed is room; the first look only tells
-        self.chat('works', 'busy'); look(m(96, 1), m(1, 1)); self.assertEqual(did, []); (self.p / 'works.jsonl').unlink()                          # one answers
-        self.chat('saved', 'idle'); self.chat('done', 'idle'); h = self.p / 'saved/subagents'; h.mkdir(parents=True); (h / 'a.jsonl').write_text('{}')
-        look(m(96, 1), m(1, 1)); self.assertEqual(did, [])                                                        # its chat is quiet, but a helper works
-        t = S.time.time() - 200; os.utime(h / 'a.jsonl', (t, t)); (d / 'saved.stopped').touch()
-        look(m(96, 1), m(1, 1)); self.assertEqual(did, [['switch', 'Two']]); b.prime('One'); self.assertEqual(len(did), 1)                         # all quiet: once
-        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'saved'})                                         # who had finished before sleeps on
-        self.chat('works', 'busy'); look(m(98, 1), m(1, 1)); self.assertEqual(did, []); look(m(99, 1), m(1, 1)); self.assertEqual(did, [['switch', 'Two']]); look(m(1, 99), m(1, 1)); self.assertEqual(did, [['switch', 'Two']])      # at 99% nobody is waited for
-        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'saved', 'works'}); (self.p / 'works.jsonl').unlink(); (self.home / '.claude/sessions/works.json').unlink()
-        self.assertTrue(look(m(94, 1), m(1, 1))); self.assertNotIn('saved', did)                                  # 2026-12-24: a reading that wobbles cancels nothing
+        self.assertTrue(look(m(96, 1), m(100, 1, past))); self.assertEqual({k: v for k, v in json.loads(about.read_text()).items() if k != 'since'}, {'from': 'One', 'to': 'Two', 'percent': 96}); self.assertEqual(did, [])      # a reset that has passed is room; the first look only tells
+        self.chat('works', 'busy'); look(m(96, 1), m(1, 1)); self.assertEqual(did, [])                            # a minute to save a note
+        w = json.loads(about.read_text()); w['since'] -= 61; about.write_text(json.dumps(w)); look(m(96, 1), m(1, 1)); self.assertEqual(did, [['switch', 'Two']])      # then, whoever works: closing the app is the only stop
+        b.prime('One'); self.assertEqual(len(did), 1); shutil.rmtree(d); look(m(99, 1), m(1, 1)); self.assertEqual(did, [['switch', 'Two']])      # at 99% at once
+        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'works'}); (self.p / 'works.jsonl').unlink(); (self.home / '.claude/sessions/works.json').unlink()
+        self.assertTrue(look(m(94, 1), m(1, 1))); self.assertEqual(did, [])                                  # 2026-12-24: a reading that wobbles cancels nothing
         did.clear(); b.prime(None); self.assertTrue(about.exists()); self.assertEqual(did, [])                    # nor does an account name that cannot be read for a moment
-        self.assertFalse(look(m(2, 1), m(1, 1))); self.assertEqual(did, ['saved']); self.assertFalse(d.exists())  # room again without a switch: woken here
+        self.assertFalse(look(m(2, 1), m(1, 1))); self.assertEqual(did, []); self.assertFalse(d.exists())  # room again: no switch
     def test_wakes_only_in_the_app(self):
         """2026-12-24: woken with a hidden claude -p, chats ran unseen and twice"""
         import shutil, subprocess as P
@@ -377,12 +372,6 @@ class WakeTests(unittest.TestCase):
         b.USAGE.write_text(json.dumps(full)); b.prime('One'); b.check_wait('One'); self.assertEqual(did, [])
         full['Two'] = m(3, 50); b.USAGE.write_text(json.dumps(full)); b.prime('One'); self.assertEqual(did, [['switch', 'Two']])      # another one than the awaited has room first: at the next look
         b.check_wait('Two'); self.assertFalse(b.WAIT.exists()); self.assertEqual(len(did), 1)
-    def test_tasks_end_and_jobs_go_on(self):
-        import subprocess as P, psutil
-        code = "import subprocess,sys,time; a=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']) for _ in range(2)]; print(a[0].pid,a[1].pid,flush=True); time.sleep(60)"
-        chat = P.Popen([sys.executable, '-c', code], stdout=P.PIPE, text=True); self.addCleanup(lambda: [k.kill() for k in psutil.Process(chat.pid).children(recursive=True)] and chat.kill()); task, job = map(int, chat.stdout.readline().split())
-        (self.home / f'.claude/sessions/{chat.pid}.json').write_text(json.dumps({'pid': chat.pid, 'sessionId': 'x', 'status': 'busy', 'entrypoint': 'claude-desktop'})); (self.home / '.claude/jobs').mkdir(); (self.home / '.claude/jobs/registry.json').write_text(json.dumps({'j': {'pid': job}}))
-        got = {p.pid for p in REAL_TASKS()}; self.assertIn(task, got); self.assertNotIn(job, got); self.assertNotIn(chat.pid, got)
     def test_restart_wakes_each_once(self):
         log = []; names = ('stopped_sessions', 'close_app', 'open_app', 'sync_chats', 'resume', 'session_info', 'OUTBOX')
         old = {n: getattr(S, n) for n in names}; self.addCleanup(lambda: [setattr(S, n, v) for n, v in old.items()])

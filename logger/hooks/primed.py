@@ -1,5 +1,5 @@
-"""The switch at 95%: the account switcher has a fresh account ready and waits until every chat is quiet. Each chat and helper hears it once, saves and stops;
-the switcher then changes the account and wakes every chat noted here. The switcher touches about.json at every look: when it is not running, nothing here counts."""
+"""The switch at 95%: another account is free, the switcher closes and opens the app in about a minute and wakes the chats. Each chat and helper hears it once,
+to save a note; nobody is stopped. The switcher touches about.json at every look: when it is not running, nothing here counts."""
 import json, os, re, time
 DIR = os.path.join(os.environ.get("CLAUDE_SWITCH_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "claude-switch"), "primed")
 
@@ -22,15 +22,9 @@ def tell(sid, agent=""):
     """what a chat or helper hears, once; '' when no switch is waiting"""
     w = on()
     if not w or not sid or not mark(agent or sid, "told"): return ""
-    head = f"ACCOUNT SWITCH IS WAITING: {w['from']} is at {w['percent']}% of its limit, the switch to {w['to']} happens by itself once every chat is quiet. Start nothing new. "
-    return head + ("You are a helper: finish only the step in your hand, then report what is done, what is not, and the files you touched." if agent else
-                   "Save now: a logger note with what is done and the next step, and commit finished work. Tell your running helpers to report back what they have. "
-                   f"Then stop with one line for the owner. All your work done? Then run first: python '{os.path.abspath(__file__)}' off, and you are left asleep. Otherwise you are woken after the switch and go on from your note. Jobs of jobs.py keep running. Never start the switch yourself.")
-
-
-def stops(sid):
-    """this chat stops for the switch: it is woken afterwards"""
-    return bool(on() and sid) and (mark(sid, "stopped") or True)
+    return (f"THE ACCOUNT CHANGES SOON: {w['from']} is at {w['percent']}% of its limit and {w['to']} is free. The app closes and opens by itself in about a minute. " +
+            ("Write down in one line what is done and what comes next, then go on working." if agent else
+             "Save now: a short logger note with what is done and the next step. Then go on working, stop nothing: you are woken in the app and go on from there. Jobs of jobs.py keep running. Never start the switch yourself."))
 
 
 def wake(sid, word):

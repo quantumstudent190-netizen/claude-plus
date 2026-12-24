@@ -250,10 +250,6 @@ def main():
     owner, reply, broken = this_turn(ev.get("transcript_path") or ""); reply = str(ev.get("last_assistant_message") or reply)
     if owner.startswith("[Request interrupted") or brain(owner, "stop")["stop"]:
         log(sid, os.getcwd(), "stop allowed", "the owner said stop"); return
-    import primed
-    if primed.on():                                                       # the switch at 95%: save, stop, be woken
-        if say := primed.tell(sid): block(say)
-        primed.stops(sid); log(sid, os.getcwd(), "stop allowed", "account switch is waiting"); return
     says = brain(reply, "left", "failure")
     if broken and not again and hides(broken[-3:], reply):
         block("Your report does not say that this check failed: " + "; ".join(broken[:3]) + ". Fix it and run it again, or say plainly that it fails.")
@@ -396,4 +392,4 @@ def main():
 if __name__ == "__main__":   # goal_gate imports this file; only a real Stop runs the checks
     main()                                                                  # a refused stop ends the program inside
     import primed                                                           # the turn may end. Nothing left and nothing running: no need to wake it later
-    if SID and not re.search("usage limit|switch is waiting|running task|helper subagent|loop break", " ".join(WHY)) and not running_tasks(EV.get("transcript_path") or ""): primed.wake(SID, "off")
+    if SID and not re.search("usage limit|running task|helper subagent|loop break", " ".join(WHY)) and not running_tasks(EV.get("transcript_path") or ""): primed.wake(SID, "off")

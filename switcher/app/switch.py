@@ -261,16 +261,12 @@ def limit_stopped(hours=8 * 24):                                 # a weekly limi
         if last and last.get('error') == 'rate_limit' and not newer: out.append(_read_session(f))
     return out
 
-def primed_stopped():
-    """the chats that saved their work and stopped because the switch at 95% waits (logger/hooks/primed.py notes them)"""
-    return [i for f in (HOME / 'primed').glob('*.stopped') if (i := session_info(f.stem))]
-
 def stopped_sessions():
     """Every session to wake after a restart; call it while Claude is still open. Those working now (a session that waits for
-    the user's answer is not one), those with work in the background, those a usage limit stopped, those that stopped for the switch at 95%,
+    the user's answer is not one), those with work in the background, those a usage limit stopped,
     and every other chat whose wake mark is on. Never an archived one."""
     known, mark, live = chats(), marks(), live_sessions(); asks = {sid for sid, status, _ in live if status == 'waiting'}
-    got = {i[0]: i for i in limit_stopped() + primed_stopped() + [session_info(s) for s, m in mark.items() if m == 'on' and s not in asks] if i and mark.get(i[0]) != 'off'}
+    got = {i[0]: i for i in limit_stopped() + [session_info(s) for s, m in mark.items() if m == 'on' and s not in asks] if i and mark.get(i[0]) != 'off'}
     for sid, status, pid in live:
         if sid not in got and status != 'waiting' and (status not in (None, 'idle') or background_work(sid, pid)):
             info = session_info(sid)
@@ -314,28 +310,6 @@ def entry(pid):
     try: return json.loads((Path.home() / '.claude' / 'sessions' / f'{pid}.json').read_text('utf-8')).get('entrypoint')
     except (OSError, ValueError): return None
 
-def tasks_of_chats():
-    """the programs that running chats started (commands, helpers' tools). Jobs of jobs.py are not among them: they need no usage and go on"""
-    import psutil
-    jobs = set()
-    for f in (Path.home() / '.claude-plus/jobs/registry.json', Path.home() / '.claude/jobs/registry.json'):
-        try: jobs |= {j['pid'] for j in json.loads(f.read_text('utf-8')).values() if isinstance(j, dict) and j.get('pid')}
-        except (OSError, ValueError, AttributeError): pass
-    out = []
-    for _, _, pid in live_sessions():
-        if entry(pid) != 'claude-desktop': continue
-        try: out += [k for k in psutil.Process(pid).children(recursive=True) if k.pid not in jobs and not any(a.pid in jobs for a in k.parents())]
-        except psutil.Error: pass
-    return out
-
-_tasks = []
-def end_tasks():
-    """what the chats had started: without a chat it would go on unseen, and it slows the restart down"""
-    for t in _tasks:
-        try: t.kill()
-        except Exception: pass                                         # ended by itself
-    _tasks.clear()
-
 def step(what): print(time.strftime('%Y-%m-%d %H:%M:%S'), what, flush=True)      # switch.log: where a slow restart loses its time
 
 def run_checks(cmd, name):
@@ -375,7 +349,7 @@ def run(cmd, name, restart):
         save(name)
         if restart: open_app()
         return f'saved current sign-in as {name}'
-    if restart: close_app(); step('closed'); end_tasks(); step('leftover programs ended')
+    if restart: close_app(); step('closed');
     if s['current'] and s['current'] != name and any(k in read_config() for k in KEYS[:2]):
         save(s['current'])                       # tokens refresh: keep the leaving account's newest copy
     if cmd == 'switch': restore(name); s = state(); s['current'] = name
@@ -431,14 +405,11 @@ def _restart(args):
     try: stopped = stopped_sessions()                                  # read before Claude closes
     except Exception as e: print('could not list the working sessions:', repr(e), file=sys.stderr)   # never blocks the switch
     was = app_pids(); step(f'{len(stopped)} chats to wake')
-    try: _tasks[:] = tasks_of_chats()
-    except Exception as e: print('could not list the running tasks:', repr(e), file=sys.stderr)
     try: print(run(args[0], args[1] if len(args) > 1 else '', True))
     except Exception as e:
         bad = 1; print('error:' if isinstance(e, Fail) else 'error, nothing half-done is kept:', e if isinstance(e, Fail) else repr(e), file=sys.stderr)
         if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
         open_app()
-    end_tasks()                                                        # the switch failed after Claude had closed
     try: told = flush_outbox(after_switch=True)                        # a session with a message of its own gets only that one
     except Exception as e: told = set(); print('outbox:', repr(e), file=sys.stderr)
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'

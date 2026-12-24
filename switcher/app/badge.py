@@ -124,9 +124,10 @@ def auto_switch(account, usage):
     WAIT.write_text(json.dumps({'account': first, 'at': at.isoformat(timespec='seconds'), 'from': account,
                                 'session': sess[0] if sess else None}))
 
+GRACE = 60
 def prime(account):
-    """The switch at 95% (owner 2026-12-24), called every scan: with a fresh account at hand, say so in the folder "primed". Every chat and helper hears it,
-    saves and stops (logger/hooks/primed.py). Once all are quiet, or at 99% whatever still runs: switch, which wakes them. Room again before that: wake them here."""
+    """The switch at 95%, called every scan. Nobody is stopped for it: while no other account is free, all go on working. As soon as one is free the folder "primed"
+    says so, every chat hears once to save a note (logger/hooks/primed.py) and goes on; a minute later the switch closes the app, and wakes the chats."""
     import switch as S, shutil
     d = S.HOME / 'primed'; f = d / 'about.json'
     try: u = json.loads(USAGE.read_text('utf-8'))
@@ -142,14 +143,13 @@ def prime(account):
             except S.Fail: return
         d.mkdir(parents=True, exist_ok=True); tmp = d / 'about.tmp'
         top = max(m.get('percent', 0) for k in ('hourly', 'weekly') if isinstance(m := u[account].get(k), dict)) if any(isinstance(u[account].get(k), dict) for k in ('hourly', 'weekly')) else u[account].get('percent', 0)
-        new = not f.exists(); tmp.write_text(json.dumps({'from': account, 'to': to, 'percent': top})); os.replace(tmp, f)      # touched every scan: the sign that somebody will do the switch
-        force = near(account, 99)                                        # owner 2026-12-24: at 99% nobody is waited for any more
-        if not force and (new or busy()) or time.time() - _last_auto[0] < 600: return
+        since = json.loads(f.read_text('utf-8')).get('since', 0) if f.exists() else time.time()
+        tmp.write_text(json.dumps({'from': account, 'to': to, 'percent': top, 'since': since})); os.replace(tmp, f)      # touched every scan: the sign that somebody will do the switch
+        if time.time() - since < GRACE and not near(account, 99) or time.time() - _last_auto[0] < 600: return             # at 99% no note can be written any more
         _last_auto[0] = time.time(); S.detach(['switch', to])
     elif f.exists() and not (S.HOME / 'switching').exists():             # moved by hand, or room again: nobody may wait for a switch that does not come
         seen = {a: [(v.get(k) or {}).get('percent') for k in ('hourly', 'weekly')] for a, v in u.items()}
         print(time.strftime('%Y-%m-%d %H:%M:%S'), 'switch at 95% cancelled: signed in', account, 'usage', seen, 'auto', s.get('autoSwitch', True), 'waiting for a reset', WAIT.exists(), file=sys.stderr)
-        for info in S.primed_stopped(): S.resume(info, 'The account switch is not needed any more. Continue the work where you left off.')
         shutil.rmtree(d, ignore_errors=True)
 
 def stopped_sessions(extra=None):

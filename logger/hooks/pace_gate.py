@@ -9,8 +9,6 @@ def main():
     e = json.load(sys.stdin); i = e.get('tool_input') or {}; who = str(i.get('subagent_type') or '')
     if e.get('tool_name') != 'Agent' or e.get('agent_id'): return      # (only the main chat's own starts)
     if who.split(':')[-1] in ('logger-keeper', 'opus-advisor'): return
-    import primed
-    if primed.on(): print('No new helper now: the account switch is waiting for every chat to stop. Save your state and stop; you are woken after the switch.', file=sys.stderr); sys.exit(2)
     import pace
     what = pace.kind(i.get('model') or who); ok, why = pace.start(what=what, chat=str(e.get('session_id') or ''))
     if not ok: print(f'No new {what.capitalize()} helper now, the usage forecast has no room for one. {why}. Take a cheaper kind that fits, wait, or do this step yourself.', file=sys.stderr); sys.exit(2)

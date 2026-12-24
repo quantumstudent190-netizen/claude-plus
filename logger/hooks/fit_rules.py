@@ -65,8 +65,7 @@ def main():
         except (OSError, ValueError): return
         if fit: print(json.dumps({"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": "RULES THAT FIT YOUR JOB (follow each one):\n" + "\n".join("- " + r["say"] for r in fit)}}))
     elif what == "Stop" and not ev.get("stop_hook_active"):
-        import live, primed
-        if primed.on(): return                                            # everybody saves and stops now
+        import live
         did = calls(ev.get("transcript_path") or ""); left, n = live.unmet(sid, ev.get("transcript_path") or ""); left = left if n >= 3 else []      # fewer: an answer or a tiny thing, nothing to prove
         import brain
         if any(ACTS.match(c) for c in did) and brain.ready() and brain.live()["on"] == "processor": live.later(ev, reply=str(ev.get("last_assistant_message") or ""))      # judged afterwards; told with the next message
