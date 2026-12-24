@@ -1,17 +1,18 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
-setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off (on by itself; off stays off)        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off (on by itself; off stays off) | strict on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
 import hashlib, http.client, io, json, os, re, secrets, shutil, sqlite3, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
 PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
-CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain", "improve")
+CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.6.0"
+VERSION = "2.7.0"
 OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
 MOLI = ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")
 DATA = re.compile(r"\.(db|db-wal|db-shm|npz|key|log|gguf|part|exit|bak[\w-]*)$|^(live|registry|containers-now|containers-known|asks-\w+)\.json$|^(off|installing|starting)$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
+OWN = re.compile(r"packs/(kept/|on\.txt)|kaggle/(ds|k|out)/|kaggle/settings\.json")
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
 
@@ -50,7 +51,7 @@ def claude(*a, need=True):
 def copy_code():
     """the program files; a file you changed is kept beside the new one"""
     was = read(PLUS / "installed.json").get("files", {}); now = {}
-    for f in [SRC / "run.py", SRC / "setup.py", SRC / "settings.example.json"] + [f for d in CODE for f in sorted((SRC / d).rglob("*")) if f.is_file() and "__pycache__" not in f.parts and not DATA.search(f.name)]:
+    for f in [SRC / "run.py", SRC / "setup.py", SRC / "settings.example.json"] + [f for d in CODE for f in sorted((SRC / d).rglob("*")) if f.is_file() and "__pycache__" not in f.parts and not DATA.search(f.name) and not OWN.match(f.relative_to(SRC).as_posix())]:
         name = f.relative_to(SRC).as_posix(); to = PLUS / name; new = f.read_bytes(); now[name] = hash_(new)
         if to.exists():
             old = to.read_bytes()
@@ -92,11 +93,25 @@ def move_old():
     print(f"Moved the old Claude+ to its own folder ({gone} old settings entries taken out). Its old files stay in {CLAUDE} and are no longer used.")
 
 
+def packs():
+    """the installed copy: what you switched on is kept there"""
+    sys.path.insert(0, str(PLUS / "packs")); import packs as p; return p
+
+
+def pack(name, on):
+    p = packs()
+    if name not in p.packs(): sys.exit(f"No pack named {name}. Packs: {', '.join(p.packs())}")
+    (p.on if on else p.off)(name); plugin()
+    claude("marketplace", "update", "claude-plus", need=False); claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+    print(f"The pack {name} is {'on' if on else 'off'}. Restart Claude Code once.")
+
+
 def plugin():
     """the plugin that switches everything on, written for this PC"""
     out = PLUS / "plugin"
     if SRC != PLUS: shutil.rmtree(out, ignore_errors=True); shutil.copytree(SRC / "plugin", out)      # run from the installed copy, the source is this folder
     for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
+    if left := packs().place(out, CLAUDE): print("You have these skills yourself, so yours stay: " + ", ".join(left))
     want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
     for groups in want["hooks"].values():
         for g in groups:
@@ -124,6 +139,8 @@ def install():
     read(CLAUDE / "settings.json"); read(ROOT / ".claude.json")          # a broken file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
     if not (PLUS / "off.txt").exists(): (PLUS / "off.txt").write_text("advisor_gate", encoding="utf-8")     # a strict rule: yours to switch on
+    had = read(PLUS / "installed.json").get("version")
+    if had and tuple(map(int, had.split("."))) < (2, 7): (PLUS / "strict").write_text("", encoding="utf-8")      # it was strict until now: an update never loosens it
     move_old(); remember(); files = copy_code(); want = plugin()
     s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
     for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
@@ -136,6 +153,7 @@ def install():
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
     if not os.environ.get("CLAUDEPLUS_HOME"): subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "later"])      # whatever happens to it, Claude+ itself is installed
+    if not (PLUS / "strict").exists(): print(f"It only gives hints and stops nothing. Strict mode:  python {(PLUS / 'setup.py').as_posix()} strict on")
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.")
 
 
@@ -225,13 +243,18 @@ def uninstall(everything):
         for name, h in was.get("files", {}).items():
             f = PLUS / name
             if f.is_file() and hash_(f.read_bytes()) == h: f.unlink()
-        for d in ("plugin", ".claude-plugin"): shutil.rmtree(PLUS / d, ignore_errors=True)
-        (PLUS / "installed.json").unlink(missing_ok=True)
+        for d in ("plugin", ".claude-plugin", "packs/kept"): shutil.rmtree(PLUS / d, ignore_errors=True)
+        (PLUS / "installed.json").unlink(missing_ok=True); (PLUS / "strict").unlink(missing_ok=True)
     print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; add --all to delete them too."))
 
 
+def strict(on):
+    f = PLUS / "strict"; f.write_text("", encoding="utf-8") if on else f.unlink(missing_ok=True)
+    print("Strict: Claude+ stops work that goes round your goals and task lists." if on else "Friendly: Claude+ stops nothing, Claude only reads its hints.")
+
+
 def switch(name, on):
-    parts = sorted({"planmode"} | {f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})      # planmode: "load the planmode skill first for every new request", a rule inside goal_gate
+    parts = sorted({"planmode", "full_log"} | {f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})      # planmode: "load the planmode skill first for every new request", a rule inside goal_gate
     if name not in parts: sys.exit(f"No part named {name}. Parts: {', '.join(parts)}")
     f = PLUS / "off.txt"; off = set(f.read_text(encoding="utf-8").split()) if f.exists() else set()
     off = off - {name} if on else off | {name}; f.write_text("\n".join(sorted(off)), encoding="utf-8"); print(f"{name} is {'on' if on else 'off'}.")
@@ -245,5 +268,8 @@ if __name__ == "__main__":
     elif a[:1] in (["on"], ["off"]) and len(a) == 2: switch(a[1], a[0] == "on")
     elif a in (["browser", "on"], ["browser", "off"]): browser(a[1] == "on")
     elif a in (["brain", "on"], ["brain", "off"]): brain(a[1] == "on")
+    elif a in (["strict", "on"], ["strict", "off"]): strict(a[1] == "on")
+    elif a == ["pack", "list"]: packs().show()
+    elif a[:2] in (["pack", "on"], ["pack", "off"]) and len(a) == 3: pack(a[2], a[1] == "on")
     elif a == ["parts"]: print("off: " + ((PLUS / "off.txt").read_text(encoding="utf-8").replace("\n", ", ") if (PLUS / "off.txt").exists() else "nothing"))
     else: print(__doc__)

@@ -1,0 +1,38 @@
+"""python test_packs.py [real]    skill packs in a temporary folder; with "real" one small pack is fetched from its maker too"""
+import io, json, pathlib, sys, tarfile, tempfile
+import packs as P
+T = pathlib.Path(tempfile.mkdtemp()); LIST = P.HERE / "packs.json"; P.HERE = T; P.KEPT = T / "kept"; P.ON = T / "on.txt"; REAL = P.fetch
+
+
+def tar(**files):
+    b = io.BytesIO()
+    with tarfile.open(fileobj=b, mode="w:gz") as t:
+        for f, x in files.items(): i = tarfile.TarInfo("repo-1/" + f.replace("__", "/")); i.size = len(x); t.addfile(i, io.BytesIO(x))
+        i = tarfile.TarInfo("repo-1/skills/a/../../../evil.txt"); i.size = 1; t.addfile(i, io.BytesIO(b"x")); i = tarfile.TarInfo("repo-1/skills/a/link"); i.type = tarfile.SYMTYPE; i.linkname = "/etc/passwd"; t.addfile(i)
+    b.seek(0); return b
+def stops(word):
+    try: P.on("x")
+    except SystemExit as e: assert word in str(e.code), e.code; return
+    raise AssertionError("not refused: " + word)
+
+
+files = {"LICENSE": b"MIT", "skills__a__SKILL.md": b"A", "skills__a__sub__t.py": b"1", "skills__ab__SKILL.md": b"AB", "other__big.bin": b"0" * 9999}; asked = []
+P.urllib.request.urlopen = lambda u, timeout: (asked.append(u), tar(**files))[1]
+got = P.fetch("m/r", "c0", ["skills/a/"]); assert sorted(got) == ["LICENSE", "skills/a/SKILL.md", "skills/a/sub/t.py"], sorted(got)              # only that folder; nothing that leads out, no links
+one = P.pick(got, "skills/a"); assert sorted(one) == ["LICENSE", "SKILL.md", "sub/t.py"]
+def listed(h): (T / "packs.json").write_text(json.dumps({"x": {"what": "w", "from": {"m/r": {"commit": "c0", "licence": "MIT", "skills": {"a": ["skills/a", h]}}}}}))
+listed("0" * 64); stops("not the version"); assert not P.KEPT.exists() and not P.ON.exists()                                                       # changed on the way: nothing is kept
+listed(P.mark(one)); P.LIMIT = 1; stops("larger than"); P.LIMIT = 1 << 20
+def broken(u, timeout): raise OSError("no internet")
+ok, P.urllib.request.urlopen = P.urllib.request.urlopen, broken; stops("could not be fetched"); assert not P.ON.exists(); P.urllib.request.urlopen = ok
+P.on("x"); assert P.switched() == {"x"} and (P.KEPT / "x/a/LICENSE").read_bytes() == b"MIT"; n = len(asked); P.on("x"); assert len(asked) == n        # there already: not fetched again
+assert P.place(T / "plugin", T / "claude") == [] and (T / "plugin/skills/a/sub/t.py").exists()
+assert P.place(T / "plugin", T / "claude") == [] and (T / "plugin/skills/a/SKILL.md").exists()                                                        # a second time in the same folder
+(T / "plugin/skills/ours").mkdir(); KEEP = P.ON.read_text(); P.ON.write_text(""); assert P.place(T / "plugin", T / "claude") == [] and [p.name for p in (T / "plugin/skills").iterdir()] == ["ours"]; P.ON.write_text(KEEP)
+(T / "claude/skills/a").mkdir(parents=True); assert P.place(T / "plugin2", T / "claude") == ["a"] and not (T / "plugin2/skills/a").exists()         # the person's own skill wins
+P.off("x"); assert not P.switched() and not (P.KEPT / "x").exists() and P.place(T / "plugin3", T / "none") == []
+d = json.loads(LIST.read_text()); names = [s for p in d.values() for r in p["from"].values() for s in r["skills"]]
+assert len(names) == len(set(names)), "a skill stands in two packs"; assert all(r["licence"] and len(r["commit"]) == 40 for p in d.values() for r in p["from"].values())
+if "real" in sys.argv:
+    import urllib.request, importlib; importlib.reload(urllib.request); P.urllib.request = urllib.request; (T / "packs.json").write_text(LIST.read_text()); P.on("music"); print("fetched for real:", sorted(p.name for p in (P.KEPT / "music").iterdir()))
+print(f"ok: {len(names)} skills in {len(d)} packs")

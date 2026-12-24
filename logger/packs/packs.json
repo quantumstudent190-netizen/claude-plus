@@ -1,0 +1,471 @@
+{
+ "design": {
+  "what": "Better looking pages and motion",
+  "from": {
+   "emilkowalski/skills": {
+    "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+    "licence": "MIT",
+    "skills": {
+     "animate": [
+      "skills/animate",
+      "9b5cd5ea55efb7460a650043f3ab54cec7c3342e2609b2fecbd051f239fad542"
+     ],
+     "break-ui": [
+      "skills/break-ui",
+      "1bed4547b676f6c82f7f81976f01772936f82a6bdc1466f8e7d2a3a9ad4b413f"
+     ],
+     "choreograph": [
+      "skills/choreograph",
+      "a93b1a9882b5a2abfcddd017679dcdfa17d722091c0f8ec8907b6712db4898bb"
+     ],
+     "fix-layout-shift": [
+      "skills/fix-layout-shift",
+      "84681bd5129180facced3769cc4cd53e44d9f56181d2022daf984ac1fd047184"
+     ],
+     "review-animations": [
+      "skills/review-animations",
+      "d1a6c1097c187a5ebe9de6e61f79c2e250b378581b5523d9dc10461eda0e3b3b"
+     ]
+    }
+   },
+   "pbakaus/impeccable": {
+    "commit": "58fa66eaad7bd67fb51aa1dc0ad2161d1e4d1f4c",
+    "licence": "Apache-2.0",
+    "skills": {
+     "impeccable": [
+      ".agent/skills/impeccable",
+      "ce2980b5b3830a202145b4cca097fbc96e899f1789fea3ff2d31af27728342c8"
+     ]
+    }
+   },
+   "Nutlope/hallmark": {
+    "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+    "licence": "MIT",
+    "skills": {
+     "hallmark": [
+      "skills/hallmark",
+      "1fd451e8fbfe4f09ed1e44c83cf2fecd84d66c5eb2e8a7cd0c1427b5b5d1aa6c"
+     ]
+    }
+   },
+   "heydamir/unslop": {
+    "commit": "7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd",
+    "licence": "CC-BY-4.0",
+    "skills": {
+     "unslop": [
+      "skills/unslop",
+      "624433b693c2e3edf219c711f713c3b96b92a0186e3d3b01aeb0f4b08c91dd58"
+     ]
+    }
+   },
+   "anthropics/skills": {
+    "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "licence": "Apache-2.0",
+    "skills": {
+     "frontend-design": [
+      "skills/frontend-design",
+      "d43ace63d22e3502ab5c53b63138dafd0431ed5fd2fa63320285c8167ab27de6"
+     ]
+    }
+   }
+  }
+ },
+ "code": {
+  "what": "Review, tidy up, test web apps, build MCP servers",
+  "from": {
+   "DietrichGebert/ponytail": {
+    "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+    "licence": "MIT",
+    "skills": {
+     "ponytail": [
+      "skills/ponytail",
+      "d2e92f8e2f2fd4e75ba62916b84857f268f9a9b028265f34f812a043e9837b6d"
+     ],
+     "ponytail-audit": [
+      "skills/ponytail-audit",
+      "7a0391da05a5ef5d0a443ca556d6257d8731ffd2d1fb6e358c49f19dc046afd9"
+     ],
+     "ponytail-debt": [
+      "skills/ponytail-debt",
+      "61200b151cd993e154eacf3c2fed2fb9e64825c30cbc834df1deb226c9469a63"
+     ],
+     "ponytail-gain": [
+      "skills/ponytail-gain",
+      "f26da11ad85185a365cd737f5fe949515f7e26cf1f48330838722b48c5bb59b3"
+     ],
+     "ponytail-help": [
+      "skills/ponytail-help",
+      "c7c382f6d4c845bec4f5a99bf36cc6dead34040e6477628670fe00ee32ae4c72"
+     ],
+     "ponytail-review": [
+      "skills/ponytail-review",
+      "aabfe16dfc8897a5c552011a2f83982331b5ca564f41931335a65363e6c0b50a"
+     ],
+     "ponytail-task-to-pr": [
+      "skills/ponytail-task-to-pr",
+      "3b45684f4c8c0180320cc492ebef0a06429176abf89f04740af50cd7a9b1b1d4"
+     ]
+    }
+   },
+   "caldoai/skills": {
+    "commit": "d5b68dace378219890d821adb3685538e2c69b04",
+    "licence": "MIT",
+    "skills": {
+     "untangle-codebase": [
+      "skills/untangle-codebase",
+      "1124420cd41dc3bfef3164b0c99a95c2cf1fdaedcf619b02bf44cde6f49f6435"
+     ]
+    }
+   },
+   "anthropics/skills": {
+    "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "licence": "Apache-2.0",
+    "skills": {
+     "mcp-builder": [
+      "skills/mcp-builder",
+      "f8e859b421059ba94694ae55e7132475f25ddc61bb14150340cad9d67b474c34"
+     ],
+     "webapp-testing": [
+      "skills/webapp-testing",
+      "3ded4688bd2037c39fe7f604a7e0ae8abac53fd95861e6b3c829baad25b29482"
+     ]
+    }
+   }
+  }
+ },
+ "video": {
+  "what": "Videos made in code",
+  "from": {
+   "heygen-com/hyperframes": {
+    "commit": "c48cc46d0225cb1c9e12cc8322b1cdd9b64d5950",
+    "licence": "Apache-2.0",
+    "skills": {
+     "agent-wrapped": [
+      "skills/community/agent-wrapped",
+      "fd72a3056be51e49e9a49d50b9dac2504c50e2857ad3b4ff9473b61276a4216e"
+     ],
+     "figma": [
+      "skills/figma",
+      "dea2f01c8a5fe887a324812aca792e9643f525c369bfd6865fcbc1c842bece2d"
+     ],
+     "hyperframes": [
+      "skills/hyperframes",
+      "bd4339eeb9a8d7a9da59e1815a5680e89e79420925bc3435300d5f2f51b8ebdf"
+     ],
+     "hyperframes-cli": [
+      "skills/hyperframes-cli",
+      "8e16d5a5a5643f88a657d348d2494ea9605604c8b502ef62357939a18bcdbfa8"
+     ],
+     "hyperframes-registry": [
+      "skills/hyperframes-registry",
+      "2966c5547075424f3120665a2b805504617b91ab54c20c6c2043733c91656fd9"
+     ],
+     "media-use": [
+      "skills/media-use",
+      "2cecd2ad12544c98c1525bfcad5cfbbc348858ebd31d25f96650cfbe53f5662d"
+     ],
+     "remotion-to-hyperframes": [
+      "skills/remotion-to-hyperframes",
+      "efaa216619a37b562fa0078821287fe627d2092aed76e182851e7742bf8523ce"
+     ],
+     "reverse-any-video": [
+      "skills/reverse-any-video",
+      "0f5d751ad4f49eb6ccff708ebf5544821f17123ed973e069cfe40610d9c20750"
+     ],
+     "slideshow": [
+      "skills/slideshow",
+      "d96d07144d640ce7a73a15ef38ba0b769e18ba13926d74b554912cf0427492de"
+     ],
+     "style-sampling": [
+      "skills/style-sampling",
+      "75b8a8ce9cffa47f6816e26be4894b26009aec56d52dd3a28b33ce65407f8903"
+     ]
+    }
+   },
+   "latent-spaces/brag": {
+    "commit": "51a7c5adb8d8dbd766882b12aa35dd167dfa358f",
+    "licence": "MIT",
+    "skills": {
+     "brag": [
+      "skills/brag",
+      "312a8091efb9b2deff406643a31ab215a7915e4103d5297ca19d8533907cc4f1"
+     ],
+     "brag-slim": [
+      "skills/brag-slim",
+      "3c8a3993050df813d2c043cadc1f0028f23f87bbc58cde9548670353597e2341"
+     ]
+    }
+   }
+  }
+ },
+ "blender": {
+  "what": "Models, light, rigs and export in Blender",
+  "from": {
+   "EL4CTEO/blender-skills": {
+    "commit": "04fbfe6f4e93a9c9df623144e4ba64e43645a58b",
+    "licence": "MIT",
+    "skills": {
+     "blender-addon-development": [
+      "skills/blender-addon-development",
+      "f8544cd01cc234a766101a31cd7f26526df9c1073e0e6eba8a3fc35fa11efb46"
+     ],
+     "blender-animation": [
+      "skills/blender-animation",
+      "1d7427037defef4bbfc8e0c5a1037d35d9f757a2a93c2787a8c6f31d1a65391a"
+     ],
+     "blender-asset-qa": [
+      "skills/blender-asset-qa",
+      "04b9818690c45dc52c60b4402aa872147328ad52070a993276d3e6e43087bc06"
+     ],
+     "blender-camera-framing": [
+      "skills/blender-camera-framing",
+      "283413df5be2e44ccbbc9955fb4978fee97986627caabfcfef1a9e6b466d07d0"
+     ],
+     "blender-character-rigging": [
+      "skills/blender-character-rigging",
+      "8f20031540658fce29c4122f7bbc037be915de6a625e394fbd9daa9217f13ee5"
+     ],
+     "blender-clothing": [
+      "skills/blender-clothing",
+      "413c5db0e33d615717c29a4aca2ab114ced505fb7886176b299058e7ff721744"
+     ],
+     "blender-compositing": [
+      "skills/blender-compositing",
+      "c7e93f866d8d2a8778984387df1ec81f8fb38f6f09fc1f5245be5a1ef7c71ce6"
+     ],
+     "blender-core": [
+      "skills/blender-core",
+      "31dbfcf1156fa95de81cba6507d56e74a15d1a2976a48301ef5ded4a6a2f83da"
+     ],
+     "blender-environment-kits": [
+      "skills/blender-environment-kits",
+      "55bed255a3ec42d9c6d730924450ff0ed03febac03490505fe643e6ae901521e"
+     ],
+     "blender-export-pipelines": [
+      "skills/blender-export-pipelines",
+      "e6c1216a60116b282cf1cb2548729606548ee9101d2c4026b2e7c829ed9f7ee6"
+     ],
+     "blender-facial-shapekeys": [
+      "skills/blender-facial-shapekeys",
+      "262496638a2d6978606d7186ba904547f3afc1c40ff029cb7ea8b06b8c28b603"
+     ],
+     "blender-game-optimization": [
+      "skills/blender-game-optimization",
+      "3f2b1758c7737f3338c84b4fc6295cd6641dd99cba1d1a88191ee54aa00b5319"
+     ],
+     "blender-gaussian-splats": [
+      "skills/blender-gaussian-splats",
+      "3d83c5ef193cd72492107318019a7eda333b78f01e220acc0d288ffcb57ccda0"
+     ],
+     "blender-geometry-nodes": [
+      "skills/blender-geometry-nodes",
+      "ab729caf654c1a473a66c50e61add8c87f33b0a5acacfc4a1dd7f1e7ec516fc4"
+     ],
+     "blender-hair-grooming": [
+      "skills/blender-hair-grooming",
+      "b5b2d139e29136227ffcc87bbb94b76247a994be63ab22f6883bffef08b24a3f"
+     ],
+     "blender-hardsurface-modeling": [
+      "skills/blender-hardsurface-modeling",
+      "5d4fd348f2cb97cdbc9c35cda7565bbee0e8cb2deba1019da59b666e8857b55a"
+     ],
+     "blender-lighting-lookdev": [
+      "skills/blender-lighting-lookdev",
+      "395e229170316ade72cc4bec056256b602e636ea4d4dab0ef4c3f87fad791340"
+     ],
+     "blender-pbr-materials": [
+      "skills/blender-pbr-materials",
+      "90175b4c2f2070d6b178f9b922f42c32cd768e2172d6fcc17662d929fbb6bf84"
+     ],
+     "blender-pipeline-automation": [
+      "skills/blender-pipeline-automation",
+      "b7cb65effca94a5b74854894b2039190aa2cd4ae027804e898da2e7cb534f0fe"
+     ],
+     "blender-rendering": [
+      "skills/blender-rendering",
+      "ab4bb2582d9c141f255437f22c6e7be118b64438f146b016e7503d35a92afcfd"
+     ],
+     "blender-retopology-uv": [
+      "skills/blender-retopology-uv",
+      "b6c9daa58b02d5e402ca1bba01486b85c3f0b368db20bbf1be617e21be4cad2d"
+     ],
+     "blender-scene-setup": [
+      "skills/blender-scene-setup",
+      "c15dc5c232979143d98e063db247e90d57e7aefd488deb73de16852865a07fc3"
+     ],
+     "blender-sculpting": [
+      "skills/blender-sculpting",
+      "6cf3c72159fa85037dba42c51f84dff7b63cba3bcab8c25b26203180bc6644cd"
+     ],
+     "blender-simulation": [
+      "skills/blender-simulation",
+      "6eb6c2239e7f4c087841dcd14846c45f72b988ff6cd7ee2d51f98af3b7114e6e"
+     ],
+     "blender-stylized-npr": [
+      "skills/blender-stylized-npr",
+      "01e04eadfcc8d15968550eb26072080fdbcf4f1c9c89811f967a1e0103a1813e"
+     ],
+     "blender-texture-baking": [
+      "skills/blender-texture-baking",
+      "d4467ceea1858a1cbfc0d988b95c045d4b7079103baab643fb1bd2c784e7490d"
+     ],
+     "blender-video-editing": [
+      "skills/blender-video-editing",
+      "17a31212d4d3c1d5ba43a2265491807eb59407389f7bacd175aeb930caae3e62"
+     ],
+     "blender-weather-fx": [
+      "skills/blender-weather-fx",
+      "b043f873a510c9228f642a4307a68cc2186171218f310be29e81c0989a0ade65"
+     ]
+    }
+   },
+   "mromidev/claude-blender-skills": {
+    "commit": "567116bf3514ce0e469c2cb5cb04fa974fca217a",
+    "licence": "MIT",
+    "skills": {
+     "blender-car-film": [
+      "skills/blender-car-film",
+      "897839b394c2e3c9d8ff761f89be248ac68e779a23ef4352701f882ca7e38eff"
+     ],
+     "blender-film": [
+      "skills/blender-film",
+      "24a3e1955e88e5d537eeda41876c160dd71ba6a6b665e23d4e8bfc2ecde3d5b9"
+     ],
+     "blender-forest": [
+      "skills/blender-forest",
+      "0a725c8ac6faa3a669c74f090389f70ec54bcd3464c73a86b273512c965fca35"
+     ]
+    }
+   }
+  }
+ },
+ "roblox": {
+  "what": "Roblox games",
+  "from": {
+   "AshExplained/roblox-skills": {
+    "commit": "a3a7b940f0899d4a69c1a7df625996bdfc917388",
+    "licence": "MIT",
+    "skills": {
+     "roblox-animation-audio-feedback": [
+      "roblox-animation-audio-feedback",
+      "4322f287fbd6c1670e4d5f910b86c099f7e8dd4687b521623aff04ee68da7978"
+     ],
+     "roblox-asset-pipeline": [
+      "roblox-asset-pipeline",
+      "cb4673d88f058c4a0d862c7968999bdc5962400bf70fc0fcf0e21ba466cc2c11"
+     ],
+     "roblox-creator-store-security-audit": [
+      "roblox-creator-store-security-audit",
+      "839fc4a4fc9160a1ec88b2ec93be2eeb9adf54e03e1aadc8ceea3cdd24a83891"
+     ],
+     "roblox-datastore-persistence": [
+      "roblox-datastore-persistence",
+      "a6e789d247864e4980952207fb0974df1ecba7fdc2e9d9dc7649424af43a5f2b"
+     ],
+     "roblox-debugging-bugfix": [
+      "roblox-debugging-bugfix",
+      "e3f8cc8fd9377d2f258dfa94e42940f5a9811df9ff4385afb1ddf71cfdf226bf"
+     ],
+     "roblox-game-ux": [
+      "roblox-game-ux",
+      "385ce7e65bc76db8ea288fe23c5a51ecced9839a6ef82af02fcd903af7be342a"
+     ],
+     "roblox-luau-architecture": [
+      "roblox-luau-architecture",
+      "be05234f0a1a92b19d78ad76648992c768040998badca1dd819b372a0a156059"
+     ],
+     "roblox-performance-optimization": [
+      "roblox-performance-optimization",
+      "7f2ad6a5c7012cd6b304434117b6ce21c3f268dc44ae79ec304c21cdfbc75e84"
+     ],
+     "roblox-playtest-qa": [
+      "roblox-playtest-qa",
+      "49fc52ff17eeb36db075db029f02d8acad81beda9dba88466a1a45ba3af1ee40"
+     ],
+     "roblox-quest-progression-systems": [
+      "roblox-quest-progression-systems",
+      "2932b88817ddc50734f66104e06aee7ab7866c40745d63f65e55391591a83bd2"
+     ],
+     "roblox-security-economy": [
+      "roblox-security-economy",
+      "7aacb5cbeb4dde5ebe8a333d358ba827a6f240cd0dc388e3382db5f43eedd228"
+     ],
+     "roblox-studio-workflow": [
+      "roblox-studio-workflow",
+      "d41c56f026f7b002b0baf4fbd4248a6d182284daa327d8c055ba4d7667d5d6bf"
+     ],
+     "roblox-ui-implementation": [
+      "roblox-ui-implementation",
+      "b25707ac4dced80a7ea4ffe610d9f415b18f76c5a596689e8982c2d1c91bdfa1"
+     ],
+     "roblox-world-level-design": [
+      "roblox-world-level-design",
+      "13b99bf62ec291efbc6d172c5e9cfa7f270727ab6118fca43b5e4d94101943a2"
+     ],
+     "setup-roblox-skills": [
+      "setup-roblox-skills",
+      "9300fa7456215525dc7690d1c00cb0386305894db57faa91be2cc8b97e977c3b"
+     ],
+     "write-a-skill": [
+      "write-a-skill",
+      "a12ac6ebb26309d38050584dff2a3ae9acd5a864c3e787e44dc7bc3e0d7c9f0e"
+     ],
+     "zoom-out": [
+      "zoom-out",
+      "e413a24e19fe6de57e7d0c1b58d5f0a2430d8a2a28d3add6ca3bb32b86f4c493"
+     ]
+    }
+   }
+  }
+ },
+ "music": {
+  "what": "Songs and music theory in Python",
+  "from": {
+   "kennethreitz/pytheory-skill": {
+    "commit": "47d53cba7393f06847dd359b977351fe36b255a1",
+    "licence": "MIT",
+    "skills": {
+     "chord-lab-with-pytheory": [
+      "plugins/composing-with-pytheory/skills/chord-lab-with-pytheory",
+      "f8953c6b6fbc5e342575da4620475cc2f773bcae2de277839ebe8eb18774c113"
+     ],
+     "composing-with-pytheory": [
+      "plugins/composing-with-pytheory/skills/composing-with-pytheory",
+      "8d5da45ddfa750cc97a300caf107af1737c72ca9488dfb5c39ecddebae85c53d"
+     ],
+     "keys-and-harmony-with-pytheory": [
+      "plugins/composing-with-pytheory/skills/keys-and-harmony-with-pytheory",
+      "3b5b5f5574491723e6c0d0c088bd2af65ad25aafa0052d1368324418c7121948"
+     ],
+     "playing-guitar-with-pytheory": [
+      "plugins/composing-with-pytheory/skills/playing-guitar-with-pytheory",
+      "dd166d9826a161844225afd73c178b144da4c81d933a2e589ad5bf84b2c82d75"
+     ],
+     "scales-modes-and-tunings-with-pytheory": [
+      "plugins/composing-with-pytheory/skills/scales-modes-and-tunings-with-pytheory",
+      "dca84259f001d85857e25f893eae1060e39be9ef1254d02ea5335f6b8db18615"
+     ],
+     "transcription-and-notation-with-pytheory": [
+      "plugins/composing-with-pytheory/skills/transcription-and-notation-with-pytheory",
+      "4ed6ab86d42740d80c57f7c70dcf2be7047e7fa35065aecd1f485f6185dc65e1"
+     ]
+    }
+   }
+  }
+ },
+ "web3d": {
+  "what": "3D web pages",
+  "from": {
+   "MengTo/Skills": {
+    "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",
+    "licence": "MIT",
+    "skills": {
+     "build-threejs-scroll-worlds": [
+      "agent-skills/web-design/build-threejs-scroll-worlds",
+      "2f4de950476e04b6f4d567b8d4dbbf08867a3784385a2f7377be1c72a3453d06"
+     ]
+    }
+   }
+  }
+ }
+}

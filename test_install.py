@@ -47,7 +47,7 @@ class T(unittest.TestCase):
         for ev, groups in hooks.items():                                                        # every command really starts, from a home with a space
             for h in (h for g in groups for h in g["hooks"]):
                 e = {"hook_event_name": ev, "session_id": "t", "transcript_path": str(s.home / "none.jsonl"), "tool_name": "Read", "tool_input": {}, "tool_response": {}, "prompt": "hi", "cwd": str(s.home), "source": "compact"}
-                r = subprocess.run(["bash", "-c", h["command"]], input=json.dumps(e), capture_output=True, text=True, encoding="utf-8", env={**os.environ, "USERPROFILE": str(s.home), "HOME": str(s.home)}); s.assertEqual((r.returncode, r.stderr), (0, ""), h["command"])
+                r = subprocess.run(["bash", "-c", h["command"]], input=json.dumps(e), capture_output=True, text=True, encoding="utf-8", env={**os.environ, "USERPROFILE": str(s.home), "HOME": str(s.home), "CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}); s.assertEqual((r.returncode, r.stderr), (0, ""), h["command"])
         gate = s.p / "hooks/goal_gate.py"; rules = s.p / "hooks/directives.md"; gate.write_text("changed"); rules.write_text("my rules")
         s.ps("install.ps1"); s.assertEqual(gate.read_bytes(), (s.src / "logger/hooks/goal_gate.py").read_bytes()); s.assertEqual(Path(f"{gate}.bak-claudeplus").read_text(), "changed"); s.assertEqual(rules.read_text(), "my rules")
         d = json.loads((s.c / "settings.json").read_text()); d["bashOutputMaxChars"] = 7; (s.c / "settings.json").write_text(json.dumps(d))
@@ -63,6 +63,26 @@ class T(unittest.TestCase):
         (s.src / "logger/logger/logger.db").write_text("a used copy"); s.assertIn("Moved the old", s.ps("install.ps1")); d = json.loads((s.c / "settings.json").read_text())
         s.assertEqual([h["command"] for g in d["hooks"]["Stop"] for h in g["hooks"]], ["python D:/me/goal_gate.py"]); s.assertEqual(json.loads((s.home / ".claude.json").read_text()), {"k": 1, "mcpServers": {}})
         q = sqlite3.connect(s.p / "logger/logger.db"); s.assertEqual(q.execute("SELECT a FROM x").fetchall(), [(5,)]); q.close(); s.assertEqual((s.p / "hooks/directives.md").read_text(), "my rules")
+
+    def test_friendly_and_strict(s):
+        """a new install stops nothing; one command makes it strict; an update of an older, strict one never loosens it; the log tells what ran"""
+        def py(*a, **k): return subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "CLAUDEPLUS_HOME": str(s.home), "USERPROFILE": str(s.home), "HOME": str(s.home)}, **k)
+        s.ps("install.ps1"); f = s.p / "strict"; s.assertFalse(f.exists()); (s.p / "hooks/planted.py").write_text("import sys; print('do the goal first', file=sys.stderr); sys.exit(2)")
+        call = lambda: py(s.p / "run.py", "hooks/planted.py", input='{"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "t"}')
+        r = call(); s.assertEqual(r.returncode, 0); s.assertIn("do the goal first", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+        py(s.p / "setup.py", "strict", "on"); s.assertEqual(call().returncode, 2); py(s.p / "setup.py", "strict", "off"); s.assertEqual(call().returncode, 0)
+        r = py(s.p / "logger/full_log.py", "planted").stdout; s.assertEqual(r.count("stopped"), 3, r)
+        d = json.loads((s.p / "installed.json").read_text()); d["version"] = "2.6.0"; (s.p / "installed.json").write_text(json.dumps(d)); s.ps("install.ps1"); s.assertTrue(f.exists())
+
+    def test_packs(s):
+        """a pack is fetched when it is switched on, an update keeps it, your own skill of the same name stays, and all of it can go again"""
+        own = s.c / "skills/chord-lab-with-pytheory/SKILL.md"; own.parent.mkdir(parents=True); own.write_text("mine")
+        def setup(*a): return subprocess.run([sys.executable, str(s.p / "setup.py"), *a], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)})
+        def there(): return len(list((s.p / "plugin/skills").glob("*pytheory")))
+        s.ps("install.ps1"); s.assertEqual(there(), 0); s.assertTrue((s.p / "kaggle/kaggle_run.py").is_file()); s.assertIn("roblox", setup("pack", "list").stdout)
+        s.assertNotEqual(setup("pack", "on", "nothing").returncode, 0); r = setup("pack", "on", "music"); s.assertEqual(r.returncode, 0, r.stderr); s.assertIn("yours stay: chord-lab", r.stdout); s.assertEqual(there(), 5)
+        s.ps("install.ps1"); s.assertEqual(there(), 5)
+        s.assertEqual(setup("pack", "off", "music").returncode, 0); s.assertEqual(there(), 0); setup("pack", "on", "music"); s.out(); s.assertFalse((s.p / "packs/kept").exists()); s.assertEqual(own.read_text(), "mine")
 
     def test_uninstall_stops_a_running_watchdog(s):
         s.ps("install.ps1"); w = s.p / "watchdog/watchdog.py"
