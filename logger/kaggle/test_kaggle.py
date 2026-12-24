@@ -1,0 +1,44 @@
+"""python test_kaggle.py    the Kaggle runner against a pretend Kaggle: what is sent, what never is, and every refusal"""
+import json, os, pathlib, subprocess, sys, tarfile, tempfile
+import kaggle_run as K
+T = pathlib.Path(tempfile.mkdtemp()); K.HOME = T / "home"; K.U = "ann"; K.time.sleep = lambda s: None; said = []; answer = {}
+
+
+def sh(*a):
+    said.append(a); key = " ".join(a[1:3]); out = answer.get(key, "")
+    if key == "kernels output" and not out: (pathlib.Path(a[5]) / "exit.txt").write_text(answer["code"]); (pathlib.Path(a[5]) / "run.log").write_text("hello\n")
+    if key == "datasets status": out = out or "ready"
+    return subprocess.CompletedProcess(a, answer.get(key + " fails", 0), out, "")
+K.sh = sh
+
+
+def stops(f, word):
+    try: f()
+    except SystemExit as e: assert word in str(e.code), e.code; return
+    raise AssertionError("not refused: " + word)
+
+
+r = T / "repo"; r.mkdir()
+secret = [".env", ".env.local", "deploy.pem", "a.key", "id_rsa", "kaggle.json", "conf/secrets.yml", ".npmrc", "credentials.json"]; fine = ["app.py", ".env.example", "keyboard.py", "conf/keys.md", "id_rsa.md"]
+for f in secret + fine: (r / f).parent.mkdir(exist_ok=True); (r / f).write_text("x")
+def sent(): return sorted(tarfile.open(K.HOME / "ds/job/src.bin").getnames())
+K.push("job", str(r), "echo 'a \"b\"'"); assert sent() == sorted(fine), sent()                                               # without git
+subprocess.run(["git", "init", "-q", str(r)], check=True); subprocess.run(["git", "-C", str(r), "add", "-f", "app.py", ".env"], check=True)
+K.push("job", str(r), "make"); assert sent() == ["app.py"], sent()                                                           # with git: only what it tracks, and still no key
+m = json.loads((K.HOME / "k/job/kernel-metadata.json").read_text()); assert m["is_private"] is True and m["id"] == "ann/plus-cpu-job" and m["enable_gpu"] is False and m["dataset_sources"] == ["ann/plus-src-job"], m
+assert not any("--public" in a for a in said)
+(T / "empty").mkdir(); stops(lambda: K.push("job", str(T / "empty"), "x"), "nothing to send"); stops(lambda: K.push("Bad Name", str(r), "x"), "small letters")
+answer["kernels list"] = "ref title\n" + "\n".join(f"ann/plus-cpu-j{n} x" for n in range(5)); answer["kernels status"] = 'has status "running"'
+stops(lambda: K.push("job", str(r), "x"), "Push again"); answer["kernels list"] = ""
+answer["datasets version fails"] = answer["datasets create fails"] = 1; stops(lambda: K.push("job", str(r), "x"), "refused the files"); del answer["datasets version fails"], answer["datasets create fails"]
+answer["kernels push fails"] = 1; stops(lambda: K.push("job", str(r), "x"), "did not start"); del answer["kernels push fails"]
+answer["kernels status"] = 'has status "complete"'
+for code in ("0", "3", "124"):
+    answer["code"] = code
+    try: K.wait("job")
+    except SystemExit as e: assert e.code == int(code), e.code
+answer["kernels status"] = "404"; stops(lambda: K.wait("job"), "LOST")
+os.environ.pop("KAGGLE_USERNAME", None); K.shutil.which = lambda n: "kaggle"; answer["config view"] = "- username: None"; stops(K.user, "Not signed in"); answer["config view"] = "- username: ann\n- path: None"; assert K.user() == "ann"
+K.shutil.which = lambda n: None; stops(K.user, "pip install kaggle")
+assert subprocess.run([sys.executable, K.__file__], capture_output=True, text=True).returncode == 1
+print("ok")
