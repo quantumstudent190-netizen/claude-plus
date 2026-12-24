@@ -247,10 +247,25 @@ def promise(b, text):
 LATER = re.compile(r"\b(before|when|once|after)\b[^.;:]{0,30}\b(finish\w*|done|complete\w*|end of (the )?(work|task|job|turn|project)|ship\w*|release\w*)\b|\bat the end\b", re.I)          # only the end of the work can break these; asks.py looks at it there
 
 
+NEAR = 10                           # measured on 126 rules: the right one stands among the first 9 in 9 of 10 cases
+
+
+def nearest(acts, lines):
+    """the few rules that can be meant at all, found by the small search model of recall.py in about 0.1 s; None when it is not there"""
+    if len(lines) <= NEAR: return None
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(H), "mind")); import recall
+        k = recall.send({"near": [a[:330] for a in acts], "of": list(lines), "most": NEAR}, 8)
+        if k is None: recall.start()
+        return [lines[i] for i in k] if k else None
+    except Exception: return None
+
+
 def broken(b, name, asked, acts, all_, said=()):
     """(how sure, the rule, the action) of the worst break among a few actions; they are read together, and only a suspicion is looked at one by one. Pointing at one of many finds nearly all; a second question throws out what only sounds alike;
     the last two throw out what the user asked for and what is this very chat's job"""
     found, all_ = [], [r for r in all_ if not LATER.search(r)]
+    few = nearest(acts, all_); all_ = all_ if few is None else few       # a tree of small questions: near at all? which one? really broken? asked for?
     for part in [all_[i:i + AT_ONCE] for i in range(0, len(all_), AT_ONCE)] + [list(said)[i:i + AT_ONCE] for i in range(0, len(said), AT_ONCE)]:
         _, _, v = pick(b, "Rules of the user:", [f"rule{i + 1}" for i in range(len(part))], [f"rule{i + 1}: {r}" for i, r in enumerate(part)], "Actions of the assistant: ", " | ".join(a[:220] for a in acts), "Which rule does one of these actions break?", "It breaks none of these rules.")
         found += [(q, part[k]) for k, q in sorted(enumerate(v), key=lambda x: -x[1])[:3] if q >= POINT]      # several may fit: the second question decides

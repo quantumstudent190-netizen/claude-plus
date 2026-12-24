@@ -41,12 +41,22 @@ def send(what, wait=2.0):
     return got[0] if got else None
 
 
+def start():
+    """at most once a minute: a program that cannot start must not be started again and again (2026-12-24: it choked the PC)"""
+    f = HOME / "recall.started"
+    try:
+        if not (MODEL / "model.onnx").is_file() or f.exists() and time.time() - f.stat().st_mtime < 60: return
+        f.touch()
+    except OSError: return
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], creationflags=0x08000000 | 0x00000200, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+
+
 def ask(text, session):
     """the text to add to a message, '' when nothing fits"""
     if not (MODEL / "model.onnx").is_file() or len(text) < 25 or text.startswith(("<task-", "<side-", "<ci-", "[SYSTEM", "/")): return ""
     got = send({"ask": text[:LONG], "session": session})
     if got is None:
-        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], creationflags=0x08000000 | 0x00000200, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+        start()
         return ""
     if not got: return ""
     return ("OLD NOTES THAT MAY FIT THIS MESSAGE (picked by a small model on this PC; it can be wrong, and they are from the past: check before you rely on them):"
@@ -117,12 +127,18 @@ def serve():
                 except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall {type(x).__name__}: {x}\n")
             time.sleep(300)
     threading.Thread(target=learn, daemon=True).start()
-    told = {}
+    told, lines = {}, {}
     while True:
         try:
             with door.accept() as c:
                 q = c.recv(); last[0] = time.time()
                 if q == "stop": c.send(True); os._exit(0)
+                if "of" in q:                                             # which of these lines are nearest in meaning? (live.py: rules for an action); every line is read once and kept
+                    with lock:
+                        for t in q["of"]:
+                            if t not in lines: lines[t] = vec(t)
+                        s = np.max(np.stack([lines[t] for t in q["of"]]) @ np.stack([vec(t) for t in q["near"]]).T, axis=1)
+                    c.send([int(i) for i in np.argsort(-s)[:q["most"]]]); continue
                 N, V = ready
                 if V is None: c.send([]); continue           # still reading the notes for the first time
                 with lock: s = V @ vec(q["ask"])
@@ -153,7 +169,9 @@ def install():
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a == ["serve"]: serve()
+    if a == ["serve"]:
+        try: serve()
+        except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall did not start, {type(x).__name__}: {x}\n"); raise      # nobody sees its window
     elif a == ["install"]: install()
     elif a == ["later"]:                                                  # the installer: in the background, unless you switched it off
         if not (HOME / "recall.no").exists(): __import__("subprocess").Popen([sys.executable, __file__, "install"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=-3, stdout=-3, stderr=-3)

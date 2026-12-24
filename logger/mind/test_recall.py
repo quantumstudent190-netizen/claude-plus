@@ -26,7 +26,7 @@ class T(unittest.TestCase):
                 got = hook(q)
                 if got: break
                 time.sleep(1)
-            s.assertIn("22:00", got); s.assertIn("shutdown.md", got); s.assertNotIn("cat eats", got); s.assertNotIn("index", got); s.assertLess(s.took, 3)
+            log = home / "mind.log"; s.assertIn("22:00", got, log.read_text("utf-8") if log.exists() else "no word from the search program"); s.assertIn("shutdown.md", got); s.assertNotIn("cat eats", got); s.assertNotIn("index", got); s.assertLess(s.took, 3)
             s.assertEqual(hook(q), ""); s.assertIn("22:00", hook(q, "s2"))                         # once per chat
             for x in ("ok", "<task-notification>the computer turns off at night", "[SYSTEM NOTIFICATION] the computer turns off", "What is the capital of Mongolia, and how far is it?"): s.assertEqual(hook(x, "s3"), "", x)
             s.assertEqual(hook(q, "s4", "2"), "")                                                  # only one of the three hooks asks

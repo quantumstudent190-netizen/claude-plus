@@ -23,6 +23,8 @@ jobs:
           $s = Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json; if (-not $s.enabledPlugins.'claude-plus@claude-plus') { throw 'the plugin is not on' }
           python "$HOME\.claude-plus\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook does not start' }
           python "$HOME\.claude-plus\browser\hands\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$HOME\.claude-plus\mind\model\tokenizer.json"); $i++) { Start-Sleep 5 }      # fetched in the background
+          python "$HOME\.claude-plus\mind\test_recall.py"; if ($LASTEXITCODE) { throw 'old notes do not come by themselves' }
   install:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -87,7 +89,7 @@ jobs:
           python "$HOME\.claude-plus\hooks\test_never.py"; if ($LASTEXITCODE) { throw 'the never-list went wrong' }
           python "$HOME\.claude-plus\hooks\test_own_guard.py"; if ($LASTEXITCODE) { throw 'Claude can get around Claude+' }
           python "$HOME\.claude-plus\hooks\test_orders.py"; if ($LASTEXITCODE) { throw 'a new order slipped through' }
-          for ($i = 0; $i -lt 60 -and -not (Test-Path "$HOME\.claude-plus\mind\model\model.onnx"); $i++) { Start-Sleep 5 }      # the installer fetched it by itself, in the background
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$HOME\.claude-plus\mind\model\tokenizer.json"); $i++) { Start-Sleep 5 }      # the installer fetched it by itself, in the background
           python "$HOME\.claude-plus\mind\test_recall.py"; if ($LASTEXITCODE) { throw 'old notes do not come by themselves' }
       - name: A download that fails is named, and the rest of the install stays whole
         shell: powershell
