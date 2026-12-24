@@ -25,7 +25,7 @@ rules, new = T / "rules.md", T / "skill.md"; rules.write_text("a\nkeep me (PERMA
 for bad in ("~/.claude/settings.json", "~/.claude/hooks/logger_guard.py", "~/.claude/PERMANENT.md", str(T / "improve.py")):
     try: i.begin(d, "read: big.py", "x", [bad]); raise AssertionError("it may touch " + bad)
     except SystemExit: pass
-i.begin(d, "read: big.py", "a short summary of big.py", [str(rules), str(new)]); l = i.ledger(); x = l[0]; rules.write_text("a\n"); assert "PERMANENT" in i.keep(x, "exit 0") and "keep me" in rules.read_text() and x["state"] == "taken back"
+i.begin(d, "read: big.py", "a short summary of big.py", [str(rules), str(new)]); l = i.ledger(); x = l[0]; assert "nothing to try" in i.keep(x, "exit 0") and x["state"] == "begun"; rules.write_text("a\n"); assert "PERMANENT" in i.keep(x, "exit 0") and "keep me" in rules.read_text() and x["state"] == "taken back"
 i.write([]); shutil.rmtree(i.KEPT); i.begin(d, "read: big.py", "a short summary of big.py", [str(rules), str(new)]); l = i.ledger(); x = l[0]; rules.write_text("b\nkeep me (PERMANENT)\n"); new.write_text("new")
 assert "failed" in i.keep(x, "exit 3") and x["state"] == "begun"; assert "On trial" in i.keep(x, "exit 0"); i.write(l); assert "too early" in i.review(d)[0]
 for k in range(400): step("b.jsonl", 1, "Bash", {"command": "make"})

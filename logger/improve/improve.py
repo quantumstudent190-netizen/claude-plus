@@ -151,7 +151,13 @@ def undo(x, why):
     x.update(state="taken back", lesson=why)
 
 
+def same(x, k, f):
+    old = os.path.join(KEPT, str(x["id"]), str(k)); a, b = os.path.isfile(old), os.path.isfile(f)
+    return a == b and (not a or open(old, "rb").read() == open(f, "rb").read())
+
+
 def keep(x, command):
+    if all(same(x, k, f) for k, f in enumerate(x["files"])): return "None of its files was changed, so there is nothing to try out."
     for k, f in enumerate(x["files"]):
         old = os.path.join(KEPT, str(x["id"]), str(k))
         if os.path.isfile(old) and permanent(open(old, encoding="utf-8", errors="replace").read()) != (permanent(open(f, encoding="utf-8", errors="replace").read()) if os.path.isfile(f) else []): undo(x, "it changed a line marked PERMANENT"); return "Taken back: a line marked PERMANENT was changed."
