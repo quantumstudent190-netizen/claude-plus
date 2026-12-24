@@ -18,3 +18,15 @@ logger/brain/wanted
 logger/improve/ledger.json*
 logger/improve/undo/
 logger/improve/issues.json*
+# what the programs write down while they run: never in the repo
+logger/hooks/asks-*
+logger/hooks/toolcount-*
+logger/hooks/card-*
+logger/mind/*.json
+logger/mind/*.npz
+logger/mind/*.key
+logger/mind/*.log
+logger/mind/pack-*
+logger/mind/model/
+*.db
+switcher/app/*.log
