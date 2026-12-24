@@ -218,7 +218,7 @@ def background_work(sid, pid):
     """True when an idle session still has a helper or a background command running: closing Claude ends those too."""
     import psutil
     if helpers_work(sid): return True
-    try: return any(c.name().lower() in ('bash.exe', 'pwsh.exe', 'powershell.exe') for c in psutil.Process(pid).children())
+    try: return any(c.name().lower() in ('bash.exe', 'pwsh.exe', 'powershell.exe') and 'wake.py' not in ' '.join(c.cmdline()) for c in psutil.Process(pid).children())      # wake.py only listens
     except psutil.Error: return False
 
 def _messages(f):
@@ -235,12 +235,26 @@ def _answer(f):
     that got no answer any more (2026-12-23: such a chat was not woken), or the "No response requested." the app writes on opening"""
     return next((d for d in _messages(f) if d['type'] == 'assistant' and (d.get('error') or (d.get('message') or {}).get('model') != '<synthetic>')), None)
 
-def limit_stopped(hours=24):
+def chats():
+    """{session id: archived?} of the app's own chat list, as the account in use has it; {} when it cannot be read"""
+    dirs = [d for d in DATA.glob('claude-code-sessions/*/*') if d.is_dir()]; out = {}
+    for f in max(dirs, key=lambda d: d.stat().st_mtime).glob('local_*.json') if dirs else ():
+        try: d = json.loads(f.read_text('utf-8'))
+        except (OSError, ValueError): continue
+        if d.get('cliSessionId'): out[d['cliSessionId']] = bool(d.get('isArchived')) and out.get(d['cliSessionId'], True)
+    return out
+
+def marks():
+    """{session id: 'on' or 'off'}: a chat is to be woken from its first message on, until it is done or says so (logger/hooks/primed.py)"""
+    return {f.stem: f.read_text('utf-8').strip() for f in (HOME / 'marks').glob('*.txt')}
+
+def limit_stopped(hours=8 * 24):                                 # a weekly limit can last seven days
     """Sessions whose last answer is Claude's own usage-limit error. A scheduled task that ran again since is left out."""
-    out, tasks = [], set()
+    out, tasks, known = [], set(), chats()
     files = [(f, f.stat().st_mtime) for f in (Path.home() / '.claude' / 'projects').glob('*/*.jsonl')]
     for f, at in sorted(files, key=lambda x: -x[1]):
         if time.time() - at > hours * 3600: break
+        if known and known.get(f.stem) is not False: continue    # archived, or not a chat of the app
         with open(f, 'rb') as h: task = re.search(rb'<scheduled-task name=\\"([^"\\]+)', h.read(65536))
         newer = task and task[1] in tasks
         if task: tasks.add(task[1])
@@ -254,13 +268,15 @@ def primed_stopped():
 
 def stopped_sessions():
     """Every session to wake after a restart; call it while Claude is still open. Those working now (a session that waits for
-    the user's answer is not one), those with work in the background, those a usage limit stopped, and those that stopped for the switch at 95%."""
-    got = {i[0]: i for i in limit_stopped() + primed_stopped()}
-    for sid, status, pid in live_sessions():
+    the user's answer is not one), those with work in the background, those a usage limit stopped, those that stopped for the switch at 95%,
+    and every other chat whose wake mark is on. Never an archived one."""
+    known, mark, live = chats(), marks(), live_sessions(); asks = {sid for sid, status, _ in live if status == 'waiting'}
+    got = {i[0]: i for i in limit_stopped() + primed_stopped() + [session_info(s) for s, m in mark.items() if m == 'on' and s not in asks] if i and mark.get(i[0]) != 'off'}
+    for sid, status, pid in live:
         if sid not in got and status != 'waiting' and (status not in (None, 'idle') or background_work(sid, pid)):
             info = session_info(sid)
             if info: got[sid] = info
-    return list(got.values())
+    return [i for sid, i in got.items() if not known or known.get(sid) is False]
 
 GO_ON = ' You set up the account switcher yourself so that work goes on after it: carry on with the stopped work now, without asking first.'
 
@@ -275,18 +291,18 @@ def open_link(sid): os.startfile(f'claude://resume?session={sid}')
 
 def wake_all(tries=3, wait=20):
     """opens each chat that has a note, one after the other, until its hook has taken the note"""
-    import psutil
-    lock = HOME / 'waking'
+    lock, known = HOME / 'waking', chats()
     if lock.exists() and time.time() - lock.stat().st_mtime < 120: return   # the one at work takes the new notes too
     say = lambda sid, what: print(time.strftime('%Y-%m-%d %H:%M:%S'), sid, what, flush=True)
     done = set()
     while notes := [f for f in sorted((HOME / 'wake').glob('*.txt')) if f.stem not in done]:
         f = notes[0]; sid = f.stem; done.add(sid); lock.touch(); live = [(s, status, pid) for s, status, pid in live_sessions() if s == sid]
         if any(status == 'busy' for _, status, _ in live) or helpers_work(sid) and live: f.unlink(missing_ok=True); say(sid, 'is at work already'); continue
+        if known.get(sid): f.unlink(missing_ok=True); say(sid, 'is archived: not woken'); continue
         if any(entry(pid) != 'claude-desktop' for _, _, pid in live): f.unlink(missing_ok=True); say(sid, 'is open in a terminal: not woken'); continue
-        for _, _, pid in live:                                       # idle: the app starts it anew, with its whole history
-            try: p = psutil.Process(pid); p.terminate(); psutil.wait_procs([p], timeout=5)
-            except psutil.Error: pass
+        end = time.time() + 8                                        # open and idle: its own listener takes the note. Ending it from outside shows a crash in the app
+        while live and f.exists() and time.time() < end: time.sleep(.5)
+        if not f.exists(): say(sid, 'awake, it was open'); continue
         for n in range(tries):
             open_link(sid); lock.touch(); end = time.time() + wait
             while f.exists() and time.time() < end: time.sleep(.5)

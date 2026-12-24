@@ -91,7 +91,9 @@ def out_of_usage(path):
     return any('"isApiErrorMessage":true' in l and re.search(r"usage limit|limit reached|out of (extra )?usage|hit your limit", l, re.I) for l in tail)
 
 
+WHY = []
 def log(sid, cwd, title, body):
+    WHY.append(body)
     try:
         with sqlite3.connect(DB) as c:
             c.execute("INSERT INTO logs (at, session, project, title, body, tags) VALUES (?,?,?,?,?,?)", (time.time(), sid, cwd, title, body, "keep_going"))
@@ -226,6 +228,7 @@ def main():
         ev = json.load(sys.stdin)
     except Exception:
         ev = {}
+    global SID, EV; EV = ev; SID = str(ev.get("session_id", ""))
     asked = os.path.join(H, "ASKED")
     if os.path.exists(asked):
         os.remove(asked)
@@ -244,7 +247,6 @@ def main():
         return
     again = bool(ev.get("stop_hook_active"))
     sid = str(ev.get("session_id", ""))
-    global SID; SID = sid
     owner, reply, broken = this_turn(ev.get("transcript_path") or ""); reply = str(ev.get("last_assistant_message") or reply)
     if owner.startswith("[Request interrupted") or brain(owner, "stop")["stop"]:
         log(sid, os.getcwd(), "stop allowed", "the owner said stop"); return
@@ -392,4 +394,6 @@ def main():
 
 
 if __name__ == "__main__":   # goal_gate imports this file; only a real Stop runs the checks
-    main()
+    main()                                                                  # a refused stop ends the program inside
+    import primed                                                           # the turn may end. Nothing left and nothing running: no need to wake it later
+    if SID and not re.search("usage limit|switch is waiting|running task|helper subagent|loop break", " ".join(WHY)) and not running_tasks(EV.get("transcript_path") or ""): primed.wake(SID, "off")

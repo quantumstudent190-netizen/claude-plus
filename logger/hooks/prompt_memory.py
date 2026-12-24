@@ -21,6 +21,8 @@ sys.path.insert(0, os.path.join(ROOT, "logger"))
 try:   # owner's order 2026-12-16: every request goes on the to-do list; keep_going checks that one was written since
     _ev = json.load(sys.stdin)
     _sid = str(_ev.get("session_id", ""))[:12]
+    try: import primed; _sid and primed.wake(str(_ev["session_id"]), "on")      # a new message: woken after a reset or switch, until it is done
+    except Exception: pass
     _p = str(_ev.get("prompt", ""))
     _auto = "<task-notification>" in _p or "SYSTEM NOTIFICATION - NOT USER INPUT" in _p   # (a job/monitor event, not the owner)
     if _sid and not _auto:

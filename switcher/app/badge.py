@@ -76,6 +76,15 @@ def free(entry):
     """True if an account's last known usage leaves room now on EVERY meter (under 100%, or its reset has passed)."""
     return blocked_until(entry) is None
 
+FULL = 95
+def fresh(account, usage):
+    """the saved account to go to: known to be under 95% on every meter, sign-in still good, the emptiest one first; None when there is none"""
+    import switch as S
+    ended = S.state().get('ended', [])                                   # never to a login page by itself
+    def level(e): return max((m.get('percent', 0) for m in [e[k] for k in ('hourly', 'weekly') if isinstance(e.get(k), dict)] or [e] if blocked_until({'hourly': m}, 0)), default=0)
+    can = [a for a in S.accounts() if a != account and a not in ended and usage.get(a) and blocked_until(usage[a], FULL) is None]
+    return min(can, key=lambda a: level(usage[a]), default=None)
+
 _last_auto = [0.0]
 PROJECTS = Path.home() / '.claude' / 'projects'
 
@@ -100,7 +109,7 @@ def auto_switch(account, usage):
     import switch as S, datetime as D
     s = S.state()
     if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600 or WAIT.exists(): return
-    target = next((a for a in S.accounts() if a != account and a not in s.get('ended', []) and free(usage.get(a))), None)      # never to a login page by itself
+    target = fresh(account, usage)
     if target:
         if busy(): return                               # never switch under a working session: try again next scan
         _last_auto[0] = time.time()
@@ -115,7 +124,6 @@ def auto_switch(account, usage):
     WAIT.write_text(json.dumps({'account': first, 'at': at.isoformat(timespec='seconds'), 'from': account,
                                 'session': sess[0] if sess else None}))
 
-FULL = 95
 def prime(account):
     """The switch at 95% (owner 2026-12-24), called every scan: with a fresh account at hand, say so in the folder "primed". Every chat and helper hears it,
     saves and stops (logger/hooks/primed.py). Once all are quiet, or at 99% whatever still runs: switch, which wakes them. Room again before that: wake them here."""
@@ -125,8 +133,8 @@ def prime(account):
     except (OSError, ValueError): return
     if not account: return                                               # who is signed in cannot be read right now: decide nothing
     s = S.state(); near = lambda a, full=FULL: blocked_until(u.get(a), full) is not None
-    ok = s.get('autoSwitch', True) and near(account, FULL - 5 if f.exists() else FULL) and not WAIT.exists()      # once it waits, a reading that wobbles does not cancel it
-    to = next((a for a in S.accounts() if a != account and a not in s.get('ended', []) and u.get(a) and not near(a)), None) if ok else None
+    ok = s.get('autoSwitch', True) and near(account, FULL - 5 if f.exists() else FULL)      # once it waits, a reading that wobbles does not cancel it. All accounts full: asked again every scan, so the first one with room is taken
+    to = fresh(account, u) if ok else None
     if to:
         if not f.exists():
             if time.time() - _last_auto[0] < 600: return             # a switch has just run or failed
@@ -145,9 +153,9 @@ def prime(account):
         shutil.rmtree(d, ignore_errors=True)
 
 def stopped_sessions(extra=None):
-    """Every session stopped by a usage limit, plus the one the wait was made for."""
+    """Every session to go on after a reset, plus the one the wait was made for."""
     import switch as S
-    got = S.limit_stopped()
+    got = S.stopped_sessions()
     if extra and extra not in {g[0] for g in got} and (i := S.session_info(extra)): got.append(i)
     return got
 
@@ -161,7 +169,7 @@ def check_wait(current):
     try: mine = json.loads(USAGE.read_text('utf-8')).get(current, {})
     except Exception: mine = {}
     if w.get('account') not in S.accounts(): w['account'] = current              # unknown account: wait on the one in use
-    if current and w.get('switched_to') == current: WAIT.unlink(); _last_auto[0] = time.time(); return   # the switch woke them all itself
+    if current and (w.get('switched_to') == current or w.get('from', current) != current): WAIT.unlink(); _last_auto[0] = time.time(); return   # the switch woke them all itself
     if current and mine and free(mine) and not w.get('free_at'):   # the account in use has room again (every meter)
         w['account'], w['free_at'] = current, time.time(); WAIT.write_text(json.dumps(w))
     # 2 min after the reset; or, once room was seen early or a switch was made, 2 min after that moment

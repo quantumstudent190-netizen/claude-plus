@@ -68,6 +68,16 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/run.py hooks/wake.py",
+            "asyncRewake": true,
+            "timeout": 604800
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -169,7 +179,7 @@
             "type": "command",
             "command": "python ~/.claude-plus/run.py hooks/wake.py",
             "asyncRewake": true,
-            "timeout": 60
+            "timeout": 604800
           }
         ]
       }

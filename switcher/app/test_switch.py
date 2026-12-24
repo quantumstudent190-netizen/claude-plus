@@ -278,13 +278,13 @@ class WakeTests(unittest.TestCase):
         if status: (self.home / f'.claude/sessions/{sid}.json').write_text(json.dumps({'pid': pid or os.getpid(), 'sessionId': sid, 'status': status}))
     def test_who_is_woken(self):
         self.chat('busy', 'busy'); self.chat('busy2', 'busy'); self.chat('idle', 'idle'); self.chat('asks', 'waiting'); self.chat('closed')
-        self.chat('dead', 'busy', pid=2 ** 30); self.chat('limit', error='rate_limit', age=7200); self.chat('limit-old', error='rate_limit', age=90000)
+        self.chat('dead', 'busy', pid=2 ** 30); self.chat('limit', error='rate_limit', age=7200); self.chat('limit-old', error='rate_limit', age=9 * 86400); self.chat('limit-week', error='rate_limit', age=5 * 86400)
         self.chat('helper', 'idle'); d = self.p / 'helper' / 'subagents'; d.mkdir(parents=True); (d / 'a.jsonl').write_text('{}')
         task = '<scheduled-task name="watch" file="x">'
         self.chat('task-new', first=task, age=60); self.chat('task-old', first=task, error='rate_limit', age=3600)
         self.chat('task-last', first=task.replace('watch', 'mail'), error='rate_limit', age=3600)
         got = S.stopped_sessions()
-        self.assertEqual({g[0] for g in got}, {'busy', 'busy2', 'limit', 'helper', 'task-last'})
+        self.assertEqual({g[0] for g in got}, {'busy', 'busy2', 'limit', 'limit-week', 'helper', 'task-last'})
         self.assertIn(('busy', 'C:\\w', 'acceptEdits'), got)
     def test_a_notice_after_the_limit(self):                         # 2026-12-23: this chat slept on
         self.chat('n', error='rate_limit')
@@ -349,9 +349,34 @@ class WakeTests(unittest.TestCase):
         for sid in ('idle', 'busy', 'term', 'slow', 'broken', 'closed'): S.resume((sid, None, None), 'Claude was reopened. Continue the work where you left off.')
         text = (S.HOME / 'wake/closed.txt').read_text('utf-8'); self.assertTrue(text.startswith('Claude was reopened.') and 'without asking first' in text, text)
         S.wake_all(tries=2, wait=1)
-        self.assertEqual({s: opened.count(s) for s in set(opened)}, {'idle': 1, 'slow': 2, 'broken': 2, 'closed': 1}); idle.wait(5); self.assertIsNone(term.poll())
+        self.assertEqual({s: opened.count(s) for s in set(opened)}, {'idle': 1, 'slow': 2, 'broken': 2, 'closed': 1}); self.assertIsNone(idle.poll()); self.assertIsNone(term.poll())      # 2026-12-24: ending an idle chat showed a crash in the app
         self.assertEqual([f.stem for f in (S.HOME / 'wake').iterdir()], ['broken']); self.assertFalse((S.HOME / 'waking').exists())                # its note stays: it wakes when it is clicked
         opened.clear(); (S.HOME / 'waking').touch(); S.wake_all(); self.assertEqual(opened, [])                                                # one waker at a time
+    def test_marks_and_archived_chats(self):
+        import shutil
+        shutil.rmtree(S.HOME, ignore_errors=True); keep = S.DATA; self.addCleanup(setattr, S, 'DATA', keep); S.DATA = self.home / 'data'; d = S.DATA / 'claude-code-sessions/a/b'; d.mkdir(parents=True); m = S.HOME / 'marks'; m.mkdir(parents=True)
+        for sid, archived, mark, kw in (('on', 0, 'on', {}), ('done', 0, 'off', {}), ('nomark', 0, '', {}), ('gone', 1, 'on', {}), ('gone-limit', 1, 'on', {'error': 'rate_limit'}), ('gone-busy', 1, 'on', {'status': 'busy'}), ('limit-off', 0, 'off', {'error': 'rate_limit'}),
+                ('limit', 0, '', {'error': 'rate_limit'}), ('busy-off', 0, 'off', {'status': 'busy'}), ('asks', 0, 'on', {'status': 'waiting'}), ('stranger', None, 'on', {})):
+            self.chat(sid, **kw); mark and (m / f'{sid}.txt').write_text(mark)
+            if archived is not None: (d / f'local_{sid}.json').write_text(json.dumps({'cliSessionId': sid, 'isArchived': bool(archived)}))
+        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'on', 'limit', 'busy-off'})
+        det, S.detach = S.detach, lambda a: None; self.addCleanup(setattr, S, 'detach', det); opened = []; ol, S.open_link = S.open_link, opened.append; self.addCleanup(setattr, S, 'open_link', ol)
+        S.resume(('gone', None, None), 'x'); S.wake_all(tries=1, wait=0); self.assertEqual(opened, []); self.assertFalse((S.HOME / 'wake/gone.txt').exists())      # archived while it waited
+    def test_only_to_a_free_account_of_many(self):
+        import badge as b, importlib, shutil, datetime as D
+        b = importlib.reload(b); self.addCleanup(importlib.reload, b); b.PROJECTS = self.home / '.claude/projects'; shutil.rmtree(S.HOME, ignore_errors=True)
+        signin('A'); R('save', 'One')
+        for n, a in (('Two', 'B'), ('Three', 'C'), ('Four', 'D')): R('add', n); signin(a); R('save', n)
+        R('switch', 'One'); b.WAIT = S.HOME / 'waiting.json'; b.USAGE = S.HOME / 'usage.json'; did = []; det, S.detach = S.detach, did.append; self.addCleanup(setattr, S, 'detach', det)
+        at = lambda h: (D.datetime.now() + D.timedelta(hours=h)).isoformat(); m = lambda h, w, t=1, tw=50: {'hourly': {'percent': h, 'resets_at': at(t)}, 'weekly': {'percent': w, 'resets_at': at(tw)}}
+        self.assertEqual(b.fresh('One', {'Two': m(60, 1), 'Three': m(20, 30), 'Four': m(0, 94)}), 'Three')          # the emptiest, by its fullest meter
+        self.assertEqual(b.fresh('One', {'Two': m(97, 1), 'Three': m(1, 100), 'Four': m(100, 50, -1)}), 'Four')     # its 5 hours are over
+        self.assertIsNone(b.fresh('One', {'Two': m(97, 1), 'Three': m(1, 100, -1)}))                                # nearly full, full week, never read: not free
+        full = {n: m(100, 50, h) for n, h in (('One', 3), ('Two', 4), ('Three', 2), ('Four', 5))}
+        b._last_auto[0] = 0; b.auto_switch('One', full); self.assertEqual(did, []); self.assertTrue(b.WAIT.exists())  # all full: it waits
+        b.USAGE.write_text(json.dumps(full)); b.prime('One'); b.check_wait('One'); self.assertEqual(did, [])
+        full['Two'] = m(3, 50); b.USAGE.write_text(json.dumps(full)); b.prime('One'); self.assertEqual(did, [['switch', 'Two']])      # another one than the awaited has room first: at the next look
+        b.check_wait('Two'); self.assertFalse(b.WAIT.exists()); self.assertEqual(len(did), 1)
     def test_tasks_end_and_jobs_go_on(self):
         import subprocess as P, psutil
         code = "import subprocess,sys,time; a=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']) for _ in range(2)]; print(a[0].pid,a[1].pid,flush=True); time.sleep(60)"
