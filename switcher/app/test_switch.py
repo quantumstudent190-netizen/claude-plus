@@ -294,6 +294,25 @@ class WakeTests(unittest.TestCase):
         with open(self.p / 'n.jsonl', 'a') as f:
             for x in ({'type': 'user', 'message': {'content': '<task-notification>a helper failed</task-notification>'}}, {'type': 'assistant', 'message': {'model': '<synthetic>', 'content': []}, 'timestamp': '2099-01-01T00:00:00Z'}): f.write(json.dumps(x) + '\n')
         self.assertEqual({g[0] for g in S.stopped_sessions()}, {'n'}); self.assertFalse(S.working_again('n', S.time.time()))
+    def test_limit_and_all_stopped_switches_at_once(self):
+        """2026-12-23: notices and forgotten background commands of stopped chats held the switch back for ever"""
+        import badge as b, importlib, shutil
+        b = importlib.reload(b); self.addCleanup(importlib.reload, b); b.PROJECTS = self.home / '.claude/projects'; ids = lambda: b.busy()
+        self.assertFalse(ids())                                                                                   # no chat at all
+        self.chat('lim', 'busy', error='rate_limit')                                                              # stopped, still called busy, with a stale command
+        with open(self.p / 'lim.jsonl', 'a') as f: f.write(json.dumps({'type': 'user', 'message': {'content': '<task-notification>still running</task-notification>'}}) + '\n')
+        self.chat('idle', 'idle'); self.chat('asks', 'waiting'); self.chat('stuck', 'busy', age=700); self.chat('old', age=100)
+        self.assertFalse(ids(), 'only stopped, idle, waiting and stuck chats: nothing holds the switch')
+        for name, kw in (('works', {'status': 'busy'}), ('long-step', {'status': 'busy', 'age': 300}), ('no-note', {})):   # really answering, a long step, a chat of an older version
+            self.chat(name, **kw); self.assertTrue(ids(), name); (self.p / f'{name}.jsonl').unlink()
+        self.assertFalse(ids())
+        shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B'); R('save', 'Two'); R('switch', 'One')
+        b.WAIT = S.HOME / 'waiting.json'; started = []; old = S.detach; S.detach = lambda a: started.append(a); self.addCleanup(setattr, S, 'detach', old)
+        full = {'One': {'percent': 100, 'resets': '', 'seen': 'x'}, 'Two': {'percent': 10}}
+        self.chat('works', 'busy'); b._last_auto[0] = 0; b.auto_switch('One', full); self.assertEqual(started, [])     # one still answers: wait
+        (self.p / 'works.jsonl').unlink(); b.auto_switch('One', full); self.assertEqual(started, [['switch', 'Two']])    # at the very next look
+        started.clear(); b._last_auto[0] = 0; st = S.state; S.state = lambda: {**st(), 'ended': ['Two']}; self.addCleanup(setattr, S, 'state', st)
+        b.auto_switch('One', full); self.assertEqual(started, []); self.assertTrue(b.WAIT.exists())                   # its sign-in has ended: never to a login page
     def test_closing_is_not_going_on(self):
         """The file was written seconds ago because Claude closed: that is not a session at work (missed wake-ups, 2026-12-22)."""
         now = S.time.time(); iso = lambda t: S.time.strftime('%Y-%m-%dT%H:%M:%S.000Z', S.time.gmtime(t))

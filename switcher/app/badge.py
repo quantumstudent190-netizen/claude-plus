@@ -79,12 +79,20 @@ def free(entry):
 _last_auto = [0.0]
 PROJECTS = Path.home() / '.claude' / 'projects'
 
-def busy(quiet=90):
-    """True while any Claude session is working: a chat transcript was written in the last `quiet` seconds.
-    Automatic switches wait for every session to go quiet (owner order 2026-12-19)."""
+def busy(quiet=90, stuck=600):
+    """True while a chat is really answering; automatic switches wait for that (owner 2026-12-19). A chat that the usage limit stopped
+    does not count, whatever notices or background commands still write to it (owner 2026-12-23: "move if the limit runs out and
+    everything is stopped"), nor one that calls itself busy without a sign of life for `stuck` seconds."""
+    import switch as S
     now = time.time()
-    try: return any(now - f.stat().st_mtime < quiet for f in PROJECTS.glob('*/*.jsonl'))
-    except OSError: return True                        # cannot tell: do not switch
+    try:
+        live = {sid: status for sid, status, _ in S.live_sessions()}
+        for f in PROJECTS.glob('*/*.jsonl'):
+            age = now - f.stat().st_mtime
+            if age > stuck or live.get(f.stem) in ('idle', 'waiting') or age > quiet and live.get(f.stem) != 'busy': continue
+            if (S._answer(f) or {}).get('error') != 'rate_limit': return True
+        return False
+    except Exception: return True                      # cannot tell: do not switch
 WAIT = STATE.with_name('waiting.json')
 
 def auto_switch(account, usage):
