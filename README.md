@@ -71,8 +71,13 @@ The installer fetches it in the background; Claude+ works without it until then.
 | **The whole chat**: what did you ask for, and which rules did you give ("from now on ...")? | keeps a list with the state of each request (`python ~/.claude-plus/hooks/asks.py CHAT_ID` shows it), also after a summary |
 | **Every turn**: what is wrong, where, and what should happen next? | tells Claude once, for example: *asked for, but neither done nor mentioned: "update the calendar". Best next step: do it now* |
 | **Every action, live**: does it break a rule in your CLAUDE.md, or one you gave in this chat? | warns Claude at its very next step, about 3 seconds later. It never stops anything and names each rule once an hour |
+| **Every thought, live**: does Claude decide something that is yours to decide, or leave something out on purpose? | tells Claude to ask you, or to say it openly |
+| Does Claude work against the goal you gave: a test made to pass, a made-up result, something deleted, a guard gone around? | warns Claude, with the step it means |
+| Which of your installed skills are made for this request? | names them, and says so again when they were not loaded after five steps |
+| Is the message a new request? | the planmode skill must be loaded before the first change; additions and answers need nothing |
+| **Background tasks**: which one does nothing any more, or was left behind? (plain code; needs `psutil`) | tells the chat that started it, once, with its age and how to stop it. It stops nothing itself |
 
-The last three need a graphics card with 6 GB. Each message is read once, when it comes, so the length of the chat does not matter: in our made-up chat of about a million tokens
+The whole chat, every turn and the live rows are best with a graphics card with 6 GB; without one they work too, only slower and with a smaller model. Each message is read once, when it comes, so the length of the chat does not matter: in our made-up chat of about a million tokens
 the rule of the very first message was still enforced at the end. The end of a turn takes about 1 second for a short turn and 2 for one with a hundred actions; after 6 seconds (a very busy PC) it gives up and says nothing.
 
 **The model:** [Sage-Decision 1.5](https://huggingface.co/internlm/Sage-Decision-1.5-4B) (Apache-2.0), run by [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT): 4B on a card with 6 GB or more (NVIDIA, AMD or Intel; 4 GB of downloads),
@@ -81,6 +86,21 @@ else 2B on the processor (1.3 GB). While a game runs it stays off the card. We c
 **What it cannot do:** it errs. On our invented texts: 60 short questions, 0 wrong and 5 "not sure"; 37 whole turns, 14 of 17 faults found, each at the right place, and 2 false alarms.
 On 19 long turns of our own real work it raised 4 alarms, and 3 of those were false or not worth a word. Live warnings: 7 of 12 broken rules noticed, and no false warning on 81 real actions at the limit we ship. The smaller model for PCs without a card answers short questions in 0.8 seconds (measured on a 4-core PC) and errs more often.
 So it only ever reminds. Money, deleting, folders and browsers stay hard rules, and when it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
+
+## Gets better by itself
+
+`improve/` looks for what keeps costing you, cures it, and checks that the cure really helped. No second Claude, no Claude usage for the search.
+
+| Step | Command (`python ~/.claude-plus/improve/...`) |
+|---|---|
+| Find: what came back most this week, and what it cost | `improve.py top`, `improve.py next` |
+| Find: every sign of trouble in all chats, with the exact place | `issues.py 24` |
+| Try: note today's cost, keep a copy of the files | `improve.py begin KEY "WHAT" FILE` |
+| Prove: run it on past cases; without proof it does not count | `improve.py keep ID "COMMAND"` |
+| Judge: cheaper by 30% or more stays; no change after 1,500 steps is put back by itself | `improve.py review` |
+| Take back at any time | `improve.py undo ID` |
+
+It never touches permissions, settings, guards, logs or sign-ins, nor a line marked PERMANENT. For a daily check, make a scheduled task in the Claude app that runs `issues.py` and sends what it finds to the chat of that project.
 
 ## Hidden browsers
 
