@@ -98,7 +98,7 @@ A command that does nothing for 5 minutes is stopped. Kaggle's own rules for its
 
 | Command (`python ~/.claude-plus/logger/full_log.py ...`) | Shows |
 |---|---|
-| (nothing) | each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off, and how long it takes |
+| (nothing) | the switcher, the watchdog, the mini brain and the browsers: running, off or missing, with their last word; the newest long jobs; then each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off, and how long it takes |
 | `problems` | only what failed, was cut off, is switched off, or should have run and did not |
 | `last 40`, `goal_gate` | the newest lines, of all parts or of one |
 

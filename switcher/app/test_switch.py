@@ -26,18 +26,18 @@ R = lambda *a: S.main(list(a) + ['--no-restart'])
 class T(unittest.TestCase):
     def test_flow(self):
         signin('A')
-        self.assertEqual(R('save', 'Quantum'), 0)
-        self.assertEqual(R('add', 'Ablit'), 0)
+        self.assertEqual(R('save', 'Zeta'), 0)
+        self.assertEqual(R('add', 'Alfa'), 0)
         self.assertEqual(who(), (None, None, None, 'keep'))          # empty sign-in, other settings kept
         signin('B', extra='changed-while-B')
-        self.assertEqual(R('switch', 'Quantum'), 0)                  # B auto-saved on leaving
+        self.assertEqual(R('switch', 'Zeta'), 0)                  # B auto-saved on leaving
         self.assertEqual(who(), ('COOKIE-A', 'T2-A', 'U-A', 'changed-while-B'))
-        signin('A2', extra='x', uuid='A')                            # token refresh while on Quantum: same account, new token
-        self.assertEqual(R('switch', 'Ablit'), 0)
+        signin('A2', extra='x', uuid='A')                            # token refresh while on Zeta: same account, new token
+        self.assertEqual(R('switch', 'Alfa'), 0)
         self.assertEqual(who(), ('COOKIE-B', 'T2-B', 'U-B', 'x'))
-        self.assertEqual(R('switch', 'Quantum'), 0)
+        self.assertEqual(R('switch', 'Zeta'), 0)
         self.assertEqual(who()[:3], ('COOKIE-A2', 'T2-A2', 'U-A'))   # newest copy came back
-        self.assertEqual(S.accounts(), ['Ablit', 'Quantum']); self.assertEqual(S.state()['current'], 'Quantum')
+        self.assertEqual(S.accounts(), ['Alfa', 'Zeta']); self.assertEqual(S.state()['current'], 'Zeta')
         self.assertTrue((S.HOME / 'last-before-switch/config.json').exists())
     def test_refusals(self):
         signin('A'); R('save', 'Q')
@@ -51,47 +51,47 @@ class T(unittest.TestCase):
         R('switch', 'Q'); self.assertNotIn('Empty', S.accounts())     # never signed in -> nothing to keep
         self.assertEqual(R('remove', 'Q'), 0); self.assertEqual(S.state()['current'], None)
     def saved(self, n): return json.loads((S.HOME / 'accounts' / n / 'auth.json').read_text())['lastKnownAccountUuid']
-    def two(self): signin('A'); R('save', 'Ablit'); R('add', 'Quantum'); signin('B'); R('save', 'Quantum')
-    def test_signed_in_by_hand(self):                                # 2026-12-23: the note said Ablit, Claude was on Quantum
-        self.two(); s = S.state(); s['current'] = 'Ablit'; S.put_state(s)
-        self.assertEqual(S.state()['current'], 'Quantum')
-        S.heal(); self.assertEqual(json.loads((S.HOME / 'state.json').read_text())['current'], 'Quantum')
-        s['current'] = 'Ablit'; S.put_state(s)
-        self.assertEqual(R('switch', 'Quantum'), 1); self.assertEqual(R('switch', 'Ablit'), 0)
-        self.assertEqual((self.saved('Ablit'), self.saved('Quantum'), who()[2]), ('U-A', 'U-B', 'U-A'))
+    def two(self): signin('A'); R('save', 'Alfa'); R('add', 'Zeta'); signin('B'); R('save', 'Zeta')
+    def test_signed_in_by_hand(self):                                # 2026-12-23: the note said Alfa, Claude was on Zeta
+        self.two(); s = S.state(); s['current'] = 'Alfa'; S.put_state(s)
+        self.assertEqual(S.state()['current'], 'Zeta')
+        S.heal(); self.assertEqual(json.loads((S.HOME / 'state.json').read_text())['current'], 'Zeta')
+        s['current'] = 'Alfa'; S.put_state(s)
+        self.assertEqual(R('switch', 'Zeta'), 1); self.assertEqual(R('switch', 'Alfa'), 0)
+        self.assertEqual((self.saved('Alfa'), self.saved('Zeta'), who()[2]), ('U-A', 'U-B', 'U-A'))
     def test_logged_out_by_hand(self):                               # 2026-12-23: Log out ended the sign-in, the saved copy led to the login page
-        self.two(); R('switch', 'Ablit'); signin('B'); S.heal(); ended = lambda: S.json.loads(S.run('json', '', False))['ended']
-        self.assertEqual(ended(), ['Ablit'])
-        self.assertEqual(R('switch', 'Ablit'), 0); signin('A'); S.heal(); self.assertEqual(R('switch', 'Quantum'), 0); self.assertEqual(ended(), [])
+        self.two(); R('switch', 'Alfa'); signin('B'); S.heal(); ended = lambda: S.json.loads(S.run('json', '', False))['ended']
+        self.assertEqual(ended(), ['Alfa'])
+        self.assertEqual(R('switch', 'Alfa'), 0); signin('A'); S.heal(); self.assertEqual(R('switch', 'Zeta'), 0); self.assertEqual(ended(), [])
         (S.HOME / 'switching').touch(); signin('A'); S.heal(); self.assertEqual(ended(), []); (S.HOME / 'switching').unlink()      # a switch at work is no log-out
     def test_a_stranger_signed_in(self):
         self.two(); signin('C'); self.assertIsNone(S.state()['current'])
-        self.assertEqual(R('switch', 'Ablit'), 1); self.assertEqual(who()[2], 'U-C')      # C would be lost
-        self.assertEqual(R('save', 'Ablit'), 1); self.assertEqual(self.saved('Ablit'), 'U-A')
-        R('save', 'Third'); self.assertEqual(R('switch', 'Ablit'), 0); self.assertEqual(self.saved('Third'), 'U-C')
+        self.assertEqual(R('switch', 'Alfa'), 1); self.assertEqual(who()[2], 'U-C')      # C would be lost
+        self.assertEqual(R('save', 'Alfa'), 1); self.assertEqual(self.saved('Alfa'), 'U-A')
+        R('save', 'Third'); self.assertEqual(R('switch', 'Alfa'), 0); self.assertEqual(self.saved('Third'), 'U-C')
     def test_added_but_an_old_account_signed_in(self):
-        self.two(); R('add', 'New'); signin('A'); self.assertEqual(S.state()['current'], 'Ablit')
-        self.assertEqual(R('switch', 'Quantum'), 0); self.assertNotIn('New', S.accounts())
+        self.two(); R('add', 'New'); signin('A'); self.assertEqual(S.state()['current'], 'Alfa')
+        self.assertEqual(R('switch', 'Zeta'), 0); self.assertNotIn('New', S.accounts())
     def test_a_broken_swap_goes_back(self):
         self.two(); real = S.write_config
         def boom(c): raise PermissionError(32, 'in use')
         S.write_config = boom
-        try: self.assertEqual(R('switch', 'Ablit'), 1)
+        try: self.assertEqual(R('switch', 'Alfa'), 1)
         finally: S.write_config = real
-        self.assertEqual((who()[0], who()[2], S.state()['current']), ('COOKIE-B', 'U-B', 'Quantum'))
+        self.assertEqual((who()[0], who()[2], S.state()['current']), ('COOKIE-B', 'U-B', 'Zeta'))
     def test_restart_always_brings_claude_back(self):
         self.two(); keep = {n: getattr(S, n) for n in ('app_pids', 'close_app', 'open_app', 'stopped_sessions', 'resume', 'sync_chats')}; seen = []
         pids = [[1, 2]]
         def half(): pids[0] = [2]; raise S.Fail('Claude would not close')
         S.app_pids = lambda: pids[0]; S.open_app = lambda: seen.append('open'); S.stopped_sessions = lambda: [('sid', '', '')]; S.resume = lambda s, t: seen.append('woke'); S.sync_chats = lambda: ''
         try:
-            S.close_app = half; self.assertEqual(S.main(['switch', 'Ablit', '--here']), 1); self.assertEqual(seen, ['open', 'woke']); self.assertEqual(who()[2], 'U-B')
+            S.close_app = half; self.assertEqual(S.main(['switch', 'Alfa', '--here']), 1); self.assertEqual(seen, ['open', 'woke']); self.assertEqual(who()[2], 'U-B')
             seen.clear(); pids[0] = [1, 2]
             def no(): raise S.Fail('Claude would not close')
-            S.close_app = no; self.assertEqual(S.main(['switch', 'Ablit', '--here']), 1); self.assertEqual(seen, [])
-            S.close_app = lambda: None; self.assertEqual(S.main(['switch', 'Ablit', '--here']), 0); self.assertEqual(seen, ['open', 'woke']); self.assertEqual(who()[2], 'U-A')
-            (S.HOME / 'switching').touch(); seen.clear(); self.assertEqual(S.main(['switch', 'Quantum', '--here']), 1); self.assertEqual(seen, [])
-            os.utime(S.HOME / 'switching', (1, 1)); self.assertEqual(S.main(['switch', 'Quantum', '--here']), 0); self.assertFalse((S.HOME / 'switching').exists())
+            S.close_app = no; self.assertEqual(S.main(['switch', 'Alfa', '--here']), 1); self.assertEqual(seen, [])
+            S.close_app = lambda: None; self.assertEqual(S.main(['switch', 'Alfa', '--here']), 0); self.assertEqual(seen, ['open', 'woke']); self.assertEqual(who()[2], 'U-A')
+            (S.HOME / 'switching').touch(); seen.clear(); self.assertEqual(S.main(['switch', 'Zeta', '--here']), 1); self.assertEqual(seen, [])
+            os.utime(S.HOME / 'switching', (1, 1)); self.assertEqual(S.main(['switch', 'Zeta', '--here']), 0); self.assertFalse((S.HOME / 'switching').exists())
         finally: [setattr(S, n, f) for n, f in keep.items()]
     def test_close_keeps_trying(self):
         import subprocess, psutil
@@ -191,7 +191,7 @@ class WaitTests(unittest.TestCase):
     def test_after_switch_skips_stale_reset_notes(self):
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
         S.OUTBOX = S.HOME / 'outbox.json'
-        S.tell('abc', 'Usage reset: the Ablit account reset at 8:50 PM.'); S.tell('abc', 'keep me')
+        S.tell('abc', 'Usage reset: the Alfa account reset at 8:50 PM.'); S.tell('abc', 'keep me')
         sent = []; old = S.resume; S.resume = lambda i, t: sent.append(t)
         try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox(after_switch=True)
         finally: S.resume = old

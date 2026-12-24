@@ -76,19 +76,19 @@ def link(sid):
     if r.returncode == 2 and 'account switcher' in r.stderr: awake.append(sid)
 S.open_link = link
 try:
-    sign_in('U-A'); S.main(['save', 'Ablit', '--no-restart']) if not pids() else (S.close_app(), S.main(['save', 'Ablit', '--no-restart']), opened())
-    assert S.main(['add', 'Quantum', '--here']) == 0 and (T / 'screen').read_text() == 'login page'; sign_in('U-B')
-    assert switch('Ablit') == 'home of U-A' and switch('Quantum') == 'home of U-B' and switch('Ablit') == 'home of U-A'; print('switching to and fro: no login page')
+    sign_in('U-A'); S.main(['save', 'Alfa', '--no-restart']) if not pids() else (S.close_app(), S.main(['save', 'Alfa', '--no-restart']), opened())
+    assert S.main(['add', 'Zeta', '--here']) == 0 and (T / 'screen').read_text() == 'login page'; sign_in('U-B')
+    assert switch('Alfa') == 'home of U-A' and switch('Zeta') == 'home of U-B' and switch('Alfa') == 'home of U-A'; print('switching to and fro: no login page')
     try: (T / 'data/Network/Cookies').read_bytes(); raise AssertionError('the pretend app does not lock its file')
     except PermissionError: pass
 
     notice = {'type': 'user', 'message': {'content': '<task-notification>a helper failed</task-notification>'}}
     chat('limit'), chat('limit-then-notice', notice, error='rate_limit'), chat('limit', error='rate_limit'), chat('busy', status='busy'), chat('quiet', status='idle'), chat('saved', status='idle'); (S.HOME / 'marks').mkdir(); (S.HOME / 'marks/saved.txt').write_text('on')      # 'saved' is idle and not done
-    S.resume = resume; assert switch('Quantum') == 'home of U-B'; [(HOME / f'.claude/sessions/{x}.json').unlink() for x in ('busy', 'saved')]; S.wake_all(wait=2); assert sorted(awake) == ['busy', 'limit', 'limit-then-notice', 'saved'], awake; print('woken in the app, once each:', *awake); S.resume = lambda s, t: 'noted'
+    S.resume = resume; assert switch('Zeta') == 'home of U-B'; [(HOME / f'.claude/sessions/{x}.json').unlink() for x in ('busy', 'saved')]; S.wake_all(wait=2); assert sorted(awake) == ['busy', 'limit', 'limit-then-notice', 'saved'], awake; print('woken in the app, once each:', *awake); S.resume = lambda s, t: 'noted'
 
-    assert switch('Ablit') == 'home of U-A'; log_out(); sign_in('U-B'); S.heal(); told = json.loads(S.run('json', '', False)); assert told['ended'] == ['Ablit'] and told['current'] == 'Quantum', told
+    assert switch('Alfa') == 'home of U-A'; log_out(); sign_in('U-B'); S.heal(); told = json.loads(S.run('json', '', False)); assert told['ended'] == ['Alfa'] and told['current'] == 'Zeta', told
     print('logged out by hand: noticed')
-    assert switch('Ablit') == 'login page'; sign_in('U-A'); S.heal(); assert switch('Quantum') == 'home of U-B' and switch('Ablit') == 'home of U-A' and json.loads(S.run('json', '', False))['ended'] == []; print('one sign-in later: switching works again')
+    assert switch('Alfa') == 'login page'; sign_in('U-A'); S.heal(); assert switch('Zeta') == 'home of U-B' and switch('Alfa') == 'home of U-A' and json.loads(S.run('json', '', False))['ended'] == []; print('one sign-in later: switching works again')
     assert len(awake) == 4, awake; print('ok')
 finally:
     import psutil

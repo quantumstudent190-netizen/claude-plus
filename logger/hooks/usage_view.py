@@ -1,5 +1,5 @@
 """Usage report for the prompt hook (owner 2026-12-20): one block per ACCOUNT, one line per METER (5-hour, weekly),
-full dates everywhere, the signed-in account named, so an Ablit reading is never taken for a Quantum one."""
+full dates everywhere, the signed-in account named, so a reading of one account is never taken for that of another."""
 import datetime as D
 
 METERS = (("hourly", "5-hour"), ("weekly", "weekly"))

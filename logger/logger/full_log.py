@@ -1,5 +1,5 @@
 """The full log of Claude+: what every part did, and what did not happen. run.py writes it; nothing leaves this PC.
-full_log.py              each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off
+full_log.py              the programs beside the chats and the long jobs, then each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off
 full_log.py last [N]     the newest N lines (40)
 full_log.py problems     only what went wrong or did not happen
 full_log.py PART [N]     the newest lines of one part, such as goal_gate
@@ -44,6 +44,35 @@ def due():
     return d
 
 
+# the programs that run beside the chats keep a log of their own; here is only whether they run, and their last word. name: (its script or exe, its log, its off mark, must it always run?)
+SWITCH = Path.home() / ".claude/claude-switch"
+BESIDE = {"account switcher": ("claude-account-switcher/app/", SWITCH / "tray.log", None, True), "PC watchdog": ("watchdog/watchdog.py", PLUS / "watchdog/watchdog.log", PLUS / "watchdog/no", True),
+          "mini brain": (".claude-plus/brain/", PLUS / "brain/install.log", PLUS / "brain/off", False), "old notes": ("mind/recall.py", PLUS / "mind/mind.log", None, False),
+          "sign-in bridge": ("obscura-sync/server.py", None, PLUS / "browser/no", False), "hidden browser": ("hands/hands.js", None, PLUS / "browser/no", False)}
+
+
+def beside(cmdlines=None):
+    """[(name, state, last word)]; long jobs, Kaggle runs included, come from the job list"""
+    if cmdlines is None:
+        try: import psutil; cmdlines = [" ".join((p.info["cmdline"] or [])[:3]) for p in psutil.process_iter(["name", "cmdline"]) if re.match(r"python|node|llama", p.info["name"] or "", re.I)]      # a shell that only names it does not count
+        except ImportError: cmdlines = None
+    out = []
+    for name, (script, log, off, always) in BESIDE.items():
+        there = {"account switcher": SWITCH, "PC watchdog": PLUS / "watchdog"}.get(name, PLUS).exists()
+        runs = None if cmdlines is None else any(script in c.replace("\\", "/") for c in cmdlines)
+        state = "running" if runs else "off" if off and off.exists() else "not known (needs psutil)" if runs is None else "NOT RUNNING" if always and there else "rests until needed"
+        try: word = [l for l in log.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()][-1]
+        except (OSError, IndexError, AttributeError): word = ""
+        out.append((name, state, clean(word)[:110]))
+    try: jobs = json.loads((PLUS / "jobs/registry.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError): jobs = {}
+    for n, j in sorted(jobs.items(), key=lambda x: x[1].get("started", ""))[-8:]:
+        try: end = (PLUS / f"jobs/{n}.exit").read_text().strip()
+        except OSError: end = None
+        out.append((f"job {n}", "not ended" if end is None else "done" if end == "0" else f"FAILED ({end})", f"started {j.get('started', '')}"))
+    return out
+
+
 BAD = ("failed", "cut off", "missing")
 def tell(x): return f"{time.strftime('%m-%d %H:%M:%S', time.localtime(x['at']))}  {x['part']:14} {x['what']:8} {x.get('event', ''):16} {x.get('tool', '')[:22]:22} {x.get('ms', ''):>6}  {x.get('text', '')}".rstrip()
 
@@ -60,10 +89,14 @@ def main(a):
     if a[:1] == ["problems"]:
         print("\n".join([tell(x) for x in all_ if x["what"] in BAD][-n:]) or "nothing failed")
         off = sorted({x["part"] for x in all_ if x["what"] == "off"}); off and print("switched off, so it did not run: " + ", ".join(off))
+        for n, state, word in beside():
+            if state.isupper() or state.startswith("FAILED"): print(f"{n}: {state}  {word}".rstrip())
         for p, ev in never(all_): print(f"did not run although it should: {p} ({ev})")
         return
     if a: print("\n".join([tell(x) for x in all_ if x["part"] == a[0]][-n:]) or f"no line of {a[0]}"); return
+    for n, state, word in beside(): print(f"{n:24}{state:22}{word}".rstrip())
     if not all_: print("nothing yet"); return
+    print()
     print(f"since {time.strftime('%Y-%m-%d %H:%M', time.localtime(all_[0]['at']))}\n{'part':16}{'ran':>7}{'spoke':>7}{'stopped':>9}{'failed':>8}{'cut off':>9}{'off':>6}{'middle ms':>11}  last")
     for p in sorted({x["part"] for x in all_} | set(due())):
         mine = [x for x in all_ if x["part"] == p]; k = lambda w: sum(x["what"] == w for x in mine); ms = sorted(x["ms"] for x in mine if "ms" in x)

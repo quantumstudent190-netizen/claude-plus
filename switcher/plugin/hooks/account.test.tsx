@@ -6,12 +6,12 @@ const settle = async ($: any) => { const ui = await $.ui.mount({ ...MENU, props:
 
 test('menu: every new spot has the rows at once, also when reading the list is slow', async ($, on) => {
   let slow = false
-  on('store.get', () => slow ? new Promise<any>(() => {}) : ({ value: { accounts: ['Work', 'Ablit', 'Conta José', 'x y&z'], current: 'Work' }, version: 1 }) as any)
+  on('store.get', () => slow ? new Promise<any>(() => {}) : ({ value: { accounts: ['Work', 'Alfa', 'Conta José', 'x y&z'], current: 'Work' }, version: 1 }) as any)
   await settle($)
   slow = true                                            // from here on the disk never answers
   for (let n = 0; n < 20; n++) {
     const ui = await $.ui.mount(spot(n))
-    for (const a of ['Ablit', 'Conta José', 'x y&z']) expect(await ui.find({ key: 'switch:' + a })).toBeDefined()
+    for (const a of ['Alfa', 'Conta José', 'x y&z']) expect(await ui.find({ key: 'switch:' + a })).toBeDefined()
     expect(await ui.find({ key: 'switch:Work' })).toBeUndefined()
     expect(await ui.find({ key: 'manage' })).toBeDefined()      // the accounts window, at every spot
     await ui.unmount()
