@@ -8,6 +8,9 @@ SHELL = re.compile(r"^(bash|sh|zsh|dash|pwsh|powershell|cmd)(\.exe)?$", re.I); A
 OURS = re.compile(r"claude-account-switcher|[\\/]watchdog[\\/]|[\\/]brain[\\/]|live\.py\W+work|recall\.py|remote-control|--mcp\b|[\w-]*mcp(\.exe|\b)", re.I)
 
 
+WAITS = re.compile(r"\b(sleep|wait\w*|watch\w*|until|poll\w*|tail\s+-f|Start-Sleep|Monitor|jobs\.py\W+done)\b", re.I)          # it waits on purpose, for another computer or another program
+
+
 def sid_of(p):
     try: return p.environ().get("CLAUDE_CODE_SESSION_ID") or ""
     except Exception: return ""
@@ -23,6 +26,24 @@ def inner(p, kids):
         try: return " ".join(k.cmdline())
         except Exception: pass
     return "a shell command that only waits"
+
+
+def on_purpose(p, kids):
+    """does this program, or one below it, say itself that it waits?"""
+    todo = [p]
+    while todo:
+        k = todo.pop(); todo += kids.get(k.pid, [])
+        try:
+            if WAITS.search(" ".join(k.cmdline())): return True
+        except Exception: pass
+    return False
+
+
+def logged(what):
+    """when a job of jobs.py last wrote to its log: also a sign of life"""
+    m = re.search(r"([^\s\"']*jobs)[\\/]jobs\.py\W+_wrap\W+(\S+)", what)
+    try: return os.path.getmtime(os.path.join(m[1], m[2] + ".log")) if m else 0
+    except OSError: return 0
 
 
 def found(old, now):
@@ -49,6 +70,7 @@ def found(old, now):
                 except Exception: sid = ""
             o = {"sid": sid if not OURS.search(cmd) else "", "what": " ".join(cmd.split())[:220] or name, "start": start, "cpu": -1, "seen": now, "left": not inside, "pid": p.pid}
         c = cpu(p); idle = c - o["cpu"] < max(.3, (now - o["seen"]) * .002)      # waiting costs next to nothing
+        if inside or "jobs.py" in o["what"]: o = {**o, "waits": o.get("waits") or on_purpose(p, kids)}
         out[key] = {**o, "cpu": o["cpu"] if idle else c, "seen": o["seen"] if idle else now}
     return out
 
@@ -88,12 +110,12 @@ def look(stays=lambda what: False, now=None, force=False):
     if not force and now - n["at"] < EVERY: return []
     tasks, open_, out = found(n["tasks"], now), alive(), []; told = {k: t for k, t in n["told"].items() if now - t < 30 * 86400}
     for key, t in tasks.items():
-        age, quiet = now - t["start"], now - t["seen"]
+        age, quiet = now - t["start"], now - max(t["seen"], logged(t["what"]))
         if not t["sid"] or age < OLD: continue
         closed = t["sid"] not in open_
         if not (quiet >= QUIET or t["left"] and closed): continue
         same = f"{t['sid']}|{re.sub(r'[0-9]+', '', t['what'])[:120]}|{t['left']}"
-        if same in told or quiet < STAYS and stays(t["what"]): continue
+        if same in told or quiet < STAYS and (t.get("waits") or stays(t["what"])): continue
         told[same] = now; job = re.search(r"jobs\.py\W+_wrap\W+(\S+)", t["what"]); name = f"the job {job[1]}" if job else f'"{t["what"][:150]}"'
         out.append((t["sid"], key, f"- A background task looks forgotten: {name}, started {age / 60:.0f} minutes ago, " + (f"has done nothing for {quiet / 60:.0f} minutes" if quiet >= QUIET else "is still at work") + (", its chat is closed" if closed else ", the command that started it has ended" if t["left"] and not job else "")
                     + f". Still needed? Then leave it. If not, stop it: " + (f"taskkill /PID {t['pid']} /T /F (in Git Bash: MSYS_NO_PATHCONV=1 before it)" if os.name == "nt" else f"kill -- -{t['pid']} || kill {t['pid']}") + ". Never stop what another chat or the user started without being sure."))
