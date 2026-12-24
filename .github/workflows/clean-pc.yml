@@ -24,11 +24,24 @@ jobs:
           $list = (claude plugin list | Out-String); foreach ($n in 'claude-plus@claude-plus', 'account-switcher@claude-account-switcher') { if ($list -notmatch $n) { throw "plugin not on: $n`n$list" } }
           if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
           python -c "import sys; sys.path.insert(0, r'$app'); import switch, pace; print('switcher loads')"; if ($LASTEXITCODE) { throw 'switcher does not load' }
+      - name: The one line gave everything, and it only gives hints
+        shell: powershell
+        run: |
+          $p = "$HOME\.claude-plus"; $vbs = "$([Environment]::GetFolderPath('Startup'))\Claude+ PC watchdog.vbs"
+          foreach ($f in "$p\browser\on", $vbs, "$p\kaggle\kaggle_run.py", "$p\packs\packs.json") { if (-not (Test-Path $f)) { throw "missing after install: $f" } }
+          if (Test-Path "$p\strict") { throw 'a new install must be friendly' }
+          Start-Sleep 5; $dog = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'watchdog\.py' }); if (-not $dog) { throw 'the PC watchdog does not run' }
+          python "$p\logger\test_full_log.py"; if ($LASTEXITCODE) { throw 'the full log went wrong' }
+          python "$p\kaggle\test_kaggle.py"; if ($LASTEXITCODE) { throw 'the Kaggle runner went wrong' }
+          python "$p\packs\test_packs.py" real; if ($LASTEXITCODE) { throw 'the skill packs went wrong' }
+          foreach ($n in 'design', 'code', 'video', 'blender', 'roblox', 'music', 'web3d') { python "$p\setup.py" pack on $n; if ($LASTEXITCODE) { throw "pack $n failed" } }
+          $k = (Get-ChildItem "$p\plugin\skills" -Directory).Count; if ($k -lt 95) { throw "only $k skills with every pack on" }
+          foreach ($n in 'design', 'code', 'video', 'blender', 'roblox', 'music', 'web3d') { python "$p\setup.py" pack off $n }
+          python "$p\logger\full_log.py"; python "$p\logger\full_log.py" problems
       - name: Hidden browsers work, and the off switch works
         shell: powershell
         run: |
           $p = "$HOME\.claude-plus"
-          python "$p\setup.py" browser on; if ($LASTEXITCODE) { throw 'browser on failed' }
           python "$p\browser\hands\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
           python "$p\browser\hands\test_door.py"; if ($LASTEXITCODE) { throw 'the sign-in helper failed' }
           $o = (& "$p\browser\obscura\obscura.exe" fetch https://example.com --dump text | Out-String); if ($o -notmatch 'documentation examples') { throw "the reading browser failed: $o" }
@@ -67,7 +80,7 @@ jobs:
         run: |
           python "$HOME\.claude-plus\setup.py" uninstall --all; if ($LASTEXITCODE) { throw 'uninstall failed' }
           $c = "$HOME\.claude"
-          foreach ($f in "$env:LOCALAPPDATA\claude-account-switcher", "$([Environment]::GetFolderPath('Startup'))\Claude account switcher.vbs", "$HOME\.claude-plus") { if (Test-Path $f) { throw "left behind: $f" } }
+          foreach ($f in "$env:LOCALAPPDATA\claude-account-switcher", "$([Environment]::GetFolderPath('Startup'))\Claude account switcher.vbs", "$([Environment]::GetFolderPath('Startup'))\Claude+ PC watchdog.vbs", "$HOME\.claude-plus") { if (Test-Path $f) { throw "left behind: $f" } }
           if ((Get-FileHash "$c\settings.json").Hash -ne (Get-FileHash "$env:RUNNER_TEMP\before.json").Hash) { Get-Content "$c\settings.json"; throw 'settings are not byte for byte the same' }
           if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
           Write-Host 'all theirs, byte for byte'

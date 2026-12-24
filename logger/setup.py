@@ -1,5 +1,5 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
-setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off (on by itself; off stays off) | strict on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off (on by itself; off stays off) | strict on|off | watchdog on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
 import hashlib, http.client, io, json, os, re, secrets, shutil, sqlite3, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
@@ -101,8 +101,7 @@ def packs():
 def pack(name, on):
     p = packs()
     if name not in p.packs(): sys.exit(f"No pack named {name}. Packs: {', '.join(p.packs())}")
-    (p.on if on else p.off)(name); plugin()
-    claude("marketplace", "update", "claude-plus", need=False); claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+    (p.on if on else p.off)(name); refresh()
     print(f"The pack {name} is {'on' if on else 'off'}. Restart Claude Code once.")
 
 
@@ -141,7 +140,9 @@ def install():
     if not (PLUS / "off.txt").exists(): (PLUS / "off.txt").write_text("advisor_gate", encoding="utf-8")     # a strict rule: yours to switch on
     had = read(PLUS / "installed.json").get("version")
     if had and tuple(map(int, had.split("."))) < (2, 7): (PLUS / "strict").write_text("", encoding="utf-8")      # it was strict until now: an update never loosens it
-    move_old(); remember(); files = copy_code(); want = plugin()
+    move_old(); remember(); files = copy_code(); real = not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")
+    if real and not (PLUS / "browser/no").exists(): print("Fetching the two hidden browsers..."); attempt("the hidden browsers", fetch_browsers)
+    want = plugin()
     s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
     for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
         if k == "env":
@@ -153,35 +154,75 @@ def install():
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
     if not os.environ.get("CLAUDEPLUS_HOME"): subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "later"])      # whatever happens to it, Claude+ itself is installed
+    if real:
+        if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
+        attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
     if not (PLUS / "strict").exists(): print(f"It only gives hints and stops nothing. Strict mode:  python {(PLUS / 'setup.py').as_posix()} strict on")
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.")
 
 
+def fetch_browsers():
+    """two hidden browsers: Obscura reads pages, hands (Moli, a light browser made for agents) clicks and types; both use one store of sign-ins on this PC, empty until you sign in"""
+    b = PLUS / "browser"; npm = shutil.which("npm")
+    if not npm: sys.exit("Node.js was not found. Install it from nodejs.org, then run: setup.py browser on")
+    for name, (url, sha) in (("obscura", OBSCURA), ("moli", MOLI)):
+        if any((b / name).rglob(name + ".exe")): continue
+        try: data = urllib.request.urlopen(url, timeout=120).read()
+        except (OSError, http.client.HTTPException) as e: sys.exit(f"The {name} download failed ({e}). Later: setup.py browser on")
+        if hash_(data) != sha: sys.exit(f"The {name} download is not the file we checked. The browsers stay off.")
+        zipfile.ZipFile(io.BytesIO(data)).extractall(b / name)
+        if not any((b / name).rglob(name + ".exe")): sys.exit(f"The {name} download holds no {name}.exe. The browsers stay off.")
+    r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "hands", capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
+    t = b / "obscura-sync/token.txt"
+    if not t.exists(): t.write_text(secrets.token_hex(24))
+    (b / "obscura-sync/extension/token.js").write_text(f"export const TOKEN = '{t.read_text().strip()}';\n"); (b / "on").write_text("")
+
+
 def browser(on):
-    """two hidden browsers: Obscura reads pages, hands (Moli, a light browser made for agents) clicks and types; both use one store of sign-ins on this PC"""
     b = PLUS / "browser"
     if not (PLUS / "installed.json").exists(): sys.exit("Install Claude+ first.")
-    if on:
-        npm = shutil.which("npm")
-        if not npm: sys.exit("Node.js was not found. Install it from nodejs.org, then run this again.")
-        for name, (url, sha) in (("obscura", OBSCURA), ("moli", MOLI)):
-            if any((b / name).rglob(name + ".exe")): continue
-            data = urllib.request.urlopen(url, timeout=120).read()
-            if hash_(data) != sha: sys.exit(f"The {name} download is not the file we checked. Nothing was switched on.")
-            zipfile.ZipFile(io.BytesIO(data)).extractall(b / name)
-            if not any((b / name).rglob(name + ".exe")): sys.exit(f"The {name} download holds no {name}.exe. Nothing was switched on.")
-        r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "hands", capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
-        t = b / "obscura-sync/token.txt"
-        if not t.exists(): t.write_text(secrets.token_hex(24))
-        (b / "obscura-sync/extension/token.js").write_text(f"export const TOKEN = '{t.read_text().strip()}';\n"); (b / "on").write_text("")
-    else: forget_browser()
-    plugin(); claude("marketplace", "update", "claude-plus", need=False)
-    claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+    if on: fetch_browsers(); (b / "no").unlink(missing_ok=True)
+    else: forget_browser(); (b / "no").write_text("")                    # an update leaves them off
+    refresh()
     print(f"""The hidden browsers are on. Restart Claude Code once.
 Sign in to a site for Claude:  node "{(b / 'hands/hands.js').as_posix()}" login https://SITE
 Or share all sign-ins of your browser: extensions page, developer mode, Load unpacked, {b / 'obscura-sync' / 'extension'}
 The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off` deletes them.""" if on else "The hidden browsers are off and their copy of your sign-ins is deleted.")
+
+
+def refresh():
+    """Claude Code reads the plugin again"""
+    plugin(); claude("marketplace", "update", "claude-plus", need=False)
+    claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+
+
+def shortcut(): return (ROOT / "Startup" if os.environ.get("CLAUDEPLUS_HOME") else Path(os.environ.get("APPDATA", ROOT)) / "Microsoft/Windows/Start Menu/Programs/Startup") / "Claude+ PC watchdog.vbs"
+
+
+def watchdog(on):
+    """the PC watchdog now and at every start of Windows"""
+    d = PLUS / "watchdog"
+    if not on: stop_watchdog(); shortcut().unlink(missing_ok=True); (d / "no").write_text(""); print("The PC watchdog is off, also after a restart."); return
+    try: import psutil
+    except ImportError:
+        if subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--user", "psutil"], capture_output=True).returncode: sys.exit("The PC watchdog needs psutil, and pip could not install it.")
+        import site, importlib; sys.path.append(site.getusersitepackages()); importlib.invalidate_caches(); import psutil
+    f = d / "watchdog.py"
+    for p in psutil.process_iter(["cmdline"]):
+        c = p.info["cmdline"] or []
+        if len(c) > 1 and Path(c[1]).name == "watchdog.py" and Path(c[1]).parent.name == "watchdog" and Path(c[1]).resolve() != f.resolve(): sys.exit(f"Another PC watchdog runs already ({c[1]}); two would fight over the same programs.")
+    exe = Path(sys.executable).with_name("pythonw.exe"); exe = exe if exe.exists() else Path(sys.executable)
+    shortcut().parent.mkdir(parents=True, exist_ok=True); shortcut().write_text(f'CreateObject("WScript.Shell").Run """{exe}"" ""{f}""", 0, False\n', encoding="mbcs" if os.name == "nt" else "utf-8")
+    (d / "no").unlink(missing_ok=True); subprocess.Popen([str(exe), str(f)], cwd=d, creationflags=0x08000208 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print("The PC watchdog is on: games and Windows come first, Claude's heavy work waits.  Off: setup.py watchdog off")
+
+
+def attempt(what, f):
+    """an extra never breaks the install"""
+    try: f()
+    except SystemExit as e: print(f"Left out, {what}: {e.code}")
+    except Exception as e: print(f"Left out, {what}: {type(e).__name__}: {e}")
 
 
 def brain(on):
@@ -212,11 +253,11 @@ def stop_watchdog():
         if not any(str(PLUS / "watchdog").lower() in str(Path(a)).lower() for a in p.cmdline()): return      # that number belongs to another program now
         subprocess.run([sys.executable, str(PLUS / "watchdog/watchdog.py"), "off"], stdout=subprocess.DEVNULL); time.sleep(5); p.kill(); p.wait(5)
     except (OSError, ValueError, psutil.Error): return
-    print("The PC watchdog was stopped. If you made it start with Windows, delete that shortcut too.")
+    print("The PC watchdog was stopped.")
 
 
 def uninstall(everything):
-    was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog()
+    was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog(); shortcut().unlink(missing_ok=True)
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("marketplace", "remove", "claude-plus", need=False)
     remover = PLUS / "switcher-uninstall.ps1"
     if remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
@@ -271,5 +312,6 @@ if __name__ == "__main__":
     elif a in (["strict", "on"], ["strict", "off"]): strict(a[1] == "on")
     elif a == ["pack", "list"]: packs().show()
     elif a[:2] in (["pack", "on"], ["pack", "off"]) and len(a) == 3: pack(a[2], a[1] == "on")
+    elif a in (["watchdog", "on"], ["watchdog", "off"]): watchdog(a[1] == "on")
     elif a == ["parts"]: print("off: " + ((PLUS / "off.txt").read_text(encoding="utf-8").replace("\n", ", ") if (PLUS / "off.txt").exists() else "nothing"))
     else: print(__doc__)
