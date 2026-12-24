@@ -39,6 +39,16 @@ class T(unittest.TestCase):
         s.assertEqual(after(run, {"stdout": out}), "chat")
         out = make("--for", "other"); s.assertEqual(after(run, {"stdout": out}), "other")              # made for another chat on purpose
         out = make(); s.assertEqual(after("", [{"type": "text", "text": out}], "mcp__logger__goal_set", "chat2"), "chat2")
+    def test_failed_actions_are_logged(s):
+        import sqlite3; env = {**os.environ, "LOGGER_DB": str(s.home / "logger/logger.db")}
+        for event, r in (("PostToolUse", {"stdout": "x"}), ("PostToolUseFailure", None), ("PostToolUse", {"is_error": True})):
+            subprocess.run([sys.executable, str(s.home / "hooks/log_calls.py")], input=json.dumps({"hook_event_name": event, "session_id": "f", "tool_name": "Bash", "tool_input": {"command": "x"}, "tool_response": r}), capture_output=True, text=True, encoding="utf-8", env=env)
+        q = sqlite3.connect(env["LOGGER_DB"]); got = [x[0] for x in q.execute("SELECT ok FROM calls WHERE session='f' ORDER BY id")]; q.close(); s.assertEqual(got, [1, 0, 0])
+    def test_a_new_job_is_not_lost(s):
+        import time; sys.path.insert(0, str(s.home / "jobs")); import jobs
+        now = lambda ago: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - ago)); jobs.HOME = s.home / "jobs"
+        s.assertEqual(jobs.state("fresh", {"started": now(5)}), "running")                             # its runner has not written its number yet
+        s.assertTrue(jobs.state("old", {"started": now(300)}).startswith("lost")); s.assertTrue(jobs.state("dead", {"started": now(300), "pid": 2 ** 30}).startswith("lost"))
     def test_checks_lists_the_latest_result(s):
         rows, n = [], 0
         for what, bad in (("Run the login tests", True), ("Run the login tests", False), ("Check the export", True), ("List files", True)):

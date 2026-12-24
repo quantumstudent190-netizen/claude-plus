@@ -21,7 +21,7 @@
 |---|---|---|
 | Switcher: a limit whose reset had passed was still shown as 100% | 3a1855e | `test_usage.py` |
 | Switcher: a chat that got a notice after its limit message was not woken | ccca485 | `test_switch.py` |
-| Switcher: a log-out by hand was not noticed | ccca485 | `test_rehearsal.py` |
+| Switcher: "the switch did not work, I had to sign in" (2026-12-23). A switch failed because Claude did not close; then a log-out by hand ended that sign-in; the switcher did not notice and put the dead sign-in back | ccca485 | `test_rehearsal.py` |
 | Switcher: notices and forgotten background commands held the switch back for ever | 115793f | `test_switch.py` |
 | Right-click menu: nothing happened at some places of the chat | 504b3e0 | `account.test.tsx` |
 | Goal guard: took words inside a program text for a command | 504b3e0 | `test_guard.py` |
@@ -35,7 +35,16 @@
 | Mini brain: flagged harmless thoughts | a742ce9 | `test_live.py` |
 | Mini brain: a rule such as "never print their contents" was judged without the sentence that says whose contents | 2ba9f39 | `test_live.py` |
 | Planmode was not asked for on the first request of a new install | 80a0af8 | `test_workflows.py` |
+| Forgotten background tasks: named jobs that wait on purpose (9 needless messages in one hour) | 0821348 | `test_stale.py` |
+| Old notes: an update left the old program running | a9df67e | seen on a real PC: the old one ended 17 seconds after the update |
 | Leftovers of a test were in the repo (made-up sentences only) | c74cf44 | `.gitignore` |
+
+### Earlier faults, cured in 2.5 and 2.5.1
+| Fault | Cured in | Proved by |
+|---|---|---|
+| A goal was claimed by a chat that did not make it | 3c4443a | `test_run.py` |
+| A new job was shown as lost | cba4e28 | `test_run.py` |
+| Failed actions were not logged | cba4e28 | `test_run.py` |
 
 ### How every part was checked
 | Part | Test |
