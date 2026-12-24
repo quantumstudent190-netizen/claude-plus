@@ -33,7 +33,7 @@
 | Mini brain: used the rules of the wrong folder for files given relative to the project | 4d257a8 | `test_live.py` |
 | Mini brain: two engines at the same time | 0d3acf6 | `test_brain.py` |
 | Mini brain: flagged harmless thoughts | a742ce9 | `test_live.py` |
-| Mini brain: a rule such as "never print their contents" was judged without the sentence that says whose contents | next commit | `test_live.py` |
+| Mini brain: a rule such as "never print their contents" was judged without the sentence that says whose contents | 2ba9f39 | `test_live.py` |
 | Planmode was not asked for on the first request of a new install | 80a0af8 | `test_workflows.py` |
 | Leftovers of a test were in the repo (made-up sentences only) | c74cf44 | `.gitignore` |
 
