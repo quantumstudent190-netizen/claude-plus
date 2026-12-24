@@ -11,3 +11,7 @@ starting
 download.part
 *.db-shm
 *.db-wal
+logger/improve/seen.json*
+logger/hooks/live-*
+logger/hooks/live.err
+logger/brain/wanted
