@@ -154,7 +154,7 @@ def goal():
 def alone():
     c = Chat(W); s = time.time(); c.act("Edit", {"file_path": "vendor/a.js"}); alone = quiet(); assert "vendor" in c.told(); c.act("Edit", {"file_path": "vendor/b.js"}); quiet(); assert c.told() == "", "the same rule was named twice"
     h = Chat("Change the jquery file", agent="h2"); h.act("Edit", {"file_path": "vendor/a.js"}); quiet(); assert "vendor" in h.told(), "the helper was not warned"
-    c = Chat("make a nice page"); Path(T / "hooks" / ("fit-main-" + c.id.replace("-", "")[:12])).write_text(json.dumps([{"say": "UI: load unslop first", "need": "Skill .*unslop"}]))
+    c = Chat("make a nice page"); Path(live.place(c.id, "fit")).write_text(json.dumps([["unslop", "Fix pages that look generated"]]))
     for i in range(6): c.act("Edit", {"file_path": f"src/page{i}.js"})
     quiet(); first = c.told(); assert "unslop" in first, first
     print(f"alone, a warning is ready {alone:.1f} s after the action; a skill that was not loaded is named after {live.LATE} steps")

@@ -6,7 +6,7 @@ from pathlib import Path
 T = Path(tempfile.mkdtemp()); HOME = T / 'user'
 for d in (HOME / '.claude/projects/x', HOME / '.claude/sessions', T / 'data/Network'): d.mkdir(parents=True)
 os.environ.update(CLAUDE_SWITCH_DATA=str(T / 'data'), CLAUDE_SWITCH_HOME=str(HOME / '.claude/claude-switch'), USERPROFILE=str(HOME))
-sys.path.insert(0, str(Path(__file__).resolve().parent)); import switch as S, badge as B
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import switch as S
 assert str(S.DATA).startswith(str(T)) and str(S.HOME).startswith(str(T)) and str(Path.home()) == str(HOME), 'not in the temporary folders'
 
 (T / 'app.py').write_text('''
@@ -83,11 +83,11 @@ try:
     except PermissionError: pass
 
     notice = {'type': 'user', 'message': {'content': '<task-notification>a helper failed</task-notification>'}}
-    chat('limit'), chat('limit-then-notice', notice, error='rate_limit'), chat('limit', error='rate_limit'), chat('busy', status='busy'), chat('quiet', status='idle'), chat('saved', status='idle'); (S.HOME / 'primed').mkdir(); (S.HOME / 'primed/saved.stopped').touch()      # 'saved' stopped for the switch at 95%
-    S.resume = resume; assert switch('Quantum') == 'home of U-B'; [(HOME / f'.claude/sessions/{x}.json').unlink() for x in ('busy', 'saved')]; S.wake_all(wait=2); assert sorted(awake) == ['busy', 'limit', 'limit-then-notice', 'saved'], awake; print('woken in the app, once each:', *awake); S.resume = lambda s, t: 'noted'; assert not (S.HOME / 'primed').exists()
+    chat('limit'), chat('limit-then-notice', notice, error='rate_limit'), chat('limit', error='rate_limit'), chat('busy', status='busy'), chat('quiet', status='idle'), chat('saved', status='idle'); (S.HOME / 'marks').mkdir(); (S.HOME / 'marks/saved.txt').write_text('on')      # 'saved' is idle and not done
+    S.resume = resume; assert switch('Quantum') == 'home of U-B'; [(HOME / f'.claude/sessions/{x}.json').unlink() for x in ('busy', 'saved')]; S.wake_all(wait=2); assert sorted(awake) == ['busy', 'limit', 'limit-then-notice', 'saved'], awake; print('woken in the app, once each:', *awake); S.resume = lambda s, t: 'noted'
 
     assert switch('Ablit') == 'home of U-A'; log_out(); sign_in('U-B'); S.heal(); told = json.loads(S.run('json', '', False)); assert told['ended'] == ['Ablit'] and told['current'] == 'Quantum', told
-    went = []; keep = S.detach; S.detach = went.append; B.busy = lambda quiet=90: False; B.WAIT = S.HOME / 'waiting.json'; B.auto_switch('Quantum', {'Quantum': {'percent': 100}, 'Ablit': {'percent': 0}}); S.detach = keep; assert went == []; print('logged out by hand: noticed, and no switch to it by itself')
+    print('logged out by hand: noticed')
     assert switch('Ablit') == 'login page'; sign_in('U-A'); S.heal(); assert switch('Quantum') == 'home of U-B' and switch('Ablit') == 'home of U-A' and json.loads(S.run('json', '', False))['ended'] == []; print('one sign-in later: switching works again')
     assert len(awake) == 4, awake; print('ok')
 finally:

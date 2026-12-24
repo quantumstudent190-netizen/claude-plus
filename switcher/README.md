@@ -16,11 +16,11 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 
 
 
-## Usage tracking and switching by itself
+## Usage tracking
 
-The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. With **Switch by itself at the usage limit** on (the default), reaching 100% moves Claude to an account with room left.
+The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. You change the account yourself, with one click; the switcher never does it alone.
 
-**Every restart wakes your work, where you can see it.** Whenever the switcher closes and reopens Claude, every chat that was working, had helpers running, saved its work for the switch or was stopped by a limit is opened in the app and goes on there by itself. Nothing runs hidden. Archived chats stay asleep, and so does a chat that is done (a chat can set this itself: `primed.py on` or `off`). With several accounts it goes to the emptiest one, and only to one below 95% on both limits; while all are full it keeps looking and switches as soon as one has room. At 95% of a limit, with another account free, all chats are told to save and stop, and the switch comes once they are quiet; at 99% it no longer waits and ends what still runs (background jobs of `jobs.py` go on).
+**Your work goes on by itself, where you can see it.** Each chat is marked to be woken from your message on until its work is done; a chat can also set this itself (`wakemark.py on` or `off`). When the usage limit of the account in use resets, the marked chats go on two minutes later, and so do the chats a limit stopped. After a switch every chat with open work goes on too. They open in the app; nothing runs hidden, and archived chats stay asleep.
 
 If every account is full, it waits for the first reset (hourly, weekly or dated), then switches (or simply resumes if your own account freed first) and sends any queued messages.
 

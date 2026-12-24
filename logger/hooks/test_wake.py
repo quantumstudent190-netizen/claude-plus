@@ -11,14 +11,20 @@ def write(text, age=0):
     os.makedirs(os.path.dirname(note), exist_ok=True)
     with open(note, "w", encoding="utf-8") as f: f.write(text)
     os.utime(note, (time.time() - age,) * 2)
-def mark(*a): return subprocess.run([sys.executable, os.path.join(H, "primed.py"), *a], env=env, capture_output=True, text=True)
+def until(true):
+    """waits for it, however busy the PC is"""
+    end = time.time() + 40
+    while not true(): assert time.time() < end, "it never happened"; time.sleep(.1)
+def ear(p, sid="s1"):
+    f = os.path.join(W, "wake", sid + ".ear"); return os.path.exists(f) and open(f).read() == str(p.pid)
+def mark(*a): return subprocess.run([sys.executable, os.path.join(H, "wakemark.py"), *a], env=env, capture_output=True, text=True)
 
 
-write("go on ü"); p = listen(); assert p.wait(15) == 2 and p.stderr.read().decode("utf-8") == "go on ü" and not os.path.exists(note)          # it was closed: the note waits already
-a = listen(); time.sleep(3); assert a.poll() is None; other = listen("s2"); b = listen(); assert a.wait(15) == 0                                   # one listener for each chat, the newest
-write("now"); assert b.wait(15) == 2 and b.stderr.read() == b"now"; assert other.poll() is None; other.kill()                                      # idle for a while, then a note; not for another chat
-write("stale", 90000); c = listen(); time.sleep(4); assert c.poll() is None and not os.path.exists(note); c.kill()                                 # a note of two days ago wakes nobody
-assert listen(CLAUDE_CODE_ENTRYPOINT="sdk-cli").wait(15) == 0                                                                                     # never a hidden run
+write("go on ü"); p = listen(); assert p.wait(40) == 2 and p.stderr.read().decode("utf-8") == "go on ü" and not os.path.exists(note)          # it was closed: the note waits already
+a = listen(); until(lambda: ear(a)); assert a.poll() is None; other = listen("s2"); until(lambda: ear(other, "s2")); b = listen(); assert a.wait(40) == 0                                   # one listener for each chat, the newest
+write("now"); assert b.wait(40) == 2 and b.stderr.read() == b"now"; assert other.poll() is None; other.kill()                                      # idle for a while, then a note; not for another chat
+write("stale", 90000); c = listen(); until(lambda: not os.path.exists(note)); time.sleep(1); assert c.poll() is None; c.kill()                                 # a note of two days ago wakes nobody
+assert listen(CLAUDE_CODE_ENTRYPOINT="sdk-cli").wait(40) == 0                                                                                     # never a hidden run
 f = os.path.join(W, "marks", "s1.txt")
 assert mark("on").returncode == 0 and open(f).read() == "on"; assert mark("off").returncode == 0 and open(f).read() == "off"; assert mark().returncode and mark("maybe").returncode and open(f).read() == "off"
 print("ok: an idle chat hears its note, once; the wake mark goes on and off")

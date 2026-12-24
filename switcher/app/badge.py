@@ -45,7 +45,7 @@ def find_buttons(hwnd):
     return out
 
 def track_usage(buttons, account):
-    """Claude's own usage label ("Usage: 66% of 5-hour limit, Resets at 4:40 PM") per account; auto switch at 100%."""
+    """Claude's own usage label ("Usage: 66% of 5-hour limit, Resets at 4:40 PM") per account."""
     import re
     if not account: return
     lab = next((b[0] for b in buttons if b[0].startswith('Usage:')), None)
@@ -53,8 +53,7 @@ def track_usage(buttons, account):
     m = re.search(r'(\d+)% of ([^,]+?) limit(?:, Resets (?:at )?(.+))?', lab)
     if not m: return
     import usage_store
-    all_ = usage_store.save(account, lab, int(m.group(1)), m.group(2), m.group(3))
-    if not free(all_.get(account)): auto_switch(account, all_)
+    usage_store.save(account, lab, int(m.group(1)), m.group(2), m.group(3))
 
 def blocked_until(entry, full=100):
     """None if the account has room now; else when its last full meter frees up (datetime, or datetime.max if unknown).
@@ -72,118 +71,28 @@ def blocked_until(entry, full=100):
         until = max(until or D.datetime.min, r or D.datetime.max)
     return until
 
-def free(entry):
-    """True if an account's last known usage leaves room now on EVERY meter (under 100%, or its reset has passed)."""
-    return blocked_until(entry) is None
-
-FULL = 95
-def fresh(account, usage):
-    """the saved account to go to: known to be under 95% on every meter, sign-in still good, the emptiest one first; None when there is none"""
-    import switch as S
-    ended = S.state().get('ended', [])                                   # never to a login page by itself
-    def level(e): return max((m.get('percent', 0) for m in [e[k] for k in ('hourly', 'weekly') if isinstance(e.get(k), dict)] or [e] if blocked_until({'hourly': m}, 0)), default=0)
-    can = [a for a in S.accounts() if a != account and a not in ended and usage.get(a) and blocked_until(usage[a], FULL) is None]
-    return min(can, key=lambda a: level(usage[a]), default=None)
-
-_last_auto = [0.0]
-PROJECTS = Path.home() / '.claude' / 'projects'
-
-def busy(quiet=90, stuck=600):
-    """True while a chat is really answering; automatic switches wait for that (owner 2026-12-19). A chat that the usage limit stopped
-    does not count, whatever notices or background commands still write to it (owner 2026-12-23: "move if the limit runs out and
-    everything is stopped"), nor one that calls itself busy without a sign of life for `stuck` seconds."""
-    import switch as S
-    now = time.time()
-    try:
-        live = {sid: status for sid, status, _ in S.live_sessions()}
-        for f in PROJECTS.glob('*/*.jsonl'):
-            age = now - f.stat().st_mtime
-            if age > stuck or live.get(f.stem) in ('idle', 'waiting') or age > quiet and live.get(f.stem) != 'busy': continue
-            if (S._answer(f) or {}).get('error') != 'rate_limit': return True
-        return any(S.helpers_work(sid) for sid in live)      # its chat may be quiet while a helper works
-    except Exception: return True                      # cannot tell: do not switch
+FULL = 95                                                    # so near the limit a chat stops by itself, or is stopped soon
 WAIT = STATE.with_name('waiting.json')
 
-def auto_switch(account, usage):
-    """At 100%: switch to an account with room; if none, wait for the first reset (this account or another)."""
-    import switch as S, datetime as D
-    s = S.state()
-    if not s.get('autoSwitch', True) or time.time() - _last_auto[0] < 600 or WAIT.exists(): return
-    target = fresh(account, usage)
-    if target:
-        if busy(): return                               # never switch under a working session: try again next scan
-        _last_auto[0] = time.time()
-        try: S.run_checks('switch', target); S.detach(['switch', target])
-        except Exception as e: sys.stderr.write(f'auto switch: {e!r}\n')
-        return
-    times = {a: blocked_until(usage.get(a, {})) for a in S.accounts()}
-    known = {a: t for a, t in times.items() if t and t.year < 9999}
-    first = min(known, key=known.get) if known else None
-    at = known[first] if first else D.datetime.now() + D.timedelta(minutes=30)   # unknown: look again in 30 min
-    sess = S.latest_session()
-    WAIT.write_text(json.dumps({'account': first, 'at': at.isoformat(timespec='seconds'), 'from': account,
-                                'session': sess[0] if sess else None}))
-
-def prime(account):
-    """The switch at 95% (owner 2026-12-24), called every scan: with a fresh account at hand, say so in the folder "primed". Every chat and helper hears it,
-    saves and stops (logger/hooks/primed.py). Once all are quiet, or at 99% whatever still runs: switch, which wakes them. Room again before that: wake them here."""
-    import switch as S, shutil
-    d = S.HOME / 'primed'; f = d / 'about.json'
-    try: u = json.loads(USAGE.read_text('utf-8'))
-    except (OSError, ValueError): return
-    if not account: return                                               # who is signed in cannot be read right now: decide nothing
-    s = S.state(); near = lambda a, full=FULL: blocked_until(u.get(a), full) is not None
-    ok = s.get('autoSwitch', True) and near(account, FULL - 5 if f.exists() else FULL)      # once it waits, a reading that wobbles does not cancel it. All accounts full: asked again every scan, so the first one with room is taken
-    to = fresh(account, u) if ok else None
-    if to:
-        if not f.exists():
-            if time.time() - _last_auto[0] < 600: return             # a switch has just run or failed
-            try: S.run_checks('switch', to)
-            except S.Fail: return
-        d.mkdir(parents=True, exist_ok=True); tmp = d / 'about.tmp'
-        top = max(m.get('percent', 0) for k in ('hourly', 'weekly') if isinstance(m := u[account].get(k), dict)) if any(isinstance(u[account].get(k), dict) for k in ('hourly', 'weekly')) else u[account].get('percent', 0)
-        new = not f.exists(); tmp.write_text(json.dumps({'from': account, 'to': to, 'percent': top})); os.replace(tmp, f)      # touched every scan: the sign that somebody will do the switch
-        force = near(account, 99)                                        # owner 2026-12-24: at 99% nobody is waited for any more
-        if not force and (new or busy()) or time.time() - _last_auto[0] < 600: return
-        _last_auto[0] = time.time(); S.detach(['switch', to])
-    elif f.exists() and not (S.HOME / 'switching').exists():             # moved by hand, or room again: nobody may wait for a switch that does not come
-        seen = {a: [(v.get(k) or {}).get('percent') for k in ('hourly', 'weekly')] for a, v in u.items()}
-        print(time.strftime('%Y-%m-%d %H:%M:%S'), 'switch at 95% cancelled: signed in', account, 'usage', seen, 'auto', s.get('autoSwitch', True), 'waiting for a reset', WAIT.exists(), file=sys.stderr)
-        for info in S.primed_stopped(): S.resume(info, 'The account switch is not needed any more. Continue the work where you left off.')
-        shutil.rmtree(d, ignore_errors=True)
-
-def stopped_sessions(extra=None):
-    """Every session to go on after a reset, plus the one the wait was made for."""
-    import switch as S
-    got = S.stopped_sessions()
-    if extra and extra not in {g[0] for g in got} and (i := S.session_info(extra)): got.append(i)
-    return got
-
 def check_wait(current):
-    """Called every scan. 2 minutes after the awaited reset (owner 2026-12-19), on the signed-in account: resume EVERY
-    session a usage limit stopped, and send queued messages. If the reset belongs to another saved account, switch to it
-    first (never under a working session): the switch wakes them all once Claude is back."""
-    import switch as S, datetime as D
-    if not WAIT.exists(): return
-    w = json.loads(WAIT.read_text('utf-8'))
-    try: mine = json.loads(USAGE.read_text('utf-8')).get(current, {})
-    except Exception: mine = {}
-    if w.get('account') not in S.accounts(): w['account'] = current              # unknown account: wait on the one in use
-    if current and (w.get('switched_to') == current or w.get('from', current) != current): WAIT.unlink(); _last_auto[0] = time.time(); return   # the switch woke them all itself
-    if current and mine and free(mine) and not w.get('free_at'):   # the account in use has room again (every meter)
-        w['account'], w['free_at'] = current, time.time(); WAIT.write_text(json.dumps(w))
-    # 2 min after the reset; or, once room was seen early or a switch was made, 2 min after that moment
-    due = (w['free_at'] if w.get('free_at') else D.datetime.fromisoformat(w['at']).timestamp()) + 120
-    if time.time() < due: return
-    if w.get('account') and w['account'] != current and w.get('tries', 0) < 3:   # 3 failed switches: resume where we are
-        if busy(): return                                                # never switch under a working session
-        S.detach(['switch', w['account']])                               # the switch itself wakes every session
-        w['switched_to'] = w['account']
-        w['free_at'], w['tries'] = time.time(), w.get('tries', 0) + 1; WAIT.write_text(json.dumps(w)); return
-    WAIT.unlink(); _last_auto[0] = time.time()
-    text = 'Claude usage is free again. Continue the work where you left off.'
-    for info in stopped_sessions(w.get('session')): S.resume(info, text)
-    S.flush_outbox()
+    """Called every scan. The account in use was full and its limit has reset: 2 minutes later (owner 2026-12-19) every chat that is marked to be woken goes on,
+    in the app. The account is never changed here: that is done by hand only (owner 2026-12-24), and that switch wakes the chats itself."""
+    import switch as S
+    try: mine = json.loads(USAGE.read_text('utf-8')).get(current)
+    except (OSError, ValueError): return
+    if not current or not mine: return                       # cannot be read right now: decide nothing
+    try: w = json.loads(WAIT.read_text('utf-8'))
+    except (OSError, ValueError): w = {}
+    def put(d): t = WAIT.with_suffix('.tmp'); t.write_text(json.dumps(d)); os.replace(t, WAIT)
+    if blocked_until(mine, FULL):
+        if w != {'account': current}: put({'account': current})
+    elif not w: return
+    elif w.get('account') != current: WAIT.unlink()          # changed by hand meanwhile
+    elif not w.get('free_at'): put({'account': current, 'free_at': time.time()})
+    elif time.time() - w['free_at'] >= 120:
+        WAIT.unlink()
+        for info in S.marked(): S.resume(info, 'The usage limit of the account has reset. Continue the work where you left off.')
+        S.flush_outbox()
 
 def account():
     import switch as S
@@ -215,8 +124,6 @@ def watch():
                 name = account()
                 try: check_wait(name)                 # also while Claude is minimised or closed
                 except Exception as e: sys.stderr.write(f'wait: {e!r}\n')
-                try: prime(name)
-                except Exception as e: sys.stderr.write(f'switch at 95%: {e!r}\n')
                 try: ring()
                 except Exception as e: sys.stderr.write(f'alarm: {e!r}\n')
                 h = claude_window()                       # the bar scan is the costly part: only when Claude is in front

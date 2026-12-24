@@ -37,8 +37,7 @@ def main():
         except (OSError, ValueError, KeyError): pass                      # the brain is busy: this message is not remembered, nothing else is lost
         if slow: live.later(ev, heard=text)
     elif what == "Stop" and not ev.get("stop_hook_active"):
-        import live, primed
-        if primed.on(): return                                            # everybody saves and stops now
+        import live
         did = calls(ev.get("transcript_path") or "")
         import brain
         if any(ACTS.match(c) for c in did) and brain.ready() and brain.live()["on"] == "processor": live.later(ev, reply=str(ev.get("last_assistant_message") or ""))      # judged afterwards; told with the next message
