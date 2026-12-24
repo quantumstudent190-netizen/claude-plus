@@ -59,11 +59,18 @@ def sentences(text):
         if line.lstrip().startswith("```"): code = not code
         if code or line.startswith(("#", "```", "|", "@")): continue
         line = re.sub(r"\(?owner(?:'s)? [^)]*\)|\(PERMANENT[^)]*\)|\*\*|`", "", line.strip(" -*\t")); head = (re.match(r"([A-Z][A-Z0-9 /+=-]{5,60}):", line) or [""])[0]
-        out += [((head + " " if head and not s.startswith(head) else "") + s)[:170] for s in re.split(r"(?<=[.;。])\s*(?=[^\W\d_])(?<=[\s。])", line) if len(s) > 5]
+        before = ""
+        for s in re.split(r"(?<=[.;。])\s*(?=[^\W\d_])(?<=[\s。])", line):
+            if len(s) <= 5: continue
+            about = f"[about: {before[-110:].strip()}] " if before and BACK.search(s) else ""      # "never print their contents" says nothing without the sentence before it
+            out.append(about + ((head + " " if head and not s.startswith(head) else "") + s)[:170]); before = before if about else s
     return out
 
 
 def sign(s): return hashlib.sha256(s.encode()).hexdigest()[:12]
+
+
+BACK = re.compile(r"\b(them|their|theirs|its|it|those|these|eles|elas|deles|delas)\b", re.I)
 
 
 def directives(text):

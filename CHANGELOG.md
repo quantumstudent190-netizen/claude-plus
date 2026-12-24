@@ -1,0 +1,58 @@
+# Changes
+
+## 2.6.0
+
+### New
+| What | What it does |
+|---|---|
+| Live warnings | The mini brain reads Claude's steps and thoughts while it works, and warns when a rule or your goal is broken. It never stops anything |
+| Memory of the whole chat | Your requests, rules and promises stay known, however long the chat is |
+| Fitting skills | Names the installed skills that are made for your request, and says so again when they are not used |
+| Planmode on every new request | It must be loaded before the first change; additions and answers need nothing |
+| Forgotten background tasks | A program that does nothing any more is told to the chat that started it, with how to stop it |
+| File map | The first message of a chat brings the names of files that requests like it needed before |
+| Gets better by itself | Finds what costs most, cures it, proves it on past cases, and takes it back when it did not help |
+| Daily self-check | Lists every sign of trouble in all chats, with the exact place |
+| Alarms by day and by formula | "Every weekday at 9", "every 90 minutes"; late rather than never |
+| Accounts in the right-click menu | "Accounts…" opens the window; the `/account` command is gone |
+
+### Faults found and cured
+| Fault | Cured in | Proved by |
+|---|---|---|
+| Switcher: a limit whose reset had passed was still shown as 100% | 3a1855e | `test_usage.py` |
+| Switcher: a chat that got a notice after its limit message was not woken | ccca485 | `test_switch.py` |
+| Switcher: a log-out by hand was not noticed | ccca485 | `test_rehearsal.py` |
+| Switcher: notices and forgotten background commands held the switch back for ever | 115793f | `test_switch.py` |
+| Right-click menu: nothing happened at some places of the chat | 504b3e0 | `account.test.tsx` |
+| Goal guard: took words inside a program text for a command | 504b3e0 | `test_guard.py` |
+| Goal guard: started itself when another program only wanted to read it, and then waited for ever | 484bc08 | `test_workflows.py` |
+| Watchdog: a minimized browser, or one opened from a link, was slowed down like a background program | 24feae6 | `test_containers.py` |
+| Mini brain: did not hear messages that were sent while Claude worked | 7021f5c | `test_live.py` |
+| Mini brain: half of an emoji stopped the live worker | 9790630 | `test_live.py` |
+| Mini brain: an update left the old worker running | c94ca03 | `test_live.py` |
+| Mini brain: used the rules of the wrong folder for files given relative to the project | 4d257a8 | `test_live.py` |
+| Mini brain: two engines at the same time | 0d3acf6 | `test_brain.py` |
+| Mini brain: flagged harmless thoughts | a742ce9 | `test_live.py` |
+| Mini brain: a rule such as "never print their contents" was judged without the sentence that says whose contents | next commit | `test_live.py` |
+| Planmode was not asked for on the first request of a new install | 80a0af8 | `test_workflows.py` |
+| Leftovers of a test were in the repo (made-up sentences only) | c74cf44 | `.gitignore` |
+
+### How every part was checked
+| Part | Test |
+|---|---|
+| `logger/brain` | `test_brain.py`, `exam.py`, clean PC |
+| `logger/browser` | `test_browser.py`, `test_door.py`, `test_server.py`, clean PC |
+| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
+| `logger/improve` | `test_improve.py`, `test_issues.py` |
+| `logger/jobs`, `logger/logger` | `test_logger.py`, `test_timers.py` |
+| `logger/mind` | `test_mind.py`, `test_recall.py`, `test_filemap.py`, clean PC |
+| `logger/watchdog` | `test_containers.py` |
+| `logger/setup.py`, `logger/run.py`, `logger/plugin`, `install.ps1` | `test_install.py`, clean PC: install, update, off switch, uninstall, everything of theirs back byte for byte |
+| `switcher` | `test_switch.py`, `test_rehearsal.py`, `test_plus.py`, `test_usage.py`, `test_pace.py`, `test_alarm.py`, `account.test.tsx` |
+| `usage-feed` | `feed.test.ts` |
+
+"Clean PC" is a fresh Windows computer at GitHub, without a graphics card: `.github/workflows/clean-pc.yml`.
+
+### Known limits
+- A live warning can be wrong. It is only a hint, and it says so.
+- A real account switch needs an account at its limit; it was tested with a pretend Claude.

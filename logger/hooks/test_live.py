@@ -11,6 +11,7 @@ for d in ("hooks", "brain", "logger"): shutil.copytree(SRC / d, T / d, ignore=sh
 (WORK / "CLAUDE.md").write_text("Never edit files in the folder vendor.\n", "utf-8")
 os.environ["USERPROFILE"] = str(HOME); sys.path[:0] = [str(T / "hooks"), str(T / "brain")]; import live
 TXT = "# Title\n- Use tabs. Never spaces!\n- Usa siempre comillas dobles.\n```\nnot this line here\n```\n- 日本語で答えてください。短くしてください、お願いします。\n"
+S3 = live.sentences("Kept in KEYS.md: the recovery codes. Never rename them; never print their contents. Always use tabs."); assert S3[1].startswith("[about: Kept in KEYS.md") and S3[2].startswith("[about: Kept in KEYS.md") and S3[3] == "Always use tabs.", S3      # 2026-12-24: "never print their contents" alone was a false alarm
 assert len(live.sentences(TXT)) >= 4 and not any("not this" in s or "Title" in s for s in live.sentences(TXT)), live.sentences(TXT)
 OTHER = T / "other"; (OTHER / ".claude/rules").mkdir(parents=True); (OTHER / "CLAUDE.md").write_text("Never use the colour red here. See @more.md\n"); (OTHER / "more.md").write_text("Always write tests for new code.\n"); (OTHER / ".claude/rules/a.md").write_text("Never delete the logs.\n"); (OTHER / "CLAUDE.local.md").write_text("Always use port 8123 here.\n")
 D = live.directives((HOME / ".claude/CLAUDE.md").read_text("utf-8"))
