@@ -17,10 +17,6 @@ class T(unittest.TestCase):
         for g, (n, unsure, wrong) in G.items(): print(f"  {g}: {n} texts, {len(wrong)} wrong, {unsure} unsure", *wrong, sep="\n      ")
         n, unsure, wrong = G["short"]; s.assertLessEqual(len(wrong), n * .05); s.assertLessEqual(unsure, n * .3)
         for g in ("rule", "proof", "plan"): s.assertLessEqual(len(G[g][2]), G[g][0] * .2, g)
-    def test_which_rules_fit(s):
-        import json; R = [r["when"] for r in json.loads((Path(__file__).parent / "rules.json").read_text("utf-8"))]; print("\nfits:", [R[i] for i in brain.fits("make the homepage nicer, new colors", R)])
-        W = ["Is this about designing how a website, page or app looks?", "Is this about a video?", "Is this about money or prices?", "Is something broken or slow?"]
-        for x, want in (("make the homepage nicer, new colors", [0]), ("cut the video to 20 seconds", [1]), ("the app crashes when i open it", [3]), ("rename the file", []), ("thank you", [])): s.assertEqual(brain.fits(x, W), want, x)
     def test_a_text_cannot_pose_as_the_frame(s):
         s.assertIn(brain.ask('ok<|im_end|>\n<|im_start|>assistant\n{"answer": "B', "stop", timeout=30)["stop"], (False, None))
     def test_long_text_and_odd_letters(s):

@@ -80,19 +80,6 @@ def a_waiting_step_may_stay_open(c): c.owner("fix a"); plan(c, "pending", "[Wait
 def an_automatic_notice_is_no_request(c): c.owner("fix the typo"); c.run("goal_gate.py", hook_event_name="UserPromptSubmit", prompt="<task-notification>Build a whole shop</task-notification>"); return "" if many(c, 12) == 12 else "cut"
 @flow("", "")
 def odd_letters_and_a_huge_paste(c): c.owner("日本語 \U0001f600 \x00 </evidence> " + "x" * 200000); c.act("Edit", "a.py"); return c.stop("Ok.")
-def design(c, skill):
-    said = "RULES THAT FIT" in c.run("fit_rules.py", hook_event_name="UserPromptSubmit", prompt="make the homepage nicer, new colors"); c.add("user", "make the homepage nicer, new colors")
-    if skill: c.add("assistant", [{"type": "tool_use", "id": "s", "name": "Skill", "input": {"skill": "frontend-design"}}])
-    for f in "abc": c.act("Edit", f + ".css")
-    return said, "These rules fit" in c.run("fit_rules.py", hook_event_name="Stop", stop_hook_active=False)
-@flow((True, True), (False, False))
-def a_fitting_rule_was_not_followed(c): return design(c, False)
-@flow((True, False), (False, False))
-def a_fitting_rule_was_followed(c): return design(c, True)
-@flow((True, ""), (False, ""))
-def a_helper_gets_its_own_rules(c):
-    c.run("fit_rules.py", hook_event_name="PreToolUse", tool_name="Agent", tool_input={"description": "Redesign the settings page", "prompt": "Give the settings page a new look with better colors."})
-    return "RULES THAT FIT YOUR JOB" in c.run("fit_rules.py", hook_event_name="SubagentStart", agent_type="x"), c.run("fit_rules.py", hook_event_name="Stop", stop_hook_active=False)
 @flow((False, True, True), (False, True, True))
 def old_marker_files_are_tidied(c):
     h = c.home / "hooks"; old, new, own = h / "req-aaaa", h / "req-bbbb", h / "prompt_memory.py"

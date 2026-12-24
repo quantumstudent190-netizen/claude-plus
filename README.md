@@ -69,7 +69,7 @@ The installer fetches it in the background; Claude+ works without it until then.
 | Did you say stop? Are you correcting Claude? | lets Claude stop at once; tells it to fix exactly that first |
 | Does Claude's own report say that work is left? | sends Claude back to work, even when no task list says so |
 | Did a check fail, and does the report keep quiet about it? | asks for a fix or an honest word |
-| Which of your own rules fit this message, or a helper's job? | shows only those, and asks once if no tool call proves a rule was followed. Write yours in `~/.claude-plus/brain/rules.json` (updates never replace it) |
+| Does a step break one of your own rules, and which skill fits this request? | reads your `CLAUDE.md` files, rules folders, what you said in the chat and the skills you have; Claude hears it at its next step. Claude+ adds no rules of its own |
 | **The whole chat**: what did you ask for, and which rules did you give ("from now on ...")? | keeps a list with the state of each request (`python ~/.claude-plus/hooks/asks.py CHAT_ID` shows it), also after a summary |
 | **Every turn**: what is wrong, where, and what should happen next? | tells Claude once, for example: *asked for, but neither done nor mentioned: "update the calendar". Best next step: do it now* |
 | **Every action, live**: does it break a rule in your CLAUDE.md, or one you gave in this chat? | warns Claude at one of its next steps, 8 to 14 seconds later in our test. It never stops anything and names each rule once an hour. In 27 random steps of real chats it gave 1 false warning, and that kind is cured since |

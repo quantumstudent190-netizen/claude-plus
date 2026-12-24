@@ -118,16 +118,6 @@
         ]
       },
       {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/fit_rules.py",
-            "timeout": 15
-          }
-        ]
-      },
-      {
         "matcher": "mcp__ccd_turn__update_plan|TodoWrite|TaskCreate|TaskUpdate",
         "hooks": [
           {
@@ -210,15 +200,6 @@
             "type": "command",
             "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/fit_rules.py",
-            "timeout": 15
           }
         ]
       },

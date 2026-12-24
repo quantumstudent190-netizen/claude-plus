@@ -219,21 +219,6 @@ def new_request(text, said=""):
     return None
 
 
-def fits(text, questions):
-    """which of these yes/no questions fit a message (several can). One step finds the candidates, a second look at each throws out what only sounds near. [] when off or busy"""
-    text = text.strip(); out = []
-    if not text or not questions or not ready(): return []
-    slow = live()["on"] == "processor"; least, sure, enough = (.15, .5, .5) if slow else (.05, .85, .75)      # measured on the big model: true ones .95 and more, false ones .56 and less. A processor takes fewer second looks
-    try: v = choose(YOU + text, "Which of these questions has the answer yes for this message?", [f"q{i + 1}: {q}" for i, q in enumerate(questions)] + ["none: None of them."], patience())
-    except (OSError, ValueError, KeyError): return []
-    for i, p in enumerate(v[:-1]):
-        if p < least: continue
-        try: yes = p >= sure or choose(f'User message: "{text[:2000]}"', questions[i], ["no: No, or the message does not speak of this at all.", "yes: Yes, the message itself says so."], patience())[1] >= enough
-        except (OSError, ValueError, KeyError): yes = p >= .15                  # too late: the first look decides
-        if yes: out.append(i)
-    return out
-
-
 def fetch(url, sha, there):
     if there.is_file(): return
     tmp = there.with_suffix(".part"); print("downloading", url.rsplit("/", 1)[-1], flush=True)

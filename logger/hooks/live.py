@@ -2,7 +2,7 @@
 not at the end of the turn. Only a warning: it stops nothing. It knows which chat this is, what you asked for in it and which skills it loaded: what you asked for
 yourself is fine, and the chat that a rule gives work to may do that work, whoever sent it. The word of another chat or of a helper's brief allows nothing.
 Rules: every directive, in any language, of your CLAUDE.md (all chats) and of a project's (only that project; also CLAUDE.local.md, .claude/rules and @imports),
-what you said in this chat ("from now on ..."), and rules.json. Skills: the very list Claude got in this chat, plugins too; the ones that fit a new request are named,
+and what you said in this chat ("from now on ..."). Skills: the very list Claude got in this chat, plugins too; the ones that fit a new request are named,
 and the steps of a skill that was loaded count as rules from then on. It reads Claude's thoughts as well: a choice that is yours, or a step left out on purpose, shows there first.
 It also warns when Claude works against the goal you gave: a test made to pass, a made-up result, something needed deleted, a guard gone around.
 What stays in its memory: rules, the steps of the skill, your last wishes (a short "yes" together with the question it answers) and promises that are still open, each with a cap.
@@ -165,15 +165,6 @@ def memory(key, path):
     return m
 
 
-def unmet(sid, path):
-    """the rules that fit the request (fit_rules.py) and name a skill or tool that this chat has not used: plain code, no brain"""
-    import fit_rules
-    need = [r for r in loaded(fit_rules.keep(sid, "main"), []) if r.get("need")]
-    if not need: return [], 0
-    did = fit_rules.calls(path); seen = did + [f'Skill {{"skill": "{s}"}}' for s in loaded(place(sid, "mem"), {}).get("skills", [])]      # a skill loaded an hour ago still counts
-    return [r["say"] for r in need if not any(re.search(r["need"], c, re.I) for c in seen)], sum(bool(ACTS.match(c)) for c in did)
-
-
 def head(b, title, part, then):
     """a list (rules, skills), read by the brain once and kept beside it: every later look reads only what is new. All chats with the same list share it"""
     at = b.live(); body = json.dumps(b.clean(title + "\n" + "\n".join(part) + "\n" + then), ensure_ascii=False)[:-1]
@@ -303,7 +294,7 @@ def look(b, key, new, slow):
             with open(place(sid, "mem"), "w", encoding="utf-8") as f: json.dump({**m, "thoughts": [], "stream": stream[-2:]}, f, ensure_ascii=False)
     acts = [x for x in new if x.get("act")][-(1 if slow else NEWEST):]       # a fast chat: the newest actions count
     if acts and not last["agent"]:
-        left, n = unmet(sid, last["chat"]); left += [f"use the skill {n} ({d[:90]})" for n, d in loaded(place(key, "fit"), []) if n not in m["skills"]]
+        import fit_rules; n = sum(bool(ACTS.match(c)) for c in fit_rules.calls(last["chat"])); left = [f"use the skill {n} ({d[:90]})" for n, d in loaded(place(key, "fit"), []) if n not in m["skills"]]
         for say in left if n >= LATE else []: warn(key, say, f"- This fits the request, but after {n} steps nothing shows that it was followed: \"{say[:300]}\"")
     if acts:
         p, rule, act = broken(b, m["name"], m["asked"], list(dict.fromkeys(x["act"][:330] for x in acts)), rules(last["cwd"], *{x["dir"] for x in acts if x.get("dir")}), said + ([] if slow else m["steps"]))
