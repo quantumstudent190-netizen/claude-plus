@@ -11,6 +11,7 @@ WANT = {
  "music": ("Songs and music theory in Python", {"kennethreitz/pytheory-skill": "*"}),
  "web3d": ("3D web pages", {"MengTo/Skills": ["build-threejs-scroll-worlds"]}),
 }
+OWN = {"design": ["design-proof"], "video": ["film-music", "epic-edit"], "music": ["make-music"], "web3d": ["photoreal-threejs"], "roblox": ["roblox-game-foundations"]}      # ours, in the folder own
 KIND = [("Apache", "Apache-2.0"), ("Attribution 4.0", "CC-BY-4.0"), ("MIT License", "MIT"), ("Permission is hereby granted", "MIT")]
 
 
@@ -34,7 +35,7 @@ def one(job):
 if __name__ == "__main__":
     jobs = [(p, r, n) for p, (_, rs) in WANT.items() for r, n in rs.items()]
     with ThreadPoolExecutor(6) as ex: got = list(ex.map(lambda j: one(j[1:]), jobs))
-    d = {p: {"what": w, "from": {}} for p, (w, _) in WANT.items()}
+    d = {p: {"what": w, "own": OWN.get(p, []), "from": {}} for p, (w, _) in WANT.items()}
     for (p, r, _), g in zip(jobs, got):
         if g["skills"]: d[p]["from"][r] = g
-    (P.HERE / "packs.json").write_text(json.dumps(d, indent=1), encoding="utf-8")
+    (P.HERE / "packs.json").write_text(json.dumps(d, indent=1), encoding="utf-8", newline="\n")

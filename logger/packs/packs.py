@@ -67,7 +67,7 @@ def place(plugin, claude):
     for n in note.read_text(encoding="utf-8").split() if note.exists() else []: shutil.rmtree(there / n, ignore_errors=True)      # what an earlier call put there
     put = []
     for name in sorted(switched() & set(all_)):
-        for d in sorted(p for p in (KEPT / name).glob("*") if (p / "SKILL.md").is_file() and p.suffix != ".new"):
+        for d in [HERE / "own" / s for s in all_[name].get("own", [])] + sorted(p for p in (KEPT / name).glob("*") if (p / "SKILL.md").is_file() and p.suffix != ".new"):
             if (Path(claude) / "skills" / d.name).exists() or (Path(plugin) / "skills" / d.name).exists(): left.append(d.name)
             else: shutil.copytree(d, there / d.name); put.append(d.name)
     if put or note.exists(): note.write_text("\n".join(put), encoding="utf-8")
@@ -77,7 +77,8 @@ def place(plugin, claude):
 def show():
     act = switched()
     for n, p in packs().items():
-        k = sum(len(d["skills"]) for d in p["from"].values()); print(f"{'on ' if n in act else 'off'}  {n:8} {k:3} skills  {p['what']}")
+        k = len(p.get("own", [])) + sum(len(d["skills"]) for d in p["from"].values()); print(f"{'on ' if n in act else 'off'}  {n:8} {k:3} skills  {p['what']}")
+        if p.get("own"): print("       by Claude+: " + ", ".join(p["own"]))
         for r, d in p["from"].items(): print(f"       from github.com/{r} ({d['licence']})")
 
 

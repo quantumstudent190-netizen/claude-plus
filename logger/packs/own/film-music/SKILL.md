@@ -1,0 +1,68 @@
+---
+name: film-music
+description: Chooses and fits music so it matches a film - product reveal, launch, promo, trailer, showcase, demo, animation. Use BEFORE make-music whenever a song goes under pictures, and for "the music doesn't match", "calmer music", "reveal music", "score this video", "soundtrack for". Decides mood, tempo, instruments and structure from the film's story, then checks the fit by numbers.
+---
+
+# Music that fits the film
+
+**A good song can be the wrong song.** Choose from the film, never from a list of liked styles.
+
+make-music makes the song. This skill decides which song, and checks it on the picture.
+
+## 1. Read the film first
+Write one line for each, from the script and the real scenes:
+- **Feeling of the product**, 2 or 3 words (warm, precise, playful). Not the energy of the edit.
+- **Matter on screen**: what it is made of and how it moves (soft rope turning slowly; glass; fast screens).
+- **The turn**: the one moment everything leads to, and what is wrong just before it.
+- **How much there is to read.** Much text = fewer notes, no singing, a calm middle.
+
+Slow, soft, close-up pictures with hard drums is the usual mismatch. Music and movement share one speed.
+
+## 2. Pick the family
+Starting points, not laws. The user's own words win.
+
+| The film is | Sound | Tempo |
+|---|---|---|
+| Warm, crafted, elegant object | felt piano, strings, harp, round sub bass | 90 to 106 |
+| Clever, friendly technology | muted plucks, kalimba, warm analog pads, brushes | 100 to 112 |
+| Precise engineering | clean electronic textures, small exact rhythms | 100 to 120 |
+| Big, serious moment | cello, low strings, soft horns, felt drum | 80 to 100 |
+| Natural, human, wellbeing | acoustic guitar, wood, room air | 80 to 100 |
+| Fast, funny, street, sport, games | funk, baile funk, phonk | 118 to 135 |
+
+Not sure: take the calmer one. Less music often makes the product look surer of itself.
+
+## 3. Give the music the shape of the story
+| Part | Picture | Music |
+|---|---|---|
+| Hook | the normal world | one instrument, a motif of 3 or 4 notes |
+| Trouble | something goes wrong | layers leave, notes thin out |
+| Breath | just before the turn | about one bar of near silence |
+| **Reveal** | the product acts | the same motif comes back wide: new instruments, deep warm low end |
+| Flow | the features | steady; one new layer per scene |
+| End | name and link | motif once more, a real last chord, no fade-out |
+
+- A reveal is **an opening, not a hit**. It works through contrast with the breath, so it can be soft.
+- Let the motif come from the film's idea (three threads: three notes that become one chord).
+- Worn out, avoid: the huge orchestra crescendo, the club build that lands exactly where everyone expects, trailer booms.
+
+## 4. Set the numbers
+- Length of the film = beats x 60 / BPM. 68 beats: 31 s at 131, 39 s at 104. A calmer song makes the film longer: check it is still short enough.
+- Beat of the reveal x 60 / BPM = second of the reveal. The maker puts the reveal late: at 15 to 18 s in 5 of 6 songs of 42 s, where the film needed it at 9 s. So what counts is the music AFTER the reveal: it must last as long as the film after its reveal, plus 2 s. Order `duration` = 18 + that time (a 39 s film: 60).
+- Reading time grows with it: good for text, dull for empty scenes.
+
+## 5. Order the songs
+3 ideas from different families that all fit, 2 seeds each, through **make-music**. In `description`, in this order: use and mood; intro instruments; "one bar of near silence"; how the reveal opens; what flows on; what must NOT be there ("no harsh drums"); room and mix; BPM; "A sudden start: no long fade-in. A complete musical ending, no fade-out."
+
+## 6. Check the fit (Claude cannot hear)
+1. `python SOUND measure SONG@BPM...` (the BPM you ordered; without it soft songs are read 1.5 times too fast): tempo, where the reveal is, loudness before and after it, how steady the beat is. SOUND = `sound.py` in the folder of the skill make-music. Drop a song whose reveal is not clearly louder than its breath, or whose tempo is far from the order. A low steadiness means the tempo may be misread: say so.
+2. Move the song so that its reveal lands on the picture's reveal, not the film to the song.
+3. After the render compare every scene change with its beat: within 2 frames.
+4. **Always judge on the picture.** Send the user the film, not only the song. Send the other songs beside it.
+
+Say openly: numbers prove timing and loudness, never taste.
+
+## 7. When the user says it does not match
+Ask nothing, change the family (section 2) first, the seed last.
+
+Sources: Audio Network, "How To Find Music for a Product Launch Video" (product feeling first, restraint before the reveal, judge on the edit, worn-out patterns); Morphic, "Technology music" (plucks, pulses, warm pads). The tempo ranges and the table in section 2 are our own starting points.

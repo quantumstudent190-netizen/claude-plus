@@ -1,0 +1,29 @@
+[
+ {
+  "name": "baile-funk",
+  "description": "Instrumental Brazilian funk, funk carioca, baile funk party energy. Tamborzao drum pattern, heavy distorted 808 kick and bass, syncopated beatbox-style percussion, atabaque and agogo hits, short chopped vocal shouts used as rhythm, catchy bright synth flute riff, raw loud street party mix. Tension build with claps, hard drop, second harder drop, a complete musical ending. 130 BPM.",
+  "lyrics": "[Intro - Flute Riff, Crowd Noise]\n\n[Build - Claps, Rising Percussion]\n\n[Drop - Tamborzao Drums, Distorted 808 Bass]\n\n[Breakdown - Agogo and Atabaque Only]\n\n[Drop 2 - Full Percussion, Flute Riff, Heavier Bass]\n\n[Outro - Final Hit, Complete Ending]",
+  "duration": 60,
+  "seeds": [
+   41
+  ]
+ },
+ {
+  "name": "drift-phonk",
+  "description": "Instrumental drift phonk. Aggressive distorted cowbell melody, heavily saturated 808 bass, hard four on the floor kick, crisp trap hi-hats, dark minor key, gritty cassette tape texture, chopped pitched-down vocal samples. Eerie filtered intro, sudden massive drop, short half-time breakdown, stronger second drop, a complete musical ending. 150 BPM.",
+  "lyrics": "[Intro - Filtered Cowbell, Tape Hiss]\n\n[Drop - Distorted Cowbell Lead, Saturated 808, Hard Kick]\n\n[Breakdown - Half-Time, Dark Pads]\n\n[Drop 2 - Full Power, Cowbell Lead]\n\n[Outro - Last Cowbell Hit, Complete Ending]",
+  "duration": 60,
+  "seeds": [
+   51
+  ]
+ },
+ {
+  "name": "classic-funk",
+  "description": "Instrumental 1970s funk played live by a tight band. Slap and finger bass leading the groove, syncopated ghost-note drums with a heavy accent on the first beat, scratchy wah-wah guitar, clavinet riffs, Hammond organ, punchy horn section with trumpet, tenor sax and trombone answering the bass. Warm analog tape sound, dry room, musicians locked together, a complete band ending. 106 BPM.",
+  "lyrics": "[Intro - Drum Break, Bass Pickup]\n\n[Groove A - Slap Bass, Wah Guitar, Clavinet]\n\n[Horn Hook - Full Horn Section]\n\n[Breakdown - Drums and Bass Only]\n\n[Final Groove - Full Band, Horns, Organ]\n\n[Outro - Band Hit, Complete Ending]",
+  "duration": 60,
+  "seeds": [
+   61
+  ]
+ }
+]

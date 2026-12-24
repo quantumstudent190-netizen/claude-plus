@@ -1,6 +1,9 @@
 {
  "design": {
   "what": "Better looking pages and motion",
+  "own": [
+   "design-proof"
+  ],
   "from": {
    "emilkowalski/skills": {
     "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
@@ -72,6 +75,7 @@
  },
  "code": {
   "what": "Review, tidy up, test web apps, build MCP servers",
+  "own": [],
   "from": {
    "DietrichGebert/ponytail": {
     "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
@@ -135,6 +139,10 @@
  },
  "video": {
   "what": "Videos made in code",
+  "own": [
+   "film-music",
+   "epic-edit"
+  ],
   "from": {
    "heygen-com/hyperframes": {
     "commit": "c48cc46d0225cb1c9e12cc8322b1cdd9b64d5950",
@@ -200,6 +208,7 @@
  },
  "blender": {
   "what": "Models, light, rigs and export in Blender",
+  "own": [],
   "from": {
    "EL4CTEO/blender-skills": {
     "commit": "04fbfe6f4e93a9c9df623144e4ba64e43645a58b",
@@ -341,6 +350,9 @@
  },
  "roblox": {
   "what": "Roblox games",
+  "own": [
+   "roblox-game-foundations"
+  ],
   "from": {
    "AshExplained/roblox-skills": {
     "commit": "a3a7b940f0899d4a69c1a7df625996bdfc917388",
@@ -420,6 +432,9 @@
  },
  "music": {
   "what": "Songs and music theory in Python",
+  "own": [
+   "make-music"
+  ],
   "from": {
    "kennethreitz/pytheory-skill": {
     "commit": "47d53cba7393f06847dd359b977351fe36b255a1",
@@ -455,6 +470,9 @@
  },
  "web3d": {
   "what": "3D web pages",
+  "own": [
+   "photoreal-threejs"
+  ],
   "from": {
    "MengTo/Skills": {
     "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",

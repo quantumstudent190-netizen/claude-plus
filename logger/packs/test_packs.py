@@ -1,5 +1,5 @@
 """python test_packs.py [real]    skill packs in a temporary folder; with "real" one small pack is fetched from its maker too"""
-import io, json, pathlib, sys, tarfile, tempfile
+import io, json, pathlib, re, sys, tarfile, tempfile
 import packs as P
 T = pathlib.Path(tempfile.mkdtemp()); LIST = P.HERE / "packs.json"; P.HERE = T; P.KEPT = T / "kept"; P.ON = T / "on.txt"; REAL = P.fetch
 
@@ -31,7 +31,9 @@ assert P.place(T / "plugin", T / "claude") == [] and (T / "plugin/skills/a/SKILL
 (T / "plugin/skills/ours").mkdir(); KEEP = P.ON.read_text(); P.ON.write_text(""); assert P.place(T / "plugin", T / "claude") == [] and [p.name for p in (T / "plugin/skills").iterdir()] == ["ours"]; P.ON.write_text(KEEP)
 (T / "claude/skills/a").mkdir(parents=True); assert P.place(T / "plugin2", T / "claude") == ["a"] and not (T / "plugin2/skills/a").exists()         # the person's own skill wins
 P.off("x"); assert not P.switched() and not (P.KEPT / "x").exists() and P.place(T / "plugin3", T / "none") == []
-d = json.loads(LIST.read_text()); names = [s for p in d.values() for r in p["from"].values() for s in r["skills"]]
+d = json.loads(LIST.read_text()); own = [s for p in d.values() for s in p["own"]]; assert sorted(own) == sorted(p.name for p in (LIST.parent / "own").iterdir()), own      # each of ours is in a pack
+assert all(re.search(r"^name: " + s + "$", (LIST.parent / "own" / s / "SKILL.md").read_text(encoding="utf-8"), re.M) for s in own)
+names = own + [s for p in d.values() for r in p["from"].values() for s in r["skills"]]
 assert len(names) == len(set(names)), "a skill stands in two packs"; assert all(r["licence"] and len(r["commit"]) == 40 for p in d.values() for r in p["from"].values())
 if "real" in sys.argv:
     import urllib.request, importlib; importlib.reload(urllib.request); P.urllib.request = urllib.request; (T / "packs.json").write_text(LIST.read_text()); P.on("music"); print("fetched for real:", sorted(p.name for p in (P.KEPT / "music").iterdir()))

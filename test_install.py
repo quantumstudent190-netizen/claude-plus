@@ -80,7 +80,7 @@ class T(unittest.TestCase):
         def setup(*a): return subprocess.run([sys.executable, str(s.p / "setup.py"), *a], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)})
         def there(): return len(list((s.p / "plugin/skills").glob("*pytheory")))
         s.ps("install.ps1"); s.assertEqual(there(), 0); s.assertTrue((s.p / "kaggle/kaggle_run.py").is_file()); s.assertIn("roblox", setup("pack", "list").stdout)
-        s.assertNotEqual(setup("pack", "on", "nothing").returncode, 0); r = setup("pack", "on", "music"); s.assertEqual(r.returncode, 0, r.stderr); s.assertIn("yours stay: chord-lab", r.stdout); s.assertEqual(there(), 5)
+        s.assertNotEqual(setup("pack", "on", "nothing").returncode, 0); r = setup("pack", "on", "music"); s.assertEqual(r.returncode, 0, r.stderr); s.assertIn("yours stay: chord-lab", r.stdout); s.assertEqual(there(), 5); s.assertTrue((s.p / "plugin/skills/make-music/music.py").is_file())
         s.ps("install.ps1"); s.assertEqual(there(), 5)
         s.assertEqual(setup("pack", "off", "music").returncode, 0); s.assertEqual(there(), 0); setup("pack", "on", "music"); s.out(); s.assertFalse((s.p / "packs/kept").exists()); s.assertEqual(own.read_text(), "mine")
 
