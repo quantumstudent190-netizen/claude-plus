@@ -10,46 +10,42 @@
 #ps .name { font-weight: 600; }
 #ps .ans { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; }
 #ps .big { font: 600 clamp(40px,11vw,72px)/1.05 var(--show); letter-spacing: -.03em; }
-#ps svg { display: block; width: 100%; margin: 10px 0; }
-#ps path { fill: none; stroke: var(--wine); stroke-width: 8; stroke-linecap: round; }
-#ps .s1 { stroke: #FFF1F6; }
-#ps .s2 { stroke: #0B5A60; }
 #ps .why { font-size: 18px; }
-#ps .facts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 8px; font-size: 14px; }
-#ps details { border-bottom: 1px solid var(--border-strong); }
-#ps summary { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; cursor: pointer; list-style: none; }
-#ps summary::-webkit-details-marker { display: none; }
-#ps summary b { font: 600 22px/1.2 var(--show); letter-spacing: -.015em; transition: transform .35s var(--out); }
-#ps summary:hover b { transform: translateX(6px); }
-#ps summary span { flex: none; color: var(--text-secondary); font-size: 14px; }
-#ps summary span::after { content: "+"; display: inline-block; width: 24px; text-align: right; font-size: 18px; }
-#ps details[open] > summary span::after { content: "\2212"; }
-#ps .in { padding-bottom: 20px; }
-#ps .goal { border: 0; }
-#ps .goal summary { padding: 10px 0; }
-#ps .goal summary b { font-size: 17px; }
 #ps blockquote { margin: 0 0 10px; font: 600 20px/1.3 var(--show); }
 #ps .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 0; }
 #ps .grow { flex: 1 1 260px; min-width: 0; }
-#ps .act, #ps .pick, #ps .dots { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#ps .dots { font-size: 18px; }
-#ps .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--bg-neutral); font-size: 14px; white-space: nowrap; }
 #ps .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1.5px solid var(--wine); border-radius: 10px; background: var(--wine); color: #FFF1F6; font: 600 15px/1 "Hanken Grotesk",system-ui,sans-serif; cursor: pointer; transition: transform .14s var(--out); }
 #ps .btn:not(.line) { border-color: var(--pink); }
 #ps .btn.line { background: none; color: var(--text-primary); border-color: var(--border-stronger); }
 #ps .btn[aria-pressed=true] { background: var(--pink); color: var(--wine); }
 #ps .btn:active { transform: scale(.97); }
-#ps .bar { display: block; height: 10px; margin: 8px 0 4px; border-radius: 99px; background: var(--bg-neutral); overflow: hidden; }
-#ps .bar i { display: block; width: var(--p); height: 100%; border-radius: 99px; background: var(--pink); }
-#ps .stops { position: relative; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-#ps .stop { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-neutral); font-size: 20px; color: var(--text-secondary); cursor: pointer; }
+#ps .card { margin-top: 14px; padding: 18px 20px; border-radius: 16px; background: var(--surface-1); }
+#ps .four { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 14px 24px; margin: 14px 0; }
+#ps :focus-visible { outline: 3px solid var(--text-accent); outline-offset: 2px; }
+#ps h3 { margin: 0 0 8px; font: 600 22px/1.2 var(--show); letter-spacing: -.015em; }
+#ps section { margin-top: 24px; }
+#ps .top { --text-primary: #2B0A1B; --text-secondary: #2B0A1B; --surface-1: #FFF1F6; --bg-neutral: rgba(43,10,27,.1); --border-strong: rgba(43,10,27,.3); --border-stronger: #2B0A1B; --text-accent: #2B0A1B; }
+#ps .stage { position: relative; height: 320px; margin: 0 -24px; overflow: hidden; }
+#ps .stage svg { position: absolute; inset: 0 24px; width: calc(100% - 48px); height: 100%; }
+#ps .stage path { fill: none; stroke: #C2185B; stroke-width: 8; stroke-linecap: round; }
+#ps .stage .s1 { stroke: #FFF1F6; }
+#ps .stage .s2 { stroke: #0B5A60; }
+#ps .stage canvas { position: absolute; inset: 0; cursor: grab; touch-action: pan-y; }
+#ps .stage canvas:active { cursor: grabbing; }
+#ps .stage.on svg { display: none; }
+#ps .tag { position: absolute; left: 0; top: 0; max-width: 170px; padding: 3px 10px; border-radius: 99px; background: #FFF1F6; color: #2B0A1B; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; visibility: hidden; }
+#ps .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+#ps .key { margin-top: 12px !important; font-size: 14px; }
+#ps .goal { margin-top: 14px; }
+#ps .chip { white-space: nowrap; font-size: 14px; }
+#ps .item { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; width: 100%; min-height: 44px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--border-strong); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#ps .item b { min-width: 0; font-weight: 600; transition: transform .35s var(--out); }
+#ps .item span { text-align: right; font-size: 14px; }
+#ps .item:hover b, #ps .item[aria-expanded=true] b { transform: translateX(6px); }
+#ps .items .btn { margin-top: 12px; }
+#ps .card { margin: 10px 0 14px; }
 #ps .success { color: var(--text-success); }
 #ps .accent { color: var(--text-accent); }
 #ps .warning { color: var(--text-warning); }
 #ps .danger { color: var(--text-danger); }
-#ps .ship { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--pink); pointer-events: none; transition: transform .6s cubic-bezier(.34,1.4,.64,1); }
-#ps .card { margin-top: 14px; padding: 18px 20px; border-radius: 16px; background: var(--surface-1); }
-#ps .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 19px; }
-#ps .four { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 14px 24px; margin: 14px 0; }
-#ps :focus-visible { outline: 3px solid var(--text-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { #ps * { transition: none !important; } }

@@ -3,7 +3,7 @@
 - Anything that keeps running after the call (a background Bash, a Monitor, a subagent, a new session) must name the goal
   it serves in its description: "goal N" (N = an open goal of this session). Detached jobs: jobs.py run --goal N.
 Free: look-only tools, the logger-keeper, the logger itself, questions to the owner, loading tools."""
-import json, os, re, sqlite3, sys
+import json, os, re, sqlite3, sys, time
 from keep_going import owner_text, brain
 H =os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(os.path.dirname(H), "logger", "logger.db")
@@ -151,12 +151,17 @@ def size(sid):
 def order(sid): return stamp(sid) + ".order"
 
 
+def mark(sid):
+    """what the step for the newest order carries, so that no other step can stand for it"""
+    with open(order(sid)) as f: return time.strftime("order %H:%M", time.localtime(float(f.read())))
+
+
 def unplanned(sid, ids):
     """how many steps were done for the newest order while it is no step of any goal. A chat with an open goal let every later order through unseen (2026-12-24)"""
     try:
         with open(order(sid)) as f: at, free = float(f.read()), SIMPLE.get(size(sid), 25)
         with sqlite3.connect(DB) as c:
-            if any(k.split("/", 1)[0].replace("goal ", "").strip() in {str(i) for i in ids} for (k,) in c.execute("SELECT key FROM state WHERE kind='todo' AND at>?", (at,))): os.remove(order(sid)); return 0
+            if any(k.split("/", 1)[0].replace("goal ", "").strip() in {str(i) for i in ids} and mark(sid) in (v or "") for k, v in c.execute("SELECT key, value FROM state WHERE kind='todo' AND at>?", (at,))): os.remove(order(sid)); return 0
             rows = c.execute("SELECT tool, summary FROM calls WHERE at>? AND session=?", (at, sid)).fetchall()
     except (OSError, ValueError, sqlite3.Error): return 0
     n = sum(not (t in LOOK or LOOK_RE.match(t or "") or (t or "").startswith(FREE) or t == "Skill") for t, _ in rows)
@@ -299,7 +304,8 @@ def main():
         pass
     n = 0 if agent or tool == "Agent" and inp.get("subagent_type") == "logger-keeper" or tool == "SendMessage" else unplanned(sid, ids)
     if n: return deny(f"{n} steps for the owner's newest order, and it is no step of any goal yet: other open goals do not cover it. Give it to the logger-keeper now, "
-                      "with the owner's words copied, as a step of the goal it belongs to (or a new goal); then go on. Several orders fit in one visit.")
+                      "with the owner's words copied, as a step of the goal it belongs to (or a new goal). "
+                      f"The step's text must hold the mark '{mark(sid)}'; no other step counts. Then go on. Several orders fit in one visit.")
     spawn = tool in SPAWN or (tool == "Bash" and inp.get("run_in_background"))
     if spawn:
         said = " ".join(str(inp.get(k, "")) for k in ("description", "prompt", "title"))

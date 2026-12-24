@@ -13,5 +13,6 @@ new("big"); calls(24); assert not G.unplanned(S, [5]); new("small"); calls(119);
 new(); calls(60, "Read"); calls(40, "mcp__logger__log_write"); calls(3, "Skill"); calls(50, at=t0 - 9); assert not G.unplanned(S, [5])      # looking, notes and work before the order do not count
 new(); calls(40); calls(1, "Agent", "goal 5: keeper adds the order"); assert not G.unplanned(S, [5]); calls(20); assert G.unplanned(S, [5])      # the word alone opens nothing for long
 new(); calls(40); c.execute("INSERT INTO state VALUES ('todo','goal 9/b','',?)", (t0 + 9,)); c.commit(); assert G.unplanned(S, [5])            # a step of another chat's goal is not it
-c.execute("INSERT INTO state VALUES ('todo','goal 5/new','',?)", (t0 + 9,)); c.commit(); assert not G.unplanned(S, [5]) and not os.path.exists(G.order(S))
+c.execute("INSERT INTO state VALUES ('todo','goal 5/other','a note',?)", (t0 + 9,)); c.commit(); assert G.unplanned(S, [5])            # any other step of the same goal is not it either
+c.execute("INSERT INTO state VALUES ('todo','goal 5/new',?,?)", ("what; " + G.mark(S), t0 + 9)); c.commit(); assert not G.unplanned(S, [5]) and not os.path.exists(G.order(S))
 calls(200); assert not G.unplanned(S, [5]); print("ok: a new order needs its own step")

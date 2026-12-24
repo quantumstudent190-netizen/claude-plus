@@ -32,7 +32,7 @@ irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main
 ```
 
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
-The mini brain, two hidden browsers (they need Node.js), the PC watchdog, the search through your old chats and the old notes that come by themselves are part of it. If one of them cannot be fetched, the installer names it and goes on.
+The mini brain, two hidden browsers, the PC watchdog, the search through your old chats and the old notes that come by themselves are part of it. If one of them cannot be fetched, the installer names it and goes on.
 
 **It only gives hints.** A new install never stops Claude; it tells Claude what it would have stopped. An update keeps the strict mode of older versions.
 
@@ -168,7 +168,7 @@ It never touches permissions, settings, guards, logs or sign-ins, nor a line mar
 
 ## Hidden browsers
 
-They come with the install when Node.js is there, without any sign-in; `python ~/.claude-plus/setup.py browser off` removes them. Claude gets two browsers without a window, so it leaves yours alone:
+They come with the install, without any sign-in; `python ~/.claude-plus/setup.py browser off` removes them. Claude gets two browsers without a window, so it leaves yours alone:
 
 - **[Obscura](https://github.com/h4ckf0r0day/obscura)** (Apache-2.0) reads pages. It is small and quick, but in our test it could not write in a rich text box.
 - **hands** clicks, types and fills in forms: Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) on [Moli](https://github.com/lexmount/moli) (Apache-2.0), a light browser made for agents (about 180 MB of memory in our test). If Moli cannot start, it uses your Edge or Chrome, hidden.
