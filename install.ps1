@@ -5,6 +5,28 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'logger'))) { 
   $tmp = Join-Path $env:TEMP ('claudeplus-' + [guid]::NewGuid()); New-Item -ItemType Directory $tmp | Out-Null
   Invoke-WebRequest 'https://github.com/quantumstudent190-netizen/claude-plus/archive/refs/heads/main.zip' -OutFile "$tmp\s.zip"
   Expand-Archive "$tmp\s.zip" $tmp; (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName }
+# What a new PC may lack, from its makers and only when it is missing: Python (runs everything) and Node.js (the clicking browser)
+function Test-Python { $ErrorActionPreference = 'Continue'; try { (& python -c 'import sys;print(sys.version_info>=(3,9))' 2>$null) -eq 'True' } catch { $false } }      # a new Windows has a "python" that only opens the Store
+function Add-UserPath($dir) {                                             # for you, not for the whole PC; the entries that are there stay as they are written
+  $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true); $was = [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+  if (($was -split ';') -notcontains $dir) { $k.SetValue('Path', (@($dir) + @($was -split ';' | Where-Object { $_ })) -join ';', 'ExpandString'); [Environment]::SetEnvironmentVariable('CLAUDEPLUS_PATH_SET', $null, 'User') }      # the second call tells Windows
+  $k.Close(); $env:Path = "$dir;$env:Path" }
+if (-not (Test-Python)) {
+  Write-Host 'Claude+: this PC has no Python. Fetching Python 3.13 from python.org, for your user only...' -ForegroundColor Cyan
+  $f = Join-Path $env:TEMP 'claudeplus-python.exe'; $d = "$env:LOCALAPPDATA\Programs\Python\Python313"; $ProgressPreference = 'SilentlyContinue'
+  Invoke-WebRequest 'https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.exe' -OutFile $f -UseBasicParsing
+  $sig = Get-AuthenticodeSignature $f; if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Python Software Foundation') { throw 'The Python download is not signed by its makers. Nothing was installed.' }
+  $r = Start-Process $f -ArgumentList '/quiet', 'InstallAllUsers=0', 'PrependPath=1', 'Include_launcher=0', 'Include_test=0', "TargetDir=`"$d`"" -Wait -PassThru; Remove-Item $f
+  $env:Path = "$d;$d\Scripts;$env:Path"; if ($r.ExitCode -or -not (Test-Python)) { throw "Python could not be installed (code $($r.ExitCode)). Install it from python.org, then run this line again." } }
+if (-not (Get-Command npm -EA SilentlyContinue)) {
+  try {
+    Write-Host 'Claude+: this PC has no Node.js. Fetching it from nodejs.org, for your user only...' -ForegroundColor Cyan
+    $z = Join-Path $env:TEMP 'claudeplus-node.zip'; $n = "$env:LOCALAPPDATA\Programs\nodejs"; $ProgressPreference = 'SilentlyContinue'
+    Invoke-WebRequest 'https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip' -OutFile $z -UseBasicParsing
+    if ((Get-FileHash $z -Algorithm SHA256).Hash -ne '4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366') { throw 'the download is not the file we checked' }
+    if (-not (Test-Path "$n\node.exe")) { New-Item -ItemType Directory -Force $n | Out-Null; & "$env:SystemRoot\System32\tar.exe" -xf $z -C $n --strip-components 1 }
+    Remove-Item $z; if (-not (Test-Path "$n\npm.cmd")) { throw 'it did not unpack' }; Add-UserPath $n
+  } catch { Write-Host "Left out, Node.js: $($_.Exception.Message). Only the clicking browser needs it." -ForegroundColor Yellow } }
 # CLAUDEPLUS_HOME (tests): install into that folder instead, and leave the switcher, Startup and running programs alone
 if (-not $env:CLAUDEPLUS_HOME) {
   Write-Host 'Claude+: installing the account switcher...' -ForegroundColor Cyan

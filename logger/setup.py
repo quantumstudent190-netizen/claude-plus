@@ -37,8 +37,14 @@ def save(p, d):
     t = Path(f"{p}.tmp-claudeplus"); t.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8"); os.replace(t, p)
 
 
+def app_claude():
+    """the Claude Code inside the desktop app, for somebody who never installed the command itself; the newest one"""
+    found = [f for b, w in (("LOCALAPPDATA", "Claude*/**/claude-code/*/**/claude.exe"), ("APPDATA", "Claude/claude-code/*/**/claude.exe"), ("USERPROFILE", ".local/bin/claude.exe")) if os.environ.get(b) for f in Path(os.environ[b]).glob(w)]
+    return str(max(found, key=lambda f: f.stat().st_mtime)) if found else None
+
+
 def claude(*a, need=True):
-    exe = shutil.which("claude")
+    exe = shutil.which("claude") or app_claude()
     if not exe:
         if need: sys.exit("Claude Code was not found. Install it, then run this again.")
         return ""

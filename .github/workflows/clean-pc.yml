@@ -5,6 +5,24 @@ on:
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
+  bare:                                                                  # a new PC: no Python, no Node.js, no claude command, only the desktop app
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The one line brings what is missing
+        shell: powershell
+        run: |
+          npm install -g @anthropic-ai/claude-code | Out-Null; $c = Get-ChildItem (npm root -g) -Recurse -Filter claude.exe | Select-Object -First 1; if (-not $c) { throw 'the test itself found no claude.exe' }
+          $app = "$env:APPDATA\Claude\claude-code\1.0.0"; New-Item -ItemType Directory -Force $app | Out-Null; Copy-Item $c.FullName "$app\claude.exe"
+          $env:Path = (($env:Path -split ';') | Where-Object { $_ -and -not (Test-Path "$_\python.exe") -and -not (Test-Path "$_\python3.exe") -and -not (Test-Path "$_\npm.cmd") -and -not (Test-Path "$_\node.exe") -and -not (Test-Path "$_\claude.cmd") -and -not (Test-Path "$_\claude.exe") }) -join ';'
+          foreach ($n in 'python', 'node', 'npm', 'claude') { if (Get-Command $n -EA SilentlyContinue) { throw "the test PC still has $n" } }
+          .\install.ps1
+          foreach ($f in "$HOME\.claude-plus\setup.py", "$env:LOCALAPPDATA\claude-account-switcher\app\tray.py") { if (-not (Test-Path $f)) { throw "missing: $f" } }
+          $u = (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames'); foreach ($w in 'Python313', 'nodejs') { if ($u -notmatch $w) { throw "$w is not in your own Path: $u" } }
+          $s = Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json; if (-not $s.enabledPlugins.'claude-plus@claude-plus') { throw 'the plugin is not on' }
+          python "$HOME\.claude-plus\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook does not start' }
+          python "$HOME\.claude-plus\browser\hands\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
   install:
     runs-on: windows-latest
     timeout-minutes: 30
