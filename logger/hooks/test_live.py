@@ -119,12 +119,13 @@ CAN = {n: d for n, d in re.findall(r"^- ([\w:-]+): (.*)$", """- brag: Turn a pro
 - webapp-testing: Test local web apps in a browser with Playwright
 - roblox-luau: Write Luau code for Roblox games
 - handoff: Write a summary for the next session
+- zorble: Turns a list of plants into a watering calendar for the greenhouse
 - keybindings-help: Change keyboard shortcuts of Claude Code""", re.M)}
 
 
 def skills():
     ok = []
-    for text, want in [("put these three pdfs into one file", "pdf"), ("make a launch video for our app", "brag"), ("look over my change before i commit, are there bugs?", "code-review"), ("make the start page of our website look much better", "frontend-design"), ("erstelle eine Tabelle mit meinen Ausgaben als Excel", "xlsx"), ("rename the folder to backup", None), ("how big is my disk?", None), ("fix the typo in the title", None)]:
+    for text, want in [("put these three pdfs into one file", "pdf"), ("here are my plants, when does each one need water?", "zorble"), ("make a launch video for our app", "brag"), ("look over my change before i commit, are there bugs?", "code-review"), ("make the start page of our website look much better", "frontend-design"), ("erstelle eine Tabelle mit meinen Ausgaben als Excel", "xlsx"), ("rename the folder to backup", None), ("how big is my disk?", None), ("fix the typo in the title", None)]:
         got = [n for n, _ in live.fitting(brain, {"can": CAN}, text)]; ok.append(want in got if want else not got); print("  skill", "right" if ok[-1] else "WRONG", text[:50], "->", got)
     print(f"skills: {sum(ok)} of {len(ok)} right"); assert SLOW or sum(ok) >= 7
 
