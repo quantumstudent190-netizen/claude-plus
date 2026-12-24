@@ -74,8 +74,12 @@ def serve():
     except OSError: return                                    # one is running already
     import threading
     last = [time.time()]
+    mine = [Path(__file__), Path(__file__).with_name("filemap.py")]; age = [f.stat().st_mtime for f in mine]
+    def same():
+        try: return [f.stat().st_mtime for f in mine] == age
+        except OSError: return False
     def watch():
-        while time.time() - last[0] < IDLE: time.sleep(20)
+        while time.time() - last[0] < IDLE and same(): time.sleep(20)          # after an update the next message starts the new version
         os._exit(0)
     threading.Thread(target=watch, daemon=True).start()
     o = ort.SessionOptions(); o.intra_op_num_threads = 2

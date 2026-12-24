@@ -168,7 +168,7 @@ def main():
         global SMALL_ONE; SMALL_ONE = bool(mode) and small()
         with ThreadPoolExecutor(4) as pool: wrong = [x for x in pool.map(lambda n: twice(n, mode, keep), W) if x]
         print(f"{'with' if mode else 'without'} the mini brain: {len(W) - len(wrong)} of {len(W)} workflows right, {time.time() - t:.0f} s", *wrong, sep="\n", flush=True); bad += len(wrong)
-        if mode and UNSURE: print("  left to the plain rules:", *UNSURE); bad += len(UNSURE) > 3
+        if mode and UNSURE: print("  left to the plain rules:", *UNSURE); bad += len(UNSURE) > (10 if SMALL_ONE else 3)      # a slow processor answers too late more often; the plain rules then decide, and those results count above
     shutil.rmtree(keep, ignore_errors=True); return bad
 
 
