@@ -67,9 +67,6 @@ def blocked_until(entry, full=100):
         if m.get('percent', 0) < full: continue
         try: r = D.datetime.fromisoformat(m['resets_at']) if m.get('resets_at') else reset_at(m)
         except Exception: r = None
-        if not r and m.get('seen'):                      # the label did not say when: at the latest a whole window after it was seen
-            try: r = D.datetime.fromisoformat(m['seen']) + (D.timedelta(days=7) if 'week' in str(m.get('window')) else D.timedelta(hours=5))
-            except ValueError: pass
         if r and now >= r: continue                      # that meter's reset has passed
         until = max(until or D.datetime.min, r or D.datetime.max)
     return until

@@ -153,6 +153,8 @@ class UsageTests(unittest.TestCase):
         u = json.loads(self.b.USAGE.read_text())['Q']
         self.assertEqual((u['percent'], u['window'], u['resets']), (66, '5-hour', '4:40 PM'))
         self.b.track_usage([('Usage: 100% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
+        self.b.track_usage([('Usage: 2% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q'); self.b.track_usage([('Usage: 100% of 5-hour limit', 0, 0, 1, 1)], 'Q'); self.assertEqual(json.loads(self.b.USAGE.read_text())['Q']['percent'], 2)      # 2026-12-24: the old label stays on the screen after the reset
+        self.b.track_usage([('Usage: 100% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
         self.b.track_usage([('Model: x', 0, 0, 1, 1)], 'Q')                      # no label: nothing changes
         self.assertEqual(json.loads(self.b.USAGE.read_text())['Q']['percent'], 100)
     def test_room_left(self):
@@ -269,8 +271,6 @@ class WakeTests(unittest.TestCase):
         look({'One': m(100, 100, -1)}); self.assertEqual(look({'One': m(100, 100, -1)}, later=999), [])                # the week is still full
         self.assertEqual(look({'One': m(3, 1)}), []); self.assertEqual(look({'One': m(97, 1)}, later=999), []); self.assertNotIn('free_at', json.loads(b.WAIT.read_text()))      # full again before the two minutes were over
         self.assertEqual(look({'One': m(97, 1), 'Two': m(1, 1)}, 'Two'), []); self.assertFalse(b.WAIT.exists())       # changed by hand: that switch woke them
-        full = {'percent': 100, 'window': '5-hour', 'seen': at(-1)}; look({'One': {'hourly': full}}); self.assertEqual(look({'One': {'hourly': full}}, later=999), [])      # the label did not say when it resets
-        look({'One': {'hourly': {**full, 'seen': at(-5.1)}}}); self.assertEqual(look({'One': {'hourly': {**full, 'seen': at(-5.1)}}}, later=121), ['limit', 'open'])
         look({'One': m(100, 1)}); b.USAGE.write_text('broken'); b.check_wait('One'); look({'One': m(1, 1)}, None); self.assertTrue(b.WAIT.exists())      # cannot be read: decide nothing
         b.WAIT.write_text('broken'); self.assertEqual(look({'One': m(1, 1)}), [])
     def test_restart_wakes_each_once(self):

@@ -56,7 +56,9 @@ def save(account, label, percent, window, resets, resets_at=None):
     name = (window or '').lower()
     kind = 'hourly' if 'hour' in name else 'weekly' if 'week' in name or re.match(DAY, resets or '') else 'hourly'
     new['window'] = 'weekly' if kind == 'weekly' else window
-    r = resets_at or reset_at(new); new['resets_at'] = r.isoformat(timespec='minutes') if r else None
+    r = resets_at or reset_at(new)
+    if not r and int(percent) >= 95 and all_.get(account): return all_      # a full label without a reset time is an old one: its reset has passed (2026-12-24: it hid a reset)
+    new['resets_at'] = r.isoformat(timespec='minutes') if r else None
     old = all_.get(account, {})
     meters = {k: old[k] for k in ('hourly', 'weekly') if isinstance(old.get(k), dict)}
     # a "weekly" reading that resets within 5 hours at the very minute the 5-hour meter resets is a 5-hour reading filed
