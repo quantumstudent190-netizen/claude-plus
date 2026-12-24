@@ -363,7 +363,7 @@ def main():
         print(json.dumps({"hookSpecificOutput": {"hookEventName": ev.get("hook_event_name") or "PostToolUse", "additionalContext": text}}))
     r = ev.get("tool_response"); error = ev.get("hook_event_name") == "PostToolUseFailure" or isinstance(r, dict) and bool(r.get("is_error") or r.get("isError"))
     out = "\n".join(str(r.get(k) or "") for k in ("stdout", "stderr")) if isinstance(r, dict) and "stdout" in r else r if isinstance(r, str) else str(ev.get("error") or "")
-    if ACTS.match(tool) and not QUIET.search(tool) and (error or not only_reads(str(given.get("command") or "")) or tool not in ("Bash", "PowerShell")): later(ev, act=shown(tool, given, out, error), dir=os.path.dirname(str(given.get("file_path") or given.get("notebook_path") or "")))      # a file in another project: its rules count too
+    if ACTS.match(tool) and not QUIET.search(tool) and (error or not only_reads(str(given.get("command") or "")) or tool not in ("Bash", "PowerShell")): later(ev, act=shown(tool, given, out, error), dir=os.path.dirname(os.path.join(str(ev.get("cwd") or ""), str(given.get("file_path") or given.get("notebook_path") or ""))))      # a file in another project: its rules count too
 
 
 if __name__ == "__main__":
