@@ -1,11 +1,11 @@
-"""python test_rehearsal.py    the whole account switch with a pretend Claude, about a minute. The app is real programs that lock their files, renew their sign-in,
+"""python test_rehearsal.py    the whole account switch with a pretend Claude, half a minute. The app is real programs that lock their files, renew their sign-in,
 have a child and do not close when asked; the server is a file that knows which sign-ins still count; the wake-up runs as in real life. Nothing here
 sees the real Claude: the switcher is told the pretend app's process numbers, and every folder is a new temporary one."""
 import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
-T = Path(tempfile.mkdtemp()); HOME = T / 'user'; BIN = T / 'bin'
-for d in (HOME / '.claude/projects/x', HOME / '.claude/sessions', BIN, T / 'data/Network'): d.mkdir(parents=True)
-os.environ.update(CLAUDE_SWITCH_DATA=str(T / 'data'), CLAUDE_SWITCH_HOME=str(HOME / '.claude/claude-switch'), USERPROFILE=str(HOME), PATH=str(BIN) + os.pathsep + os.environ['PATH'])
+T = Path(tempfile.mkdtemp()); HOME = T / 'user'
+for d in (HOME / '.claude/projects/x', HOME / '.claude/sessions', T / 'data/Network'): d.mkdir(parents=True)
+os.environ.update(CLAUDE_SWITCH_DATA=str(T / 'data'), CLAUDE_SWITCH_HOME=str(HOME / '.claude/claude-switch'), USERPROFILE=str(HOME))
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import switch as S, badge as B
 assert str(S.DATA).startswith(str(T)) and str(S.HOME).startswith(str(T)) and str(Path.home()) == str(HOME), 'not in the temporary folders'
 
@@ -22,9 +22,6 @@ if key: k = ctypes.WinDLL("kernel32"); k.CreateFileW(data + "Network/Cookies", 0
 open(T + "/screen", "w").write("home of " + who if ok else "login page")
 time.sleep(300)
 ''')
-(T / 'cli.py').write_text('import sys, os; open(os.path.join(os.path.dirname(__file__), "woken", sys.argv[sys.argv.index("--resume") + 1] + ".%d" % os.getpid()), "w"); print("done")')
-(T / 'woken').mkdir()      # one file for each wake-up: three programs that add to one file at the same moment lose lines on Windows
-(BIN / 'claude.cmd').write_text(f'@"{sys.executable}" "{T / "cli.py"}" %*\n')
 
 
 def pids():
@@ -71,8 +68,13 @@ def chat(sid, *more, error=None, status=None):
 
 
 S.app_pids, S.open_app, S.sync_chats = pids, opened, lambda: ''
-resume, asked = S.resume, []
-S.resume = lambda s, t: (asked.append(s[0]), 'noted')[1]
+resume, awake = S.resume, []
+S.resume = lambda s, t: 'noted'; S.detach = lambda a: None
+def link(sid):
+    """the app opens the chat, and Claude Code runs the real start hook there: exit code 2 wakes it"""
+    r = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[2] / 'logger/hooks/wake.py')], input=json.dumps({'session_id': sid}), capture_output=True, text=True, env={**os.environ, 'CLAUDE_CODE_ENTRYPOINT': 'claude-desktop'})
+    if r.returncode == 2 and 'account switcher' in r.stderr: awake.append(sid)
+S.open_link = link
 try:
     sign_in('U-A'); S.main(['save', 'Ablit', '--no-restart']) if not pids() else (S.close_app(), S.main(['save', 'Ablit', '--no-restart']), opened())
     assert S.main(['add', 'Quantum', '--here']) == 0 and (T / 'screen').read_text() == 'login page'; sign_in('U-B')
@@ -82,16 +84,12 @@ try:
 
     notice = {'type': 'user', 'message': {'content': '<task-notification>a helper failed</task-notification>'}}
     chat('limit'), chat('limit-then-notice', notice, error='rate_limit'), chat('limit', error='rate_limit'), chat('busy', status='busy'), chat('quiet', status='idle'), chat('saved', status='idle'); (S.HOME / 'primed').mkdir(); (S.HOME / 'primed/saved.stopped').touch()      # 'saved' stopped for the switch at 95%
-    S.resume = resume; assert switch('Quantum') == 'home of U-B'; S.resume = lambda s, t: 'noted'; assert not (S.HOME / 'primed').exists(); (HOME / '.claude/sessions/busy.json').unlink(); began = time.time()
+    S.resume = resume; assert switch('Quantum') == 'home of U-B'; [(HOME / f'.claude/sessions/{x}.json').unlink() for x in ('busy', 'saved')]; S.wake_all(wait=2); assert sorted(awake) == ['busy', 'limit', 'limit-then-notice', 'saved'], awake; print('woken in the app, once each:', *awake); S.resume = lambda s, t: 'noted'; assert not (S.HOME / 'primed').exists()
 
     assert switch('Ablit') == 'home of U-A'; log_out(); sign_in('U-B'); S.heal(); told = json.loads(S.run('json', '', False)); assert told['ended'] == ['Ablit'] and told['current'] == 'Quantum', told
     went = []; keep = S.detach; S.detach = went.append; B.busy = lambda quiet=90: False; B.WAIT = S.HOME / 'waiting.json'; B.auto_switch('Quantum', {'Quantum': {'percent': 100}, 'Ablit': {'percent': 0}}); S.detach = keep; assert went == []; print('logged out by hand: noticed, and no switch to it by itself')
     assert switch('Ablit') == 'login page'; sign_in('U-A'); S.heal(); assert switch('Quantum') == 'home of U-B' and switch('Ablit') == 'home of U-A' and json.loads(S.run('json', '', False))['ended'] == []; print('one sign-in later: switching works again')
-
-    awake = lambda: sorted(f.stem for f in (T / 'woken').iterdir())
-    while time.time() - began < 90 and len(awake()) < 4: time.sleep(1)
-    time.sleep(4); woken = awake()
-    assert woken == ['busy', 'limit', 'limit-then-notice', 'saved'], woken; print('woken, once each:', *woken); print('ok')
+    assert len(awake) == 4, awake; print('ok')
 finally:
     import psutil
     for p in pids(): psutil.Process(p).kill()

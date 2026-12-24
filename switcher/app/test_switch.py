@@ -13,6 +13,15 @@ def who():
     cfg = json.loads((S.DATA / 'config.json').read_text())
     return (S.DATA / 'Network/Cookies').read_bytes().decode() if (S.DATA / 'Network/Cookies').exists() else None, cfg.get('oauth:tokenCacheV2'), cfg.get('lastKnownAccountUuid'), cfg.get('other')
 REAL_INFO = S.session_info
+import psutil
+STRAY = []
+def only_own(real):
+    def end(p, *a):
+        if os.getpid() not in [q.pid for q in p.parents()]: STRAY.append(f'{p.pid} {p.name()}'); raise AssertionError(f'a test wanted to end a program that is not its own: {STRAY[-1]}')
+        return real(p, *a)
+    return end
+psutil.Process.kill, psutil.Process.terminate = only_own(psutil.Process.kill), only_own(psutil.Process.terminate)
+REAL_TASKS, S.tasks_of_chats = S.tasks_of_chats, lambda: []      # 2026-12-24: a test of the restart ended the programs of the real open chats
 R = lambda *a: S.main(list(a) + ['--no-restart'])
 
 class T(unittest.TestCase):
@@ -245,18 +254,6 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(sent, ['keep me']); self.assertFalse(S.OUTBOX.exists())
 
 class ResumeTests(unittest.TestCase):
-    def test_waits_45_s_and_retries_while_limited(self):
-        import types
-        outs = iter(["You've hit your 5-hour limit", "You've hit your 5-hour limit", 'done'])
-        calls = []; sleeps = []
-        old = (S.subprocess.run, S.time.sleep, S.shutil.which)
-        S.subprocess.run = lambda cmd, **k: (calls.append(cmd), types.SimpleNamespace(stdout=next(outs), stderr=''))[1]
-        S.time.sleep = sleeps.append; S.shutil.which = lambda x: 'claude'
-        try: S.HOME.mkdir(parents=True, exist_ok=True); S._resume_loop({'session': ['abc', None, 'bypassPermissions'], 'text': 'go'})
-        finally: S.subprocess.run, S.time.sleep, S.shutil.which = old
-        self.assertEqual(sleeps, [45, 300, 300]); self.assertEqual(len(calls), 3)
-        self.assertIn('--permission-mode', calls[0])
-
     def test_latest_session_read(self):
         d = tmp / 'proj'; d.mkdir(exist_ok=True)
         old = Path.home; Path.home = staticmethod(lambda: tmp / 'fakehome')
@@ -293,7 +290,7 @@ class WakeTests(unittest.TestCase):
         self.chat('n', error='rate_limit')
         with open(self.p / 'n.jsonl', 'a') as f:
             for x in ({'type': 'user', 'message': {'content': '<task-notification>a helper failed</task-notification>'}}, {'type': 'assistant', 'message': {'model': '<synthetic>', 'content': []}, 'timestamp': '2099-01-01T00:00:00Z'}): f.write(json.dumps(x) + '\n')
-        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'n'}); self.assertFalse(S.working_again('n', S.time.time()))
+        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'n'})
     def test_limit_and_all_stopped_switches_at_once(self):
         """2026-12-23: notices and forgotten background commands of stopped chats held the switch back for ever"""
         import badge as b, importlib, shutil
@@ -333,24 +330,34 @@ class WakeTests(unittest.TestCase):
         t = S.time.time() - 200; os.utime(h / 'a.jsonl', (t, t)); (d / 'saved.stopped').touch()
         look(m(96, 1), m(1, 1)); self.assertEqual(did, [['switch', 'Two']]); b.prime('One'); self.assertEqual(len(did), 1)                         # all quiet: once
         self.assertEqual({g[0] for g in S.stopped_sessions()}, {'saved'})                                         # who had finished before sleeps on
+        self.chat('works', 'busy'); look(m(98, 1), m(1, 1)); self.assertEqual(did, []); look(m(99, 1), m(1, 1)); self.assertEqual(did, [['switch', 'Two']]); look(m(1, 99), m(1, 1)); self.assertEqual(did, [['switch', 'Two']])      # at 99% nobody is waited for
+        self.assertEqual({g[0] for g in S.stopped_sessions()}, {'saved', 'works'}); (self.p / 'works.jsonl').unlink(); (self.home / '.claude/sessions/works.json').unlink()
+        self.assertTrue(look(m(94, 1), m(1, 1))); self.assertNotIn('saved', did)                                  # 2026-12-24: a reading that wobbles cancels nothing
+        did.clear(); b.prime(None); self.assertTrue(about.exists()); self.assertEqual(did, [])                    # nor does an account name that cannot be read for a moment
         self.assertFalse(look(m(2, 1), m(1, 1))); self.assertEqual(did, ['saved']); self.assertFalse(d.exists())  # room again without a switch: woken here
-    def test_closing_is_not_going_on(self):
-        """The file was written seconds ago because Claude closed: that is not a session at work (missed wake-ups, 2026-12-22)."""
-        now = S.time.time(); iso = lambda t: S.time.strftime('%Y-%m-%dT%H:%M:%S.000Z', S.time.gmtime(t))
-        self.chat('s', at=iso(now - 5)); self.assertFalse(S.working_again('s', now))
-        self.chat('s', at=iso(now + 20)); self.assertTrue(S.working_again('s', now))
-        self.chat('s', at=iso(now + 20), error='rate_limit'); self.assertFalse(S.working_again('s', now))
-        self.chat('s', 'busy', at=iso(now - 5)); self.assertTrue(S.working_again('s', now))
-        self.assertFalse(S.working_again('gone', now))
-    def test_keeps_the_chats_model(self):
-        import types
-        f = self.p / 'm.jsonl'; f.write_text('\n'.join(json.dumps({'type': 'assistant', 'timestamp': '2026-12-22T10:00:00Z', 'message': {'model': m}}) for m in ('claude-opus-5-6', '<synthetic>')))
-        calls = []; old = (S.subprocess.run, S.time.sleep, S.shutil.which)
-        S.subprocess.run = lambda cmd, **k: (calls.append(cmd), types.SimpleNamespace(stdout='done', stderr=''))[1]
-        S.time.sleep = lambda s: None; S.shutil.which = lambda x: 'claude'; S.HOME.mkdir(parents=True, exist_ok=True)
-        try: S._resume_loop({'session': ['m', None, None], 'text': 'go'})
-        finally: S.subprocess.run, S.time.sleep, S.shutil.which = old
-        self.assertEqual(calls[0][-2:], ['--model', 'claude-opus-5-6'])
+    def test_wakes_only_in_the_app(self):
+        """2026-12-24: woken with a hidden claude -p, chats ran unseen and twice"""
+        import shutil, subprocess as P
+        self.assertNotIn("'-p'", Path(S.__file__).read_text('utf-8')); shutil.rmtree(S.HOME, ignore_errors=True)
+        keep = {n: getattr(S, n) for n in ('detach', 'open_link')}; self.addCleanup(lambda: [setattr(S, n, v) for n, v in keep.items()]); S.detach = lambda a: None; opened = []
+        idle = P.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); self.addCleanup(idle.kill); term = P.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); self.addCleanup(term.kill)
+        def note(sid, status, pid, entry='claude-desktop'): (self.home / f'.claude/sessions/{pid}.json').write_text(json.dumps({'pid': pid, 'sessionId': sid, 'status': status, 'entrypoint': entry}))
+        def link(sid):
+            opened.append(sid)
+            if sid != 'broken' and opened.count(sid) == (2 if sid == 'slow' else 1): (S.HOME / f'wake/{sid}.txt').unlink()          # the hook of the opened chat takes the note
+        S.open_link = link; note('idle', 'idle', idle.pid); note('busy', 'busy', os.getpid()); note('term', 'idle', term.pid, 'cli')
+        for sid in ('idle', 'busy', 'term', 'slow', 'broken', 'closed'): S.resume((sid, None, None), 'Claude was reopened. Continue the work where you left off.')
+        text = (S.HOME / 'wake/closed.txt').read_text('utf-8'); self.assertTrue(text.startswith('Claude was reopened.') and 'without asking first' in text, text)
+        S.wake_all(tries=2, wait=1)
+        self.assertEqual({s: opened.count(s) for s in set(opened)}, {'idle': 1, 'slow': 2, 'broken': 2, 'closed': 1}); idle.wait(5); self.assertIsNone(term.poll())
+        self.assertEqual([f.stem for f in (S.HOME / 'wake').iterdir()], ['broken']); self.assertFalse((S.HOME / 'waking').exists())                # its note stays: it wakes when it is clicked
+        opened.clear(); (S.HOME / 'waking').touch(); S.wake_all(); self.assertEqual(opened, [])                                                # one waker at a time
+    def test_tasks_end_and_jobs_go_on(self):
+        import subprocess as P, psutil
+        code = "import subprocess,sys,time; a=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']) for _ in range(2)]; print(a[0].pid,a[1].pid,flush=True); time.sleep(60)"
+        chat = P.Popen([sys.executable, '-c', code], stdout=P.PIPE, text=True); self.addCleanup(lambda: [k.kill() for k in psutil.Process(chat.pid).children(recursive=True)] and chat.kill()); task, job = map(int, chat.stdout.readline().split())
+        (self.home / f'.claude/sessions/{chat.pid}.json').write_text(json.dumps({'pid': chat.pid, 'sessionId': 'x', 'status': 'busy', 'entrypoint': 'claude-desktop'})); (self.home / '.claude/jobs').mkdir(); (self.home / '.claude/jobs/registry.json').write_text(json.dumps({'j': {'pid': job}}))
+        got = {p.pid for p in REAL_TASKS()}; self.assertIn(task, got); self.assertNotIn(job, got); self.assertNotIn(chat.pid, got)
     def test_restart_wakes_each_once(self):
         log = []; names = ('stopped_sessions', 'close_app', 'open_app', 'sync_chats', 'resume', 'session_info', 'OUTBOX')
         old = {n: getattr(S, n) for n in names}; self.addCleanup(lambda: [setattr(S, n, v) for n, v in old.items()])
@@ -378,5 +385,8 @@ class LookTests(unittest.TestCase):
         self.assertTrue(c(r'C:\Users\u\AppData\Local\AnthropicClaude\claude.exe'))
         self.assertFalse(c(r'C:\Users\u\.local\bin\claude.exe'))
         self.assertFalse(c(''))
+
+class ZLast(unittest.TestCase):
+    def test_nothing_strange_was_touched(self): self.assertEqual(STRAY, [])      # some callers swallow the refusal
 
 unittest.main(verbosity=1)

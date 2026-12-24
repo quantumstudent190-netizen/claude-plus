@@ -161,6 +161,17 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/run.py hooks/wake.py",
+            "asyncRewake": true,
+            "timeout": 60
+          }
+        ]
       }
     ],
     "SubagentStart": [

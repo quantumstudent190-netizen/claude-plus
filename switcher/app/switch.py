@@ -130,7 +130,8 @@ def close_app():
     program needs seconds to end, and a part of Claude can start another one meanwhile. Files are touched only after."""
     import psutil
     pids = app_pids(); end = time.time() + 25; wait = 1.5
-    if pids: subprocess.run(['taskkill'] + sum([['/PID', str(p)] for p in pids], []), capture_output=True, creationflags=NO_WIN)
+    try: pids and subprocess.run(['taskkill'] + sum([['/PID', str(p)] for p in pids], []), capture_output=True, creationflags=NO_WIN, timeout=10)
+    except subprocess.TimeoutExpired: pass                              # asking politely must not hold the switch: they are ended below
     while pids:
         procs = []
         for p in pids:
@@ -178,7 +179,7 @@ def _read_session(f):
 
 OUTBOX = HOME / 'outbox.json'
 def tell(sid, text):
-    """Queue a message for a session; it is sent (claude -p --resume) when Claude has usage free."""
+    """Queue a message for a session; it is sent when Claude has usage free."""
     box = json.loads(OUTBOX.read_text('utf-8')) if OUTBOX.exists() else []
     box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
     return f'queued for {sid}'
@@ -261,38 +262,56 @@ def stopped_sessions():
             if info: got[sid] = info
     return list(got.values())
 
+GO_ON = ' You set up the account switcher yourself so that work goes on after it: carry on with the stopped work now, without asking first.'
+
 def resume(session, text):
-    """Continue a Claude Code session after a switch or reset: a detached helper waits 45 s (Claude needs a moment to reopen),
-    then sends the message, and retries every 5 min (up to 12 h) while Claude still answers with a usage limit."""
-    if not session or not shutil.which('claude'): return 'no session resumed'
-    detach(['_resume', json.dumps({'session': list(session), 'text': text})]); return f'will resume session {session[0]} in 45 s'
+    """Continue a chat in the app, where you can see it; nothing runs hidden (owner 2026-12-24). A note waits for the chat, the app opens it
+    (claude://resume), and Claude+'s start hook (logger/hooks/wake.py) wakes it with that note."""
+    if not session: return 'no session resumed'
+    d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); (d / f'{session[0]}.txt').write_text(text.replace('Continue the work where you left off.', '').strip() + GO_ON, encoding='utf-8')
+    detach(['_wake']); return f'wakes session {session[0]} in the app'
 
-def working_again(sid, since):
-    """Did the session go on by itself after `since`? Counts messages, not the file's date: closing Claude writes to it too."""
-    import datetime
-    if any(s == sid and status == 'busy' for s, status, _ in live_sessions()): return True
-    f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
-    last = _answer(f) if f else None
-    if not last or last.get('error') == 'rate_limit' or not last.get('timestamp'): return False
-    return datetime.datetime.fromisoformat(last['timestamp'].replace('Z', '+00:00')).timestamp() > since
+def open_link(sid): os.startfile(f'claude://resume?session={sid}')
 
-def _resume_loop(job):
-    sid, cwd, mode = job['session']; exe = shutil.which('claude')
-    cmd = [exe, '-p', '--resume', sid, job['text']] + (['--permission-mode', mode] if mode in ('bypassPermissions', 'acceptEdits') else [])
-    f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
-    model = next((m for d in (_messages(f) if f else ()) if (m := (d.get('message') or {}).get('model')) and m[0] != '<'), None)
-    if model: cmd += ['--model', model]                          # the chat's own model, not the default one
-    since = time.time(); time.sleep(45)
-    with open(HOME / 'resume.log', 'a', encoding='utf-8') as log:
-        for n in range(144):
-            if working_again(sid, since):                        # leave it alone
-                log.write(f'{time.strftime("%H:%M")} {sid}: already running, no message sent\n'); return
-            r = subprocess.run(cmd, cwd=cwd if cwd and os.path.isdir(cwd) else None, stdin=subprocess.DEVNULL,
-                               capture_output=True, text=True, encoding='utf-8', errors='replace', creationflags=NO_WIN)
-            out = (r.stdout + r.stderr)[-2000:]
-            log.write(f'{time.strftime("%H:%M")} {sid} try {n + 1}: {out.strip()[-300:]}\n'); log.flush()
-            if not re.search(r"hit your .*limit|usage limit|rate limit", out, re.I): return
-            time.sleep(300)
+def wake_all(tries=3, wait=20):
+    """opens each chat that has a note, one after the other, until its hook has taken the note"""
+    import psutil
+    lock = HOME / 'waking'
+    if lock.exists() and time.time() - lock.stat().st_mtime < 120: return   # the one at work takes the new notes too
+    say = lambda sid, what: print(time.strftime('%Y-%m-%d %H:%M:%S'), sid, what, flush=True)
+    done = set()
+    while notes := [f for f in sorted((HOME / 'wake').glob('*.txt')) if f.stem not in done]:
+        f = notes[0]; sid = f.stem; done.add(sid); lock.touch(); live = [(s, status, pid) for s, status, pid in live_sessions() if s == sid]
+        if any(status == 'busy' for _, status, _ in live) or helpers_work(sid) and live: f.unlink(missing_ok=True); say(sid, 'is at work already'); continue
+        if any(entry(pid) != 'claude-desktop' for _, _, pid in live): f.unlink(missing_ok=True); say(sid, 'is open in a terminal: not woken'); continue
+        for _, _, pid in live:                                       # idle: the app starts it anew, with its whole history
+            try: p = psutil.Process(pid); p.terminate(); psutil.wait_procs([p], timeout=5)
+            except psutil.Error: pass
+        for n in range(tries):
+            open_link(sid); lock.touch(); end = time.time() + wait
+            while f.exists() and time.time() < end: time.sleep(.5)
+            if not f.exists(): say(sid, f'awake in the app (try {n + 1})'); break
+        else: say(sid, 'did not open; it wakes when you click on it')
+    lock.unlink(missing_ok=True)
+
+def entry(pid):
+    """how a running chat was started: claude-desktop is the app"""
+    try: return json.loads((Path.home() / '.claude' / 'sessions' / f'{pid}.json').read_text('utf-8')).get('entrypoint')
+    except (OSError, ValueError): return None
+
+def tasks_of_chats():
+    """the programs that running chats started (commands, helpers' tools). Jobs of jobs.py are not among them: they need no usage and go on"""
+    import psutil
+    jobs = set()
+    for f in (Path.home() / '.claude-plus/jobs/registry.json', Path.home() / '.claude/jobs/registry.json'):
+        try: jobs |= {j['pid'] for j in json.loads(f.read_text('utf-8')).values() if isinstance(j, dict) and j.get('pid')}
+        except (OSError, ValueError, AttributeError): pass
+    out = []
+    for _, _, pid in live_sessions():
+        if entry(pid) != 'claude-desktop': continue
+        try: out += [k for k in psutil.Process(pid).children(recursive=True) if k.pid not in jobs and not any(a.pid in jobs for a in k.parents())]
+        except psutil.Error: pass
+    return out
 
 def run_checks(cmd, name):
     check_name(name)
@@ -316,7 +335,7 @@ def run(cmd, name, restart):
         if name not in ('on', 'off'): raise Fail('auto takes on or off')
         s['autoSwitch'] = name == 'on'; put_state(s); return 'auto switch ' + name
     if cmd == 'window': import claude_look; claude_look.show_window(); return ''      # the menu's row "All accounts"
-    if cmd == '_resume': _resume_loop(json.loads(name)); return ''
+    if cmd == '_wake': wake_all(); return ''
     if cmd == 'tell':                            # tell SESSION_ID "text": sent once usage is free
         sid, _, text = name.partition(' '); return tell(sid, text or 'Continue the work.')
     if cmd == 'remove':
@@ -387,11 +406,16 @@ def _restart(args):
     try: stopped = stopped_sessions()                                  # read before Claude closes
     except Exception as e: print('could not list the working sessions:', repr(e), file=sys.stderr)   # never blocks the switch
     was = app_pids()
+    try: tasks = tasks_of_chats()
+    except Exception as e: tasks = []; print('could not list the running tasks:', repr(e), file=sys.stderr)
     try: print(run(args[0], args[1] if len(args) > 1 else '', True))
     except Exception as e:
         bad = 1; print('error:' if isinstance(e, Fail) else 'error, nothing half-done is kept:', e if isinstance(e, Fail) else repr(e), file=sys.stderr)
         if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
         open_app()
+    for t in tasks:                                                    # they would go on without a chat, unseen
+        try: t.kill()
+        except Exception: pass                                         # ended by itself
     try: told = flush_outbox(after_switch=True)                        # a session with a message of its own gets only that one
     except Exception as e: told = set(); print('outbox:', repr(e), file=sys.stderr)
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'

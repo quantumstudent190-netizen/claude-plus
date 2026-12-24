@@ -20,7 +20,7 @@ Then restart Claude once. That's it. The installer sets up Python if you don't h
 
 The window shows each account's usage, read from Claude's own label (for example "66% · resets 4:40 PM"): exact for the account in use, last seen for the others. With **Switch by itself at the usage limit** on (the default), reaching 100% moves Claude to an account with room left.
 
-**Every restart wakes your work.** Whenever the switcher closes and reopens Claude (by itself, from the window, the tray or a chat), every Claude Code session that was working, had helpers or commands running, or was stopped by a usage limit in the last 24 hours goes on by itself (`claude -p --resume`). Sessions that were finished, or that wait for your answer, stay quiet. The wake-up uses the account the `claude` command is signed in to; if that one is at its limit, it tries again every 5 minutes.
+**Every restart wakes your work, where you can see it.** Whenever the switcher closes and reopens Claude, every chat that was working, had helpers running, saved its work for the switch or was stopped by a limit is opened in the app and goes on there by itself. Nothing runs hidden. At 95% of a limit, with another account free, all chats are told to save and stop, and the switch comes once they are quiet; at 99% it no longer waits and ends what still runs (background jobs of `jobs.py` go on).
 
 If every account is full, it waits for the first reset (hourly, weekly or dated), then switches (or simply resumes if your own account freed first) and sends any queued messages.
 

@@ -118,13 +118,14 @@ def auto_switch(account, usage):
 FULL = 95
 def prime(account):
     """The switch at 95% (owner 2026-12-24), called every scan: with a fresh account at hand, say so in the folder "primed". Every chat and helper hears it,
-    saves and stops (logger/hooks/primed.py). Once all are quiet: switch, which wakes them. Room again before that: wake them here."""
+    saves and stops (logger/hooks/primed.py). Once all are quiet, or at 99% whatever still runs: switch, which wakes them. Room again before that: wake them here."""
     import switch as S, shutil
     d = S.HOME / 'primed'; f = d / 'about.json'
     try: u = json.loads(USAGE.read_text('utf-8'))
     except (OSError, ValueError): return
-    s = S.state(); near = lambda a: blocked_until(u.get(a), FULL) is not None
-    ok = s.get('autoSwitch', True) and account and near(account) and not WAIT.exists()
+    if not account: return                                               # who is signed in cannot be read right now: decide nothing
+    s = S.state(); near = lambda a, full=FULL: blocked_until(u.get(a), full) is not None
+    ok = s.get('autoSwitch', True) and near(account, FULL - 5 if f.exists() else FULL) and not WAIT.exists()      # once it waits, a reading that wobbles does not cancel it
     to = next((a for a in S.accounts() if a != account and a not in s.get('ended', []) and u.get(a) and not near(a)), None) if ok else None
     if to:
         if not f.exists():
@@ -134,9 +135,12 @@ def prime(account):
         d.mkdir(parents=True, exist_ok=True); tmp = d / 'about.tmp'
         top = max(m.get('percent', 0) for k in ('hourly', 'weekly') if isinstance(m := u[account].get(k), dict)) if any(isinstance(u[account].get(k), dict) for k in ('hourly', 'weekly')) else u[account].get('percent', 0)
         new = not f.exists(); tmp.write_text(json.dumps({'from': account, 'to': to, 'percent': top})); os.replace(tmp, f)      # touched every scan: the sign that somebody will do the switch
-        if new or busy() or time.time() - _last_auto[0] < 600: return
+        force = near(account, 99)                                        # owner 2026-12-24: at 99% nobody is waited for any more
+        if not force and (new or busy()) or time.time() - _last_auto[0] < 600: return
         _last_auto[0] = time.time(); S.detach(['switch', to])
     elif f.exists() and not (S.HOME / 'switching').exists():             # moved by hand, or room again: nobody may wait for a switch that does not come
+        seen = {a: [(v.get(k) or {}).get('percent') for k in ('hourly', 'weekly')] for a, v in u.items()}
+        print(time.strftime('%Y-%m-%d %H:%M:%S'), 'switch at 95% cancelled: signed in', account, 'usage', seen, 'auto', s.get('autoSwitch', True), 'waiting for a reset', WAIT.exists(), file=sys.stderr)
         for info in S.primed_stopped(): S.resume(info, 'The account switch is not needed any more. Continue the work where you left off.')
         shutil.rmtree(d, ignore_errors=True)
 

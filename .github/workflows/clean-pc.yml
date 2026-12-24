@@ -52,6 +52,7 @@ jobs:
           python -u "$HOME\.claude-plus\hooks\test_live.py" skills thoughts goal alone; if ($LASTEXITCODE) { throw 'live warnings went wrong' }
           python "$HOME\.claude-plus\mind\test_mind.py"; if ($LASTEXITCODE) { throw 'mind went wrong' }
           python "$HOME\.claude-plus\hooks\test_stale.py"; if ($LASTEXITCODE) { throw 'forgotten background tasks went wrong' }
+          python "$HOME\.claude-plus\hooks\test_primed.py"; if ($LASTEXITCODE) { throw 'the switch at 95 percent went wrong' }
       - name: Switched off, the mini brain stays off after an update
         shell: powershell
         run: |
