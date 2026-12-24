@@ -852,16 +852,20 @@ def brief(session=None):
     return {"goals": [f"{g['goal']}: {(g.get('words') or '')[:60]}" for g in goal_get(session=session, everyone=True, n=50)],
             "todos": out, "jobs_unread": [f"{j} {st}" for j, st in state.items() if st not in ("running", "queued")]}
 
+# measured 2026-12-24: in a week of daily work nobody called these as tools. They stay as commands (logger.py --help), and Claude no longer reads about them in every chat
+BY_COMMAND = {"snapshot", "tx_index", "call_log", "calls_recent", "fold", "unfold", "fold_read", "folders", "folder_owner", "task_start", "task_end", "log_span", "limit_stopped", "memory_update", "memory_status", "duplicate", "accounts", "account_add", "account_del", "limit_hit"}
+
+
 def serve():
     """the MCP protocol (JSON-RPC 2.0 over stdin/stdout), by hand: no library, so no version can break it"""
     import inspect
     sys.stdin.reconfigure(encoding="utf-8", errors="replace")   # Windows reads it as another alphabet: a note in Japanese was refused
     instructions = ("CRITICAL shared memory (also holds the USER GOAL: goal_set on every new goal with their words + your meaning; goal_get whenever you cannot recall it word for word) for every Claude session on this PC. At session start: sessions() to see who else "
-                    "works where, time_context() to know the time, log_span()/log_list() to recall. At every task switch, "
+                    "works where, time_context() to know the time, log_list() and search() to recall. At every task switch, "
                     "notification or milestone: log_write() a short note and heartbeat() what you now do and which files you "
-                    "touch; task_start()/task_end() around each task. Never edit files another alive session lists. SUPREME MEMORY: "
-                    "state_set/state_get keep live things (schedules local+cloud, accounts, jobs, repos, standing facts) for both accounts; "
-                    "calls_recent shows every tool call any session made.")
+                    "touch. Never edit files another alive session lists. SUPREME MEMORY: "
+                    "state_set/state_get keep live things (schedules local+cloud, accounts, jobs, repos, standing facts) for all accounts. "
+                    "More as commands: logger.py --help.")
 
     def schema(f):
         props, req = {}, []
@@ -874,7 +878,7 @@ def serve():
                 req.append(n)
         return {"type": "object", "properties": props, "required": req}
 
-    tools = [{"name": n, "description": (f.__doc__ or n).strip(), "inputSchema": schema(f)} for n, f in OPS.items()]
+    tools = [{"name": n, "description": (f.__doc__ or n).strip(), "inputSchema": schema(f)} for n, f in OPS.items() if n not in BY_COMMAND]
     out = sys.stdout
 
     def send(msg):
