@@ -148,7 +148,7 @@ def sync_chats():
     """Claude is closed: copy the newest chat list to every account (the chat sync's own script, when it is installed)."""
     script = Path.home() / '.claude' / 'skills' / 'port-sessions' / 'sync.ps1'; pwsh = shutil.which('pwsh')
     if not script.exists() or not pwsh: return ''
-    try: r = subprocess.run([pwsh, '-NoProfile', '-NonInteractive', '-File', str(script)], capture_output=True, timeout=30, creationflags=NO_WIN)
+    try: r = subprocess.run([pwsh, '-NoProfile', '-NonInteractive', '-File', str(script)], capture_output=True, timeout=10, creationflags=NO_WIN)
     except subprocess.TimeoutExpired: return '; chat sync took too long, it goes on in the background'
     return '' if r.returncode == 0 else '; chat sync failed, it is tried again in the background'
 
@@ -284,6 +284,27 @@ def stopped_sessions():
             if info: got[sid] = info
     return list(got.values())
 
+def soon(f, seconds, other):
+    """what f() says, or other() when it takes too long: on a busy PC the list of chats once took 90 seconds, and Claude stayed open all that time (2026-12-24)"""
+    import threading
+    got = []; t = threading.Thread(target=lambda: got.append(f()), daemon=True); t.start(); t.join(seconds)
+    if got: return got[0]
+    if t.is_alive(): step('listing the chats takes too long: the marked ones are woken')
+    return other()
+
+def marked_only():
+    known = chats(); return [i for s, m in marks().items() if m == 'on' and (not known or known.get(s) is False) for i in [session_info(s)] if i]
+
+def opened(wait=20):
+    """Claude is really there again; if not, it is opened once more"""
+    for _ in range(3):
+        end = time.time() + wait
+        while time.time() < end:
+            if app_pids(): return True
+            time.sleep(.5)
+        step('Claude is not open yet: opened again'); open_app()
+    return False
+
 GO_ON = ' You set up the account switcher yourself so that work goes on after it: carry on with the stopped work now, without asking first.'
 
 def resume(session, text):
@@ -386,11 +407,15 @@ class one_at_a_time:
         if s.f.exists() and time.time() - s.f.stat().st_mtime > 300: s.f.unlink(missing_ok=True)
         try: os.close(os.open(s.f, os.O_CREAT | os.O_EXCL))
         except FileExistsError: raise Busy('another switch is running')
-    def __exit__(s, *_): s.f.unlink(missing_ok=True)
+    def __exit__(s, *_): s.f.unlink(missing_ok=True); (HOME / 'started').unlink(missing_ok=True)
 
 def detach(args):
     """Run this command again outside Claude's process tree, so closing Claude does not stop it."""
     HOME.mkdir(parents=True, exist_ok=True)
+    if args[0] in ('switch', 'add', 'save'):
+        for f in (HOME / 'started', HOME / 'switching'):
+            if f.exists() and time.time() - f.stat().st_mtime < 120: raise Fail('The account is being changed already. Claude closes and opens by itself, please wait a moment.')
+        (HOME / 'started').touch(); (HOME / 'notice.txt').write_text(f'Changing to {args[1]}. Claude closes and opens by itself, please do not open it.' if args[0] == 'switch' else 'Claude closes and opens by itself.', 'utf-8')
     log = open(HOME / 'switch.log', 'a', encoding='utf-8')
     log.write(time.strftime('%Y-%m-%d %H:%M:%S ') + ' '.join(args) + '\n'); log.flush()
     cmd = [sys.executable, '-u', __file__, '--here', '--log'] + args
@@ -407,9 +432,9 @@ def main(argv):
     if not args: print(__doc__); return 2
     restarts = restart and args[0] in ('switch', 'add', 'save')
     if restarts and '--here' not in argv:
-        try: run_checks(args[0], args[1] if len(args) > 1 else '')
+        try: run_checks(args[0], args[1] if len(args) > 1 else ''); detach(args)
         except Fail as e: print('error:', e, file=sys.stderr); return 1
-        detach(args); print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
+        print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
     if not restarts:
         try: print(run(args[0], ' '.join(args[1:]) if args[0] == 'tell' else (args[1] if len(args) > 1 else ''), restart)); return 0
         except OSError as e: print('error: file problem, nothing half-done is kept:', e, file=sys.stderr); return 1
@@ -421,7 +446,7 @@ def main(argv):
 def _restart(args):
     """close Claude, swap, open it, wake the chats. Whatever goes wrong, Claude is opened again and the chats go on."""
     stopped, bad = [], 0
-    try: stopped = stopped_sessions()                                  # read before Claude closes
+    try: stopped = soon(stopped_sessions, 8, marked_only)                                  # read before Claude closes
     except Exception as e: print('could not list the working sessions:', repr(e), file=sys.stderr)   # never blocks the switch
     was = app_pids(); step(f'{len(stopped)} chats to wake')
     try: print(run(args[0], args[1] if len(args) > 1 else '', True))
@@ -429,6 +454,7 @@ def _restart(args):
         bad = 1; print('error:' if isinstance(e, Fail) else 'error, nothing half-done is kept:', e if isinstance(e, Fail) else repr(e), file=sys.stderr)
         if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
         open_app()
+    if was and not opened(): bad = 1; step('CLAUDE DID NOT OPEN: open it by hand')
     try: told = flush_outbox(after_switch=True)                        # a session with a message of its own gets only that one
     except Exception as e: told = set(); print('outbox:', repr(e), file=sys.stderr)
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'

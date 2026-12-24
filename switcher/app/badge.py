@@ -77,6 +77,7 @@ def check_wait(current):
         if blocked_until(mine): change(current)
     elif not w: return
     elif w.get('account') != current: WAIT.unlink()          # changed by hand meanwhile
+    elif blocked_until(mine, 60): return                     # still nearly full: two readings that differ a little (92, 96) are no reset
     elif not w.get('free_at'): put({'account': current, 'free_at': time.time()})
     elif time.time() - w['free_at'] >= 120:
         WAIT.unlink()

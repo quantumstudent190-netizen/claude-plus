@@ -12,7 +12,7 @@ def signin(acct, extra='keep', uuid=None):
 def who():
     cfg = json.loads((S.DATA / 'config.json').read_text())
     return (S.DATA / 'Network/Cookies').read_bytes().decode() if (S.DATA / 'Network/Cookies').exists() else None, cfg.get('oauth:tokenCacheV2'), cfg.get('lastKnownAccountUuid'), cfg.get('other')
-REAL_INFO = S.session_info
+REAL_INFO = S.session_info; REAL_DETACH = S.detach
 import psutil
 STRAY = []
 def only_own(real):
@@ -273,6 +273,18 @@ class WakeTests(unittest.TestCase):
         self.assertEqual(look({'One': m(97, 1), 'Two': m(1, 1)}, 'Two'), []); self.assertFalse(b.WAIT.exists())       # changed by hand: that switch woke them
         look({'One': m(100, 1)}); b.USAGE.write_text('broken'); b.check_wait('One'); look({'One': m(1, 1)}, None); self.assertTrue(b.WAIT.exists())      # cannot be read: decide nothing
         b.WAIT.write_text('broken'); self.assertEqual(look({'One': m(1, 1)}), [])
+    def test_a_slow_pc_cannot_hold_the_switch(self):                # 2026-12-24: listing the chats took 90 s, the second click was refused without a word
+        import time as t
+        q = t.time(); self.assertEqual(S.soon(lambda: t.sleep(9), .3, lambda: ['marked']), ['marked']); self.assertLess(t.time() - q, 2)
+        self.assertEqual(S.soon(lambda: ['all'], 5, lambda: 0), ['all'])
+        for f in ('started', 'switching'):
+            S.HOME.mkdir(parents=True, exist_ok=True); (S.HOME / f).touch()
+            with self.assertRaisesRegex(S.Fail, 'already'): REAL_DETACH(['switch', 'Two'])
+            (S.HOME / f).unlink()
+        keep = S.app_pids, S.open_app; self.addCleanup(lambda: (setattr(S, 'app_pids', keep[0]), setattr(S, 'open_app', keep[1]))); on = []
+        S.app_pids = lambda: on; S.open_app = lambda: on.append(1); self.assertTrue(S.opened(.2)); self.assertEqual(on, [1])      # it did not come up: opened again
+        on.clear(); S.open_app = lambda: None; self.assertFalse(S.opened(.1))
+
     def test_at_100_the_program_changes_the_account(self):          # owner 2026-12-24: models work up to 100%, the code does the rest
         import badge as B, datetime as D
         did, now = [], D.datetime.now(); soon = (now + D.timedelta(hours=2)).isoformat(); past = (now - D.timedelta(hours=1)).isoformat()
@@ -289,6 +301,8 @@ class WakeTests(unittest.TestCase):
         self.assertIsNone(look(A=m(100), B=m(0, 97)))                              # its week is nearly full
         self.assertIsNone(look(A=m(100)))                                          # never measured: not known to be free
         self.assertIsNone(look(A=m(100, r=past), B=m(0)))                          # its own reset has passed
+        look(A=m(96), B=m(0)); look(A=m(92), B=m(0)); self.assertNotIn('free_at', json.loads((d / 'w.json').read_text()))      # a wobble is no reset (2026-12-24)
+        look(A=m(3), B=m(0)); self.assertIn('free_at', json.loads((d / 'w.json').read_text()))
         st['ended'] = ['B']; self.assertIsNone(look(A=m(100), B=m(0))); st.pop('ended')      # never to a login page
         st['autoSwitch'] = False; self.assertIsNone(look(A=m(100), B=m(0))); st.pop('autoSwitch')
         B.answering = lambda: True; self.assertIsNone(look(A=m(100), B=m(0))); B.answering = lambda: False

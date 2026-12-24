@@ -24,7 +24,23 @@ def open_window(*_):
 
 def go(n):
     try: S.run_checks('switch', n); S.detach(['switch', n])
-    except S.Fail: open_window()
+    except S.Fail as e: note(str(e)); open_window()
+
+ICON = []
+def note(text):
+    """a Windows message from the tray icon"""
+    try: ICON[0].notify(text, 'Claude accounts')
+    except Exception as e: sys.stderr.write(f'message: {e!r}\n')
+
+def notes():
+    """what the switcher wants to say, also when the menu in Claude or the 100% started it"""
+    import time
+    f = S.HOME / 'notice.txt'
+    while True:
+        try:
+            if f.exists(): t = f.read_text('utf-8'); f.unlink(); note(t)
+        except OSError: pass
+        time.sleep(1)
 
 def items():
     S.state()['current']
@@ -38,4 +54,5 @@ if __name__ == '__main__':
     except Exception: pass
     from claude_look import start_hidden_window; start_hidden_window()
     import badge; threading.Thread(target=badge.watch, daemon=True).start()
-    pystray.Icon('claude-accounts', icon(), 'Claude accounts', menu=pystray.Menu(lambda: items())).run()
+    ICON.append(pystray.Icon('claude-accounts', icon(), 'Claude accounts', menu=pystray.Menu(lambda: items())))
+    threading.Thread(target=notes, daemon=True).start(); ICON[0].run()
