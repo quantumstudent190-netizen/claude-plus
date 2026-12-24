@@ -198,7 +198,7 @@ class Containers:
             elif name == "claude" or pid in jobs or family == "claude": b = "claude"
             elif not any(w in name for w in NOT_GAMES) and any(d in self.path(pid, born) for d in GAME_DIRS): b = "game"
             elif parent is None and (name in TOOLS or self.path(pid, born).startswith(OURS)): b = "claude"      # its shell has ended; or a helper that lives in our own folder, like the mini brain
-            else: b = "open" if name in names or family == "open" or self.expected(name, born, family == "windows" and parent[1] == "explorer") else "apps"
+            else: b = "open" if name in names or family == "open" or self.expected(name, born, family == "windows" and bool(parent) and parent[1] == "explorer") else "apps"
             box[pid] = b
             return b
         for pid in snap: place(pid)
@@ -253,7 +253,7 @@ class Containers:
                 spent = snap[pid][3] - (old[3] if old and old[2] == snap[pid][2] else snap[pid][3])
                 out[b] = out.get(b, 0) + max(0, spent) / max(now - self.when, .001) / N * 100
                 k = pid, snap[pid][2]                                # heavy: busy half of the last ~20 s; a helper that answers in short bursts is not
-                self.load[k] = self.load.get(k, 0) * .8 + .2 * max(0, spent) / (now - self.when)
+                self.load[k] = self.load.get(k, 0) * .8 + .2 * max(0, spent) / max(now - self.when, .001)
                 if self.load[k] > .5: self.heavy[k] = now
         self.heavy = {k: t for k, t in self.heavy.items() if now - t < 20}
         self.load = {k: v for k, v in self.load.items() if k[0] in snap and snap[k[0]][2] == k[1]}

@@ -86,6 +86,7 @@
 | The change at 100% hung while it listed the chats, and a second click was refused without a word | `test_switch.py` |
 | On a new PC the old notes never came by themselves: the newest version of a helper library dropped a function. Claude+ now keeps its own tested copies | `test_recall.py`, clean PC |
 | With the full log switched off, every guard crashed in strict mode, and a crashed guard stops nothing | `test_run.py` |
+| PC watchdog: one program whose Windows parent had just ended stopped the whole round, so on a busy PC nothing was held back for a while | `test_containers.py` |
 | Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
 | Failed actions were not logged | cba4e28 | `test_run.py` |
 

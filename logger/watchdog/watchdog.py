@@ -145,7 +145,9 @@ def run():
             load.append(max(psutil.cpu_percent(), psutil.virtual_memory().percent)); avg = sum(load) / len(load)
             if time.time() - last >= (60 if avg >= 70 else 600): snapshot(); last = time.time()   # every minute while busy, else every 10
         except Exception as e:
-            log(f"error: {e}")
+            at = e.__traceback__
+            while at.tb_next: at = at.tb_next
+            log(f"error: {type(e).__name__}: {e} ({Path(at.tb_frame.f_code.co_filename).name}:{at.tb_lineno})")
         front, end = containers.in_front(), time.time() + 2
         while time.time() < end and containers.in_front() == front: time.sleep(.2)   # you clicked another window: give it its place at once
 

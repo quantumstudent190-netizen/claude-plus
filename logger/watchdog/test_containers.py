@@ -25,6 +25,9 @@ assert box[6] == box[17] == "open" and box[2] == "open" and box[7] == "comet" an
 assert box[15] == box[16] == box[4] == "claude", box          # the app is smooth; its command line, tools and jobs stay Claude's work
 assert b.sort(S, C, {5})[0][2] == "claude"                    # minimized: back with the rest
 
+e = k.Containers(); e.me = 99; e.path = old; e.sort({1: S[1], 99: S[99], 20: (1, "svc", 5, 0, 0, 0)}, C)
+box, _ = e.sort({1: S[1], 99: S[99], 21: (20, "child", 6, 0, 0, 1)}, C); assert box[21] in ("apps", "open")      # its Windows parent has just ended: this stopped the whole round (41 times on one PC)
+
 t = lambda **u: {n: len(x) for n, x in k.ceilings(C, u.pop("gaming", False), u, u.get("game", 0)).items()}
 assert t()["claude"] == 7 and t()["open"] == 10 and t()["apps"] == 2          # background apps start small ...
 assert t(apps=17)["apps"] == 4 and t(apps=33)["apps"] == 6                     # ... and grow with what they need
