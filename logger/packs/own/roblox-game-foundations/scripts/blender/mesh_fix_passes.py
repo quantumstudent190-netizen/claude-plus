@@ -110,6 +110,36 @@ def cull_hidden():
         if dead: bmesh.ops.delete(bm, geom=dead, context='FACES_ONLY'); n += len(dead)
     log("CULL hidden faces", n)
 def seen_inside(maxd=80):
+    """missing faces: from every walkable spot (above AND below every stair step, every volume, the walk zones) rays
+    in 33 directions; a ray that first meets the BACK of a face looks into a model through a missing face"""
+    from mathutils.bvhtree import BVHTree
+    vs = []; ps = []
+    for (f, name, bm) in done:
+        if f == 'clouds': continue
+        bm.verts.index_update(); off = len(vs); vs.extend(v.co.copy() for v in bm.verts)
+        for fc in bm.faces: ps.append([off + v.index for v in fc.verts])
+    T = BVHTree.FromPolygons(vs, ps, all_triangles=False)
+    def G2B(p): return Vector((p[0], -p[2], p[1]))
+    DIRS = [Vector((math.cos(a), math.sin(a), dz)).normalized() for a in [k * math.pi / 8 for k in range(16)] for dz in (0.0, -0.5, 0.5)] + [Vector((0, 0, -1)), Vector((0, 0, 1))]
+    pts = []
+    for (x, y, z) in STEPS: pts += [(x, y + 2.5, z), (x, y - 1.5, z)]
+    for V in VOLS:
+        x0, x1, y0, y1, z0, z1 = V['b']; pts.append(((x0 + x1) / 2, y0 + 3, (z0 + z1) / 2))
+    for wz in walk:
+        cx_ = sum(q[0] for q in wz) / len(wz); cy_ = sum(q[1] for q in wz) / len(wz); cz_ = sum(q[2] for q in wz) / len(wz); pts.append((cx_, cy_ + 3, cz_))
+    bad = 0; ex = []; used = 0
+    for gp in pts:
+        o = G2B(gp)
+        h = T.ray_cast(o, Vector((0, 0, -1)), 200)
+        if h[0] is not None and h[1].dot(Vector((0, 0, -1))) > 0: continue          # the spot is inside a solid: not a place anyone stands
+        used += 1
+        for d_ in DIRS:
+            h = T.ray_cast(o, d_, maxd)
+            if h[0] is not None and h[1].dot(d_) > 0.05:
+                bad += 1
+                if len(ex) < 14: ex.append(tuple(round(v, 1) for v in (h[0].x, h[0].z, -h[0].y)))
+    log("SEEN_INSIDE spots", used, "rays_into_models", bad, ex)
+    return bad
 def vhash():
     """every vertex by position: a face that moves takes the corners of its neighbours (same box) along, so no hole opens"""
     H = {}
@@ -163,6 +193,23 @@ def zfix(passes=3, nudge=0.06):
         log("ZFIX pass", ps_, len(move))
         if not move: break
 def rect_faces():
+    """axis-aligned rectangular quads: {(axis, +/-, plane in cm): [(a, b, c, d, area, face, u, w)]}"""
+    import collections
+    G = collections.defaultdict(list)
+    for (f, name, bm) in done:
+        if f == 'clouds': continue
+        bm.faces.ensure_lookup_table()
+        for fc in bm.faces:
+            if len(fc.verts) != 4 or not fc.is_valid: continue
+            n = fc.normal; co = [v.co for v in fc.verts]
+            ax = 0 if abs(n.x) > 0.999 else (1 if abs(n.y) > 0.999 else (2 if abs(n.z) > 0.999 else -1))
+            if ax < 0: continue
+            u, w = [i for i in range(3) if i != ax]
+            us = [c[u] for c in co]; ws = [c[w] for c in co]
+            a, b, c_, d = min(us), max(us), min(ws), max(ws)
+            if abs(fc.calc_area() - (b - a) * (d - c_)) > 1e-3: continue
+            G[(ax, n[ax] > 0, round(sum(c[ax] for c in co) / 4 * 100))].append((a, b, c_, d, (b - a) * (d - c_), fc, u, w, sum(c[ax] for c in co) / 4))
+    return G
 def backfill(maxd=60):
     """a face seen from BEHIND from any place a player can be (above every floor, below every ceiling, stairs, rooms)
     gets a reversed copy: no see-through holes. Repeats the same rays seen_inside counts."""

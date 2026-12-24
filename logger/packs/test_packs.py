@@ -35,6 +35,11 @@ d = json.loads(LIST.read_text()); own = [s for p in d.values() for s in p["own"]
 assert all(re.search(r"^name: " + s + "$", (LIST.parent / "own" / s / "SKILL.md").read_text(encoding="utf-8"), re.M) for s in own)
 names = own + [s for p in d.values() for r in p["from"].values() for s in r["skills"]]
 assert len(names) == len(set(names)), "a skill stands in two packs"; assert all(r["licence"] and len(r["commit"]) == 40 for p in d.values() for r in p["from"].values())
+import ast                                                               # a shipped script that cannot even start (2026-12-24: one had two functions without a body)
+for f in LIST.parent.parent.rglob("*.py"):
+    if "node_modules" not in f.parts:
+        try: ast.parse(f.read_text(encoding="utf-8-sig"))
+        except (SyntaxError, ValueError) as e: raise SystemExit(f"{f} cannot start: {e}")
 if "real" in sys.argv:
     import urllib.request, importlib; importlib.reload(urllib.request); P.urllib.request = urllib.request; (T / "packs.json").write_text(LIST.read_text()); P.on("music"); print("fetched for real:", sorted(p.name for p in (P.KEPT / "music").iterdir()))
 print(f"ok: {len(names)} skills in {len(d)} packs")
