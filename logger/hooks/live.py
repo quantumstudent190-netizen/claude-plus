@@ -313,6 +313,7 @@ def work():
         if b: b.WAITS = True
         if slow: TIME[0] = 60; asks.SLOW = True; asks.MOST_TIME = 240
         while b and time.time() < end and os.path.isfile(__file__) and os.path.getmtime(__file__) == mine:      # after an update the next action starts the new program
+            forgotten(b)
             todo = sorted(glob.glob(os.path.join(H, "live-*.new")), key=lambda f: os.path.getmtime(f) if os.path.exists(f) else 0); os.utime(LOCK); began = time.time()
             if todo and (wait := GATHER - began + first(todo[0])) > 0: time.sleep(min(wait, .5)); continue
             try:
@@ -325,6 +326,16 @@ def work():
     finally:
         try: os.remove(LOCK)
         except OSError: pass
+
+
+def forgotten(b):
+    """background tasks that do nothing any more are told to their chat; a chat that is closed cannot hear it, so an open one gets it"""
+    import stale
+    try:
+        for sid, key, text in stale.look(lambda what: yes(b, "A program that runs in the background: " + what, "Is this a server, a watcher or a tray program that is meant to run without end?", "No. It does one job and ends.", "Yes. It serves or watches until somebody stops it.") >= SURE):
+            if ", its chat is closed" in text: sid = max(stale.alive(), key=lambda s: os.path.getmtime(place(s, "mem")) if os.path.exists(place(s, "mem")) else 0, default=sid)
+            warn(sid, "task " + key, text)
+    except ImportError: pass                                                # no psutil: this part stays off
 
 
 def first(path):

@@ -50,6 +50,7 @@ jobs:
         run: |
           $env:BRAIN_HOME = "$HOME\.claude-plus\brain"
           python -u "$HOME\.claude-plus\hooks\test_live.py" skills thoughts goal alone; if ($LASTEXITCODE) { throw 'live warnings went wrong' }
+          python "$HOME\.claude-plus\hooks\test_stale.py"; if ($LASTEXITCODE) { throw 'forgotten background tasks went wrong' }
       - name: Switched off, the mini brain stays off after an update
         shell: powershell
         run: |
