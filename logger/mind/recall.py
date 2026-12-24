@@ -9,6 +9,7 @@ HOME = Path(os.environ.get("MIND_HOME") or Path.home() / ".claude-plus" / "mind"
 CLAUDE = Path(os.environ.get("MIND_CLAUDE") or Path.home() / ".claude")
 PLUS = Path(os.environ.get("MIND_CLAUDE") or Path.home() / ".claude-plus")
 MODEL = Path(os.environ.get("MIND_MODEL") or HOME / "model")
+LIB = MODEL.parent / "lib"           # our own copies of the helper libraries: tokenizers 1.0 dropped what we use, and a new PC gets the newest (2026-12-24)
 SURE, TOP, IDLE, LONG = .45, 2, 3600, 1500        # 0.45: 52 of 61 picks were useful in our test (random notes: 16 of 60)
 FROM = "https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/main/"
 FILES = {"model.onnx": ("onnx/model.onnx", "d676a3d4f769e63de4bf6778068761eced1721f29b1b6909e94b3f9544e2edd3"), "tokenizer.json": ("tokenizer.json", "8bd47075711f75a143d1b78e01a41cc65c1c591b00d3cfeffc23db07adce1392")}
@@ -86,6 +87,7 @@ def notes():
 
 
 def serve():
+    sys.path.insert(0, str(LIB))
     import numpy as np, onnxruntime as ort
     from tokenizers import Tokenizer
     try: door = Listener(PIPE, authkey=key())
@@ -155,8 +157,12 @@ def serve():
 
 def install():
     import urllib.request
-    miss = [m for m in ("numpy", "onnxruntime", "tokenizers") if __import__("importlib.util").util.find_spec(m) is None]
-    if miss and __import__("subprocess").run([sys.executable, "-m", "pip", "install", "-q", "--user", *miss], capture_output=True, stdin=-3, creationflags=0x08000000 if os.name == "nt" else 0).returncode: sys.exit(f"First run: python -m pip install {' '.join(miss)}")
+    if not LIB.is_dir():
+        part = LIB.with_name("lib.part"); __import__("shutil").rmtree(part, ignore_errors=True)
+        for want in (["numpy<3", "onnxruntime<2"], ["--no-deps", "tokenizers<1"]):
+            r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--target", str(part), *want], capture_output=True, text=True, stdin=-3, creationflags=0x08000000 if os.name == "nt" else 0)
+            if r.returncode: sys.exit(f"The helper libraries could not be fetched ({' '.join(want)}): {r.stderr.strip()[-300:]}")
+        os.replace(part, LIB)
     MODEL.mkdir(parents=True, exist_ok=True)
     for n, (path, want) in FILES.items():
         f, t = MODEL / n, MODEL / (n + ".part"); good = lambda p: p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == want
@@ -175,7 +181,7 @@ if __name__ == "__main__":
     elif a == ["install"]: install()
     elif a == ["later"]:                                                  # the installer: in the background, unless you switched it off
         if not (HOME / "recall.no").exists(): __import__("subprocess").Popen([sys.executable, __file__, "install"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=-3, stdout=-3, stderr=-3)
-    elif a == ["off"]: send("stop"); __import__("shutil").rmtree(MODEL, ignore_errors=True); (HOME / "recall.no").write_text(""); print("Old notes no longer come by themselves, also after an update. On again: recall.py install")
+    elif a == ["off"]: send("stop"); __import__("shutil").rmtree(MODEL, ignore_errors=True); __import__("shutil").rmtree(LIB, ignore_errors=True); (HOME / "recall.no").write_text(""); print("Old notes no longer come by themselves, also after an update. On again: recall.py install")
     elif a == ["stop"]: print("stopped" if send("stop") else "it was not running")
     elif a[:1] == ["ask"] and len(a) == 2: print(ask(a[1], "by-hand") or "(nothing, or still starting)")
     else: print(__doc__)

@@ -82,6 +82,7 @@
 | A goal was claimed by a chat that did not make it | 3c4443a | `test_run.py` |
 | A new job was shown as lost | cba4e28 | `test_run.py` |
 | The change at 100% hung while it listed the chats, and a second click was refused without a word | `test_switch.py` |
+| On a new PC the old notes never came by themselves: the newest version of a helper library dropped a function. Claude+ now keeps its own tested copies | `test_recall.py`, clean PC |
 | Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
 | Failed actions were not logged | cba4e28 | `test_run.py` |
 

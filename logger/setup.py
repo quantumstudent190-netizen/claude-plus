@@ -213,7 +213,7 @@ def watchdog(on):
     if not on: stop_watchdog(); shortcut().unlink(missing_ok=True); (d / "no").write_text(""); print("The PC watchdog is off, also after a restart."); return
     try: import psutil
     except ImportError:
-        if subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--user", "psutil"], capture_output=True).returncode: sys.exit("The PC watchdog needs psutil, and pip could not install it.")
+        if subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--user", "psutil<8"], capture_output=True).returncode: sys.exit("The PC watchdog needs psutil, and pip could not install it.")
         import site, importlib; sys.path.append(site.getusersitepackages()); importlib.invalidate_caches(); import psutil
     f = d / "watchdog.py"
     for p in psutil.process_iter(["cmdline"]):

@@ -258,7 +258,7 @@ def nearest(acts, lines):
         k = recall.send({"near": [a[:330] for a in acts], "of": list(lines), "most": NEAR}, 8)
         if k is None: recall.start()
         if not k: return None
-        got = [lines[i] for i in k]; heads = {r.split(" : ")[0] for r in got[:5] if " : " in r}      # a paragraph was cut into single rules: the search finds one, the broken one may be its neighbour ("msedge" stood at place 62)
+        got = [lines[i] for i in k]; heads = {r.split(" : ")[0] for r in got if " : " in r}      # a paragraph was cut into single rules: the search finds one, the broken one may be its neighbour ("msedge" stood at place 62)
         return got + [r for r in lines if r not in got and r.split(" : ")[0] in heads][:AT_ONCE - len(got)]
     except Exception: return None
 

@@ -14,7 +14,7 @@ if (-not $py -or (& python -c "import sys;print(sys.version_info>=(3,9))") -ne '
 }
 $pyexe = (& python -c "import sys;print(sys.executable)").Trim()
 Write-Host "  Python: $pyexe"
-& $pyexe -m pip install --quiet --disable-pip-version-check --user pywebview pystray pillow psutil uiautomation
+& $pyexe -m pip install --quiet --disable-pip-version-check --user 'pywebview<7' 'pystray<1' 'pillow<14' 'psutil<8' 'uiautomation<3'
 
 # 2. The app files (from this folder when run locally, else from GitHub)
 $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'app\switch.py'))) { $PSScriptRoot } else {
