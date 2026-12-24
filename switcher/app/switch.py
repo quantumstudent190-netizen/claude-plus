@@ -130,8 +130,7 @@ def close_app():
     program needs seconds to end, and a part of Claude can start another one meanwhile. Files are touched only after."""
     import psutil
     pids = app_pids(); end = time.time() + 25; wait = 1.5
-    try: pids and subprocess.run(['taskkill'] + sum([['/PID', str(p)] for p in pids], []), capture_output=True, creationflags=NO_WIN, timeout=10)
-    except subprocess.TimeoutExpired: pass                              # asking politely must not hold the switch: they are ended below
+    if pids: subprocess.Popen(['taskkill'] + sum([['/PID', str(p)] for p in pids], []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WIN)      # not waited for: on a busy PC its answer took many seconds
     while pids:
         procs = []
         for p in pids:
@@ -329,6 +328,16 @@ def tasks_of_chats():
         except psutil.Error: pass
     return out
 
+_tasks = []
+def end_tasks():
+    """what the chats had started: without a chat it would go on unseen, and it slows the restart down"""
+    for t in _tasks:
+        try: t.kill()
+        except Exception: pass                                         # ended by itself
+    _tasks.clear()
+
+def step(what): print(time.strftime('%Y-%m-%d %H:%M:%S'), what, flush=True)      # switch.log: where a slow restart loses its time
+
 def run_checks(cmd, name):
     check_name(name)
     if cmd == 'save':
@@ -366,16 +375,16 @@ def run(cmd, name, restart):
         save(name)
         if restart: open_app()
         return f'saved current sign-in as {name}'
-    if restart: close_app()
-    s['current']
+    if restart: close_app(); step('closed'); end_tasks(); step('leftover programs ended')
     if s['current'] and s['current'] != name and any(k in read_config() for k in KEYS[:2]):
         save(s['current'])                       # tokens refresh: keep the leaving account's newest copy
     if cmd == 'switch': restore(name); s = state(); s['current'] = name
     elif cmd == 'add': sign_out_locally(); s = state(); s['current'] = name
     else: raise Fail(f'unknown command {cmd!r}')
     put_state(s)
+    if restart: step('account changed')
     note = sync_chats() if restart else ''
-    if restart: open_app()
+    if restart: step('chat lists copied'); open_app(); step('opened')
     return f'{cmd} {name}: done' + note + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
 
 class one_at_a_time:
@@ -421,17 +430,15 @@ def _restart(args):
     stopped, bad = [], 0
     try: stopped = stopped_sessions()                                  # read before Claude closes
     except Exception as e: print('could not list the working sessions:', repr(e), file=sys.stderr)   # never blocks the switch
-    was = app_pids()
-    try: tasks = tasks_of_chats()
-    except Exception as e: tasks = []; print('could not list the running tasks:', repr(e), file=sys.stderr)
+    was = app_pids(); step(f'{len(stopped)} chats to wake')
+    try: _tasks[:] = tasks_of_chats()
+    except Exception as e: print('could not list the running tasks:', repr(e), file=sys.stderr)
     try: print(run(args[0], args[1] if len(args) > 1 else '', True))
     except Exception as e:
         bad = 1; print('error:' if isinstance(e, Fail) else 'error, nothing half-done is kept:', e if isinstance(e, Fail) else repr(e), file=sys.stderr)
         if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
         open_app()
-    for t in tasks:                                                    # they would go on without a chat, unseen
-        try: t.kill()
-        except Exception: pass                                         # ended by itself
+    end_tasks()                                                        # the switch failed after Claude had closed
     try: told = flush_outbox(after_switch=True)                        # a session with a message of its own gets only that one
     except Exception as e: told = set(); print('outbox:', repr(e), file=sys.stderr)
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'
