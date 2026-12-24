@@ -57,9 +57,9 @@ class LoggerData(unittest.TestCase):
         past = (D.datetime.now() - D.timedelta(hours=1)).isoformat(timespec='minutes')
         fut = (D.datetime.now() + D.timedelta(days=2)).isoformat(timespec='minutes')
         q = {'percent': 0, 'hourly': {'percent': 0, 'resets_at': past}, 'weekly': {'percent': 100, 'resets_at': fut}}
-        self.assertFalse(badge.free(q))                 # owner 2026-12-20: no switch onto a used-up weekly limit
+        self.assertFalse(badge.blocked_until(q) is None)                 # owner 2026-12-20: no switch onto a used-up weekly limit
         q['weekly']['resets_at'] = past
-        self.assertTrue(badge.free(q))
+        self.assertTrue(badge.blocked_until(q) is None)
 
     def test_misfiled_weekly_goes_to_hourly(self):
         soon = (D.datetime.now() + D.timedelta(hours=2)).replace(second=0, microsecond=0)
@@ -94,17 +94,6 @@ class Page(unittest.TestCase):
         self.assertIn('.addin{', css); self.assertIn('border-radius:inherit', css.split('.addin{')[1].split('}')[0])
         self.assertIn('box-shadow:none', css.split('.addin{')[1].split('}')[0])
         self.assertNotIn("'button.add'", css); self.assertNotIn('button.add)', css)
-
-class Busy(unittest.TestCase):
-    def test_busy_by_transcript_age(self):
-        import badge, tempfile, os
-        d = Path(tempfile.mkdtemp()); (d / 'p').mkdir(); f = d / 'p' / 's.jsonl'; f.write_text('x')
-        old = badge.PROJECTS; badge.PROJECTS = d
-        try:
-            self.assertTrue(badge.busy())
-            os.utime(f, (time.time() - 300,) * 2); self.assertFalse(badge.busy())
-            f.unlink(); self.assertFalse(badge.busy())
-        finally: badge.PROJECTS = old
 
 
 class WindowName(unittest.TestCase):

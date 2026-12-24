@@ -4,9 +4,9 @@ import json, os, re, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "logger"), os.path.join(ROOT, "hooks")]
 try:
-    import logger, primed
+    import logger
     d = json.loads(sys.stdin.read() or "{}")
-    notes = [x for x in [primed.tell(str(d.get("session_id") or ""), str(d.get("agent_id") or ""))] if x]
+    notes = []
     t, i = d.get("tool_name", "?"), d.get("tool_input") or {}
     pick = i.get("description") or i.get("command") or i.get("file_path") or i.get("pattern") or i.get("query") or i.get("url") \
         or i.get("action") or i.get("prompt") or json.dumps(i, ensure_ascii=False)

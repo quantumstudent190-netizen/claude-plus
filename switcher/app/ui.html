@@ -127,24 +127,18 @@ function addTile(){
   f.onsubmit=e=>{e.preventDefault();const v=n.value.trim();if(v)go(naming?'save':'add',v)}
   t.append(b,f);return t
 }
-function autoTile(){
-  const t=el('label','tile raise wide opt','<span class="txt"><span>Switch by itself at the usage limit</span><span class="sub">Moves to an account with room left and continues the session that was working. Waits while any Claude session is still working. If all are full, it waits for the first reset.</span></span><input type="checkbox" class="tg" role="switch" aria-label="Switch by itself at the usage limit">')
-  const c=t.querySelector('input');c.checked=S.autoSwitch!==false
-  c.onchange=async e=>{const on=e.target.checked,o=await api().act('auto',on?'on':'off');if(!o.ok){e.target.checked=!on;return note(o.msg,1)}S.autoSwitch=on;shown=''}
-  return t
-}
 let shown=''
 async function draw(){
   if(paging)return
   S=await api().state()
-  const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.autoSwitch,S.usage,S.ended])
+  const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.usage,S.ended])
   if(key===shown){hint();return}                    // nothing changed: keep the grid as it is (no flicker)
   shown=key;document.body.classList.toggle('light',S.theme==='light')
   if(S.logo){$('logo').src=S.logo;$('logo').hidden=false}
   const g=$('grid');g.innerHTML=''
   const names=[...new Set([...(S.current?[S.current]:[]),...S.accounts])]
   names.forEach(a=>g.appendChild(tile(a)))
-  g.appendChild(addTile());g.appendChild(autoTile())
+  g.appendChild(addTile())
   hint();(g.querySelector('button.tile')||g.querySelector('button.addin')).focus({preventScroll:true})
 }
 async function go(cmd,name){shown=''

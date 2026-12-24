@@ -11,7 +11,7 @@ def write(text, age=0):
     os.makedirs(os.path.dirname(note), exist_ok=True)
     with open(note, "w", encoding="utf-8") as f: f.write(text)
     os.utime(note, (time.time() - age,) * 2)
-def mark(*a): return subprocess.run([sys.executable, os.path.join(H, "primed.py"), *a], env=env, capture_output=True, text=True)
+def mark(*a): return subprocess.run([sys.executable, os.path.join(H, "wakemark.py"), *a], env=env, capture_output=True, text=True)
 
 
 write("go on ü"); p = listen(); assert p.wait(15) == 2 and p.stderr.read().decode("utf-8") == "go on ü" and not os.path.exists(note)          # it was closed: the note waits already

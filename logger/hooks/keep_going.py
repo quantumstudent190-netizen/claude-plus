@@ -391,5 +391,5 @@ def main():
 
 if __name__ == "__main__":   # goal_gate imports this file; only a real Stop runs the checks
     main()                                                                  # a refused stop ends the program inside
-    import primed                                                           # the turn may end. Nothing left and nothing running: no need to wake it later
-    if SID and not re.search("usage limit|running task|helper subagent|loop break", " ".join(WHY)) and not running_tasks(EV.get("transcript_path") or ""): primed.wake(SID, "off")
+    import wakemark                                                           # the turn may end. Nothing left and nothing running: no need to wake it later
+    if SID and not re.search("usage limit|running task|helper subagent|loop break", " ".join(WHY)) and not running_tasks(EV.get("transcript_path") or ""): wakemark.wake(SID, "off")

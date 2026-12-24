@@ -194,11 +194,6 @@ def flush_outbox(after_switch=False):
         if info: resume(info, m['text']); told.add(info[0])
     return told
 
-def latest_session():
-    """(session id, folder, permission mode) of the Claude Code session written to last."""
-    files = sorted((Path.home() / '.claude' / 'projects').glob('*/*.jsonl'), key=lambda p: p.stat().st_mtime)
-    return _read_session(files[-1]) if files else None
-
 def live_sessions():
     """Claude Code sessions running now, from the notes each one keeps in ~/.claude/sessions: [(session id, status, pid)]."""
     import psutil
@@ -244,7 +239,7 @@ def chats():
     return out
 
 def marks():
-    """{session id: 'on' or 'off'}: a chat is to be woken from its first message on, until it is done or says so (logger/hooks/primed.py)"""
+    """{session id: 'on' or 'off'}: a chat is to be woken from its first message on, until it is done or says so (logger/hooks/wakemark.py)"""
     return {f.stem: f.read_text('utf-8').strip() for f in (HOME / 'marks').glob('*.txt')}
 
 def limit_stopped(hours=8 * 24):                                 # a weekly limit can last seven days
@@ -261,17 +256,20 @@ def limit_stopped(hours=8 * 24):                                 # a weekly limi
         if last and last.get('error') == 'rate_limit' and not newer: out.append(_read_session(f))
     return out
 
-def stopped_sessions():
-    """Every session to wake after a restart; call it while Claude is still open. Those working now (a session that waits for
-    the user's answer is not one), those with work in the background, those a usage limit stopped,
-    and every other chat whose wake mark is on. Never an archived one."""
-    known, mark, live = chats(), marks(), live_sessions(); asks = {sid for sid, status, _ in live if status == 'waiting'}
+def marked():
+    """the chats that wait for usage: stopped by a limit, or not finished (their wake mark is on). Never an archived one"""
+    known, mark = chats(), marks(); asks = {sid for sid, status, _ in live_sessions() if status == 'waiting'}      # waits for your answer, not for usage
     got = {i[0]: i for i in limit_stopped() + [session_info(s) for s, m in mark.items() if m == 'on' and s not in asks] if i and mark.get(i[0]) != 'off'}
-    for sid, status, pid in live:
-        if sid not in got and status != 'waiting' and (status not in (None, 'idle') or background_work(sid, pid)):
+    return [i for sid, i in got.items() if not known or known.get(sid) is False]
+
+def stopped_sessions():
+    """every chat to wake after a restart; call it while Claude is still open: the marked ones, and those with work that closing Claude ends"""
+    known, got = chats(), {i[0]: i for i in marked()}
+    for sid, status, pid in live_sessions():
+        if sid not in got and status != 'waiting' and (status not in (None, 'idle') or background_work(sid, pid)) and (not known or known.get(sid) is False):
             info = session_info(sid)
             if info: got[sid] = info
-    return [i for sid, i in got.items() if not known or known.get(sid) is False]
+    return list(got.values())
 
 GO_ON = ' You set up the account switcher yourself so that work goes on after it: carry on with the stopped work now, without asking first.'
 
@@ -280,14 +278,23 @@ def resume(session, text):
     (claude://resume), and Claude+'s start hook (logger/hooks/wake.py) wakes it with that note."""
     if not session: return 'no session resumed'
     d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); (d / f'{session[0]}.txt').write_text(text.replace('Continue the work where you left off.', '').strip() + GO_ON, encoding='utf-8')
-    detach(['_wake']); return f'wakes session {session[0]} in the app'
+    if waker(): detach(['_wake'])                                    # else the one at work takes this note too
+    return f'wakes session {session[0]} in the app'
+
+def waker():
+    """True for the one that may wake chats now; a sign older than 2 minutes was left by a crash"""
+    f = HOME / 'waking'
+    try:
+        if time.time() - f.stat().st_mtime > 120: f.unlink()
+    except OSError: pass
+    try: os.close(os.open(f, os.O_CREAT | os.O_EXCL)); return True
+    except OSError: return False
 
 def open_link(sid): os.startfile(f'claude://resume?session={sid}')
 
 def wake_all(tries=3, wait=20):
     """opens each chat that has a note, one after the other, until its hook has taken the note"""
     lock, known = HOME / 'waking', chats()
-    if lock.exists() and time.time() - lock.stat().st_mtime < 120: return   # the one at work takes the new notes too
     say = lambda sid, what: print(time.strftime('%Y-%m-%d %H:%M:%S'), sid, what, flush=True)
     done = set()
     while notes := [f for f in sorted((HOME / 'wake').glob('*.txt')) if f.stem not in done]:
@@ -304,6 +311,7 @@ def wake_all(tries=3, wait=20):
             if not f.exists(): say(sid, f'awake in the app (try {n + 1})'); break
         else: say(sid, 'did not open; it wakes when you click on it')
     lock.unlink(missing_ok=True)
+    if any(f.stem not in done for f in (HOME / 'wake').glob('*.txt')) and waker(): wake_all(tries, wait)      # one came in at the last moment
 
 def entry(pid):
     """how a running chat was started: claude-desktop is the app"""
@@ -329,10 +337,7 @@ def run(cmd, name, restart):
     if cmd == 'current': return s['current'] or '(unknown)'
     if cmd == 'json': return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in read_config() for k in KEYS[:2]),
                                          'theme': read_config().get('userThemeMode', 'system'),
-                                         'autoSwitch': s.get('autoSwitch', True), 'ended': [a for a in s.get('ended', []) if a in accounts() and a != s['current']], 'usage': usage()})
-    if cmd == 'auto':
-        if name not in ('on', 'off'): raise Fail('auto takes on or off')
-        s['autoSwitch'] = name == 'on'; put_state(s); return 'auto switch ' + name
+                                         'ended': [a for a in s.get('ended', []) if a in accounts() and a != s['current']], 'usage': usage()})
     if cmd == 'window': import claude_look; claude_look.show_window(); return ''      # the menu's row "All accounts"
     if cmd == '_wake': wake_all(); return ''
     if cmd == 'tell':                            # tell SESSION_ID "text": sent once usage is free
@@ -375,7 +380,7 @@ def detach(args):
     HOME.mkdir(parents=True, exist_ok=True)
     log = open(HOME / 'switch.log', 'a', encoding='utf-8')
     log.write(time.strftime('%Y-%m-%d %H:%M:%S ') + ' '.join(args) + '\n'); log.flush()
-    cmd = [sys.executable, '-u', __file__, '--here'] + args
+    cmd = [sys.executable, '-u', __file__, '--here', '--log'] + args
     flags = 0x00000008 | 0x00000200 | NO_WIN                 # detached, own process group, no window
     try:   # leave any job object too, so closing Claude cannot stop it
         subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, creationflags=flags | 0x01000000, close_fds=True)
@@ -383,8 +388,9 @@ def detach(args):
         subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, creationflags=flags, close_fds=True)
 
 def main(argv):
+    if '--log' in argv: sys.stdout = sys.stderr = open(HOME / 'switch.log', 'a', encoding='utf-8', buffering=1)      # each writes at the end: through a shared handle they wrote over each other
     restart = '--no-restart' not in argv
-    args = [a for a in argv if a not in ('--no-restart', '--here', '--resume-latest')]   # --resume-latest: old name, every restart wakes all now
+    args = [a for a in argv if a not in ('--no-restart', '--here', '--log', '--resume-latest')]   # --resume-latest: old name, every restart wakes all now
     if not args: print(__doc__); return 2
     restarts = restart and args[0] in ('switch', 'add', 'save')
     if restarts and '--here' not in argv:
@@ -415,7 +421,6 @@ def _restart(args):
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'
     for s in stopped:
         if s[0] not in told: print(resume(s, text))
-    shutil.rmtree(HOME / 'primed', ignore_errors=True)
     return bad
 
 if __name__ == '__main__':
