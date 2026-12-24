@@ -97,19 +97,6 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
     # owner 2026-12-18: >=90% on an account = warning (logged once a day per account); all >=90% = finish schedules due
     # before the resets; near 22:00 with every account used up = prepare and shut the PC down like the daily 22:00 timer
     import datetime as _dt, subprocess as _sp
-    # owner 2026-12-18: the reset watcher follows the session the owner is typing in, and is restarted if it died
-    _sid = (_ev or {}).get("session_id") if "_ev" in globals() else None
-    if _sid and not str(_sid).startswith("t"):
-        open(os.path.expanduser("~/.claude/claude-switch/main_session.txt"), "w").write(_sid)
-    _jp = os.path.join(ROOT, "jobs/jobs.py")
-    if _sp.run(["python", _jp, "done", "reset-watch"], capture_output=True, timeout=20).returncode == 0 or \
-       "reset-watch" not in open(os.path.join(ROOT, "jobs/registry.json"), encoding="utf-8").read():
-        _sp.run(["python", _jp, "forget", "reset-watch"], capture_output=True, timeout=20)
-        import sqlite3 as _sq   # jobs need an open goal: use the newest open one (never a fixed number that later closes)
-        _og = [r[0] for r in _sq.connect(os.path.join(ROOT, "logger/logger.db")).execute("SELECT id FROM goals WHERE done IS NULL")]
-        if _og:
-            _sp.run(["python", _jp, "run", "reset-watch", "--goal", str(max(_og)), "--", "python", "-u",
-                     os.path.expanduser("~/.claude/claude-switch/reset_watch.py")], capture_output=True, timeout=30)
     # owner 2026-12-19: MEMORY UPDATER once a day (folds old days, flags stale facts in prompts/memory), detached
     _mu = os.path.join(ROOT, f"hooks/memupdate-{time.strftime('%Y%m%d')}")
     if not os.path.exists(_mu):
