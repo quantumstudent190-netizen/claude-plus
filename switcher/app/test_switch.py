@@ -273,6 +273,27 @@ class WakeTests(unittest.TestCase):
         self.assertEqual(look({'One': m(97, 1), 'Two': m(1, 1)}, 'Two'), []); self.assertFalse(b.WAIT.exists())       # changed by hand: that switch woke them
         look({'One': m(100, 1)}); b.USAGE.write_text('broken'); b.check_wait('One'); look({'One': m(1, 1)}, None); self.assertTrue(b.WAIT.exists())      # cannot be read: decide nothing
         b.WAIT.write_text('broken'); self.assertEqual(look({'One': m(1, 1)}), [])
+    def test_at_100_the_program_changes_the_account(self):          # owner 2026-12-24: models work up to 100%, the code does the rest
+        import badge as B, datetime as D
+        did, now = [], D.datetime.now(); soon = (now + D.timedelta(hours=2)).isoformat(); past = (now - D.timedelta(hours=1)).isoformat()
+        m = lambda h, w=10, r=soon: {'hourly': {'percent': h, 'resets_at': r}, 'weekly': {'percent': w, 'resets_at': soon}}
+        d = Path(tempfile.mkdtemp()); st = {'current': 'A'}
+        for o, n, v in ((B, 'USAGE', d / 'u.json'), (B, 'WAIT', d / 'w.json'), (B, 'answering', lambda: False), (S, 'state', lambda: dict(st)), (S, 'accounts', lambda: ['A', 'B', 'C']), (S, 'run_checks', lambda *a: None), (S, 'detach', lambda a: did.append(a))):
+            self.addCleanup(setattr, o, n, getattr(o, n)); setattr(o, n, v)
+        def look(**u): did.clear(); B.TRIED[0] = 0; (d / 'u.json').write_text(json.dumps(u)); B.check_wait('A'); return did[0][1] if did else None
+        self.assertIsNone(look(A=m(99), B=m(0)))                                   # 99% is used up first
+        self.assertEqual(look(A=m(100), B=m(50), C=m(20)), 'C')                    # the emptiest one
+        self.assertEqual(look(A=m(10, 100), B=m(50)), 'B')                         # the week counts too
+        self.assertIsNone(look(A=m(100), B=m(100)))                                # nobody free: waits
+        self.assertEqual(look(A=m(100), B=m(100, r=past)), 'B')                    # and goes once its reset has passed
+        self.assertIsNone(look(A=m(100), B=m(0, 97)))                              # its week is nearly full
+        self.assertIsNone(look(A=m(100)))                                          # never measured: not known to be free
+        self.assertIsNone(look(A=m(100, r=past), B=m(0)))                          # its own reset has passed
+        st['ended'] = ['B']; self.assertIsNone(look(A=m(100), B=m(0))); st.pop('ended')      # never to a login page
+        st['autoSwitch'] = False; self.assertIsNone(look(A=m(100), B=m(0))); st.pop('autoSwitch')
+        B.answering = lambda: True; self.assertIsNone(look(A=m(100), B=m(0))); B.answering = lambda: False
+        look(A=m(100), B=m(0)); did.clear(); B.check_wait('A'); self.assertEqual(did, [])      # once, not at every scan
+
     def test_restart_wakes_each_once(self):
         log = []; names = ('stopped_sessions', 'close_app', 'open_app', 'sync_chats', 'resume', 'session_info', 'OUTBOX')
         old = {n: getattr(S, n) for n in names}; self.addCleanup(lambda: [setattr(S, n, v) for n, v in old.items()])

@@ -9,7 +9,7 @@ if not paths and not cmd: sys.exit(0)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logger"))
 try:
     import logger as L
-    owned = L.folders()
+    L.folders()
 except Exception: sys.exit(0)                              # no notebook: nothing is acquired
 WRITE = re.compile(r"(>|\brm\b|\bmv\b|\bcp\b|sed\s+-i|\bgit\s+(commit|reset|checkout|clean|apply|merge|rebase|stash)|Remove-Item|Set-Content|Out-File|New-Item|Move-Item|Copy-Item|\bmkdir\b|\btouch\b|\btee\b)", re.I)
 def win(t2):

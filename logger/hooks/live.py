@@ -61,14 +61,14 @@ def sentences(text):
     for line in text.splitlines():
         if line.lstrip().startswith("```"): code = not code
         if code or line.startswith(("#", "```", "|", "@")): continue
-        line = re.sub(r"\(?owner(?:'s)? [^)]*\)|\(PERMANENT[^)]*\)|\*\*|`", "", line.strip(" -*\t")); head = (re.match(r"([A-Z][A-Z0-9 /+=-]{5,60}):", line) or [""])[0]
+        line = re.sub(r"\((?:owner\b|PERMANENT)[^()]*(?:\([^()]*\)[^()]*)*\)|\*\*|`", "", line.strip(" -*\t")); head = (re.match(r"([A-Z][A-Z0-9 /+=-]{5,60}):", line) or [""])[0]
         before, but = "", False
         for s in re.split(r"(?<=[.;。])\s*(?=[^\W\d_])(?<=[\s。])", line):
             if len(s) <= 5: continue
             if but and out: out[-1] = (out[-1] + " " + s)[:300]; but = not s.rstrip().endswith("."); continue      # an exception belongs to its rule, up to the full stop
             if out and before and BUT.match(s): out[-1] = (out[-1] + " " + s)[:300]; but = not s.rstrip().endswith("."); continue
             about = f"[about: {before[-110:].strip()}] " if before and BACK.search(s) else ""      # "never print their contents" says nothing without the sentence before it
-            out.append(about + ((head + " " if head and not s.startswith(head) else "") + s)[:170]); before = before if about else s
+            out.append(about + ((head + " " if head and not s.startswith(head) else "") + s)[:300]); before = before if about else s
     return out
 
 

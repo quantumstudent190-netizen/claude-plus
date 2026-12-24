@@ -178,7 +178,9 @@ async function pacePage(){
   const box=el('div','tile raise wide');live(p,box)
   const on=el('label','tile raise wide opt','<span class="txt"><span>Let your usage decide how many helpers run</span><span class="sub">Reads what every open chat and helper really uses, and works out which more still fit your goal. Chats that want helpers share the room.</span></span><input type="checkbox" class="tg">'),c=on.querySelector('input')
   c.checked=p.settings.on;c.onchange=async()=>{const r=await api().pace_set('on',c.checked);if(!r.ok){c.checked=!c.checked;return note(r.msg,1)}live(r,box);note(c.checked?'On: new helpers wait when you are too fast.':'Off: nothing is held back.')}
-  g.append(box,on,slider(p,box,'target','Use the 5-hour limit up in',.5,5,.25,hrs,'With one account, 5 hours makes it last to the reset. With two, 2.5 hours each leaves no gap.'),
+  const au=el('label','tile raise wide opt','<span class="txt"><span>Change the account by itself at 100%</span><span class="sub">When the account in use is full and another saved one has room, Claude closes, opens with that one, and your unfinished chats go on. Never while a chat is still answering.</span></span><input type="checkbox">'),a=au.querySelector('input')
+  a.checked=await api().auto();a.onchange=async()=>{a.checked=await api().auto(a.checked);note(a.checked?'On: at 100% the account changes by itself.':'Off: only you change the account.')}
+  g.append(au,box,on,slider(p,box,'target','Use the 5-hour limit up in',.5,5,.25,hrs,'With one account, 5 hours makes it last to the reset. With two, 2.5 hours each leaves no gap.'),
     slider(p,box,'week','Stop when the week is at',10,100,5,v=>v+'%','No new helpers after this much of the weekly limit.'))
   note('Helpers are the subagents Claude starts to work side by side.')
   clearInterval(pollId);pollId=setInterval(async()=>{if(paging&&!document.hidden)live(await api().pace(),box)},15000)

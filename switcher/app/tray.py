@@ -10,7 +10,6 @@ import pystray
 from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 HERE = Path(__file__).parent
-PYW = str(Path(sys.executable).with_name('pythonw.exe'))
 
 def icon():
     from claude_look import claude_logo

@@ -47,7 +47,7 @@ except Exception as e:
 
 
 try:   # an owner prompt on this account: it works again, so its usage-limit mark is cleared (logger/accounts.py)
-    import os as _o, sys as _s
+    import sys as _s
     _s.path.insert(0, os.path.join(ROOT, "logger")); import accounts as _a; _a.working()
 except Exception:
     pass
@@ -94,8 +94,7 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
         if _pc.settings()["on"]: _lines.append(_pc.line(chat=_sid))
     except Exception: pass
     print("\n".join(_lines) + ("\n  WAITING: " + open(_w).read() if os.path.exists(_w) else ""))
-    # owner 2026-12-18: >=90% on an account = warning (logged once a day per account); all >=90% = finish schedules due
-    # before the resets; near 22:00 with every account used up = prepare and shut the PC down like the daily 22:00 timer
+    # no limit warnings: Claude works up to 100%, the switcher does the rest (owner 2026-12-24). Near 22:00 with every account used up = prepare and shut the PC down like the daily 22:00 timer
     import datetime as _dt, subprocess as _sp
     # owner 2026-12-19: MEMORY UPDATER once a day (folds old days, flags stale facts in prompts/memory), detached
     _mu = os.path.join(ROOT, f"hooks/memupdate-{time.strftime('%Y%m%d')}")
@@ -107,18 +106,8 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
                   stdout=open(os.path.join(ROOT, "logger/memory_update.log"), "a"), stderr=_sp.STDOUT,
                   stdin=_sp.DEVNULL, creationflags=0x08000000 | 0x00000200)
     # owner 2026-12-19/20: each meter on its own; a meter whose reset passed counts as 0; warnings name account + meter + date
-    _now = _dt.datetime.now(); _hi = sorted({a for a, *_ in _warn})
+    _now = _dt.datetime.now()
     _top = lambda v: max([_uv.state(e, _now)[0] for k, _n in _uv.METERS if (e := _uv.meter(v, k))] or [0])   # worst meter now
-    for k in _hi:
-        _m = os.path.join(ROOT, f"hooks/usage90-{k}-{_now:%Y%m%d}")
-        if not os.path.exists(_m):
-            open(_m, "w").close()
-            _sp.run(["python", os.path.join(ROOT, "logger/logger.py"), "write",
-                     "USAGE WARNING: " + "; ".join(f"{a} {m}: {w}" for a, m, _, w in _warn if a == k)], capture_output=True, timeout=20)
-    if _warn:
-        print("USAGE WARNING (90%+): " + "; ".join(f"{a} ({'signed in' if a == _cur else 'not signed in'}) {m} meter: {w}" for a, m, _, w in _warn)
-              + (". ALL accounts 90%+: before the limit, run every schedule due before the resets (logger.py states schedule), save todos/state."
-                 if len(_hi) == len(_u) else ""))
     _sd = [r["value"] for r in logger.state_get("fact", "shutdown-at")]   # opt-in: logger.py state fact shutdown-at HH:MM
     _sdt = _dt.datetime.combine(_now.date(), _dt.time(*map(int, _sd[0].split(":")))) if _sd else None
     if _sdt and _u and all(_top(v) >= 99 for v in _u.values()) and _now >= _sdt - _dt.timedelta(minutes=30):

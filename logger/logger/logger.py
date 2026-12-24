@@ -646,7 +646,7 @@ def memory_status(older_days=3, min_notes=15):
 
 SAFE = DB.parent / "safe"          # safe states: SAFE/<folder name>-<hash>/<stamp>
 WORK = DB.parent / "work"          # duplicates other agents work in: WORK/<folder name>-<session>-<stamp>
-SKIP = shutil_ignore = ("node_modules", ".codegraph", "__pycache__", ".venv", "venv")
+SKIP = ("node_modules", ".codegraph", "__pycache__", ".venv", "venv")
 
 
 def _norm(path):

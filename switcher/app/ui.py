@@ -46,6 +46,10 @@ class Api:
         import pace
         try: pace.change(key, value); return {'ok': True, **pace.look()}
         except (ValueError, OSError) as e: return {'ok': False, 'msg': str(e)}
+    def auto(self, on=None):
+        s = S.state()
+        if on is not None: s['autoSwitch'] = bool(on); S.put_state(s)
+        return s.get('autoSwitch') is not False
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
         back_to_claude()
@@ -148,10 +152,6 @@ def focus_prompt(h):
             box = a.ControlFromHandle(h).EditControl(searchDepth=40, Compare=lambda c, d: c.Name == 'Prompt' or 'ProseMirror' in c.ClassName)
             if box.Exists(1, .1): box.SetFocus()
     except Exception as e: sys.stderr.write(f'focus prompt: {e!r}\n')
-
-
-def close_all(win):
-    win.hide(); back_to_claude()
 
 
 def make_window():

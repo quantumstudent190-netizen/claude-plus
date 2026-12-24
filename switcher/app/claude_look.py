@@ -77,7 +77,6 @@ def own_by_claude(hwnd):
     return owner
 
 TITLES = {'accounts': 'Claude accounts'}
-WINDOW_TITLE = TITLES['accounts']
 
 def _start(page, hidden=False):
     import subprocess, sys

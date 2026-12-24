@@ -29,17 +29,6 @@ T = "INSERT INTO state (kind, key, value, at) VALUES ('todo',?,?,0)"
 
 
 class LoggerData(unittest.TestCase):
-    def test_top_bar_gap(self):
-        import badge
-        W = (-8, -8, 1928, 1088); btn = lambda n, l, r, t=8, b=36: (n, l, t, r, b)
-        live = [btn('Menu', 12, 40), btn('Back', 74, 102), btn('Title', 325, 563), btn('More', 560, 589),
-                btn('Activity', 1675, 1703), btn('Show side panel', 1739, 1767), btn('Close', 1874, 1920, 0, 44), btn('Env', 1840, 1920, 56, 80)]
-        self.assertEqual(badge.top_gap(live, W), (601, 8, 1663, 36))                    # measured on the owner's screen
-        self.assertEqual(badge.top_gap(live[:4], W), (601, 8, 1916, 36))            # nothing right of centre: up to the edge
-        self.assertIsNone(badge.top_gap([], W))                                          # no bar found
-        self.assertIsNone(badge.top_gap([btn('Wide', 0, 950), btn('Right', 960, 1000)], W))   # no room left
-        self.assertEqual(badge.top_gap([btn('Env', 10, 50, 56, 80)], W), None)          # rows below the bar never count
-
     def test_both_meters_and_top(self):
         n = usage_feed.feed([{'kind': 'five_hour', 'percentUsed': 63, 'resetsAt': '2026-12-19T19:50:00Z'},
                              {'kind': 'seven_day', 'percentUsed': 87.4, 'resetsAt': '2026-12-23T09:00:00.000Z'},

@@ -9,18 +9,6 @@ from claude_look import claude_window
 from usage_store import reset_at, USAGE
 STATE = Path.home() / '.claude' / 'claude-switch' / 'state.json'
 
-def top_gap(buttons, win):
-    """buttons: [(name, l, t, r, b)], win: Claude's (l, t, r, b). The free run in the middle of Claude's top bar,
-    between the last button left of the centre and the first right of it, or None when the bar has no room."""
-    wl, wt, wr, wb = win; cx = (wl + wr) / 2
-    bar = [x for x in buttons if x[2] - wt < 40 and x[4] - wt < 60 and x[4] > x[2]]   # the title bar row only
-    if not bar: return None
-    from collections import Counter
-    t, bot = Counter((x[2], x[4]) for x in bar).most_common(1)[0][0]   # the height most of its buttons share
-    left = max([x[3] for x in bar if (x[1] + x[3]) / 2 < cx] or [wl])
-    right = min([x[1] for x in bar if (x[1] + x[3]) / 2 >= cx] or [wr])
-    return (left + 12, t, right - 12, bot) if right - left > 60 else None
-
 _UIA = None
 def uia():
     global _UIA
@@ -76,7 +64,7 @@ WAIT = STATE.with_name('waiting.json')
 
 def check_wait(current):
     """Called every scan. The account in use was full and its limit has reset: 2 minutes later (owner 2026-12-19) every chat that is marked to be woken goes on,
-    in the app. The account is never changed here: that is done by hand only (owner 2026-12-24), and that switch wakes the chats itself."""
+    in the app. At a true 100% change() looks for a free account first."""
     import switch as S
     try: mine = json.loads(USAGE.read_text('utf-8')).get(current)
     except (OSError, ValueError): return
@@ -86,6 +74,7 @@ def check_wait(current):
     def put(d): t = WAIT.with_suffix('.tmp'); t.write_text(json.dumps(d)); os.replace(t, WAIT)
     if blocked_until(mine, FULL):
         if w != {'account': current}: put({'account': current})
+        if blocked_until(mine): change(current)
     elif not w: return
     elif w.get('account') != current: WAIT.unlink()          # changed by hand meanwhile
     elif not w.get('free_at'): put({'account': current, 'free_at': time.time()})
@@ -93,6 +82,31 @@ def check_wait(current):
         WAIT.unlink()
         for info in S.marked(): S.resume(info, 'The usage limit of the account has reset. Continue the work where you left off.')
         S.flush_outbox()
+
+TRIED = [0.0]
+def answering():
+    """a chat or helper is really at work; one that the limit stopped is not. When in doubt: yes"""
+    import switch as S
+    try:
+        for sid, status, _ in S.live_sessions():
+            if S.helpers_work(sid): return True
+            f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
+            if status == 'busy' and f and time.time() - f.stat().st_mtime < 600 and (S._answer(f) or {}).get('error') != 'rate_limit': return True
+        return False
+    except Exception: return True
+
+def change(current):
+    """At 100% the program alone goes to a saved account that has room, the emptiest one; no model is asked or told (owner 2026-12-24). No free account: it looks again at
+    every scan, however long that takes. The switch closes and opens the app and wakes the marked chats. Off: "autoSwitch": false in state.json, a tick box in the window."""
+    import switch as S
+    s = S.state()
+    if s.get('autoSwitch') is False or time.time() - TRIED[0] < 600: return
+    u = json.loads(USAGE.read_text('utf-8')); level = lambda e: max((e[k].get('percent', 0) for k in ('hourly', 'weekly') if isinstance(e.get(k), dict) and blocked_until({'hourly': e[k]}, 0)), default=0)
+    can = [a for a in S.accounts() if a != current and a not in s.get('ended', []) and u.get(a) and blocked_until(u[a], FULL) is None]
+    if not can or answering(): return
+    to = min(can, key=lambda a: level(u[a])); TRIED[0] = time.time()
+    try: S.run_checks('switch', to); S.detach(['switch', to])
+    except (S.Fail, OSError) as e: sys.stderr.write(f'switch at 100%: {e!r}\n')
 
 def account():
     import switch as S
