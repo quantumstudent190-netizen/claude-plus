@@ -68,7 +68,7 @@ Not inside, on purpose: our own rules, notes and accounts.
 
 ### What no guard can do
 
-In strict mode Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 31 ways around it). Two honest limits:
+In strict mode Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 75 ways around it, listed in `logger/hooks/WAYS.md`). Two honest limits:
 
 - Claude's programs run as **you**. A program that hides what it does and names nothing of Claude+ cannot be recognised beforehand. Only Windows can stop that: a separate Windows user for Claude.
 - In friendly mode (a new install) nothing is stopped; you only get hints.

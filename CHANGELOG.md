@@ -20,7 +20,7 @@
 |---|---|---|
 | Changing the account | at the limit, after chats were told to stop | at 100% by the program alone, to an account with room, never while a chat answers; no reminders to Claude |
 | A new order in a chat with open goals | slipped through as long as any goal was open | needs its own step at the keeper after its free actions |
-| Guard for Claude+ itself | knew the plain commands, 3 of 24 detours stopped | holds back whatever touches its files and asks you; 31 of 31 tried detours |
+| Guard for Claude+ itself | knew the plain commands, 3 of 24 detours stopped | holds back whatever touches its files and asks you; 75 tried ways held, 3 known ones stay open (`logger/hooks/WAYS.md`) |
 | Closing and opening Claude for a change | about 30 s | about 5 s in a normal case; on a very busy PC no single step can hold it for more than about 10 s |
 | The install line on a new PC | needed Python and Node.js for some parts | brings both along, from their makers, for your user only |
 | Finding the broken rule among about 130 | all rules read at each step: 5 of 10 found, 4.3 s, 1 false alarm in 48 real steps | the 10 nearest rules and their neighbours: 5 of 10, 1.5 s, none in the same 48 |

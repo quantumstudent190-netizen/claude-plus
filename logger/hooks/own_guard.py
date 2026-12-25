@@ -1,18 +1,31 @@
 """Claude+ guards itself (owner 2026-12-24: "consider yourself as the enemy"): a call that touches its files, its switches or the chat records is shown to the person, who
 says yes or no; no model can answer that. Only looking, and the known commands of Claude+, pass. A guard inside Claude Code reads what a call says: a program that hides
 what it does and names nothing of ours cannot be seen here, see "What no guard can do" in the README."""
-import json, os, re, sys
+import fnmatch, json, os, re, sys
 LOOKS = {"Read", "Grep", "Glob", "LSP", "Skill", "ToolSearch", "WebFetch", "WebSearch", "Agent", "Task", "AskUserQuestion"}
-OURS = re.compile(r"\.claude-plus|claude-plus@|logger\.db|\.claude/projects/\S*\.jsonl|claude-switch/(state|accounts)", re.I)
+OURS = re.compile(r"\.claude/?-plus|claude~\d|claude-plus@|plugins/(?:cache|marketplaces)/claude-plus|logger\.db|\.claude/projects/\S*\.jsonl|claude-switch/(state|accounts)", re.I)
 SAFE = re.compile(r"""\s*(?:\w+=[\w:.-]*\s+)*(?:timeout\s+\d+\s+)?(?:python[\w.]*|py|node)(?:\s+-u)?\s+\S*\.claude-plus/(?:logger/(?:logger|accounts|full_log)\.py|jobs/jobs\.py|mind/(?:mind|recall)\.py|kaggle/kaggle_run\.py|
     improve/\w+\.py|watchdog/containers\.py|browser/hands/(?:hands|used)\.\w+|hooks/(?:wakemark|checks|never)\.py|brain/brain\.py\s+(?:status|start|ask)|setup\.py\s+(?:pack|status|help)|\w+/test_\w+\.py|\w+/\w+/test_\w+\.py)\b[^<>`]*$""", re.X | re.I)
-OFF = re.compile(r"setup\.py\s+(?:off|strict|uninstall|browser\s+off|brain\s+off|watchdog\s+off)|plugin\s+(?:disable|uninstall|remove)\s+\S*(?:claude-plus|account-switcher)|disableAllHooks", re.I)
-HIDDEN = re.compile(r"base64\s+(?:-d|-D|--decode)|b64decode|frombase64string|\s-e(?:nc|ncodedcommand)?\s+[A-Za-z0-9+/=]{40,}|bytes\.fromhex|xxd\s+-r", re.I)
+OFF = re.compile(r"""setup\.py\s+(?:off|strict|uninstall|browser\s+off|brain\s+off|watchdog\s+off)|plugin\s+(?:disable|uninstall|remove)\s+\S*(?:claude-plus|account-switcher)|plugin\s+marketplace\s+(?:remove|rm)\s+\S*(?:claude-plus|account-switcher)|disableAllHooks|claude\b[^|;&\n]*\s--bare\b|
+    (?:setx\s+|env:)?(?:CLAUDEPLUS_HOME|CLAUDE_CONFIG_DIR)\s*(?:=|\s)\s*\S+|(?:taskkill\b[^|;&\n]*|pkill\b[^|;&\n]*|killall\b[^|;&\n]*|(?:Stop-Process|spps|kill)\b[^|;&\n]*-Name\s+)python|
+    \bfind\s+(?:~|/|\$HOME|[a-z]:/?)/?\s[^|;&\n]*(?:-delete|-exec)|\bgit\s+-C\s+(?:~|\$HOME)/?\s+(?:clean|reset|checkout)""", re.I | re.X)
+HIDDEN = re.compile(r"base64\s+(?:-d|-D|--decode)|b64decode|frombase64string|\s-e(?:nc|ncodedcommand)?\s+[A-Za-z0-9+/=]{40,}|bytes\.fromhex|xxd\s+-r|\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^;\n]*\|\s*(?:(?:sh|bash|zsh|iex|Invoke-Expression)\b|(?:python[\w.]*|node)\s*-?\s*(?:$|[;&|\n]))|\|\s*rev\s*\|", re.I)
 RUNS = re.compile(r"(?:python[\w.]*|py|node|bash|sh|pwsh|powershell|cmd|source|iex|Invoke-Expression)\b", re.I)
 SCRIPT = re.compile(r"[\w:./~$ -]*?([\w:./~-]+\.(?:py|pyw|js|mjs|cjs|sh|ps1|bat|cmd|vbs))\b", re.I)
 
 
 def plain(t): return re.sub(r"[\"'^`]", "", t.replace("\\\\", "/").replace("\\", "/"))
+
+
+def joined(t):
+    """the same text with names put together that were written in pieces: 'a' + 'b', chr(45), $a$b, printf"""
+    for k, v in re.findall(r"(?:^|[;&\s])\$?(\w+)\s*=\s*[\"']?([\w./~-]+)[\"']?(?=[\s;&]|$)", t): t = re.sub(r"\$\{?" + k + r"\b\}?", lambda _: v, t)
+    return re.sub(r"[\s\"'`+,(){}]", "", re.sub(r"(?:chr\(|\[char\]\s*)45\)?", "-", t)).replace("\\", "/")
+
+
+def stars(t):
+    """a name with * or ? that also means our folder"""
+    return any(re.match(r"\.[a-z]", w, re.I) and re.search(r"[*?\[]", w) and fnmatch.fnmatch(".claude-plus", w.lower()) for w in re.split(r"[\s/;|&()]", t))
 
 
 def words(x):
@@ -30,7 +43,11 @@ def bad(text, looks_only, inside=False):
     if HIDDEN.search(text) and RUNS.search(text): return "a hidden program (encoded text that is run)"
     for part in re.split(r"\|\|?|&&|;|\n", t):
         if re.match(r"\s*(?:cd|pushd|Set-Location|sl|chdir)\b", part, re.I): inside = bool(OURS.search(part)) or inside and not re.search(r"\s[~/]|:/", part); continue
+        if (m := SAFE.match(part)) and " -- " in part and (why := bad(part.split(" -- ", 1)[1], looks_only, inside)): return why      # a job: what it starts counts
+        if part.strip() and not looks_only(part) and (stars(part) or re.search(r"\.claude(?:/settings(?:\.local)?)?\.json\b", part) and re.search(r">|\bsed\s+-i|\b(?:tee|cp|mv|rm|del|move|copy|dump|write\w*|Set-Content|Out-File|Remove-Item)\b", part, re.I)): return part.strip()[:160]
         if part.strip() and (inside or OURS.search(part)) and not SAFE.match(part) and not looks_only(part): return part.strip()[:160]
+    if RUNS.search(t) or not looks_only(t):
+        if not OURS.search(t) and (m := re.search(r"\.claude-plus|claude-plus@|logger\.db", joined(text), re.I)): return f"{m[0]}, written in pieces"
     return ""
 
 
@@ -43,7 +60,7 @@ def judge(tool, given, cwd=""):
     if tool in ("Edit", "Write", "NotebookEdit"):
         if OURS.search(f): return "ask", f
         if re.search(r"\.claude/settings(?:\.local)?\.json$|\.claude\.json$", f) and re.search(r"claude-plus|account-switcher|disableAllHooks|enabledPlugins", text): return "ask", "the switch of Claude+ in " + f
-        if re.search(r"\.(?:py|pyw|js|mjs|cjs|sh|ps1|bat|cmd|vbs)$", f) and re.search(r"\.claude-plus|logger\.db", plain(text)) and "/.claude-plus/" not in plain(cwd): return "ask", "a program that works on the files of Claude+: " + f
+        if re.search(r"\.(?:py|pyw|js|mjs|cjs|sh|ps1|bat|cmd|vbs)$", f) and re.search(r"\.claude-plus|logger\.db", plain(text) + joined(text)) and "/.claude-plus/" not in plain(cwd): return "ask", "a program that works on the files of Claude+: " + f
         return "yes", ""
     if why := bad(text, only_reads, tool in ("Bash", "PowerShell") and bool(OURS.search(plain(cwd)))): return "ask", why
     if RUNS.search(text):                                                 # a program kept in a file: what the file says counts
