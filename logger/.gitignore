@@ -1,14 +1,5 @@
 logger/logger.db
 __pycache__/
-hooks/prompt-*
-hooks/waited-*
-hooks/ended-*
-hooks/ASKED
-hooks/ALLOW_STOP
 jobs/*.log
 jobs/*.exit
 jobs/registry.json
-logger/user_given_goal.log
-logger/memory_update.log
-hooks/memupdate-*
-hooks/usage90-*

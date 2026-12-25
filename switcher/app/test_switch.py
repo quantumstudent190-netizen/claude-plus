@@ -148,37 +148,18 @@ class UsageTests(unittest.TestCase):
         import shutil, badge
         shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
         import usage_store; self.b = badge; badge.USAGE = usage_store.USAGE = S.HOME / 'usage.json'
-    def test_reads_claudes_own_label(self):
-        self.b.track_usage([('Usage: 66% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
-        u = json.loads(self.b.USAGE.read_text())['Q']
-        self.assertEqual((u['percent'], u['window'], u['resets']), (66, '5-hour', '4:40 PM'))
-        self.b.track_usage([('Usage: 100% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
-        self.b.track_usage([('Usage: 2% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q'); self.b.track_usage([('Usage: 100% of 5-hour limit', 0, 0, 1, 1)], 'Q'); self.assertEqual(json.loads(self.b.USAGE.read_text())['Q']['percent'], 2)      # 2026-12-24: the old label stays on the screen after the reset
-        self.b.track_usage([('Usage: 100% of 5-hour limit, Resets at 4:40 PM', 0, 0, 1, 1)], 'Q')
-        self.b.track_usage([('Model: x', 0, 0, 1, 1)], 'Q')                      # no label: nothing changes
-        self.assertEqual(json.loads(self.b.USAGE.read_text())['Q']['percent'], 100)
+    def test_only_a_real_reading_counts(self):
+        import datetime as D, usage_store as u
+        at = D.datetime.now() + D.timedelta(hours=2)
+        for p, r, want in ((66, at, 66), (100, at, 100), (2, at, 2), (100, None, 2), (100, at, 100)):      # a full reading without its reset time is an old one (2026-12-24)
+            u.save('Q', '', p, '5-hour', 'x' if r else None, r); self.assertEqual(json.loads(self.b.USAGE.read_text())['Q']['percent'], want)
     def test_room_left(self):
         import datetime as D
-        now = D.datetime.now()
-        self.assertTrue((lambda e: self.b.blocked_until(e) is None)(None)); self.assertTrue((lambda e: self.b.blocked_until(e) is None)({'percent': 99}))
-        past = (now - D.timedelta(minutes=5)); fut = (now + D.timedelta(hours=2))
-        seen = (now - D.timedelta(hours=1)).isoformat()
-        if past.date() == now.date() and (now - D.timedelta(hours=1)).date() == now.date():
-            self.assertTrue((lambda e: self.b.blocked_until(e) is None)({'percent': 100, 'resets': past.strftime('%I:%M %p'), 'seen': seen}))
-        self.assertFalse((lambda e: self.b.blocked_until(e) is None)({'percent': 100, 'resets': fut.strftime('%I:%M %p'), 'seen': now.isoformat()}))
-        self.assertFalse((lambda e: self.b.blocked_until(e) is None)({'percent': 100, 'resets': 'soon', 'seen': now.isoformat()}))  # unknown: never guess free
+        at = lambda **k: (D.datetime.now() + D.timedelta(**k)).isoformat(); free = lambda e: self.b.blocked_until(e) is None
+        self.assertTrue(free(None)); self.assertTrue(free({'percent': 99})); self.assertTrue(free({'percent': 100, 'resets_at': at(minutes=-5)}))
+        self.assertFalse(free({'percent': 100, 'resets_at': at(hours=2)})); self.assertFalse(free({'percent': 100}))      # unknown: never guess free
 
 class WaitTests(unittest.TestCase):
-    def test_reset_forms(self):
-        import badge as b, datetime as D
-        seen = D.datetime(2026, 12, 18, 14, 0)            # a Friday
-        e = lambda r: {'percent': 100, 'resets': r, 'seen': seen.isoformat()}
-        self.assertEqual(b.reset_at(e('4:40 PM')), D.datetime(2026, 12, 18, 16, 40))
-        self.assertEqual(b.reset_at(e('1:00 PM')), D.datetime(2026, 12, 19, 13, 0))      # earlier hour: tomorrow
-        self.assertEqual(b.reset_at(e('Mon 9:00 AM')), D.datetime(2026, 12, 21, 9, 0))   # weekly
-        self.assertEqual(b.reset_at(e('Fri 1:00 PM')), D.datetime(2026, 12, 25, 13, 0))  # same day passed: next week
-        self.assertEqual(b.reset_at(e('Jan 2, 9:00 AM')), D.datetime(2027, 1, 2, 9, 0))  # year rolls
-        self.assertIsNone(b.reset_at(e('soon')))
     def test_outbox_queues(self):
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
         S.OUTBOX = S.HOME / 'outbox.json'

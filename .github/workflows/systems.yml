@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
-      - run: python -m pip install -q psutil numpy playwright && python -m playwright install chromium >/dev/null && npm install -g --silent @anthropic-ai/claude-code
+      - run: python -m pip install -q psutil playwright && python -m playwright install chromium >/dev/null && npm install -g --silent @anthropic-ai/claude-code
       - name: what a Mac tells about a running program
         if: runner.os == 'macOS'
         run: |
@@ -52,11 +52,9 @@ jobs:
           claude plugin list | grep -A3 claude-plus
           test -f $P/browser/on && find $P/browser/obscura $P/browser/moli -maxdepth 3 -type f -perm -u+x
           $PY $P/logger/logger.py write "hello" "from $(uname -s)" && $PY $P/logger/logger.py list "$(date +%F)" | grep hello
-          echo '{"session_id":"t","prompt":"hello","hook_event_name":"UserPromptSubmit"}' | $PY $P/run.py hooks/prompt_memory.py
+          echo '{"session_id":"t","prompt":"hello","hook_event_name":"UserPromptSubmit"}' | $PY $P/run.py hooks/prompt_memory.py hooks/door.py | tee /tmp/said; grep -q "planmode=" /tmp/said
           $PY $P/watchdog/watchdog.py status | tail -4
           cp logger/browser/hands/test_browser.py logger/browser/hands/test_again.py $P/browser/hands/; (cd $P/browser/hands && $PY test_browser.py && $PY test_again.py) || { echo "TROUBLE browser"; touch /tmp/trouble; }
-          $PY $P/mind/recall.py install && (cd logger/mind && MIND_MODEL=$P/mind/model $PY test_recall.py) || { echo "TROUBLE search"; touch /tmp/trouble; }
-          $PY $P/brain/brain.py status | grep "^out" && test ! -e $P/brain/engine && ! $PY $P/setup.py brain on && $PY logger/hooks/test_no_brain.py || { echo "TROUBLE brain"; touch /tmp/trouble; }      # taken out until our own model is ready
           sh ./install.sh
           $P/switcher/app/python $P/switcher/app/switch.py json 2>&1 | grep -E "accounts|Claude data not found"; claude plugin list | grep -E "account-switcher|usage-feed"; ls ~/Library/LaunchAgents ~/.config/autostart 2>/dev/null | grep claude-plus; pgrep -fl "badge.py|watchdog.py"
           $PY $P/setup.py uninstall --all

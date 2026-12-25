@@ -1,5 +1,51 @@
 # Changes
 
+## 3.0.0
+
+Much smaller and simpler: every part was judged again, and what guessed, or was more complicated than its job, is gone. An update takes the old parts away; your notes, goals and saved accounts stay.
+
+### New
+| What | What it does |
+|---|---|
+| The door | One tip and a few yes or no questions with each message, every 12th action and after a summary. Yes = that skill is loaded first. It checks facts and never judges words (`test_door.py`: 119,843 steps in 4,000 random chats) |
+| `anti-overengineering`, `second-check` | Two new skills: make it simpler or take it out; a fresh helper checks the result |
+| Plan page | `planmode` asks everything first, then shows the whole plan as one map; you approve it or comment on each piece |
+| Status report | One command makes it from the notebook, in the same look as the map: complete, on work, incomplete, missing |
+
+### Taken out
+| What | Why |
+|---|---|
+| Mini brain, live warnings, forgotten-task check | They read words and guessed; most warnings were wrong |
+| The old stop, goal, report and advisor gates | Four parts with exceptions on exceptions; the door does their job |
+| Helper pace | A forecast that was 21% off on average. Claude works up to 100%, then the switcher changes the account |
+| Old notes by themselves (234 MB) | A model picked what might fit. `search` finds it exactly |
+| Self-improvement with trials and undo | `issues.py` stays: it lists signs of trouble |
+| Folds, brief, progress, tasks, user goal, loop break | Commands nobody needed beside notes, goals and `search`. Old day summaries still open: `read fold:N` |
+| Hang check and queue for heavy jobs | A quiet job was called finished. The PC watchdog keeps the PC free |
+| Reading the usage from the screen | Claude Code hands it over itself |
+| Copying a sign-in into the app's browser panel, the list of who used which browser, `opus-worker` | Hardly used |
+
+### Changed
+| What | Before | Now |
+|---|---|---|
+| Timers and alarms | two kinds | one: time, day, countdown or formula, and none gets lost |
+| Kaggle runner | stopped a command after 5 quiet minutes | runs to the end; `--limit MINUTES` if you want one |
+| Storm guard | could count programs you started | only what Claude started |
+| Change to Claude+ itself | only a hint in friendly mode | always asks you |
+| Update | files that are no longer shipped stayed | they go; one you changed is kept beside |
+
+### Faults found and cured
+| Fault | Proved by |
+|---|---|
+| The daily memory cleaner could delete a good line of a `MEMORY.md` | taken out |
+| Without a usage file the notebook got no daily backup | `prompt_memory.py`: the backup stands alone |
+| `sort -o` and `git diff --output=` could write past the guard | `test_own_guard.py`: 82 ways |
+| A cloud job with the word "error" in its name counted as failed | `test_kaggle.py` |
+
+### Known limits
+- The door knows that a skill was loaded, not that it was followed.
+- Linux and macOS: the account switcher was tested with the real Claude app and made-up sign-ins, not with two real accounts.
+
 ## 2.7.1
 
 For a few hours on 2026-12-25 this version was out with the mini brain still in it. If you installed it then, run the install line once more.

@@ -11,7 +11,6 @@ All commands: `python ~/.claude-plus/mind/mind.py ...` (one file, only Python ne
 | Work pack | during each summary | Claude writes a PACK (files with line ranges, notes, next step) while it still sees everything. With its first action afterwards the notes and the real text of those lines come by themselves. One hook may bring 10,000 characters, so a longer pack comes in numbered parts: up to three with a message, one with each action |
 | Read guard | after shell and MCP calls | "Same output as ..." for a repeat; long shell and logger output keeps start, end and error lines, with the path of the full copy (kept 2 days) |
 | Loading for helpers | when a brief has a `LOAD:` line | The helper gets the text as "LOADED FOR YOU" |
-| The fitting work pack or note | with a message, and in the brief of a helper that has no `LOAD:` line (needs `recall.py install`) | The old notes, memory files and work packs that fit, picked by a small model on this PC. A pack comes as one command that opens its files and notes |
 
 ## What a summary costs, measured
 From every summary in the real chats of one PC (342 of them, December 2026), counted until the first step that changes something again:
@@ -36,7 +35,6 @@ What Claude Code allows (official hooks page, read 2026-12-24): `PreCompact` can
 | Know what another helper learned | `mind.py load agent:ID` |
 | Find something from before a summary | `mind.py windows`, then `mind.py window N WORD` (always give the word: only lines around it come back) |
 | Start a cheap helper | agent `light-helper` for file, code and command work; not for browser or app work. It tidies near 97,000 tokens, because Haiku 5.5 costs more per token above 100,000 |
-| See tokens per step | `python ~/.claude-plus/mind/measure.py [FROM] [TO]` (dates as YYYY-MM-DD) |
 
 Items for `load`: `path`, `path:10-80`, `@pack`, `agent:ID`, `session:ID` (its last save card), `window:N`, `note:N` (logger note).
 
@@ -50,11 +48,8 @@ Items for `load`: `path`, `path:10-80`, `@pack`, `agent:ID`, `session:ID` (its l
 - `skillListingMaxDescChars`: shorter skill descriptions. `bashOutputMaxChars`: lets the read guard see the whole output before it trims.
 - `permissions.deny` with a bare tool name, `mcp__server` or `Agent(name)`: takes a tool you never use out of every step.
 - `env.MIND_PACK` = `0`: no work packs.
-- Old notes by themselves: `python ~/.claude-plus/mind/recall.py install` (once, about 234 MB). A small language model on this PC (bekko-embedding-v1-a25m, MIT) then adds
-  at most two old notes that fit a new message, each once per chat. It can be wrong. About 350 MB of memory, ends after an hour without messages. `recall.py ask "text"` tries it,
-  `recall.py stop` ends it, deleting the folder `~/.claude-plus/mind/model` turns it off. Nothing leaves the PC.
 - Hooks: `mind.py hook` on PreToolUse, UserPromptSubmit, PostToolUse, SubagentStart, PreCompact, PostCompact and SessionStart (compact).
 - Off: remove those hook entries. Numbers to tune (`LONG`, `BUDGET`) are at the top of `mind.py`.
 
 ## Files
-`mind.py` (everything), `test_mind.py` (run after any change), `measure.py`, `mind.db` (chat parts and packs), `out/` (full copies).
+`mind.py` (everything), `test_mind.py` (run after any change), `mind.db` (chat parts and packs), `out/` (full copies).

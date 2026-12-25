@@ -1,7 +1,6 @@
 """Quiet watcher (no window): changes the account at 100%, wakes chats after a reset and delivers timers.
 The usage itself comes from Claude Code (usage_feed.py). The accounts pop-up opens from the right-click menu (Accounts...) or the tray icon."""
-import ctypes, json, os, subprocess, sys, threading, time
-from ctypes import wintypes
+import json, os, subprocess, sys, time
 from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))

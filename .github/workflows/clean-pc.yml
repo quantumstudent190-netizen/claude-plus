@@ -37,8 +37,6 @@ jobs:
           $s = Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json; if (-not $s.enabledPlugins.'claude-plus@claude-plus') { throw 'the plugin is not on' }
           python "$HOME\.claude-plus\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook does not start' }
           python "$HOME\.claude-plus\browser\hands\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
-          for ($i = 0; $i -lt 60 -and -not (Test-Path "$HOME\.claude-plus\mind\model\tokenizer.json"); $i++) { Start-Sleep 5 }      # fetched in the background
-          python "$HOME\.claude-plus\mind\test_recall.py"; if ($LASTEXITCODE) { throw 'old notes do not come by themselves' }
   parts:                                                                 # every test file there is; a new one is taken along by itself
     runs-on: windows-latest
     timeout-minutes: 15
@@ -48,7 +46,7 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install -q psutil pywebview pystray pillow uiautomation; $env:PYTHONIOENCODING = 'utf-8'
-          $else = 'test_brain.py', 'test_live.py', 'test_workflows.py', 'test_recall.py', 'test_browser.py', 'test_door.py', 'test_again.py', 'test_server.py', 'test_check.py', 'test_install.py'      # need the model, the browsers or a whole install: the jobs beside this one, or `python test_install.py`
+          $else = 'test_browser.py', 'test_again.py', 'test_server.py', 'test_check.py', 'test_install.py'      # need the browsers or a whole install: the jobs beside this one, or `python test_install.py`
           $bad = Get-ChildItem -Recurse -Filter test_*.py | Where-Object { $_.Name -notin $else } | ForEach-Object -ThrottleLimit 4 -Parallel {
             Push-Location $_.DirectoryName; $out = python $_.Name 2>&1; $c = $LASTEXITCODE; Pop-Location
             Write-Host "$(if ($c) { 'WRONG' } else { 'ok' })  $($_.Name)"; if ($c) { Write-Host ($out | Select-Object -Last 12 | Out-String); $_.Name } }
@@ -65,8 +63,6 @@ jobs:
           python .github\theirs.py make; if ($LASTEXITCODE) { throw 'the test itself could not make the setup' }
           .\install.ps1; python .github\theirs.py check; if ($LASTEXITCODE) { throw 'after installing' }
           python "$p\logger\logger.py" time; if ($LASTEXITCODE) { throw 'our notebook does not start beside theirs' }
-          for ($i = 0; $i -lt 60 -and -not (Test-Path "$p\mind\model\tokenizer.json"); $i++) { Start-Sleep 5 }
-          python "$p\mind\test_recall.py"; if ($LASTEXITCODE) { throw 'old notes do not come beside a newer helper library' }
           .\install.ps1; python .github\theirs.py check; if ($LASTEXITCODE) { throw 'after the update' }
           python "$p\setup.py" uninstall --all; python .github\theirs.py gone; if ($LASTEXITCODE) { throw 'after uninstalling' }
   install:
@@ -87,7 +83,7 @@ jobs:
           foreach ($f in "$app\switch.py", "$app\tray.py", $vbs, "$HOME\.claude-plus\setup.py") { if (-not (Test-Path $f)) { throw "missing after install: $f" } }
           $list = (claude plugin list | Out-String); foreach ($n in 'claude-plus@claude-plus', 'account-switcher@claude-account-switcher') { if ($list -notmatch $n) { throw "plugin not on: $n`n$list" } }
           if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
-          python -c "import sys; sys.path.insert(0, r'$app'); import switch, pace; print('switcher loads')"; if ($LASTEXITCODE) { throw 'switcher does not load' }
+          python -c "import sys; sys.path.insert(0, r'$app'); import switch, badge; print('switcher loads')"; if ($LASTEXITCODE) { throw 'switcher does not load' }
       - name: The one line gave everything, and it only gives hints
         shell: powershell
         run: |
@@ -107,32 +103,26 @@ jobs:
         run: |
           $p = "$HOME\.claude-plus"
           python "$p\browser\hands\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
-          python "$p\browser\hands\test_door.py"; if ($LASTEXITCODE) { throw 'the sign-in helper failed' }
           $o = (& "$p\browser\obscura\obscura.exe" fetch https://example.com --dump text | Out-String); if ($o -notmatch 'documentation examples') { throw "the reading browser failed: $o" }
           claude plugin disable claude-plus@claude-plus; if ((Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json).enabledPlugins.'claude-plus@claude-plus' -ne $false) { throw 'disable did not switch it off' }
           claude plugin enable claude-plus@claude-plus; if ($LASTEXITCODE) { throw 'enable failed' }
-      - name: The mini brain is out, and an update takes an old one away
+      - name: An update takes away what older versions brought
         shell: powershell
         run: |
-          $p = "$HOME\.claude-plus"
-          if ((python "$p\brain\brain.py" status) -notmatch '^out' -or (Test-Path "$p\brain\engine")) { throw 'the mini brain is still there' }
-          python "$p\hooks\test_no_brain.py"; if ($LASTEXITCODE) { throw 'something needs the mini brain' }
-          python "$p\hooks\test_workflows.py"; if ($LASTEXITCODE) { throw 'a workflow went wrong' }
-          [IO.File]::WriteAllText("$p\brain\small.gguf", 'old'); python "$p\setup.py" install; if ($LASTEXITCODE) { throw 'the update failed' }
-          if (Test-Path "$p\brain\small.gguf") { throw 'the update left the old model there' }
+          $p = "$HOME\.claude-plus"; New-Item -ItemType Directory -Force "$p\brain\engine", "$p\mind\model" | Out-Null
+          foreach ($f in 'brain\small.gguf', 'mind\model\model.onnx', 'mind\recall.npz') { [IO.File]::WriteAllText("$p\$f", 'old') }
+          python "$p\logger\logger.py" write 'a note' 'stays'; python "$p\setup.py" install; if ($LASTEXITCODE) { throw 'the update failed' }
+          foreach ($f in 'brain', 'mind\model', 'mind\recall.npz') { if (Test-Path "$p\$f") { throw "the update left $f there" } }
+          if ((python "$p\logger\logger.py" search 'a note' | Out-String) -notmatch 'stays') { throw 'the notes are gone' }
       - name: The other hooks
         shell: powershell
         timeout-minutes: 15
         run: |
-          python -u "$HOME\.claude-plus\hooks\test_live.py"; if ($LASTEXITCODE) { throw 'live warnings went wrong' }
+          python "$HOME\.claude-plus\hooks\test_door.py"; if ($LASTEXITCODE) { throw 'the door went wrong' }
           python "$HOME\.claude-plus\mind\test_mind.py"; if ($LASTEXITCODE) { throw 'mind went wrong' }
-          python "$HOME\.claude-plus\hooks\test_stale.py"; if ($LASTEXITCODE) { throw 'forgotten background tasks went wrong' }
           python "$HOME\.claude-plus\hooks\test_wake.py"; if ($LASTEXITCODE) { throw 'a chat was not woken' }
           python "$HOME\.claude-plus\hooks\test_never.py"; if ($LASTEXITCODE) { throw 'the never-list went wrong' }
           python "$HOME\.claude-plus\hooks\test_own_guard.py"; if ($LASTEXITCODE) { throw 'Claude can get around Claude+' }
-          python "$HOME\.claude-plus\hooks\test_orders.py"; if ($LASTEXITCODE) { throw 'a new order slipped through' }
-          for ($i = 0; $i -lt 60 -and -not (Test-Path "$HOME\.claude-plus\mind\model\tokenizer.json"); $i++) { Start-Sleep 5 }      # the installer fetched it by itself, in the background
-          python "$HOME\.claude-plus\mind\test_recall.py"; if ($LASTEXITCODE) { throw 'old notes do not come by themselves' }
       - name: A download that fails is named, and the rest of the install stays whole
         shell: powershell
         run: |

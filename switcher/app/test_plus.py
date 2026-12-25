@@ -1,6 +1,6 @@
-"""Tests for the Claude+ additions: the live usage feed and the add-account button CSS. Throwaway notebook and usage file: the real ones are never touched.
+"""Tests for the Claude+ additions: the live usage feed and the add-account button CSS. Throwaway usage file: the real ones are never touched.
 Run: python -u test_plus.py"""
-import datetime as D, json, os, re, sqlite3, sys, tempfile, time, unittest
+import datetime as D, json, os, sys, tempfile, unittest
 from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
@@ -8,25 +8,6 @@ TMP = Path(tempfile.mkdtemp())
 os.environ['LOGGER_DB'] = str(TMP / 'logger.db')
 import usage_store, usage_feed
 usage_store.USAGE = TMP / 'usage.json'
-
-SCHEMA = """CREATE TABLE logs (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, body TEXT, tags TEXT);
-CREATE TABLE sessions (session TEXT PRIMARY KEY, first REAL, last REAL, project TEXT, cwd TEXT, doing TEXT, files TEXT);
-CREATE TABLE goals (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, words TEXT, meaning TEXT, done REAL, by TEXT);
-CREATE TABLE calls (id INTEGER PRIMARY KEY, at REAL, session TEXT, account TEXT, project TEXT, tool TEXT, summary TEXT, ok INTEGER);
-CREATE TABLE state (kind TEXT, key TEXT, value TEXT, at REAL, session TEXT, account TEXT, PRIMARY KEY (kind, key));"""
-
-
-def notebook(rows=()):
-    p = Path(os.environ['LOGGER_DB'])
-    if p.exists(): p.unlink()
-    c = sqlite3.connect(p); c.executescript(SCHEMA)
-    for sql, args in rows: c.execute(sql, args)
-    c.commit(); c.close()
-
-
-G = 'INSERT INTO goals (id, at, session, project, words, meaning, done, by) VALUES (?,?,?,?,?,?,?,?)'
-T = "INSERT INTO state (kind, key, value, at) VALUES ('todo',?,?,0)"
-
 
 class LoggerData(unittest.TestCase):
     def test_both_meters_and_top(self):
@@ -49,15 +30,6 @@ class LoggerData(unittest.TestCase):
         self.assertFalse(badge.blocked_until(q) is None)                 # owner 2026-12-20: no switch onto a used-up weekly limit
         q['weekly']['resets_at'] = past
         self.assertTrue(badge.blocked_until(q) is None)
-
-    def test_misfiled_weekly_goes_to_hourly(self):
-        soon = (D.datetime.now() + D.timedelta(hours=2)).replace(second=0, microsecond=0)
-        usage_store.save('M', 'Claude Code: 40% of 5-hour limit', 40, '5-hour', None, soon)
-        q = usage_store.save('M', 'Claude Code: 97% of weekly limit', 97, 'weekly', None, soon)['M']
-        self.assertEqual(q['hourly']['percent'], 97); self.assertNotIn('weekly', q)
-        far = soon + D.timedelta(days=4)
-        q = usage_store.save('M', 'Claude Code: 66% of weekly limit', 66, 'weekly', None, far)['M']
-        self.assertEqual(q['weekly']['percent'], 66)      # a real weekly reading still lands on the weekly meter
 
     def test_full_weekly_blocks(self):
         usage_feed.feed([{'kind': 'five_hour', 'percentUsed': 10, 'resetsAt': '2026-12-19T19:50:00Z'},
@@ -83,15 +55,6 @@ class Page(unittest.TestCase):
         self.assertIn('.addin{', css); self.assertIn('border-radius:inherit', css.split('.addin{')[1].split('}')[0])
         self.assertIn('box-shadow:none', css.split('.addin{')[1].split('}')[0])
         self.assertNotIn("'button.add'", css); self.assertNotIn('button.add)', css)
-
-
-class WindowName(unittest.TestCase):
-    def test_five_hour_reset_after_midnight_stays_five_hour(self):
-        usage_store.USAGE.write_text('{}')
-        q = usage_store.save('N', 'Usage: 3% of 5-hour limit, Resets Tue 1:30 AM', 3, '5-hour', 'Tue 1:30 AM')['N']
-        self.assertEqual((q['hourly']['percent'], 'weekly' in q), (3, False))
-        q = usage_store.save('N', 'Claude Code: 12% of weekly limit', 12, 'weekly', 'Dec 25, 11:00 AM')['N']
-        self.assertEqual((q['hourly']['percent'], q['weekly']['percent']), (3, 12))
 
 
 if __name__ == '__main__':

@@ -1,9 +1,8 @@
 """Logger: a shared notebook for every Claude session on this PC.
 
-One SQLite file (~/.claude-plus/logger/logger.db) holds three things:
+One SQLite file (~/.claude-plus/logger/logger.db) holds:
   logs      - notes anyone writes (title + body), found by date span -> day -> titles -> read
   sessions  - who is alive and where they work (heartbeats), so sessions never clash
-  tasks     - started/ended tasks, for time context (what ran, when, for how long)
   state     - the supreme memory: containers of live things (kind -> key -> value), e.g. schedules, accounts,
               jobs, repos, facts; shared by every session and both Claude accounts on this PC, so they stay in sync
   calls     - every tool call any session makes (tool, short summary), written by the PostToolUse hook
@@ -77,6 +76,7 @@ def who(session):
 # ---------------------------------------------------------------- operations (shared by MCP and CLI)
 
 def log_write(title, body="", session=None, project=None, tags=""):
+    """write a short note that every chat can find again: a fact, a decision, a milestone; never a secret"""
     with db() as c:
         i = c.execute("INSERT INTO logs (at, session, project, title, body, tags) VALUES (?,?,?,?,?,?)",
                       (time.time(), who(session), project or os.getcwd(), title, body, tags)).lastrowid
@@ -535,8 +535,8 @@ def serve():
     import inspect
     sys.stdin.reconfigure(encoding="utf-8", errors="replace")   # Windows reads it as another alphabet: a note in Japanese was refused
     instructions = ("CRITICAL shared memory (also holds the USER GOAL: goal_set on every new goal with their words + your meaning; goal_get whenever you cannot recall it word for word) for every Claude session on this PC. At session start: sessions() to see who else "
-                    "works where, log_list() and search() to recall. At every task switch, "
-                    "notification or milestone: log_write() a short note and heartbeat() what you now do and which files you "
+                    "works where, log_list() and search() to recall. At every task switch "
+                    "or milestone: log_write() a short note and heartbeat() what you now do and which files you "
                     "touch. Never edit files another alive session lists. SUPREME MEMORY: "
                     "state_set/state_get keep live things (schedules local+cloud, accounts, jobs, repos, standing facts) for all accounts. "
                     "More as commands: logger.py --help.")
