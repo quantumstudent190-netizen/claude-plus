@@ -32,7 +32,7 @@ def plain(t):
 
 # How a shell cuts a line, for Bash and for PowerShell. Only what is written down here counts as one of our own commands; anything else is not, and is judged like a stranger's.
 QUOTE = {"Bash": r"""'[^']*'|"(?:[^"\\$`]|\\[\s\S]|\$(?![({]))*\"""", "PowerShell": r"""'[^'‘’‚‛]*'|"(?:[^"$`“”„]|\$(?![({]))*\""""}
-CHAR = {"Bash": r"[\w./:=,@%+~^*?!\[\]-]|\\[^\n]|\$\w", "PowerShell": r"[\w./:=,@%+~^*?!\[\]\\-]|\$\w"}
+CHAR = {"Bash": r"[\w./:=,@%+~^*?!\[\]-]|\$\w", "PowerShell": r"[\w./:=,@%+~^*?!\[\]\\-]|\$\w"}
 HERE_TEXT = {"Bash": r"<<[ ]?'(\w+)'[ \t]*\n(?:(?!\1(?:\n|\Z))[^\n]*\n)*?\1(?=\n|\Z)", "PowerShell": r"(?!)()"}
 QUIET = r"\d?>&\d|(?:\d|&)?>[ ]?(?:/dev/null|\$null)(?=\s|\Z)"
 ODD = {"Bash": r"[\"'`]|\$[({'\"]|<<|(?<!\S)#", "PowerShell": r"[\"'`‘’‚‛“”„]|\$[({]|@(?=[\"'])|--%|<#|(?<!\S)#"}
@@ -62,8 +62,10 @@ def ours(part, shell):
     m = OUR.fullmatch(v[i]) if i < len(v) else None; more = v[i + 1:]
     if not m or m[2] and more[:1] not in (["pack"], ["status"], ["help"]): return None
     if not m[3] and any(re.match(r">>?", x) and not re.fullmatch(QUIET, x) for x in more): return None
-    job = v.index("--", i) if "--" in v[i:] else -1
-    return 3 if m[3] else 1, " ".join(more), text[w[job][1] + 2:] if job > 0 else ""
+    if not v[i].lower().endswith("jobs/jobs.py"): return 3 if m[3] else 1, " ".join(more), ""
+    n = more.index("--") if "--" in more else len(more)                     # what stands after the first -- is a command of its own
+    if any(re.search(r"[$*?\[]", x) for x in more[:n]) or "run" in more[:1] and n == len(more): return None      # a word the shell fills in could be that --
+    return 1, " ".join(more[:n]), " ".join(more[n + 1:])
 
 
 def joined(t):
@@ -96,7 +98,7 @@ def bad(text, looks_only, inside=False, shell="Bash"):
         if re.search(r"\b(?:HOME|USERPROFILE|PATH|PYTHON(?!UTF8|IOENCODING|UNBUFFERED)\w*)\s*=", rest, re.I) or named and any(k and k[0] == 3 for k in known): rest = text      # another home, or a page written over our files
         else:
             for k in known:
-                if k and k[2] and (why := bad(plain(k[2]), looks_only, inside, shell)): return why      # a job: what it starts counts
+                if k and k[2] and (why := bad(k[2], looks_only, bool(named), shell)): return why      # a job: what it starts counts, and it may start in a folder of ours named anywhere in the line
     t = plain(rest)
     if m := OFF.search(t): return m[0]
     if HIDDEN.search(rest) and RUNS.search(rest): return "a hidden program (encoded text that is run)"

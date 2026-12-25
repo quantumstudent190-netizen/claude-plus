@@ -42,7 +42,8 @@ Much smaller and simpler: every part was judged again, and what guessed, or was 
 |---|---|
 | The daily memory cleaner could delete a good line of a `MEMORY.md` | taken out |
 | Without a usage file the notebook got no daily backup | `prompt_memory.py`: the backup stands alone |
-| `sort -o` and `git diff --output=` could write past the guard | `test_own_guard.py`: 82 ways |
+| `sort -o` and `git diff --output=` could write past the guard | `test_own_guard.py` |
+| A second command could hide behind one of our own | the rule was built anew; `test_shells.py` lets PowerShell and Bash themselves judge random lines |
 | A cloud job with the word "error" in its name counted as failed | `test_kaggle.py` |
 
 ### Known limits
