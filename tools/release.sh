@@ -14,7 +14,7 @@ NOTES=$(git show "$H:CHANGELOG.md" | tr -d '\r' | awk -v v="$V" '/^## /{p=($2==v
 for w in clean-pc.yml systems.yml; do      # clean-pc: Windows; systems: Linux and macOS
   R=$(gh run list --workflow "$w" --commit "$H" --limit 1 --json databaseId,status,conclusion -q '.[0]|select(.)|[.databaseId,.status,.conclusion]|@tsv')
   [ -n "$R" ] || no "$w never ran for ${H:0:7}: push it to a branch, then: gh workflow run $w --ref BRANCH"
-  read -r ID S E <<<"$R"; [ "$S" = completed ] || no "$w is still running"; [ "$E" = success ] || no "$w is not green ($E)"
+  ID=$(echo "$R" | cut -f1); S=$(echo "$R" | cut -f2); E=$(echo "$R" | cut -f3); [ "$S" = completed ] || no "$w is still running"; [ "$E" = success ] || no "$w is not green ($E)"
   BAD=$(gh run view "$ID" --json jobs -q '.jobs[]|select(.conclusion!="success")|.name'); [ -z "$BAD" ] || no "$w, not green: $BAD"
 done
 echo "Windows, Linux and macOS are green for ${H:0:7}, version $V."; echo "Look at what private_check.py found before you go on:"; python tools/private_check.py | grep NOW || true

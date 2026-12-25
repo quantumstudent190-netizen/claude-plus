@@ -23,7 +23,7 @@ def fetch(url, sha, to):
 b.fetch = fetch; b.install()
 '''
 for name, code, want in (("search", SEARCH, ["lib", "lib", "model"]), ("brain", BRAIN, ["e", "g"])):
-    home = T / name; home.mkdir(); two = [subprocess.Popen([sys.executable, "-c", code, str(home)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "PYTHONUTF8": "1"}) for _ in range(2)]
+    home = T / name; home.mkdir(); two = [subprocess.Popen([sys.executable, "-c", code, str(home)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "PYTHONUTF8": "1", "BRAIN_HOME": str(home)}) for _ in range(2)]
     said = [p.communicate(timeout=60)[0] for p in two]
     assert [p.returncode for p in two] == [0, 0], said; assert sorted((home / "fetched").read_text().split()) == want, (name, (home / "fetched").read_text().split()); assert not list(home.glob("*.part")) and not (home / "installing").exists(), list(home.iterdir())
 print("ok: two installs at once, everything fetched once")
