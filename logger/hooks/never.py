@@ -29,7 +29,7 @@ def save(d, L):
 
 def owner(d):
     """(day, text) of each message the owner typed in this project's chats, oldest first"""
-    from keep_going import owner_text
+    from places import owner_text
     out = {}
     for p in glob.glob(os.path.join(d, "*.jsonl")):
         with open(p, encoding="utf-8", errors="replace") as h:

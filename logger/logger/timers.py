@@ -1,18 +1,18 @@
 """Timers: a message delivered to Claude at a time (PC clock, local time). Kept in the logger's state (kind "timer"),
 so every session and both accounts see them.
 
-  when    "09:00", "7PM", "7:30pm", "2026-12-24 08:00"  -> a clock time (today, or tomorrow if already past)
+  when    "09:00", "7PM", "7:30pm"                      -> a clock time (today, or tomorrow if already past)
+          "2026-12-24 08:00", "tomorrow 9AM", "friday 19:30" -> that day
+          "0 9 * * 1-5"  -> again and again by a formula, the five fields of cron: minute hour day month weekday
           "35m", "35 minutes", "2h", "1h30m", "90s"      -> a countdown from now
   repeat  ""            once, then gone
           "yes"         clock time: daily at that time; countdown: a new countdown of the same length each time
           "daily" "weekly" "monthly" "yearly" "weekdays" "weekends"
           "mon,wed,fri" (any day names), "every 2h", "every 3 days", "every 45m", "every 2 weeks"
-Alarms (alarm_set) are set by day: a date and a time, or a formula with the five fields of cron, "minute hour day month weekday"
-("0 9 * * 1-5" = 9:00 on weekdays, "30 18 1,15 * *" = 18:30 on the 1st and the 15th). An alarm never gets lost: if the PC was off or
-Claude was closed, it comes as soon as they are back, once, however many times it was missed.
-Delivery: `logger.py timer-watch` (a Claude Monitor) waits for the next due timer of this session (or of none),
-prints its message and ends, which wakes Claude; the prompt hook also lists due and next timers. An alarm needs no Monitor: the
-Claude+ tray program wakes its chat, and without the tray the chat gets it with the next message."""
+          a formula works here too: it first rings at `when`, then by the formula
+A timer never gets lost: if the PC was off or Claude was closed, it comes as soon as they are back, once, however many times it was
+missed. The Claude+ tray program wakes its chat; without the tray the chat gets it with the next message, or `logger.py timer-watch`
+(run as a Claude Monitor) waits for it."""
 import calendar, json, re, time, uuid
 from datetime import datetime, timedelta
 
@@ -37,21 +37,19 @@ def _span(text):
 
 
 def _clock(text, now):
-    """'09:00' / '7PM' / '7:30 pm' / '2026-12-24 08:00' -> the next such moment (local PC time), or None"""
+    """'09:00' / '7PM' / '2026-12-24 08:00' / 'friday 7:30 pm' -> that moment (local PC time), or None"""
     t = text.strip().lower()
-    try:
-        return datetime.fromisoformat(t)
-    except ValueError:
-        pass
-    m = re.fullmatch(r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", t)
-    if not m or (m.group(2) is None and m.group(3) is None):
-        return None
-    h, mi, ap = int(m.group(1)), int(m.group(2) or 0), m.group(3)
-    if ap:
+    try: return datetime.fromisoformat(t)
+    except ValueError: pass
+    m = re.fullmatch(r"(?:([a-z]+|\d{4}-\d\d-\d\d)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", t)
+    if not m or (m[3] is None and m[4] is None): return None
+    h, mi = int(m[2]), int(m[3] or 0)
+    if m[4]:
         if not 1 <= h <= 12: raise ValueError(f"bad hour in {text!r}")
-        h = h % 12 + (12 if ap == "pm" else 0)
+        h = h % 12 + (12 if m[4] == "pm" else 0)
     if h > 23 or mi > 59: raise ValueError(f"bad time {text!r}")
     at = now.replace(hour=h, minute=mi, second=0, microsecond=0)
+    if m[1]: return datetime.combine(_day(m[1], now), at.time())
     return at if at > now else at + timedelta(days=1)
 
 
@@ -126,56 +124,38 @@ def _next(t, after):
     return at
 
 
+def _is_formula(t): return len(t.split()) == 5 and bool(re.fullmatch(r"[\d*]\S* [\d*]\S* [\d*]\S* \S+ \S+", " ".join(t.split())))
+
+
 def _check_repeat(r):
     if r in ("", "yes", "daily", "weekly", "monthly", "yearly", "weekdays", "weekends"): return
     if re.fullmatch(r"[a-z]{3}(,[a-z]{3})*", r) and all(d in DAYS for d in r.split(",")): return
     if r.startswith("every ") and _span(r[6:]): return
+    if _is_formula(r.removeprefix("cron ")): return
     raise ValueError(f"repeat must be one of: '' yes daily weekly monthly yearly weekdays weekends, day names like "
-                     f"'mon,fri', or 'every 2h' / 'every 3 days' (got {r!r})")
+                     f"'mon,fri', 'every 2h' / 'every 3 days', or a formula like '0 9 * * 1-5' (got {r!r})")
 
 
 def set_timer(when, message, repeat="", session=None):
-    """set a timer: `when` is a PC-clock time ("09:00", "7PM") or a countdown ("35m", "1h30m"); `message` is what
-    Claude receives then; `repeat` "" = once, "yes" = daily (clock) or same countdown again, or daily/weekly/monthly/
-    yearly/weekdays/weekends/"mon,fri"/"every 2h"/"every 3 days". Returns its id and first firing (local time)"""
+    """wake this chat with `message`. `when`: a clock time ("09:00", "7PM"), a day and a time ("tomorrow 9AM", "friday 19:30",
+    "2026-12-24 08:00"), a countdown ("35m", "1h30m"), or a formula with the five fields of cron ("0 9 * * 1-5" = 9:00 on weekdays).
+    `repeat`: "" = once, "yes" = daily (clock) or the same countdown again, daily/weekly/monthly/yearly/weekdays/weekends/"mon,fri"/
+    "every 2h"/a formula. If the PC is off then, it comes as soon as it is on again, once. Returns its id and first time (local time)"""
     import logger
-    now = datetime.now()
-    repeat = (repeat or "").strip().lower()
-    _check_repeat(repeat)
-    span = _span(when)
-    at = now + timedelta(seconds=span) if span else _clock(when, now)
-    if at is None:
-        raise ValueError(f"cannot read the time {when!r}: use 09:00, 7PM, 7:30pm, 2026-12-24 08:00, 35m, 1h30m")
-    if repeat and at <= now:
-        raise ValueError("a repeating timer needs a first time in the future")
-    tid = uuid.uuid4().hex[:6]
-    t = {"id": tid, "when": when, "at": at.isoformat(timespec="seconds"), "first": at.isoformat(timespec="seconds"),
-         "repeat": repeat, "span": span, "message": message, "session": logger.who(session), "made": now.isoformat(timespec="seconds")}
-    logger.state_set(KIND, tid, json.dumps(t), session)
-    return {"timer": tid, "fires": t["at"], "repeat": repeat or "once", "message": message}
-
-
-def alarm_set(message, day="", time="", formula="", session=None):
-    """set an ALARM by date: `day` ("2026-12-24", "tomorrow", "friday") and `time` ("09:00", "7PM"), once; and/or a repeating
-    `formula` with the five fields of cron, "minute hour day month weekday" ("0 9 * * 1-5" = 9:00 on weekdays). With day, time and
-    formula it first rings on that day and then by the formula. If the PC is off then, `message` comes as soon as it is on again
-    (once, not once per missed time). It wakes this chat. Returns its id and first time (local PC time)"""
-    import logger
-    now = datetime.now()
-    if not str(message).strip(): raise ValueError("an alarm needs a message")
-    if not (formula or day or time): raise ValueError("give a day and a time, or a formula")
-    if formula: at = _cron(formula, now)
-    if day or time:
-        if not (day and time): raise ValueError("a day needs a time, and a time a day (or use only a formula)")
-        clock = _clock(time, now) if re.fullmatch(r"[\d: apm]+", time.strip().lower()) else None
-        if clock is None: raise ValueError(f"cannot read the time {time!r}: use 09:00 or 7PM")
-        at = datetime.combine(_day(day, now), clock.time())
+    now, when, repeat = datetime.now(), " ".join(str(when).split()), " ".join((repeat or "").lower().split())
+    if not str(message).strip(): raise ValueError("a timer needs a message")
+    if _is_formula(when):
+        if repeat: raise ValueError("a formula repeats by itself: leave repeat empty")
+        repeat, span, at = "cron " + when.lower(), None, _cron(when, now)
+    else:
+        _check_repeat(repeat); repeat = "cron " + repeat if _is_formula(repeat) else repeat
+        if repeat.startswith("cron "): _cron(repeat[5:], now)            # a formula that never fits is refused now, not later
+        span = _span(when); at = now + timedelta(seconds=span) if span else _clock(when, now)
+        if at is None: raise ValueError(f"cannot read the time {when!r}: use 09:00, 7PM, friday 19:30, 2026-12-24 08:00, 35m or 0 9 * * 1-5")
         if at <= now: raise ValueError(f"{at:%Y-%m-%d %H:%M} is already past")
     tid = uuid.uuid4().hex[:6]; iso = at.isoformat(timespec="seconds")
-    t = {"id": tid, "alarm": True, "when": f"{day} {time}".strip() or formula, "at": iso, "first": iso, "repeat": "cron " + " ".join(formula.lower().split()) if formula else "", "span": None,
-         "message": message, "session": logger.who(session), "made": now.isoformat(timespec="seconds")}
-    logger.state_set(KIND, tid, json.dumps(t), session)
-    return {"alarm": tid, "fires": iso, "weekday": calendar.day_name[at.weekday()], "repeat": formula or "once", "message": message}
+    logger.state_set(KIND, tid, json.dumps({"id": tid, "when": when, "at": iso, "first": iso, "repeat": repeat, "span": span, "message": message, "session": logger.who(session), "made": now.isoformat(timespec="seconds")}), session)
+    return {"timer": tid, "fires": iso, "weekday": calendar.day_name[at.weekday()], "repeat": repeat.removeprefix("cron ") or "once", "message": message}
 
 
 def all_timers():
@@ -186,7 +166,7 @@ def all_timers():
 
 def list_timers():
     """every timer: id, next firing (local PC time), repeat, message, the session it belongs to"""
-    return [{"kind": "alarm" if t.get("alarm") else "timer", **{k: t[k] for k in ("id", "at", "repeat", "message", "session")}} for t in all_timers()]
+    return [{k: t[k] for k in ("id", "at", "repeat", "message", "session")} for t in all_timers()]
 
 
 def del_timer(timer):
@@ -195,24 +175,21 @@ def del_timer(timer):
     return logger.state_del(KIND, timer)
 
 
-def due(session=None, take=True, alarms=False):
-    """timers whose time has come (this session's and unowned ones when session is given). With take, each fired
-    one is moved to its next time, or removed if it fires once. `alarms`: only those. Of two programs that look at the same
-    moment, one gets it"""
+def due(session=None):
+    """timers whose time has come (this session's and unowned ones when session is given). Each one is moved to
+    its next time, or removed if it comes once. Of two programs that look at the same moment, one gets it"""
     import logger
     now, out = datetime.now(), []
     for t in all_timers():
         if datetime.fromisoformat(t["at"]) > now or (session and t["session"] not in (session, None, "", "?")):
             continue
-        if alarms and not t.get("alarm"): continue
         was, late = t["at"], now - datetime.fromisoformat(t["at"])
-        if take:
-            old, nxt = json.dumps(t), _next(t, now)
-            if nxt: t["at"] = nxt.isoformat(timespec="seconds")
-            with logger.db() as c:
-                got = c.execute("UPDATE state SET value=? WHERE kind=? AND key=? AND value=?", (json.dumps(t), KIND, t["id"], old)) if nxt else c.execute("DELETE FROM state WHERE kind=? AND key=? AND value=?", (KIND, t["id"], old))
-            if not got.rowcount: continue
-        note = f" (it was due {was.replace('T', ' ')[:16]}; the PC was off or Claude was closed)" if t.get("alarm") and late > timedelta(minutes=10) else ""
+        old, nxt = json.dumps(t), _next(t, now)
+        if nxt: t["at"] = nxt.isoformat(timespec="seconds")
+        with logger.db() as c:
+            got = c.execute("UPDATE state SET value=? WHERE kind=? AND key=? AND value=?", (json.dumps(t), KIND, t["id"], old)) if nxt else c.execute("DELETE FROM state WHERE kind=? AND key=? AND value=?", (KIND, t["id"], old))
+        if not got.rowcount: continue
+        note = f" (it was due {was.replace('T', ' ')[:16]}; the PC was off or Claude was closed)" if late > timedelta(minutes=10) else ""
         out.append({"id": t["id"], "due": was, "message": t["message"] + note, "repeat": t["repeat"] or "once", "session": t["session"]})
     return out
 

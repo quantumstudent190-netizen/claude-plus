@@ -2,7 +2,7 @@
 full_log.py              the programs beside the chats and the long jobs, then each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off
 full_log.py last [N]     the newest N lines (40)
 full_log.py problems     only what went wrong or did not happen
-full_log.py PART [N]     the newest lines of one part, such as goal_gate
+full_log.py PART [N]     the newest lines of one part, such as door
 Switch it off:  python ~/.claude-plus/setup.py off full_log"""
 import json, os, re, sys, time
 from pathlib import Path
@@ -48,14 +48,13 @@ def due():
 # the programs that run beside the chats keep a log of their own; here is only whether they run, and their last word. name: (its script or exe, its log, its off mark, must it always run?)
 SWITCH = Path.home() / ".claude/claude-switch"
 BESIDE = {"account switcher": ("claude-account-switcher/app/", SWITCH / "tray.log", None, True), "PC watchdog": ("watchdog/watchdog.py", PLUS / "watchdog/watchdog.log", PLUS / "watchdog/no", True),
-          "mini brain": (".claude-plus/brain/", PLUS / "brain/install.log", PLUS / "brain/off", False), "old notes": ("mind/recall.py", PLUS / "mind/mind.log", None, False),
           "sign-in bridge": ("obscura-sync/server.py", None, PLUS / "browser/no", False), "hidden browser": ("hands/hands.js", None, PLUS / "browser/no", False)}
 
 
 def beside(cmdlines=None):
     """[(name, state, last word)]; long jobs, Kaggle runs included, come from the job list"""
     if cmdlines is None:
-        try: import psutil; cmdlines = [" ".join((p.info["cmdline"] or [])[:3]) for p in psutil.process_iter(["name", "cmdline"]) if re.match(r"python|node|llama", p.info["name"] or "", re.I)]      # a shell that only names it does not count
+        try: import psutil; cmdlines = [" ".join((p.info["cmdline"] or [])[:3]) for p in psutil.process_iter(["name", "cmdline"]) if re.match(r"python|node", p.info["name"] or "", re.I)]      # a shell that only names it does not count
         except ImportError: cmdlines = None
     out = []
     for name, (script, log, off, always) in BESIDE.items():

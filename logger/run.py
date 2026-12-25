@@ -1,8 +1,8 @@
-"""Every Claude+ hook starts here: run.py hooks/goal_gate.py [args]. It does nothing when that part is switched off or missing,
+"""Every Claude+ hook starts here: run.py hooks/door.py [args]. It does nothing when that part is switched off or missing,
 and gives the hooks the short names of the notebook tools and the agents (inside a plugin Claude Code makes them longer).
 run.py a.py b.py c.py runs several in one go (starting Python costs more than the checks): the first refusal wins, notes are put together.
 What each part did goes to the full log (logger/full_log.py).
-Friendly mode (no file named strict beside this one): a part never stops anything, Claude reads its reason as a hint. setup.py strict on|off"""
+Friendly mode (no file named strict beside this one): a part never stops anything, Claude reads its reason as a hint; only a change to Claude+ itself still asks you. setup.py strict on|off"""
 import contextlib, io, json, os, re, runpy, sys, time, traceback
 from pathlib import Path
 
@@ -87,7 +87,7 @@ def main():
             except SystemExit as x: code = x.code if isinstance(x.code, int) else 0 if x.code is None else 1
             except Exception: traceback.print_exc(); code = 1            # one broken part never takes the others along
         text = out.getvalue().strip(); no, why = told(text)
-        if easy and (no or code == 2):
+        if easy and (no or code == 2) and s.stem != "own_guard":
             why = f"HINT from Claude+ ({s.stem}; nothing was stopped): {(why if no else err.getvalue()).strip()}"
             if now == "Stop": print(json.dumps({"systemMessage": why[:300]}, ensure_ascii=False))      # Claude is done; you read it
             else: notes.append(why)

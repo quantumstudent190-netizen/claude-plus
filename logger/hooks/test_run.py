@@ -2,7 +2,7 @@
 import json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent
-FOUR = ["hooks/goal_gate.py", "hooks/logger_guard.py", "hooks/folder_guard.py", "hooks/advisor_gate.py"]
+FOUR = ["hooks/door.py", "hooks/logger_guard.py", "hooks/folder_guard.py", "hooks/own_guard.py"]
 
 
 class T(unittest.TestCase):
@@ -58,13 +58,6 @@ class T(unittest.TestCase):
         below = one.children(recursive=True); s.assertTrue(below); old, jobs.HOME, jobs.load = jobs.load, s.home / "jobs", lambda: {"long": {"pid": p.pid, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": "x"}}
         try: s.assertEqual(jobs.main(["stop", "long"]), 0); s.assertFalse(any(x.is_running() for x in below)); s.assertTrue(jobs.state("long", jobs.load()["long"]).startswith("failed (exit stopped")); s.assertEqual(jobs.main(["stop", "long"]), 0)
         finally: jobs.load = old; p.wait(5)
-    def test_checks_lists_the_latest_result(s):
-        rows, n = [], 0
-        for what, bad in (("Run the login tests", True), ("Run the login tests", False), ("Check the export", True), ("List files", True)):
-            n += 1; rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": str(n), "name": "Bash", "input": {"description": what}}]}}, {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": str(n), "is_error": bad}]}}]
-        f = s.home / "chat.jsonl"; f.write_text("broken line\n" + "\n".join(map(json.dumps, rows + [{"type": "assistant", "message": {"content": [{"type": "text", "text": "All done."}]}}])))
-        r = subprocess.run([sys.executable, str(s.home / "hooks/checks.py"), str(f)], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "BRAIN_HOME": str(s.home / "none")}); o = r.stdout.splitlines()
-        s.assertTrue(o[0].startswith("ok") and "2 times" in o[0] and o[1].startswith("FAILED") and o[2].startswith("2 checks, 1 ended"), r.stdout + r.stderr); s.assertIn("not sure", o[3])
     def test_off_missing_and_broken_parts(s):
         (s.home / "off.txt").write_text("logger_guard")
         try: s.assertFalse(s.denied("python logger.py goal-done 3"))

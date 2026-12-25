@@ -1,117 +1,70 @@
-"""UserPromptSubmit hook: with every prompt of the owner, a short reminder to keep the supreme memory (logger state)
-current, and what it holds now (live schedules, jobs, accounts), so both Claude accounts work from the same list."""
-import json, os, sys, time
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+"""With each message of yours Claude sees: a changed account, timers that are due, your own rules (card.txt, optional), the usage of each account, and the shutdown time you set.
+Once a day it keeps a checked copy of the notebook in logger/backups. Each part stands alone: one that fails says so and the others go on."""
+import datetime as D, glob, json, os, sqlite3, sys
+H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); sys.path[:0] = [os.path.join(ROOT, "logger"), H]
+import places
 
 
-def _backup_notebook(db, keep=7):
-    """Once a day (2026-12-21): a safe copy of the notebook in backups/ beside it, checked before older copies go; newest `keep` stay."""
-    import glob, sqlite3
-    d = os.path.join(os.path.dirname(str(db)), "backups"); os.makedirs(d, exist_ok=True)
-    a, b = sqlite3.connect(str(db)), sqlite3.connect(os.path.join(d, f"notebook-{time.strftime('%Y%m%d')}.db"))
-    try:
-        a.backup(b)
-        if b.execute("PRAGMA integrity_check").fetchone()[0] != "ok": raise RuntimeError("the copy is damaged")
-    finally:
-        a.close(); b.close()
+def backup(db, keep=7):
+    """today's copy, unless it is there already; only a copy that passed its check counts, and only then older ones go"""
+    d = os.path.join(os.path.dirname(str(db)), "backups"); to = os.path.join(d, f"notebook-{D.date.today():%Y%m%d}.db")
+    if os.path.exists(to) or not os.path.exists(db): return
+    os.makedirs(d, exist_ok=True); part = f"{to}.{os.getpid()}.part"; a, b = sqlite3.connect(str(db)), sqlite3.connect(part)
+    try: a.backup(b); good = b.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    finally: a.close(); b.close()
+    if not good: os.remove(part); raise RuntimeError("the copy is damaged")
+    os.replace(part, to)
     for old in sorted(glob.glob(os.path.join(d, "notebook-*.db")))[:-keep]: os.remove(old)
 
 
-sys.path[:0] = [os.path.join(ROOT, "logger"), os.path.join(ROOT, "hooks")]; import places
-try:   # owner's order 2026-12-16: every request goes on the to-do list; keep_going checks that one was written since
-    _ev = json.load(sys.stdin)
-    _sid = str(_ev.get("session_id", ""))[:12]
-    try: import wakemark; _sid and wakemark.wake(str(_ev["session_id"]), "on")      # a new message: woken after a reset or switch, until it is done
-    except Exception: pass
-    _p = str(_ev.get("prompt", ""))
-    _auto = "<task-notification>" in _p or "SYSTEM NOTIFICATION - NOT USER INPUT" in _p   # (a job/monitor event, not the owner)
-    if _sid and not _auto:
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"prompt-{_sid}"), "w") as _f: _f.write(str(time.time()))
-    if not _auto: print("CHECK: new goals/tasks -> logger todo; facts -> memory/state.")
-except Exception:
-    pass
-try:
+def account(sid):
     import logger
-    now = logger.account()   # owner's order 2026-12-16: the account in use, by his name for it, with every prompt
-    _ms = globals().get("_sid") or ""      # one mark per session, or two sessions on different accounts keep saying the account changed
-    mark = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"last-account-{_ms}" if _ms else "last-account")
-    before = open(mark, encoding="utf-8").read().strip() if os.path.exists(mark) else now
-    if now and before != now:
-        print(f"ACCOUNT CHANGED: {logger.account_name(before)} -> {logger.account_name(now)}. Run the /switch skill now "
-              "(Skill tool, skill 'switch'), before anything else; messages from before the switch may be hidden.")
-        logger.log_write(f"account changed: {logger.account_name(before)} -> {logger.account_name(now)}", tags="account")
-    if now:
-        with open(mark, "w", encoding="utf-8") as f: f.write(now)
-except Exception as e:
-    print(f"MEMORY CHECK: update memory, schedules and logger state (logger unreadable: {type(e).__name__})")
-
-
-try:   # an owner prompt on this account: it works again, so its usage-limit mark is cleared (logger/accounts.py)
-    import sys as _s
-    _s.path.insert(0, os.path.join(ROOT, "logger")); import accounts as _a; _a.working()
-except Exception:
-    pass
-
-try:   # timers (logger timers.py): due ones and the next few, so Claude sees them with every owner prompt
-    import timers as _tm
-    for _x in _tm.due(str(_ev.get("session_id")), alarms=True) if _sid else []: print(f"ALARM {_x['id']} (due {_x['due']}): {_x['message']}")      # without the tray program an alarm comes here
-    from datetime import datetime as _dt
-    _all = [t for t in _tm.all_timers() if not t.get("alarm")]
-    if _all:
-        _now = _dt.now()
-        from datetime import timedelta as _td
-        def _last(t):   # latest firing at or before now (a repeating timer's stored time can be days old)
-            at = _dt.fromisoformat(t['at'])
-            while t['repeat'] and at <= _now:
-                n = _tm._next(t, at)
-                if n is None or n > _now: break
-                at = n
-            return at
-        _due = [t for t in _all if _td(0) <= _now - _last(t) < _td(hours=6)]   # due now, not a stale one
-        if _due: print("DUE TIMERS: " + "; ".join(f"{t['id']}: {t['message'][:120]}" for t in _due))
-except Exception as e:
-    print(f"TIMERS unreadable: {type(e).__name__}")
-
-try:   # enforced context (logger kind=context, defaults ship ready-made): printed with every owner prompt
-    import logger as _lg
-    _hd = os.path.dirname(os.path.abspath(__file__)); _ct, _cm = os.path.join(_hd, "card.txt"), os.path.join(_hd, f"card-{_sid}")   # card.txt: your own short rules, optional
-    if not _auto and os.path.exists(_ct) and not (_sid and os.path.exists(_cm) and time.time() - os.path.getmtime(_cm) < 600):   # the same card twice within 10 minutes says nothing new
-        print(open(_ct, encoding="utf-8").read().strip())
-        if _sid: open(_cm, "w").close()
-except Exception as e:
-    print(f"ENFORCED CONTEXT unreadable: {type(e).__name__}")
-
-try:   # live usage per account (claude-account-switcher reads Claude's own Usage label), one line
-    _u = json.load(open(os.path.expanduser("~/.claude/claude-switch/usage.json"), encoding="utf-8"))
-    _w = os.path.expanduser("~/.claude/claude-switch/waiting.json")
-    import usage_view as _uv   # owner 2026-12-20: per account, per meter (5-hour / weekly), full dates, signed-in account named
+    now, mark = logger.account(), os.path.join(H, f"last-account-{sid[:12]}")
     try:
-        sys.path.insert(0, places.SWITCHER); import switch as _sw; _cur = _sw.state().get("current")
-    except Exception: _cur = None
-    _lines, _warn = _uv.report(_u, _cur)
-    try:   # gain or loss against the plan, and which helpers fit now (Claude+ helper pace, when it is on)
-        sys.path.insert(0, places.SWITCHER); import pace as _pc
-        if _pc.settings()["on"]: _lines.append(_pc.line(chat=_sid))
-    except Exception: pass
-    print("\n".join(_lines) + ("\n  WAITING: " + open(_w).read() if os.path.exists(_w) else ""))
-    # no limit warnings: Claude works up to 100%, the switcher does the rest (owner 2026-12-24). Near 22:00 with every account used up = prepare and shut the PC down like the daily 22:00 timer
-    import datetime as _dt, subprocess as _sp
-    # owner 2026-12-19: MEMORY UPDATER once a day (folds old days, flags stale facts in prompts/memory), detached
-    _mu = os.path.join(ROOT, f"hooks/memupdate-{time.strftime('%Y%m%d')}")
-    if not os.path.exists(_mu):
-        open(_mu, "w").close()
-        try: _backup_notebook(logger.DB)
-        except Exception as e: print(f"NOTEBOOK BACKUP FAILED: {type(e).__name__}: {e}")
-        _sp.Popen([sys.executable, "-u", os.path.join(ROOT, "logger/logger.py"), "memory-update"],   # no goal tie: runs every day forever
-                  stdout=open(os.path.join(ROOT, "logger/memory_update.log"), "a"), stderr=_sp.STDOUT,
-                  stdin=_sp.DEVNULL, **places.AWAY)
-    # owner 2026-12-19/20: each meter on its own; a meter whose reset passed counts as 0; warnings name account + meter + date
-    _now = _dt.datetime.now()
-    _top = lambda v: max([_uv.state(e, _now)[0] for k, _n in _uv.METERS if (e := _uv.meter(v, k))] or [0])   # worst meter now
-    _sd = [r["value"] for r in logger.state_get("fact", "shutdown-at")]   # opt-in: logger.py state fact shutdown-at HH:MM
-    _sdt = _dt.datetime.combine(_now.date(), _dt.time(*map(int, _sd[0].split(":")))) if _sd else None
-    if _sdt and _u and all(_top(v) >= 99 for v in _u.values()) and _now >= _sdt - _dt.timedelta(minutes=30):
-        print("SHUTDOWN TIME: near the shutdown time and no usage left on any account: save logger todos/state and memory, note running jobs "
-              "(background jobs elsewhere keep running), then run: " + ("shutdown /s /t 60." if os.name == "nt" else "osascript -e 'tell app \"System Events\" to shut down'." if sys.platform == "darwin" else "systemctl poweroff."))
-except Exception:
-    pass
+        with open(mark, encoding="utf-8") as f: was = f.read().strip()
+    except OSError: was = now
+    if not now: return
+    with open(mark, "w", encoding="utf-8") as f: f.write(now)
+    if was != now:
+        logger.log_write(f"account changed: {logger.account_name(was)} -> {logger.account_name(now)}", tags="account")
+        return f"ACCOUNT CHANGED: {logger.account_name(was)} -> {logger.account_name(now)}. Load the skill switch now, before anything else; messages from before the switch may be hidden."
+
+
+def timers(sid):
+    import timers as T; return "\n".join(f"TIMER {x['id']} (due {x['due']}): {x['message']}" for x in T.due(sid))      # without the tray program they come here
+
+
+def card(sid):
+    f = os.path.join(H, "card.txt")
+    if os.path.exists(f):
+        with open(f, encoding="utf-8") as h: return h.read().strip()
+
+
+def usage(sid):
+    f = os.path.expanduser("~/.claude/claude-switch/usage.json")
+    if not os.path.exists(f): return
+    with open(f, encoding="utf-8") as h: u = json.load(h)
+    import usage_view as V
+    try: sys.path.insert(0, places.SWITCHER); import switch; current = switch.state().get("current")
+    except Exception: current = None
+    out = V.report(u, current); import logger
+    at = [r["value"] for r in logger.state_get("fact", "shutdown-at")]      # only when you set it: logger.py state fact shutdown-at HH:MM
+    if at and u and V.full(u) and D.datetime.now() >= D.datetime.combine(D.date.today(), D.time(*map(int, at[0].split(":")))) - D.timedelta(minutes=30):
+        out += "\nSHUTDOWN TIME: it is near and no account has usage left. Save the state in the logger and the running jobs, then run: " + ("shutdown /s /t 60" if os.name == "nt" else "osascript -e 'tell app \"System Events\" to shut down'" if sys.platform == "darwin" else "systemctl poweroff")
+    return out
+
+
+def copy(sid): import logger; backup(logger.DB)
+
+
+def main():
+    e = json.load(sys.stdin); sid = str(e.get("session_id") or ""); import door
+    if sid: import wakemark; wakemark.wake(sid, "on")                      # a new message: woken after a reset or a switch, until its goals are done
+    if not sid or str(e.get("prompt") or "").lstrip().startswith(door.AUTO): return      # a notice of the program, not you
+    for part in (account, timers, card, usage, copy):
+        try: text = part(sid)
+        except Exception as x: text = f"({part.__name__}: {type(x).__name__}: {x})"
+        if text: print(text)
+
+
+if __name__ == "__main__": sys.stdin.reconfigure(encoding="utf-8", errors="replace"); sys.stdout.reconfigure(encoding="utf-8", errors="replace"); main()

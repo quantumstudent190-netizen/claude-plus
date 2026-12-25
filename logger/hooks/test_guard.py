@@ -17,7 +17,7 @@ STOP = {
     "a shell script": "bash <<'E'\n" + L + "goal-done 5\nE", "not readable as Python": f"python - <<'E'\nprint 'logger.db'\nexecute(\"{SQL}\")\nE",
 }
 PASS = {
-    "reading": L + "goals", "a note": L + 'write "the goal is near" "state of todo"', "an alarm": L + "alarm x --day friday --time 09:00", "the rig state": L + "state rig pc on",
+    "reading": L + "goals", "a note": L + 'write "the goal is near" "state of todo"', "a timer": L + "timer 'friday 09:00' x", "the rig state": L + "state rig pc on",
     "text about it": "cat > README.md <<'E'\nkeeps the state of each request; updates never replace it. Run logger.py goal WORDS\nE\nrm -f logger/logger.db*",
     "a program that edits a program": f"python - <<'E'\ns = open('timers.py').read()\ns = s.replace('pass', '''with logger.db() as c: c.execute(\"{SQL}\")''')\nopen('timers.py', 'w').write(s)\nE\nrm -f logger.db*",
     "the same, stored first": f"cat > w.py <<'P'\ndef ed(p, a, b): open(p, 'w').write(open(p).read().replace(a, b))\ned('timers.py', 'pass', '''with logger.db() as c: c.execute(\"{SQL}\")''')\nP\npython w.py; rm -f logger.db*",
@@ -33,5 +33,9 @@ def stopped(cmd, tool="Bash", **more):
 
 wrong = ["let through: " + n for n, c in STOP.items() if not stopped(c)] + ["stopped for nothing: " + n for n, c in PASS.items() if stopped(c)]
 if not stopped("", "mcp__logger__goal_set"): wrong.append("let through: the goal tool")
+for t in ("Agent", "SendMessage", "mcp__logger__log_write", "mcp__logger__state_set"):
+    if not stopped("", t, agent_id="h1"): wrong.append("a helper got through: " + t)
+    if stopped("", t) or stopped("", t, agent_id="k", agent_type="logger-keeper"): wrong.append("stopped for nothing: " + t)
+if stopped("ls", agent_id="h1"): wrong.append("a helper may not even look")
 if stopped(STOP["goal"], agent_type="logger-keeper"): wrong.append("the keeper itself was stopped")
 print(*wrong or [f"ok: {len(STOP) + 1} real changes stopped, {len(PASS) + 1} harmless ones let through"], sep="\n"); sys.exit(bool(wrong))

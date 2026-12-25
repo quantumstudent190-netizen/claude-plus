@@ -24,7 +24,7 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'app\switch.py
 Get-Process pythonw -EA SilentlyContinue | Where-Object { $_.Path -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine -match 'claude-account-switcher' } | Stop-Process -Force
 New-Item -ItemType Directory -Force "$dest\app" | Out-Null
 Get-ChildItem "$src\app" -File | Where-Object { $_.Extension -in '.py','.html' -and $_.Name -notlike 'test_*' } | Copy-Item -Destination "$dest\app" -Force
-Remove-Item "$dest\app\test_*.py" -EA SilentlyContinue
+Get-ChildItem "$dest\app" -File | Where-Object { $_.Extension -in '.py','.html' -and ($_.Name -like 'test_*' -or -not (Test-Path (Join-Path "$src\app" $_.Name))) } | Remove-Item -Force   # what an older version brought and this one does not
 $pyw = Join-Path (Split-Path $pyexe) 'pythonw.exe'
 Set-Content "$dest\app\python.cmd" "@`"$pyexe`" %*" -Encoding ascii
 Set-Content "$dest\app\open.cmd" "@start `"`" `"$pyw`" `"$dest\app\ui.py`"" -Encoding ascii
@@ -42,6 +42,11 @@ if (Get-Command claude -EA SilentlyContinue) {
   claude plugin marketplace add $mk 2>&1 | Out-Null
   claude plugin install account-switcher@claude-account-switcher 2>&1 | Out-Null
   claude plugin update account-switcher@claude-account-switcher 2>&1 | Out-Null
+  $feed = Join-Path $dest 'feed'; Remove-Item $feed -Recurse -Force -EA SilentlyContinue; New-Item -ItemType Directory -Force $feed | Out-Null   # the live usage numbers come from Claude Code itself
+  foreach ($x in '.claude-plugin', 'usage-feed') { $from = Join-Path (Split-Path $src) $x; if (Test-Path $from) { Copy-Item $from $feed -Recurse } }
+  claude plugin marketplace add $feed 2>&1 | Out-Null
+  claude plugin install plus-usage-feed@plus-tools 2>&1 | Out-Null
+  claude plugin update plus-usage-feed@plus-tools 2>&1 | Out-Null
   Write-Host '  Claude Code plugin installed.'
 } else { Write-Host '  Claude Code CLI not found: the tray icon works; for the in-app menu install Claude Code, then run this again.' -ForegroundColor Yellow }
 

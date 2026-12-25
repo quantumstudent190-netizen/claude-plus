@@ -4,14 +4,22 @@ what it does and names nothing of ours cannot be seen here, see "What no guard c
 import fnmatch, json, os, re, sys
 LOOKS = {"Read", "Grep", "Glob", "LSP", "Skill", "ToolSearch", "WebFetch", "WebSearch", "Agent", "Task", "AskUserQuestion"}
 OURS = re.compile(r"\.claude/?-plus|claude~\d|claude-plus@|plugins/(?:cache|marketplaces)/claude-plus|logger\.db|\.claude/projects/\S*\.jsonl|claude-switch/(state|accounts)", re.I)
-SAFE = re.compile(r"""\s*(?:\w+=[\w:.-]*\s+)*(?:timeout\s+\d+\s+)?(?:python[\w.]*|py|node)(?:\s+-u)?\s+\S*\.claude-plus/(?:logger/(?:logger|accounts|full_log)\.py|jobs/jobs\.py|mind/(?:mind|recall)\.py|kaggle/kaggle_run\.py|
-    improve/\w+\.py|watchdog/containers\.py|browser/hands/(?:hands|used)\.\w+|hooks/(?:wakemark|checks|never)\.py|brain/brain\.py\s+(?:status|start|ask)|setup\.py\s+(?:pack|status|help)|\w+/test_\w+\.py|\w+/\w+/test_\w+\.py)\b[^<>`]*$""", re.X | re.I)
-OFF = re.compile(r"""setup\.py\s+(?:off|strict|uninstall|browser\s+off|brain\s+off|watchdog\s+off)|plugin\s+(?:disable|uninstall|remove)\s+\S*(?:claude-plus|account-switcher)|plugin\s+marketplace\s+(?:remove|rm)\s+\S*(?:claude-plus|account-switcher)|disableAllHooks|claude\b[^|;&\n]*\s--bare\b|
+SAFE = re.compile(r"""\s*(?:\w+=[\w:.-]*\s+)*(?:timeout\s+\d+\s+)?(?:python[\w.]*|py|node)(?:\s+-u)?\s+\S*\.claude-plus/(?:logger/(?:logger|accounts|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|
+    improve/issues\.py|watchdog/containers\.py|browser/hands/hands\.\w+|hooks/(?:wakemark|door|never)\.py|setup\.py\s+(?:pack|status|help)|\w+/test_\w+\.py|\w+/\w+/test_\w+\.py)\b[^<>`]*$""", re.X | re.I)
+OFF = re.compile(r"""setup\.py\s+(?:off|strict|uninstall|browser\s+off|watchdog\s+off)|plugin\s+(?:disable|uninstall|remove)\s+\S*(?:claude-plus|account-switcher)|plugin\s+marketplace\s+(?:remove|rm)\s+\S*(?:claude-plus|account-switcher)|disableAllHooks|claude\b[^|;&\n]*\s--bare\b|
     (?:setx\s+|env:)?(?:CLAUDEPLUS_HOME|CLAUDE_CONFIG_DIR)\s*(?:=|\s)\s*\S+|(?:taskkill\b[^|;&\n]*|pkill\b[^|;&\n]*|killall\b[^|;&\n]*|(?:Stop-Process|spps|kill)\b[^|;&\n]*-Name\s+)python|
     \bfind\s+(?:~|/|\$HOME|[a-z]:/?)/?\s[^|;&\n]*(?:-delete|-exec)|\bgit\s+-C\s+(?:~|\$HOME)/?\s+(?:clean|reset|checkout)""", re.I | re.X)
 HIDDEN = re.compile(r"base64\s+(?:-d|-D|--decode)|b64decode|frombase64string|\s-e(?:nc|ncodedcommand)?\s+[A-Za-z0-9+/=]{40,}|bytes\.fromhex|xxd\s+-r|\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^;\n]*\|\s*(?:(?:sh|bash|zsh|iex|Invoke-Expression)\b|(?:python[\w.]*|node)\s*-?\s*(?:$|[;&|\n]))|\|\s*rev\s*\|", re.I)
 RUNS = re.compile(r"(?:python[\w.]*|py|node|bash|sh|pwsh|powershell|cmd|source|iex|Invoke-Expression)\b", re.I)
 SCRIPT = re.compile(r"[\w:./~$ -]*?([\w:./~-]+\.(?:py|pyw|js|mjs|cjs|sh|ps1|bat|cmd|vbs))\b", re.I)
+
+READS = re.compile(r"\s*(?:(?:cd|ls|cat|head|tail|grep|find|wc|echo|printf|sleep|pwd|which|type|stat|du|df|diff|cut|tr|jq|true|test|\[|git (?:status|log|diff|show|rev-parse)|gh (?:run|pr|issue) (?:view|list|checks)|Get-\w+|Select-\w+|Test-Path)\b[^\n]*|(?:sort|uniq)(?:\s+-[a-np-zA-Z0-9,.:]+)*\s*|date(?:\s+\+\S*)?\s*|git (?:branch|remote)(?:\s+-(?:a|r|v|vv))?\s*)$", re.I)
+
+
+def only_reads(command):
+    """a command that can only look. What can write by an option (sort -o, git diff --output, sed w) is not one of them; when in doubt it is no"""
+    c = re.sub(r"\d?>\s*(?:/dev/null|\$null|&\d)", " ", command); c = re.sub(r"\bsed -n (['\"]?)[\d,$; ]+p\1(?=\s|$)", "cat", c); c = re.sub(r"'[^'\n]*'|\"[^\"`$\n]*\"", "x", c)
+    return not re.search(r"[>`]|\$\(|<<|-exec|-ok|-delete|-fprint|-fls|--output|--ext-diff", c) and all(READS.match(p) for p in re.split(r"\|\|?|&&|;|\n", c) if p.strip())
 
 
 def plain(t): return re.sub(r"[\"'^`]", "", t.replace("\\\\", "/").replace("\\", "/"))
@@ -53,7 +61,6 @@ def bad(text, looks_only, inside=False):
 
 def judge(tool, given, cwd=""):
     """(yes|ask|deny, why)"""
-    from live import only_reads
     if tool in LOOKS or tool.startswith("mcp__logger__"): return "yes", ""
     f = plain(str(given.get("file_path") or given.get("notebook_path") or "")); text = "\n".join(words(given))
     if re.search(r"logger\.py\s+(?:--session\s+\S+\s+)?write\s+OWNER WORDS", plain(text)): return "deny", "A note titled OWNER WORDS is made only by `logger.py owner-said`, from what the person really typed."

@@ -30,9 +30,15 @@ for n in d.HABITS: done(n, "b")
 got = [use(sid="b") for _ in range(d.EVERY)]; assert got[-1]["do"] is None and "door" in got[-1]["say"] and no(use(sid="b"))
 assert "laziness=yes|no" in ev("SessionStart", "b", source="compact")["text"] and no(use(sid="b")) and ev("SessionStart", "b", source="resume") is None
 # end of a round: once, and not when the status was shown
-ev("UserPromptSubmit", "c", prompt="x"); assert "stop" in ev("Stop", "c") and ev("Stop", "c", stop_hook_active=True) is None
-for t, i in (("SendUserFile", {"files": ["C:/x/shop-status.html"]}), ("mcp__visualize__show_widget", {"title": "shop_status"})): ev("PostToolUse", "c", tool_name=t, tool_input=i); assert ev("Stop", "c") is None and "stop" in ev("Stop", "c")
-ev("PostToolUse", "c", tool_name="SendUserFile", tool_input={"files": ["notes.html"]}); assert "stop" in ev("Stop", "c")
+import wakemark; marks = []; wakemark.wake = lambda sid, how: marks.append((sid, how))
+ev("UserPromptSubmit", "c", prompt="x"); assert ev("Stop", "c") is None                                       # a plain answer: no step was done
+use(sid="c", command=reply(ALL)); assert use("Read", "c") is None and ev("Stop", "c") is None                    # only looked: the same
+use(sid="c"); assert "stop" in ev("Stop", "c") and ev("Stop", "c") is None                                      # asked once for the same work
+use(sid="c"); assert ev("Stop", "c", stop_hook_active=True) is None and not marks
+ev("Stop", "c", background_tasks=[{"id": 1}], session_crons=[]); ev("Stop", "c", background_tasks=[]); assert not marks      # still waiting, or not told: the chat stays marked
+ev("Stop", "c", background_tasks=[], session_crons=[]); assert marks == [("c", "off")]
+for t, i in (("SendUserFile", {"files": ["C:/x/shop-status.html"]}), ("mcp__visualize__show_widget", {"title": "shop_status"})): use(sid="c"); ev("PostToolUse", "c", tool_name=t, tool_input=i); assert ev("Stop", "c") is None; use(sid="c"); assert "stop" in ev("Stop", "c")
+ev("PostToolUse", "c", tool_name="SendUserFile", tool_input={"files": ["notes.html"]}); use(sid="c"); assert "stop" in ev("Stop", "c")
 # a skill that is not installed is not asked for
 (T / "skills/second-check/SKILL.md").unlink(); assert "second-check" not in ev("UserPromptSubmit", "c", prompt="x")["text"]; (T / "skills/second-check/SKILL.md").write_text("x")
 # the current goal is shown
@@ -42,6 +48,7 @@ c.executemany("INSERT INTO state VALUES ('todo',?,'',1)", [("goal 20/no",), ("go
 r = ev("UserPromptSubmit", "c", prompt="x"); assert "Current goal 2: paint the shed Step: brush." in r["text"] and "on-goal=yes|no" in r["text"] and d.NONE not in r["text"] and d.goal("nobody") == ""
 assert no(use(sid="c", command=reply(ALL))) and d.BACK in use(sid="c", command=reply(ALL + ("on-goal",)))["say"] and use(sid="c") is None      # not on the goal: told, never locked
 ev("UserPromptSubmit", "c", prompt="x"); assert not use(sid="c", command=reply(ALL + ("on-goal",), {"on-goal"}))["say"] and use(sid="c") is None
+n = len(marks); ev("Stop", "c", background_tasks=[], session_crons=[]); assert len(marks) == n      # a goal is open: it stays marked
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid: ""; d.there = list
 for run in range(4000):

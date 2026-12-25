@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from api import Api
 FIRST, KEY, SEEN = [secrets.token_urlsafe(24)], secrets.token_urlsafe(24), [time.time()]
-CAN = {n: getattr(Api(), n) for n in ('state', 'act', 'pace', 'pace_set', 'auto')}
+CAN = {n: getattr(Api(), n) for n in ('state', 'act', 'auto')}
 SHIM = """<style>html{max-width:460px;margin:0 auto}</style><script>history.replaceState(0,'','/');
 const ask=(n,a)=>fetch('/',{method:'POST',headers:{'X-Key':'KEY'},body:JSON.stringify([n,a])}).then(r=>r.json());
 window.pywebview={api:{close:()=>{document.body.textContent='You can close this tab.';window.close()},copy:t=>navigator.clipboard.writeText(t).then(()=>true)}};

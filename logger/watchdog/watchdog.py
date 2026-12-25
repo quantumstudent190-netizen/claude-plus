@@ -17,9 +17,6 @@ LOG = HOME / "watchdog.log"
 REG = Path(__file__).resolve().parent.parent / "jobs" / "registry.json"
 stopped_some = True                # jobs may be paused from before a restart: look once
 STORM_NEW, STORM_SECONDS, STORM_KEEP = 40, 20, 10   # 40 new copies of one program in 20 s, all still running = a storm; keep the 10 oldest
-MANY_OK = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "svchost.exe", "runtimebroker.exe",
-           "code.exe", "claude.exe", "electron.exe", "steamwebhelper.exe", "discord.exe", "system", "registry",
-           "csrss.exe", "wininit.exe", "smss.exe", "services.exe", "lsass.exe", "dwm.exe", "explorer.exe"}
 
 
 def log(msg):
@@ -79,14 +76,14 @@ def job_procs(snap):
 
 
 def storm_guard(snap, seen, births, kin=None):
-    """`kin` (Linux and macOS): only copies that Claude's work started count; servers there start many copies of themselves"""
+    """only copies that Claude's work started count (`kin`): your own programs are never closed"""
     now = time.time()
     for pid, (ppid, name, born, *_) in snap.items():
         if (pid, born) in seen: continue                       # number AND start time: Windows gives the number of an ended program to a new one
         seen.add((pid, born)); mark = born
-        if containers.POSIX and (kin or {}).get(pid, (0, ""))[1] != "claude" and (kin or {}).get(ppid, (0, ""))[1] != "claude": continue
+        if (kin or {}).get(pid, (0, ""))[1] != "claude" and (kin or {}).get(ppid, (0, ""))[1] != "claude": continue
         name, born = name + ".exe", born / 1e7 - 11644473600   # Windows time to seconds since 1970
-        if name in MANY_OK or now - born > STORM_SECONDS: continue
+        if now - born > STORM_SECONDS: continue
         births[(name, ppid)].append((born, pid, mark))   # a storm: one parent starting the same program again and again
     seen &= {(pid, s[2]) for pid, s in snap.items()}
     for (name, parent), q in list(births.items()):

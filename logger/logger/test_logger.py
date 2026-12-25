@@ -1,4 +1,4 @@
-"""Tests for logger memory folds and folder acquisition, on a throwaway notebook (the real one is never touched).
+"""Tests for notes, goals, folders and search, on a throwaway notebook (the real one is never touched).
 Run: python -u test_logger.py"""
 import json
 import os, sys, tempfile, time, unittest
@@ -8,20 +8,28 @@ sys.path.insert(0, str(Path(__file__).parent)); import logger as L
 L.SAFE, L.WORK = TMP / "safe", TMP / "work"
 
 
-class Folds(unittest.TestCase):
-    def test_fold_cycle_and_refusals(self):
-        ids = [L.log_write(f"note {i}", "alpha beta" if i % 2 else "gamma", session="S")["id"] for i in range(6)]
-        day = L.iso(time.time())[:10]
-        f = L.fold(f"{ids[0]}..{ids[3]}", "first four", "alpha and gamma notes", session="S")["fold"]
-        ls = L.log_list(day); self.assertEqual(len([x for x in ls if "id" in x and x["id"] in ids]), 2)
-        self.assertTrue(any(x.get("fold") == f for x in ls))
-        for args in [("", "t", "s"), (str(ids[4]), "t", " "), ("99999", "t", "s"), (str(ids[0]), "t", "s")]:
-            self.assertRaises(ValueError, L.fold, *args)
-        r = L.recall("gamma"); self.assertTrue(any(h.get("in_fold") == f for h in r)); self.assertTrue(any(h.get("fold") == f for h in r))
-        self.assertEqual(L.recall("  "), [])
-        self.assertEqual(L.fold_read(f, notes=True)["ids"], ids[:4])
-        self.assertEqual(L.unfold(f)["notes_back"], 4); self.assertFalse(L.fold_read(f)["active"])
-        self.assertRaises(ValueError, L.unfold, 99999)
+class Notes(unittest.TestCase):
+    def test_list_and_read(self):
+        ids = [L.log_write(f"note {i}", "alpha beta" if i % 2 else "gamma", session="S", project="P1")["id"] for i in range(6)]; day = L.iso(time.time())[:10]
+        self.assertEqual([x["id"] for x in L.log_list(day, project="P1")], ids); self.assertEqual(L.log_list(project="P1"), [{"day": day, "notes": 6}]); self.assertEqual(L.log_list("2020-01-01"), [])
+        got = L.log_list(day, project="P1", limit=4); self.assertEqual([x.get("id") for x in got], ids[:4] + [None]); self.assertIn("more than 4", got[-1]["cut"])      # never cut without a word
+        self.assertEqual(len(L.log_list(day, project="P1", limit=6)), 6); self.assertEqual(len(L.log_list(day, "gamma", "P1")), 3)
+        self.assertEqual([x["title"] for x in L.log_read(f"{ids[0]}, {ids[2]}")], ["note 0", "note 2"]); self.assertEqual(L.log_read(ids[1])[0]["body"], "alpha beta"); self.assertIn("error", L.log_read("99999")[0])
+        with L.db() as c:                                                 # a day summary made by an older version: it still opens, and its notes are in the list
+            f = c.execute("INSERT INTO folds (at, session, title, summary, first, last, n) VALUES (1,'S','old day','all of it',1,2,2)").lastrowid; c.execute("UPDATE logs SET folded=? WHERE id IN (?,?)", (f, ids[0], ids[1]))
+        r = L.log_read([f"fold:{f}"])[0]; self.assertEqual((r["summary"], r["notes"]), ("all of it", ids[:2])); self.assertEqual(len(L.log_list(day, project="P1")), 6)
+
+    def test_goals_show_their_steps(self):
+        g = L.goal_set("a shed", "build it", session="G")["goal"]; L.state_set("todo", f"goal {g}/2-paint", "paint it"); L.state_set("todo", f"goal {g}/1-wood", "buy wood"); L.state_set("todo", f"goal {g}0/1-other", "x")
+        self.assertEqual(list(L.goal_get(session="G")[0]["steps"].items()), [("1-wood", "buy wood"), ("2-paint", "paint it")])
+
+    def test_every_command_runs(self):
+        import re, subprocess; run = lambda *a: subprocess.run([sys.executable, L.__file__, "--session", "S", *a], capture_output=True, text=True, encoding="utf-8")
+        names = re.search(r"\{([\w,-]+)\}", run("-h").stdout)[1].split(","); self.assertEqual(len(names), 29)
+        for a in (["time"], ["list"], ["list", "2026-12-24..2026-12-25"], ["goals", "--all"], ["states"], ["calls", "3"], ["timers"], ["folders"], ["folders", str(TMP)], ["sessions"], ["read", "1"], ["write", "日本 'x'"], ["search", "gamma", "--where", "notes"]):
+            r = run(*a); self.assertEqual(r.returncode, 0, r.stderr); json.loads(r.stdout)
+        shown = json.loads(subprocess.run([sys.executable, L.__file__, "serve"], input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', capture_output=True, text=True, encoding="utf-8").stdout)["result"]["tools"]
+        self.assertEqual(len(shown), 17); self.assertTrue(all(t["description"] != t["name"] for t in shown), [t["name"] for t in shown])
 
 
 class Folders(unittest.TestCase):
@@ -45,68 +53,7 @@ class Folders(unittest.TestCase):
 
 
 
-class NewVerbs(unittest.TestCase):
-    """user-goal, limit-stopped and memory-update (owner 2026-12-19)."""
-    def setUp(self): L.USER_GOAL_LOG = TMP / "ugg.log"
-
-    def test_user_goal(self):
-        self.assertIn("error", L.user_goal("  ", session="U"))
-        r = L.user_goal("fix the logger", session="U"); self.assertEqual(r["user_given_goal"], "fix the logger")
-        self.assertEqual(L.state_get("usergoal", "U")[0]["value"] if isinstance(L.state_get("usergoal", "U"), list) else None, "fix the logger")
-        L.user_goal("", clear=True, session="U"); self.assertFalse(L.state_get("usergoal", "U"))
-        self.assertEqual(len(L.USER_GOAL_LOG.read_text(encoding="utf-8").splitlines()), 3)   # error try logged too
-
-    def test_limit_stopped(self):
-        import json as J
-        root = TMP / "projects" / "P"; root.mkdir(parents=True)
-        rec = lambda t, **k: J.dumps({"type": t, "cwd": "C:\\\\w", "permissionMode": "default", **k})
-        (root / "stopped.jsonl").write_text("\n".join(["{}", rec("user"), rec("assistant", error="rate_limit", isApiErrorMessage=True)]))
-        (root / "fine.jsonl").write_text("\n".join(["{}", rec("user"), rec("assistant")]))
-        (root / "side.jsonl").write_text("\n".join(["{}", rec("assistant", error="rate_limit"), rec("user", isSidechain=True)]))
-        (root / "resumed.jsonl").write_text("\n".join(["{}", rec("assistant", error="rate_limit"), rec("user")]))
-        old = time.time() - 600
-        for f in root.iterdir(): os.utime(f, (old, old))
-        got = {x["session"] for x in L.limit_stopped(root=TMP / "projects")["stopped_by_limit"]}
-        self.assertEqual(got, {"stopped", "side"})                                        # sidechain lines are skipped
-        os.utime(root / "stopped.jsonl", None)                                            # written just now: still working
-        self.assertNotIn("stopped", {x["session"] for x in L.limit_stopped(root=TMP / "projects")["stopped_by_limit"]})
-        self.assertEqual(L.limit_stopped(hours=0.01, root=TMP / "projects")["stopped_by_limit"], [])
-
-    def test_memory_update(self):
-        h = TMP / "home"; (h / ".claude" / "agents").mkdir(parents=True)
-        real = TMP / "exists.txt"; real.write_text("x"); (TMP / "dir with space").mkdir()
-        (h / ".claude" / "agents" / "a.md").write_text(f"ok {real}\nbad C:\\nope\\gone.txt here\nspace {TMP / 'dir with space'} fine\nwe are currently at 5%\n")
-        r = L.memory_update(older=0, min_notes=1, do_fold=False, home=h)
-        whys = sorted((x["line"], x["why"].split(" ")[0]) for x in r["flags_list"])
-        self.assertEqual(whys, [(2, "missing"), (4, "time-bound")])
-        [L.log_write(f"old {i}", session="S")["id"] for i in range(3)]
-        r = L.memory_update(older=0, min_notes=1, home=h)
-        self.assertTrue(r["folded"]) ; self.assertIn("old 0", L.fold_read(r["folded"][0]["fold"])["summary"])
-        self.assertFalse(L.memory_update(older=0, min_notes=1, home=h)["folded"])          # nothing left: no double fold
-
-    def test_memory_update_removes_dead_index_lines(self):
-        h = TMP / "home2"; m = h / ".claude" / "projects" / "p" / "memory"; m.mkdir(parents=True)
-        (m / "alive.md").write_text("x")
-        (m / "MEMORY.md").write_text(encoding="utf-8", data="- [Alive](alive.md) — stays\n- [Gone](gone.md) — file deleted\n- [Web](https://x.io/a.md) — link stays\nplain line\n")
-        r = L.memory_update(older=0, min_notes=1, do_fold=False, home=h)
-        for x in r["removed"]: print("\nREMOVED by memory-update:", x["text"], "| from", Path(x["file"]).name)
-        self.assertEqual([x["text"] for x in r["removed"]], ["- [Gone](gone.md) — file deleted"])
-        self.assertEqual((m / "MEMORY.md").read_text(encoding="utf-8").splitlines(),
-                         ["- [Alive](alive.md) — stays", "- [Web](https://x.io/a.md) — link stays", "plain line"])
-        self.assertFalse(L.memory_update(older=0, min_notes=1, do_fold=False, home=h)["removed"])   # second run: nothing
-        (m / "MEMORY.md").write_bytes("- [Gone](gone.md) \u2014 x\n".encode("cp1252"))          # not UTF-8: left alone
-        self.assertFalse(L.memory_update(older=0, min_notes=1, do_fold=False, home=h)["removed"])
-        self.assertEqual((m / "MEMORY.md").read_bytes(), "- [Gone](gone.md) \u2014 x\n".encode("cp1252"))
-
-    def test_user_goal_broken_database(self):
-        good = L.DB; bad = TMP / "broken.db"; bad.write_bytes(b"not a database" * 200)
-        try:
-            L.DB = bad; r = L.user_goal("fix the logger", session="B")
-        finally:
-            L.DB = good
-        self.assertIn("broken", r["database"])
-        self.assertIn("\tB\tSET\tfix the logger", L.USER_GOAL_LOG.read_text(encoding="utf-8"))
-
+class Search(unittest.TestCase):
     def test_search_everywhere(self):
         # a fake chat transcript tree, indexed in its own temporary database
         root = TMP / "tx"; (root / "proj").mkdir(parents=True)

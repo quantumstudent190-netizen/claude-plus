@@ -58,6 +58,4 @@ if __name__ == '__main__':
             f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid {os.getppid()} env {'set' if os.environ.get('CLAUDE_CODE_USER_EMAIL') else 'missing'} -> {account}: "
                     + ', '.join(f"{l.get('kind')} {l.get('percentUsed')}%" for l in limits) + '\n')
     except Exception: pass
-    import pace
-    pace.record(account, limits)                                    # the live numbers the helper pace is worked out from
     print(feed(limits, account))

@@ -1,5 +1,5 @@
 """PreToolUse hook for AskUserQuestion: when the owner has been away (no keyboard/mouse input for AFK_MIN minutes),
-the question is not shown; Claude is told to take its own recommended (first) option, log it, and go on. Only
+the question is not shown; Claude is told to take the first option, log it, and go on. Only
 Claude's own questions: permission prompts are never touched."""
 import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +21,7 @@ def main():
     try: subprocess.run([sys.executable, os.path.join(ROOT, "logger/logger.py"), "write", "AFK auto-answer", picks[:900], "--tags", "afk"], timeout=20, capture_output=True)
     except Exception: pass
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": f"Owner is away ({m:.0f} min idle): do not wait. Take your recommended (first) option for each question "
+        "permissionDecisionReason": f"Owner is away ({m:.0f} min idle): do not wait. Take the first option of each question "
                                     f"({picks}), say so in your next message, and continue. Decisions that need the owner's own yes "
                                     f"(money, publishing, deleting) stay on hold: do the rest and list them for the owner."}}))
     return 0

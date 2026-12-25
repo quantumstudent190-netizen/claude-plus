@@ -31,17 +31,14 @@ def state(e, now):
     return pct, words
 
 
+def full(u, now=None):
+    """no account has room left: on each one some meter stands at 99% or more"""
+    now = now or D.datetime.now(); return bool(u) and all(any(state(e, now)[0] >= 99 for k, _ in METERS if (e := meter(v, k))) for v in u.values())
+
+
 def report(u, current, now=None):
-    """(lines, warnings): warnings = [(account, meter name, percent, words)] for meters at 90%+"""
-    now = now or D.datetime.now()
-    lines, warn = [f"USAGE (signed in now: {current or 'unknown'})"], []
+    now = now or D.datetime.now(); lines = [f"USAGE (signed in now: {current or 'unknown'})"]
     for acct in sorted(u, key=lambda a: a != current):
-        v = u[acct]
-        lines.append(f"  {acct}" + (" = SIGNED IN" if acct == current else " = not signed in"))
-        for key, name in METERS:
-            e = meter(v, key)
-            if not e: lines.append(f"    {name}: no reading"); continue
-            pct, words = state(e, now)
-            lines.append(f"    {name}: {words}")
-            if pct >= 90: warn.append((acct, name, pct, words))
-    return lines, warn
+        lines.append(f"  {acct}" + (" = SIGNED IN" if acct == current else ""))
+        lines += [f"    {name}: {state(e, now)[1] if (e := meter(u[acct], key)) else 'no reading'}" for key, name in METERS]
+    return "\n".join(lines)

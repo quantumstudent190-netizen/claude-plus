@@ -1,6 +1,6 @@
 """Only the logger-keeper subagent may create, change, delete or set what depends on: PLANS, TODOS (and their waits),
 GOALS and the FINAL GOAL, plus folder acquire/release (owner 2026-12-19). Every other agent may only save and read
-notes, facts, memories, heartbeats, tasks, timers, folds."""
+notes, facts, heartbeats and timers. A helper reports only to main Claude."""
 import ast, json, re, sys
 DOES = {"execute", "executescript", "executemany", "run", "Popen", "call", "check_call", "check_output", "system", "popen", "exec", "eval"}
 
@@ -31,6 +31,8 @@ K = r"(todo|plan|final|goalmeaning)"   # the keeper-only containers
 i = json.load(sys.stdin)
 if "logger-keeper" in str(i.get("agent_type")): sys.exit(0)
 t, ti = i.get("tool_name", ""), i.get("tool_input") or {}
+if i.get("agent_id") and t in ("Agent", "Task", "SendMessage", "mcp__ccd_session__start_session", "mcp__logger__log_write", "mcp__logger__state_set"):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "A helper starts no helpers, sends no messages and writes no notes: put the result in your answer to main Claude."}})); sys.exit(0)
 cmd = really(ti.get("command", "")) if t in ("Bash", "PowerShell") else ""
 bad = t in ("mcp__logger__goal_set", "mcp__logger__goal_done") or \
       (t in ("mcp__logger__state_set", "mcp__logger__state_del") and re.fullmatch(K, str(ti.get("kind", "")).lower())) or \

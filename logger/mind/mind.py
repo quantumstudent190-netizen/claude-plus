@@ -23,7 +23,7 @@ PACK = 60000                                         # most characters a pack ma
 PART = 8600             # characters of a pack that one hook brings (Claude Code allows 10,000)
 CARD = 8600                                          # hook text is cut at 10,000 characters
 BAD = re.compile(r"\b(errors?|fail(ed|ures?|s)?|warn(ings?)?|exception|traceback|fatal|denied|panic|not ok)\b", re.I)
-SECRET = re.compile(r"(\.pem|\.key|\.pfx|\.p12|\.env(\.[\w-]+)?|credentials[^/]*|PERMANENT\.md|kaggle\.json|id_(rsa|ed25519))$|/\.[\w-]*signing/|/\.ssh/", re.I)
+SECRET = re.compile(r"(\.pem|\.key|\.pfx|\.p12|\.env(\.(?!example|sample|template)[\w-]+)?|credentials(\.json)?|PERMANENT\.md|\.npmrc|\.pypirc|\.netrc|\.git-credentials|(secrets?|tokens?)\.(json|ya?ml|toml|txt|js)|kaggle\.json|id_(rsa|dsa|ecdsa|ed25519))$|/\.[\w-]*signing/|/\.ssh/", re.I)
 
 
 def db():
@@ -276,12 +276,7 @@ def before(e):
 def brief(e):
     i = e.get("tool_input") or {}; key = "prompt" if e.get("tool_name") == "Agent" else "message"
     items = wanted(i[key]) if isinstance(i.get(key), str) else []
-    if not items:
-        if e.get("tool_name") != "Agent" or e.get("permission_mode") == "auto" or not isinstance(i.get(key), str) or not (HOME / "model").is_dir(): return
-        sys.path.insert(0, str(Path(__file__).parent)); import recall
-        got = recall.ask(i[key], f"helper {time.time()}") if recall.usable(i[key]) else ""
-        if got: say("PreToolUse", updatedInput={**i, key: i[key] + "\n\n" + got})
-        return
+    if not items: return
     try: text = load(items)
     except ValueError as x: return say("PreToolUse", permissionDecision="deny", permissionDecisionReason=f"LOAD line: {x}. Fix it and send again.")
     if e.get("permission_mode") == "auto": return    # auto mode has checked the brief as written, so the helper loads it itself (SubagentStart)
@@ -389,9 +384,6 @@ def deliver(e):
 
 def message(e):
     text = deliver(e)
-    if not text and sys.argv[2:] == [] and (HOME / "model").is_dir():      # old notes that fit, when `recall.py install` was run
-        sys.path.insert(0, str(Path(__file__).parent)); import recall
-        text = recall.ask(str(e.get("prompt") or ""), str(e.get("session_id")))
     if text: say("UserPromptSubmit", additionalContext=text)
 
 

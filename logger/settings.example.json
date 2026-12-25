@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/hooks/goal_gate.py"
+            "command": "python ~/.claude-plus/hooks/door.py"
           }
         ]
       },
@@ -40,15 +40,6 @@
             "timeout": 20
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/fit_rules.py",
-            "timeout": 15
-          }
-        ]
       }
     ],
     "Stop": [
@@ -56,24 +47,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/hooks/keep_going.py"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/report_due.py"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/fit_rules.py",
-            "timeout": 15
+            "command": "python ~/.claude-plus/hooks/door.py"
           }
         ]
       },
@@ -93,16 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/run.py hooks/goal_gate.py hooks/logger_guard.py hooks/folder_guard.py hooks/advisor_gate.py hooks/own_guard.py"
-          }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/pace_gate.py"
+            "command": "python ~/.claude-plus/run.py hooks/door.py hooks/logger_guard.py hooks/folder_guard.py hooks/own_guard.py"
           }
         ]
       },
@@ -142,10 +107,15 @@
           {
             "type": "command",
             "command": "python ~/.claude-plus/hooks/log_calls.py"
-          },
+          }
+        ]
+      },
+      {
+        "matcher": "Skill|SendUserFile|mcp__visualize__show_widget",
+        "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/hooks/live.py"
+            "command": "python ~/.claude-plus/hooks/door.py"
           }
         ]
       },
@@ -167,6 +137,15 @@
           {
             "type": "command",
             "command": "python ~/.claude-plus/hooks/after_compact.py"
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/door.py"
           }
         ]
       },
@@ -249,10 +228,6 @@
           {
             "type": "command",
             "command": "python ~/.claude-plus/hooks/log_calls.py"
-          },
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/live.py"
           }
         ]
       }

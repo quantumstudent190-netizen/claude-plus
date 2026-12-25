@@ -1,4 +1,4 @@
-"""The wake mark of a chat: "on" from every message on, "off" once it is done (keep_going.py), or as the chat sets it itself. The account switcher wakes
+"""The wake mark of a chat: "on" from every message on, "off" once no goal is open and nothing runs (door.py), or as the chat sets it itself. The account switcher wakes
 the chats that are on when the usage limit resets and after a switch, in the app; never archived ones."""
 import os, re, sys
 DIR = os.path.join(os.environ.get("CLAUDE_SWITCH_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "claude-switch"), "marks")

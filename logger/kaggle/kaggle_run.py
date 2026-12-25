@@ -1,7 +1,7 @@
 """Runs a long command on a free Kaggle notebook of your own account instead of on your PC. Needs once: pip install kaggle, and your sign-in (kaggle auth login, or kaggle.json).
-kaggle_run.py push NAME FOLDER "COMMAND" [--gpu]     packs the files git tracks (without git: all) as a private dataset and starts a private notebook; --gpu counts against your weekly GPU hours
+kaggle_run.py push NAME FOLDER "COMMAND" [--gpu] [--limit MINUTES]     packs the files git tracks (without git: all) as a private dataset and starts a private notebook; --gpu counts against your weekly GPU hours
 kaggle_run.py status NAME | get NAME | wait NAME      get: log and exit code to out/NAME; wait: the same, once it has ended
-Files that look like keys or sign-ins are never sent. The command runs in /kaggle/working/src with internet; exit code 124 = 5 minutes without output or work, stopped.
+Files that look like keys or sign-ins are never sent. The command runs in /kaggle/working/src with internet; --limit MINUTES ends it after that time with exit code 124 (without it Kaggle's own limit counts).
 settings.json beside this file, if you want: {"prefix": "plus", "places": 5}    places: how many notebooks may run at once"""
 import json, os, re, time, subprocess, sys, tarfile, pathlib, shutil
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -20,8 +20,8 @@ def user():
 def busy(but=""):   # our CPU notebooks at work right now
     from concurrent.futures import ThreadPoolExecutor
     mine = [w for l in sh("kaggle", "kernels", "list", "--mine", "--sort-by", "dateRun", "--page-size", "14").stdout.splitlines() for w in l.split()[:1] if w.startswith(f"{U}/{P}-cpu-") and w != f"{U}/{P}-cpu-{but}"]
-    with ThreadPoolExecutor(7) as ex: return [k for k, r in zip(mine, ex.map(lambda k: sh("kaggle", "kernels", "status", k).stdout.lower(), mine)) if "running" in r or "queued" in r]
-def push(name, repo, cmd, gpu=False):
+    with ThreadPoolExecutor(7) as ex: return [k for k, w in zip(mine, ex.map(word, mine)) if w in ("running", "queued")]
+def push(name, repo, cmd, gpu=False, limit=0):
     if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", name): sys.exit("NAME: small letters, digits and - only, 30 at most (Kaggle's rule).")
     if not gpu and len(b := busy(name)) >= SET["places"]: sys.exit(f"{len(b)} notebooks are at work ({', '.join(k.split('-cpu-')[-1] for k in b)}) and {SET['places']} may be. Push again when one has ended.")
     d = HOME / "ds" / name; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
@@ -55,33 +55,16 @@ for _ in range(30):
 os.makedirs("/kaggle/working/src", exist_ok=True); tarfile.open(src[0]).extractall("/kaggle/working/src")
 log = open("/kaggle/working/run.log", "w")
 p = subprocess.Popen({cmd!r}, shell=True, cwd="/kaggle/working/src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, executable="/bin/bash", start_new_session=True)
-import threading, signal
-last = [time.time()]; hung = []
-def cpu():   # CPU seconds used so far by the command and everything it started (real work, not heartbeat lines)
-    import psutil
-    try:
-        q = psutil.Process(p.pid); t = 0.0
-        for x in [q, *q.children(recursive=True)]:
-            try: c = x.cpu_times(); t += c.user + c.system
-            except psutil.Error: pass
-        return t
-    except psutil.Error: return 0.0
-def watch():   # hang = for 5 min: no real output line AND under 1 s of CPU used; then kill the whole command and say so
-    seen = cpu()
-    while p.poll() is None:
-        time.sleep(30)
-        now = cpu()
-        if now - seen >= 1.0: last[0] = time.time()
-        seen = now
-        if time.time() - last[0] > 300:
-            hung.append(1); log.write("HANG: 5 min with no output and no CPU work, command killed\\n"); log.flush()
-            os.killpg(p.pid, signal.SIGKILL); return
-threading.Thread(target=watch, daemon=True).start()
+late = []
+def end():
+    import signal
+    late.append(1); os.killpg(p.pid, signal.SIGKILL)
+import threading
+if {limit!r}: t = threading.Timer({limit!r} * 60, end); t.daemon = True; t.start()      # only a limit you named ends it
 for line in p.stdout:
-    if not line.startswith("tick "): last[0] = time.time()   # heartbeat lines never count as alive
     print(line, end="", flush=True); log.write(line); log.flush()
 code = p.wait()
-open("/kaggle/working/exit.txt", "w").write("124" if hung else str(code))
+open("/kaggle/working/exit.txt", "w").write("124" if late else str(code))
 # only run.log and exit.txt stay as output: thousands of left files (toolchains, node_modules) make Kaggle's output
 # listing page through them and answer 429 'Too Many Requests' for hours (linux1/linuxpkg, 2026-12-17)
 import shutil
@@ -93,7 +76,10 @@ for f in os.listdir("/kaggle/working"):
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": gpu, "enable_internet": True,
         "dataset_sources": [f"{U}/{slug}"]}))
     r = sh("kaggle", "kernels", "push", "-p", str(k), *(["--accelerator", "NvidiaTeslaT4"] if gpu else [])); print(r.stdout, r.stderr, flush=True)
-    if r.returncode or "error" in r.stdout.lower(): sys.exit("Kaggle did not start the notebook; its answer stands above.")
+    if r.returncode or "successfully pushed" not in r.stdout.lower(): sys.exit("Kaggle did not start the notebook; its answer stands above.")
+def word(k):
+    """the status word of a notebook as Kaggle gives it ('... has status "KernelWorkerStatus.RUNNING"'), '' when it gives none; the notebook's own name never counts"""
+    m = re.search(r'has status "(?:\w+\.)?(\w+)"', sh("kaggle", "kernels", "status", k).stdout); return m[1].lower() if m else ""
 def status(name): r = sh("kaggle", "kernels", "status", f"{U}/{P}-cpu-{name}"); print(r.stdout.strip(), r.stderr.strip())
 def get(name):
     o = HOME / "out" / name; o.mkdir(parents=True, exist_ok=True)
@@ -107,14 +93,14 @@ def get(name):
     for f in ("exit.txt",):
         if (o / f).exists(): print("EXIT", (o / f).read_text())
     if (o / "run.log").exists(): print("".join((o / "run.log").read_text(errors="replace").splitlines(True)[-40:]))
+ENDED = ("complete", "error", "cancel_requested", "cancel_acknowledged", "cancelled")
 def wait(name):   # a jobs.py job: stays running while the notebook runs, so the registry and stop gate see it
     import time
     lost = 0   # a notebook that was never made (push refused, all 5 slots busy) must not be waited for for ever
     while True:
-        r = sh("kaggle", "kernels", "status", f"{U}/{P}-cpu-{name}").stdout.lower()
-        print(r.strip(), flush=True)
-        if any(w in r for w in ("complete", "error", "cancel")): break
-        lost = 0 if "has status" in r else lost + 1
+        w = word(f"{U}/{P}-cpu-{name}"); print(name, w or "no status", flush=True)
+        if w in ENDED: break
+        lost = 0 if w else lost + 1
         if lost == 15: sys.exit(f"LOST: Kaggle has given no status for {name} for 15 minutes: push it again")
         time.sleep(60)
     o = HOME / "out" / name / "exit.txt"
@@ -123,10 +109,15 @@ def wait(name):   # a jobs.py job: stays running while the notebook runs, so the
         if o.exists(): break
         time.sleep(20 * again)
     code = int(o.read_text()) if o.exists() else 9
-    if code == 124: print("HANG: the Kaggle command did nothing for 5 min (no output, no CPU) and was killed", flush=True)
+    if code == 124: print("TIME LIMIT: the command ran longer than the minutes you gave it and was ended", flush=True)
     sys.exit(code)
 if __name__ == "__main__":
     a = sys.argv[1:]; need = {"push": 4, "status": 2, "get": 2, "wait": 2}
     if not a or len(a) < need.get(a[0], 99): sys.exit(__doc__)
+    limit = 0
+    if a[0] == "push" and "--limit" in a[4:]:
+        n = a[4:][a[4:].index("--limit") + 1:][:1]
+        if not n or not n[0].isdigit() or not int(n[0]): sys.exit("--limit needs a number of minutes, for example --limit 90")
+        limit = int(n[0])
     U = user()
-    {"push": lambda: push(a[1], a[2], a[3], "--gpu" in a[4:]), "status": lambda: status(a[1]), "get": lambda: get(a[1]), "wait": lambda: wait(a[1])}[a[0]]()
+    {"push": lambda: push(a[1], a[2], a[3], "--gpu" in a[4:], limit), "status": lambda: status(a[1]), "get": lambda: get(a[1]), "wait": lambda: wait(a[1])}[a[0]]()

@@ -3,11 +3,9 @@ issues.py [HOURS]        the list, by chat (without HOURS: since the last `issue
 issues.py at PLACE       what happened around a place (FILE8:BYTE, as named in the list)
 issues.py done "TEXT"    the check is finished: notes what was reported, so it is not reported again"""
 import collections, glob, json, os, re, sys, time
-H = os.path.dirname(os.path.abspath(__file__)); LAST = os.path.join(H, "issues.json"); CHATS = os.path.expanduser("~/.claude/projects/*/*.jsonl"); HOOKS = os.path.join(os.path.dirname(H), "hooks")
+H = os.path.dirname(os.path.abspath(__file__)); LAST = os.path.join(H, "issues.json"); CHATS = os.path.expanduser("~/.claude/projects/*/*.jsonl")
 MOST, EACH, AGAIN = 30000, 6, 5                         # characters of the whole list, examples of one kind, how often the same action is odd
 HIDE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|\b(?:sk|pk|ghp|gho|xox\w|AKIA|eyJ)[\w\-.]{12,}|(?<=[:=\s\"'])(?=[\w\-+/=]*\d)(?=[\w\-+/=]*[A-Za-z])[A-Za-z0-9+/=_\-]{36,}|(?i:(?:token|password|secret|api[_-]?key)\"?\s*[:=]\s*)\S+")
-KINDS = [("the live check warned", r"LIVE WARNING of the mini brain"), ("a check at the end of the turn found something", r"Stop hook feedback|asked for, but neither done"), ("a rule or guard refused a step", r"hook error|PreToolUse:.*(denied|refused)|permission.*denied"),
-         ("too slow", r"timed? ?out|did not complete within|was slow"), ("a usage limit or a fault of the service", r"usage limit|rate.?limit|overloaded|API Error|5\d\d .*error"), ("a file or command was missing", r"not found|No such file|cannot find|is not recognized"), ("a program crashed", r"Traceback|Exception|SyntaxError|Error:")]
 
 
 def clean(t, n): return " ".join(HIDE.sub("<hidden>", t).split())[:n]
@@ -39,24 +37,17 @@ def look(path, since):
             if e.get("type") == "user" and (e.get("origin") or {}).get("kind") == "human" or a.get("type") == "queued_command" and (a.get("origin") or {}).get("kind") == "human":
                 said = str(a.get("prompt") or t)
                 if said and not said.startswith("<"): owner.append((place, clean(said, 420), clean(before, 200)))
-            elif a:
-                s = json.dumps(a, ensure_ascii=False)
-                for k, w in KINDS[:2]:
-                    if g := re.search(w, s): out[k].append((place, clean(s[g.start():], 420))); break
-            elif e.get("isApiErrorMessage"): out[KINDS[4][0]].append((place, clean(t, 200)))
+            elif e.get("isApiErrorMessage"): out["a usage limit or a fault of the service"].append((place, clean(t, 200)))
             if isinstance(c, list):
                 for x in c:
                     if not isinstance(x, dict): continue
                     if x.get("type") == "tool_use":
                         g = x.get("input") or {}; act = x["name"].split("__")[-1] + ": " + clean(str(g.get("description") or g.get("file_path") or json.dumps(g, ensure_ascii=False)), 130); acts[x.get("id")] = act; calls[act] += 1
                     elif x.get("type") == "tool_result" and x.get("is_error"):
-                        r = text_of(x.get("content")); out[next((k for k, w in KINDS if re.search(w, r, re.I)), "another step failed")].append((place, f"{acts.get(x.get('tool_use_id'), '?')} => {clean(r, 200)}"))
+                        r = text_of(x.get("content")); out["a step failed"].append((place, f"{acts.get(x.get('tool_use_id'), '?')} => {clean(r, 200)}"))
                     elif x.get("type") == "text" and e.get("type") == "assistant" and len(x["text"]) > 60: before = x["text"][-400:]
     for act, n in calls.most_common(4):
         if n >= AGAIN and not re.match(r"update_plan|wrap_up", act): out["the same step again and again"].append((here, f"{n} times {act}"))
-    try:
-        with open(glob.glob(os.path.join(HOOKS, f"asks-{here}*"))[0], encoding="utf-8") as f: out["asked for or promised, still open"] += [(here, clean(x["t"], 200)) for x in json.load(f)["asks"] if x.get("state") == "open"]
-    except (OSError, ValueError, KeyError, IndexError, TypeError): pass
     return out, name, cwd, owner
 
 
@@ -68,7 +59,7 @@ def report(since):
         if not out and not owner or re.search(r"[\\/](Temp|tmp)[\\/]", cwd): continue      # chats that a test program made up
         s = f"\n## Chat \"{clean(name, 60) or 'without a name'}\" ({os.path.basename(p)[:8]}), folder {cwd}\n"
         if owner: s += "The owner said (check: was each one understood, done and answered? is one a complaint or a repeat?):\n" + "".join(f"- [{w}] \"{t}\"" + (f"   (Claude had said: \"...{b}\")" if len(t) < 80 and b else "") + "\n" for w, t, b in owner[-10:])
-        for k, l in sorted(out.items(), key=lambda x: (x[0] == "another step failed", -len(x[1]))): s += f"{k}: {len(l)} times\n" + "".join(f"- [{w}] {t}\n" for w, t in list(dict((t[:90], (w, t)) for w, t in l).values())[-EACH:])
+        for k, l in sorted(out.items(), key=lambda x: -len(x[1])): s += f"{k}: {len(l)} times\n" + "".join(f"- [{w}] {t}\n" for w, t in list(dict((t[:90], (w, t)) for w, t in l).values())[-EACH:])
         parts.append(s)
     room = MOST // max(len(parts), 1); short = sum(room - len(s) for s in parts if len(s) < room); big = sum(len(s) >= room for s in parts) or 1
     parts = [s if len(s) <= room + short // big else s[:room + short // big] + "\n[more in this chat: issues.py HOURS shows a shorter time]\n" for s in parts]

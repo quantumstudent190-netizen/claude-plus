@@ -48,8 +48,8 @@ class T(unittest.TestCase):
             for h in (h for g in groups for h in g["hooks"]):
                 e = {"hook_event_name": ev, "session_id": "t", "transcript_path": str(s.home / "none.jsonl"), "tool_name": "Read", "tool_input": {}, "tool_response": {}, "prompt": "hi", "cwd": str(s.home), "source": "compact"}
                 r = subprocess.run(["bash", "-c", h["command"]], input=json.dumps(e), capture_output=True, text=True, encoding="utf-8", env={**os.environ, "USERPROFILE": str(s.home), "HOME": str(s.home), "CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}); s.assertEqual((r.returncode, r.stderr), (0, ""), h["command"])
-        gate = s.p / "hooks/goal_gate.py"; rules = s.p / "hooks/directives.md"; gate.write_text("changed"); rules.write_text("my rules")
-        s.ps("install.ps1"); s.assertEqual(gate.read_bytes(), (s.src / "logger/hooks/goal_gate.py").read_bytes()); s.assertEqual(Path(f"{gate}.bak-claudeplus").read_text(), "changed"); s.assertEqual(rules.read_text(), "my rules")
+        gate = s.p / "hooks/logger_guard.py"; rules = s.p / "hooks/directives.md"; gate.write_text("changed"); rules.write_text("my rules")
+        s.ps("install.ps1"); s.assertEqual(gate.read_bytes(), (s.src / "logger/hooks/logger_guard.py").read_bytes()); s.assertEqual(Path(f"{gate}.bak-claudeplus").read_text(), "changed"); s.assertEqual(rules.read_text(), "my rules")
         d = json.loads((s.c / "settings.json").read_text()); d["bashOutputMaxChars"] = 7; (s.c / "settings.json").write_text(json.dumps(d))
         s.out(); d = json.loads((s.c / "settings.json").read_text()); s.assertEqual(d, {"bashOutputMaxChars": 7})   # changed later = the person's
         s.assertTrue(rules.exists()); s.assertFalse(gate.exists())

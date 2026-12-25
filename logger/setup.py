@@ -6,9 +6,9 @@ from pathlib import Path
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
 PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
-CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain", "improve", "kaggle", "packs")
+CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.7.1"
+VERSION = "3.0.0"
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
 OBSCURA, MOLI = {      # the same version for each system, from their makers
@@ -17,7 +17,7 @@ OBSCURA, MOLI = {      # the same version for each system, from their makers
     "linux-arm64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-aarch64-linux.tar.gz", "ef709abd0ebe8f1c777c8bf6b143420a9469a4982e3426f3eb626adcf029a527"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-aarch64-unknown-linux-gnu.tar.gz", "9145a555f9cc2134d50cd3df8fe05a2cef3d83306a61341eb1a328ee185e3453")),
     "macos-x64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-macos.tar.gz", "0d5a69b6a6cdecb3632df354962fe539f51640b8e0b8f79476a9134ceab817ef"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-apple-darwin.tar.gz", "94a5b2e43ace566524c18c8d41ed793d9178d324d6c860644164112c436775e3")),
     "macos-arm64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-aarch64-macos.tar.gz", "4b3dbc9326c935954c6e7f7f119d5e0919b7e9c8647e713f415b87bd036813ca"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-aarch64-apple-darwin.tar.gz", "ecf4d74bfef27025376b2682b0a84b92ca82251b9c43a44f519b42620fe60dae"))}[HERE_]
-DATA = re.compile(r"\.(db|db-wal|db-shm|npz|key|log|gguf|part|exit|bak[\w-]*)$|^(live|registry|containers-now|containers-known|asks-\w+)\.json$|^(off|installing|starting)$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
+DATA = re.compile(r"\.(db|db-wal|db-shm|key|log|err|part|exit|bak[\w-]*)$|^(live|registry|containers-now|containers-known|issues)\.json$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
 OWN = re.compile(r"packs/(kept/|on\.txt)|kaggle/(ds|k|out)/|kaggle/settings\.json")
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -73,15 +73,35 @@ def copy_code():
             if old == new or name in YOURS: continue
             if hash_(old) != was.get(name): keep(to)
         to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(new)
+    if SRC != PLUS.resolve():                                             # what an older version brought and this one does not
+        for name in set(was) - set(now) - {"switcher-uninstall.ps1"}:
+            f = PLUS / name
+            if f.is_file():
+                if hash_(f.read_bytes()) != was[name]: keep(f)
+                f.unlink()
     remover = SRC.parent / "switcher/uninstall.ps1"       # so that uninstalling needs no download
     if remover.is_file(): (PLUS / "switcher-uninstall.ps1").write_bytes(remover.read_bytes()); now["switcher-uninstall.ps1"] = hash_(remover.read_bytes())
     return now
 
 
+OLD_HOOKS = {"goal_gate.py", "keep_going.py", "report_due.py", "advisor_gate.py", "checks.py", "live.py", "asks.py", "fit_rules.py", "stale.py", "pace_gate.py", "card_tool.py", "recall.py"}      # hooks of older versions that are gone now
+
+
+def tidy_old():
+    """before the new files come: what parts that are gone now had fetched or started. Nothing of yours is among it"""
+    run = lambda *a: subprocess.run([sys.executable, *map(str, a)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    if (f := PLUS / "brain/brain.py").is_file(): attempt("stopping the old mini brain", lambda: run(f, "remove"))
+    if (f := PLUS / "mind/recall.py").is_file(): attempt("stopping the old notes", lambda: run(f, "stop"))
+    if (f := PLUS / "browser/hands/door.py").is_file() and (Path(os.environ.get("APPDATA", "")) / "Mozilla/Firefox/made-by-claude-door").exists(): attempt("taking back the copy of the sign-ins", lambda: run(f, "close"))
+    for d in ("brain", "mind/model", "mind/lib", "mind/lib.part"): shutil.rmtree(PLUS / d, ignore_errors=True)
+    for f in [PLUS / "mind" / n for n in ("recall.npz", "recall.key", "recall.no", "install.lock")] + [f for f in (PLUS / "hooks").glob("*") if re.match(r"(req|card|prompt|toolcount|live|fit|asks|memupdate|usage90)-|\.stop_blocks", f.name)]:
+        if f.is_file(): attempt(f.name, f.unlink)
+
+
 def ours_before(command):
     """a hook that Claude+ 1 wrote into settings.json: our script at our old place, not someone's file with the same name"""
     m = re.search(r"\.claude[/\\](hooks|mind)[/\\]([\w-]+\.py)", command)
-    return bool(m) and (SRC / m[1] / m[2]).is_file() and f"{CLAUDE.as_posix()}/{m[1]}/{m[2]}" in command.replace("\\", "/")
+    return bool(m) and ((SRC / m[1] / m[2]).is_file() or m[2] in OLD_HOOKS) and f"{CLAUDE.as_posix()}/{m[1]}/{m[2]}" in command.replace("\\", "/")
 
 
 def move_old():
@@ -102,7 +122,6 @@ def move_old():
     for name in ("jobs/registry.json", "watchdog/containers.json", "hooks/directives.md"):
         a, b = CLAUDE / name, PLUS / name
         if a.is_file() and not b.exists(): b.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(a, b)
-    if (CLAUDE / "mind/model").is_dir() and not (PLUS / "mind/model").exists(): shutil.copytree(CLAUDE / "mind/model", PLUS / "mind/model")
     save(CLAUDE / "settings.json", s)
     old = c.get("mcpServers", {}).get("logger")
     if old and f"{CLAUDE.as_posix()}/logger/logger.py" in " ".join(map(str, old.get("args", []))).replace("\\", "/"): del c["mcpServers"]["logger"]; save(ROOT / ".claude.json", c)
@@ -153,10 +172,9 @@ def remember():
 def install():
     read(CLAUDE / "settings.json"); read(ROOT / ".claude.json")          # a broken file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
-    if not (PLUS / "off.txt").exists(): (PLUS / "off.txt").write_text("advisor_gate", encoding="utf-8")     # a strict rule: yours to switch on
     had = read(PLUS / "installed.json").get("version")
     if had and tuple(map(int, had.split("."))) < (2, 7): (PLUS / "strict").write_text("", encoding="utf-8")      # it was strict until now: an update never loosens it
-    move_old(); remember(); files = copy_code(); real = not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")
+    move_old(); remember(); tidy_old(); files = copy_code(); real = not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")
     if real and not (PLUS / "browser/no").exists(): print("Fetching the two hidden browsers..."); attempt("the hidden browsers", fetch_browsers)
     want = plugin()
     s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
@@ -169,13 +187,11 @@ def install():
     (PLUS / "installed.json").write_text(json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1), encoding="utf-8")
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
-    if not os.environ.get("CLAUDEPLUS_HOME"): subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "later"])      # whatever happens to it, Claude+ itself is installed
     if real:
         if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
-        attempt("the old notes that come by themselves", lambda: subprocess.run([sys.executable, str(PLUS / "mind/recall.py"), "later"], check=True))
         attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
-    if not (PLUS / "strict").exists(): print(f"It only gives hints and stops nothing. Strict mode:  {Path(sys.executable).as_posix() if not WINDOWS else 'python'} {(PLUS / 'setup.py').as_posix()} strict on")
+    if not (PLUS / "strict").exists(): print(f"It only gives hints (a change to Claude+ itself asks you). Strict mode:  {Path(sys.executable).as_posix() if not WINDOWS else 'python'} {(PLUS / 'setup.py').as_posix()} strict on")
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.")
 
 
@@ -286,16 +302,9 @@ def attempt(what, f):
     except Exception as e: print(f"Left out, {what}: {type(e).__name__}: {e}")
 
 
-def brain(on):
-    """the mini brain: a small model on this PC that reads each message and each report (see brain/brain.py)"""
-    if not (PLUS / "installed.json").exists(): sys.exit("Install Claude+ first.")
-    if subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "install" if on else "off"]).returncode: sys.exit(1)
-
-
 def forget_browser():
     """stop the bridge, then delete the sign-ins and the downloads"""
     b = PLUS / "browser"; t = b / "obscura-sync/token.txt"; (b / "on").unlink(missing_ok=True)
-    if (Path(os.environ.get("APPDATA", "")) / "Mozilla/Firefox/made-by-claude-door").exists(): subprocess.run([sys.executable, str(b / "hands/door.py"), "close"])
     if t.exists():
         try: c = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("HANDS_PORT", 8765)), timeout=3); c.request("POST", "/stop", "[]", {"X-Token": t.read_text().strip()}); c.getresponse()
         except (OSError, http.client.HTTPException): pass          # not running, or it just stopped
@@ -340,7 +349,6 @@ def uninstall(everything):
         elif raw and {k: v for k, v in json.loads(raw.decode("utf-8-sig") or "{}").items() if v != {} or k not in ("enabledPlugins", "extraKnownMarketplaces")} == s: own.write_bytes(raw)
         first.unlink()
     if (PLUS / "browser").exists(): forget_browser()
-    if (PLUS / "brain/brain.py").exists(): subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "remove"], stdout=subprocess.DEVNULL)
     if everything: shutil.rmtree(PLUS, ignore_errors=True)
     else:
         for name, h in was.get("files", {}).items():
@@ -354,11 +362,11 @@ def uninstall(everything):
 
 def strict(on):
     f = PLUS / "strict"; f.write_text("", encoding="utf-8") if on else f.unlink(missing_ok=True)
-    print("Strict: Claude+ stops work that goes round your goals and task lists." if on else "Friendly: Claude+ stops nothing, Claude only reads its hints.")
+    print("Strict: Claude answers the door first, and the guards really stop it." if on else "Friendly: Claude only reads the hints; a change to Claude+ itself still asks you.")
 
 
 def switch(name, on):
-    parts = sorted({"planmode", "full_log"} | {f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})      # planmode: "load the planmode skill first for every new request", a rule inside goal_gate
+    parts = sorted({"full_log"} | {f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})
     if name not in parts: sys.exit(f"No part named {name}. Parts: {', '.join(parts)}")
     f = PLUS / "off.txt"; off = set(f.read_text(encoding="utf-8").split()) if f.exists() else set()
     off = off - {name} if on else off | {name}; f.write_text("\n".join(sorted(off)), encoding="utf-8"); print(f"{name} is {'on' if on else 'off'}.")
@@ -371,7 +379,6 @@ if __name__ == "__main__":
     elif a[:1] == ["uninstall"] and set(a[1:]) <= {"--all"}: uninstall("--all" in a)
     elif a[:1] in (["on"], ["off"]) and len(a) == 2: switch(a[1], a[0] == "on")
     elif a in (["browser", "on"], ["browser", "off"]): browser(a[1] == "on")
-    elif a in (["brain", "on"], ["brain", "off"]): brain(a[1] == "on")
     elif a in (["strict", "on"], ["strict", "off"]): strict(a[1] == "on")
     elif a == ["pack", "list"]: packs().show()
     elif a[:2] in (["pack", "on"], ["pack", "off"]) and len(a) == 3: pack(a[2], a[1] == "on")

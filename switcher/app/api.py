@@ -18,13 +18,6 @@ class Api:
             return {'ok': False, 'msg': str(e)}
         except Exception as e:                                   # never fail silently
             return {'ok': False, 'msg': f'Could not start: {e}'}
-    def pace(self):
-        import pace
-        return pace.look()
-    def pace_set(self, key, value):
-        import pace
-        try: pace.change(key, value); return {'ok': True, **pace.look()}
-        except (ValueError, OSError) as e: return {'ok': False, 'msg': str(e)}
     def auto(self, on=None):
         s = S.state()
         if on is not None: s['autoSwitch'] = bool(on); S.put_state(s)

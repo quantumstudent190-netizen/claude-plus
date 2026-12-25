@@ -39,6 +39,6 @@ assert run("says").stdout.decode().strip() == "hello token=abcd1234efgh" and run
 (T / "off.txt").write_text("full_log"); n = len(L.lines()); run("quiet"); assert len(L.lines()) == n
 (T / "watchdog").mkdir(); (T / "watchdog/watchdog.log").write_text("a\nlast word token=abcd1234efgh\n"); (T / "jobs").mkdir(); (T / "jobs/registry.json").write_text('{"a": {"started": "1"}, "b": {"started": "2"}, "c": {"started": "3"}}'); (T / "jobs/a.exit").write_text("0"); (T / "jobs/b.exit").write_text("3")
 def state(name, *running): return next(x[1:] for x in L.beside(list(running)) if x[0] == name)
-assert state("PC watchdog") == ("NOT RUNNING", "last word token=[hidden]") and state("PC watchdog", r"pythonw C:\x\watchdog\watchdog.py")[0] == "running" and state("old notes")[0] == "rests until needed"
+assert state("PC watchdog") == ("NOT RUNNING", "last word token=[hidden]") and state("PC watchdog", r"pythonw C:\x\watchdog\watchdog.py")[0] == "running"
 (T / "watchdog/no").write_text(""); assert state("PC watchdog")[0] == "off"; assert [state("job " + j)[0] for j in "abc"] == ["done", "FAILED (3)", "not ended"]
 print("ok")

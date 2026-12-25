@@ -17,11 +17,12 @@ TIPS = ("Good manners: read before you change, leave other people's files alone,
         "Clean up: delete your own finished files, dead code and old versions.",
         "Right by construction: if you are patching error after error, stop and build that piece again from its rules.",
         "Task finished? A fresh helper checks the request, the goal and the result.",
-        "Task list: is it true right now?")
+        "Task list: is it true right now?",
+        "New facts and decisions: save them in the notebook or your memory now. Is what stands there still true?")
 FOLDERS = (os.path.join(os.path.expanduser("~"), ".claude", "skills"), os.path.join(ROOT, "plugin", "skills"))
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0}
 def there(names): return [n for n in names if any(os.path.isfile(os.path.join(d, n, "SKILL.md")) for d in FOLDERS)]
 
 
@@ -119,9 +120,10 @@ def on(e):
             elif tool.endswith("__show_widget"): v["shown"] = v["shown"] or str(inp.get("title") or "").endswith("status")
             return None
         if what == "Stop":
-            shown, v["shown"] = v["shown"], False
-            if shown or e.get("stop_hook_active"): return None
-            return {"stop": "The round ends without its status. " + goal(sid) + " Is there a step you can do now? Do it. If not, show the status report (skill pstatus) and say what you wait for."}
+            now = goal(sid); shown, v["shown"] = v["shown"], False; worked, v["from"] = v["n"] > v["from"], v["n"]
+            if not now and e.get("background_tasks") == [] and e.get("session_crons") == []: import wakemark; wakemark.wake(sid, "off")      # nothing open, nothing running: no need to wake this chat later
+            if shown or not worked or e.get("stop_hook_active"): return None      # a plain answer needs no report
+            return {"stop": f"The round ends without its status. {now} Is there a step you can do now? Do it. If not, show the status report (skill pstatus) and say what you wait for."}
 
 
 def main():

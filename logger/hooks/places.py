@@ -1,5 +1,5 @@
 """Where things are on this system (Windows, macOS, Linux), and how to start something that lives on by itself without a window."""
-import os, subprocess, sys
+import os, re, subprocess, sys
 HOME = os.path.expanduser("~")
 DATA = os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local") if os.name == "nt" else os.path.join(HOME, "Library", "Application Support") if sys.platform == "darwin" else os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 SWITCHER = os.path.join(DATA, "claude-account-switcher", "app") if os.name == "nt" else os.path.join(HOME, ".claude-plus", "switcher", "app")
@@ -20,3 +20,9 @@ def idle_minutes():
         out = run("gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path", "/org/gnome/Mutter/IdleMonitor/Core", "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime")      # GNOME: Ubuntu and Debian
         return int(out.split()[1].strip(",)")) / 60000
     except (OSError, ValueError, IndexError, subprocess.SubprocessError): return 0.0
+
+
+def owner_text(content):
+    """the person's own words in a chat message. The app puts its <system-reminder> notes in the same message; they are cut greedily, so a note can never pass as the person's words"""
+    parts = [content] if isinstance(content, str) else [x.get("text", "") for x in content or [] if isinstance(x, dict) and x.get("type") == "text"]
+    return " ".join(re.sub(r"<system-reminder>.*</system-reminder>", " ", p, flags=re.S) for p in parts).strip()

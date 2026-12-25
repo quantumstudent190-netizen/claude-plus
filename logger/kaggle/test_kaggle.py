@@ -1,7 +1,7 @@
 """python test_kaggle.py    the Kaggle runner against a pretend Kaggle: what is sent, what never is, and every refusal"""
 import json, os, pathlib, subprocess, sys, tarfile, tempfile
 import kaggle_run as K
-T = pathlib.Path(tempfile.mkdtemp()); K.HOME = T / "home"; K.U = "ann"; K.time.sleep = lambda s: None; said = []; answer = {}
+T = pathlib.Path(tempfile.mkdtemp()); K.HOME = T / "home"; K.U = "ann"; K.time.sleep = lambda s: None; said = []; OK = "Kernel version 1 successfully pushed."; answer = {"kernels push": OK}
 
 
 def sh(*a):
@@ -32,7 +32,9 @@ answer["kernels list"] = "ref title\n" + "\n".join(f"ann/plus-cpu-j{n} x" for n 
 stops(lambda: K.push("job", str(r), "x"), "Push again"); answer["kernels list"] = ""
 answer["datasets version fails"] = answer["datasets create fails"] = 1; stops(lambda: K.push("job", str(r), "x"), "refused the files"); del answer["datasets version fails"], answer["datasets create fails"]
 answer["kernels push fails"] = 1; stops(lambda: K.push("job", str(r), "x"), "did not start"); del answer["kernels push fails"]
-answer["kernels status"] = 'has status "complete"'
+answer["kernels push"] = "Kernel push error: no"; stops(lambda: K.push("job", str(r), "x"), "did not start"); answer["kernels push"] = OK
+K.push("error-x", str(r), "x", limit=7); body = (K.HOME / "k/error-x/run.py").read_text(); assert "if 7: t = threading.Timer(7 * 60, end)" in body; assert "if 0: t" in (K.HOME / "k/job/run.py").read_text()      # a name with the word error in it is only a name
+answer["kernels status"] = 'ann/plus-cpu-error-x has status "KernelWorkerStatus.RUNNING"'; assert K.word("x") == "running"; answer["kernels status"] = 'has status "KernelWorkerStatus.COMPLETE"'
 for code in ("0", "3", "124"):
     answer["code"] = code
     try: K.wait("job")

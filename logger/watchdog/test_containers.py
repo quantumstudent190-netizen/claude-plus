@@ -64,17 +64,19 @@ class Fake:
     def children(self, recursive): return []
     def kill(self): killed.append(self.pid)
 real, w.psutil.Process, w.log, w.notify = w.psutil.Process, Fake, lambda m: None, lambda m: None
+KIN = {1: (0, "claude", 0)}                                      # only what Claude started counts
 def storm(alive, new, ticks):
     global killed; Fake.now = time.time(); killed, seen, births, live, pid = [], set(), defaultdict(deque), [], 100
     for _ in range(ticks):
         live = [*live, *range(pid, pid + new)][-alive:]; pid += new
-        w.storm_guard({p: (1, "zig", (Fake.now + 11644473600) * 1e7) for p in live}, seen, births)
+        w.storm_guard({p: (1, "zig", (Fake.now + 11644473600) * 1e7) for p in live}, seen, births, KIN)
     return len(killed)
 assert storm(16, 25, 20) == 0 and storm(39, 39, 1) == 0 and storm(40, 40, 1) == 30 and storm(10 ** 6, 25, 4) == 80
 Fake.line = ["comet.exe", "--type=renderer"]; assert storm(10 ** 6, 25, 4) == 0       # a browser that opens many tabs keeps them all
+KIN.clear(); Fake.line = ["other"]; assert storm(10 ** 6, 25, 4) == 0; KIN[1] = (0, "claude", 0)      # your own program may start as many as it likes
 Fake.line, Fake.off = ["other"], 5; assert storm(40, 40, 1) == 0                              # its number belongs to another program by now
 Fake.off, killed, seen, births = 0, [], set(), defaultdict(deque); Fake.now = time.time(); at = lambda s: (Fake.now + s + 11644473600) * 1e7
-w.storm_guard({p: (1, "zig", at(0)) for p in range(39)}, seen, births); w.storm_guard({p: (1, "zig" if p == 99 else "word", at(1)) for p in [*range(39), 99]}, seen, births); assert not killed   # reused numbers are not counted
+w.storm_guard({p: (1, "zig", at(0)) for p in range(39)}, seen, births, KIN); w.storm_guard({p: (1, "zig" if p == 99 else "word", at(1)) for p in [*range(39), 99]}, seen, births, KIN); assert not killed   # reused numbers are not counted
 w.psutil.Process = real
 print("rules ok")
 
@@ -127,7 +129,7 @@ y.path, y.paths, y.shown_at = lambda pid, born: {2: "app.exe", 5: "cli.exe"}.get
 box = y.sort(L, k.DEFAULT, {2, 8})[0]; assert box[3] == box[4] == "open" and box[7] == box[8] == "claude", box   # a link opened from the Claude app is yours; Claude's hidden browser is not
 assert y.sort(L, k.DEFAULT, {2, 7})[0][7] == "open"
 print("a browser opened from a link is the owner's")
-own = {1: (0, "explorer", 1, 0, 0, 1), 3: (555, "llama-server", 3, 0, 0, 1), 4: (556, "llama-server", 4, 0, 0, 1), 99: (1, "pythonw", 1, 0, 0, 1)}
-y.path, y.paths, y.kin = lambda pid, born: {3: k.OURS + "brain\\engine\\llama-server.exe", 4: "d:\\other\\llama-server.exe"}.get(pid, ""), {}, {}
+own = {1: (0, "explorer", 1, 0, 0, 1), 3: (555, "moli", 3, 0, 0, 1), 4: (556, "moli", 4, 0, 0, 1), 99: (1, "pythonw", 1, 0, 0, 1)}
+y.path, y.paths, y.kin = lambda pid, born: {3: k.OURS + "browser\\moli\\moli.exe", 4: "d:\\other\\moli.exe"}.get(pid, ""), {}, {}
 box = y.sort(own, k.DEFAULT, set())[0]; assert (box[3], box[4]) == ("claude", "apps"), box      # Claude's own helper is medium, a stranger with the same name is background
-print("the mini brain sits with Claude's helpers")
+print("the hidden browser sits with Claude's helpers")
