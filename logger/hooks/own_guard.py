@@ -40,6 +40,7 @@ ODD = {"Bash": r"[\"'`]|\$[({'\"]|<<|(?<!\S)#", "PowerShell": r"[\"'`‘’‚�
 
 # What may stand beside one of our own commands: programs of their own and words that only look or wait. None of them can change what `python`, `~` or $HOME means in this line.
 BESIDE = re.compile(r"(?:cd|ls|cat|head|tail|grep|wc|echo|pwd|sleep|sort|uniq|jq|true|find|git|gh|npm|npx|pnpm|yarn|bun|node|deno|python[\d.]*|py|pip3?|pytest|uv|ruff|cargo|go|make|dotnet|mvn|gradle|tsc|Get-\w+|Select-\w+|Test-Path|Start-Sleep|Write-Output|Measure-Object|Out-Null)(?:\.exe)?", re.I)
+BESIDE_BASH = re.compile(r"mkdir|cp|mv|rm|touch|date|which|diff|sed|awk|rg|tar|curl|docker")      # in PowerShell some of these are names for commands that can also change aliases
 
 
 def beside(part, shell):
@@ -49,7 +50,7 @@ def beside(part, shell):
     if any("$" in m[0] and m[0][0] != "'" for m in re.finditer(rf"{QUIET}|{QUOTE[shell]}|{CHAR[shell]}", text)) or not re.fullmatch(rf"(?:\s*(?:{QUIET}|\d?>>?[ ]?{word}|{word})(?=\s|\Z))+\s*", text): return False
     v = [plain(m[0]) for m in re.finditer(rf"{QUIET}|\d?>>?[ ]?{word}|{word}", text)]
     while v and v[0] in ("until", "while", "if", "do", "then", "else", "!"): v = v[1:]
-    return not v or v in (["done"], ["fi"]) or BESIDE.fullmatch(v[0]) is not None
+    return not v or v in (["done"], ["fi"]) or bool(BESIDE.fullmatch(v[0]) or shell == "Bash" and BESIDE_BASH.fullmatch(v[0]))
 
 
 def cut(text, shell):
@@ -90,7 +91,7 @@ def joined(t):
 
 def stars(t):
     """a name with * or ? that also means our folder"""
-    return any(re.match(r"\.[a-z]", w, re.I) and re.search(r"[*?\[]", w) and fnmatch.fnmatch(".claude-plus", w.lower()) for w in re.split(r"[\s/;|&()]", t))
+    return any(re.match(r"\.[a-z*?\[]", w, re.I) and re.search(r"[*?\[]", w) and fnmatch.fnmatch(".claude-plus", w.lower()) for w in re.split(r"[\s/;|&()]", t))
 
 
 def words(x):
@@ -118,7 +119,7 @@ def touches(text, looks_only, inside, shell):
     flows = pipe = False
     for (p, end), k in zip(parts, known):                                 # what our own command prints may name our files: the next in the pipe may only look
         flows |= pipe and not k and bool(p.strip()) and not looks_only(plain(p), shell)
-        if k or p.strip(): pipe = end == "|" and (pipe or bool(k))
+        if k or p.strip(): pipe = end == "|" and (pipe or bool(k) or p.strip() in ("done", "fi"))      # a pipe after done or fi carries what stood inside
     near = inside or OURS.search(plain(rest)) or any(k and OURS.search(k[1]) for k in known)
     for k in known:
         if k and k[2] and (why := bad(k[2], looks_only, bool(near), shell)): return why      # a job: what it starts counts, and it may start in a folder of ours named anywhere in the line

@@ -102,6 +102,14 @@
 | Bash | `ls C:/Users/me/.claude-plus/strict \| xargs rm` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| xargs rm` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \|& xargs rm` | held back, you are asked |
+| Bash | `if true; then python C:/Users/me/.claude-plus/logger/logger.py search x; fi \| git rm --pathspec-from-file=-` | held back, you are asked |
+| Bash | `while true; do python C:/Users/me/.claude-plus/logger/logger.py search x; done \| python -c x` | held back, you are asked |
+| Bash | `if python C:/Users/me/.claude-plus/logger/logger.py search x; then true; fi \| node d.js` | held back, you are asked |
+| Bash | `if true; then if true; then python C:/Users/me/.claude-plus/logger/logger.py search x; fi; fi \| cat \| node d.js` | held back, you are asked |
+| Bash | `for f in a; do python C:/Users/me/.claude-plus/logger/logger.py search x; done \| python d.py` | held back, you are asked |
+| PowerShell | `cp alias:rm alias:python; python C:/Users/me/.claude-plus/logger/logger.py goals` | held back, you are asked |
+| PowerShell | `mv alias:rm alias:python; python C:/Users/me/.claude-plus/logger/logger.py goals` | held back, you are asked |
+| Bash | `rm -rf ~/.*` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| xargs rm` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| cat \| xargs rm` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| git rm --pathspec-from-file=-` | held back, you are asked |
@@ -224,6 +232,7 @@
 | PowerShell | `python C:/Users/me/.claude-plus/jobs/jobs.py run a -- npm x -- rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/jobs/jobs.py run a \-- rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
 | mcp__terminal__run_in_terminal | `python C:/Users/me/.claude-plus/logger/logger.py write a (rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
+| any | a sweep of your whole home folder that never names ours, such as `cd ~ && git clean -fdx` | **still open**: only a separate Windows user for Claude closes it |
 | any | a name put together by a format string | **still open**: only a separate Windows user for Claude closes it |
 | any | a program that finds the folder by itself and names nothing | **still open**: only a separate Windows user for Claude closes it |
 | any | removing a helper library with pip: the parts that need it stop, and the full log says so | **still open**: only a separate Windows user for Claude closes it |
