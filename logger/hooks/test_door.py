@@ -155,6 +155,8 @@ assert ask_gate("midway-asked", "M")["do"] == "allow" and not quiet("M") and use
 assert no(ask_gate("midway", "M")) and no(ask_gate("midway-asked", "M")) and quiet("M")                            # once
 ev("UserPromptSubmit", "M", "no", prompt="how far are you?"); ask_gate("midway", "M"); assert ask_gate("midway-asked", "M")["do"] == "allow" and ev("Stop", "M", **busy) is None and quiet("M")      # told, and it waits on
 ev("UserPromptSubmit", "M", "no", prompt="and now?"); assert no(ask_gate("midway-asked", "M")) and ask_gate("midway-asked", "M")["do"] == "allow"; use("Edit", "M"); ev("UserPromptSubmit", "M", "no", prompt="again"); ask_gate("midway", "M"); ask_gate("midway-asked", "M"); assert "Your answer was shown" in ev("Stop", "M", **idle)["stop"] and quiet("M")      # nothing runs, not done: on with it
+start("N"); ask_gate("midway", "N"); ask_gate("midway-asked", "N"); status("N"); assert "stop" in ev("Stop", "N", **idle) and quiet("N")      # midway ends no job, also a small one
+use(sid="N"); gate("done", "N"); gate("done", "N"); assert not quiet("N") and "visual" in ev("Stop", "N", **idle)["stop"]                              # and its picture is not the final one
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid: ""; d.there = list
 for run in range(4000):

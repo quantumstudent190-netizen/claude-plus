@@ -164,7 +164,7 @@ def report(v, sid, kind):
         v["ended"], v["ask"] = True, there(END); return "deny", f"The end of a job has its two habits. First answer the door: {command(v['ask'])} Then report=done again."
     elif kind == "done" and (g := left(sid)): return "deny", f"Goals still open: {', '.join(g)}. Do them, or have the keeper close what is proved. A step that only the person can do gets \"waits: owner\" from the keeper."
     elif kind == "done" and v["need"] and not v["nudged"] and not served(sid, v["need"]): v["nudged"] = 1; return "deny", f"{NEED} None was written. Have it written and closed with its proof. Was it too small for one: say report=done again."
-    v["gate"] = kind
+    v["gate"], v["shown"], v["told"] = kind, False, False                     # each gate has its own visual
     return "allow", {"done": "The gate is open until the next piece of work. Now the visual status: show_widget with the page note (skill pstatus; page not made yet: make it, then open the gate again). The call then holds the whole page: that is the add-on's work, nothing to explain. Then the final report, once and short.", "blocked": "The gate is open. Ask the one question, with what you recommend.", "midway-asked": "The gate is open until the next piece of work. Say short how it stands: what is done, what runs, what is left. A visual (skill pstatus) if they asked for one. Then go on.", "answer": "The gate is open. Answer the question in a few lines, no report. Then go on."}[kind]
 
 
@@ -269,7 +269,7 @@ def stop(v, sid, e):
     """the round wants to end: with an open gate it may, once the visual was shown; with something running it may, in silence; else it goes on"""
     v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["runs"], runs = False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]
     answered = v["gate"] in ("answer", "midway-asked")
-    if answered and (v["changed"] or runs or left(sid)) or v["gate"] == "tidy-up": v["gate"] = ""      # answered in the middle of the work, or a summary that never came: on with it
+    if v["gate"] == "midway-asked" or answered and (v["changed"] or runs or left(sid)) or v["gate"] == "tidy-up": v["gate"] = ""      # answered in the middle of the work, or a summary that never came: on with it
     if v["gate"]:
         if v["gate"] == "done" and worked and not v["shown"] and not v["told"]: v["told"] = True; return {"stop": "The final report has no visual yet. Show the status now (skill pstatus, show_widget), then one or two short sentences."}
         if v["gate"] == "done": v["did"], v["ended"] = False, False
