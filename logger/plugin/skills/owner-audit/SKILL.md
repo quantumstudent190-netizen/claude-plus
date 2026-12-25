@@ -9,7 +9,7 @@ The owner is no programmer. They want to see EVERYTHING the project can do, in p
 **A function = one detail of a feature that a person can use or notice**.
 Good: "Repeat: daily, weekdays, every 45 minutes". Wrong: `parse_repeat()`.
 
-Three levels: **part** (6 to 15) > **feature** (1 to 12 in a part) > **function** (1 to 14 in a feature). Tools: `A=~/.claude-plus/plugin/skills/owner-audit`.
+Three levels: **part** (6 to 15) > **feature** (1 to 12 in a part) > **function** (1 to 14 in a feature). Tools: `$A` below stands for `~/.claude-plus/plugin/skills/owner-audit`; write it out in full in every command.
 
 ## Steps
 1. **Which folder:** the one the owner names, else the project of this chat. Owned by another chat and refused: work in a copy (`logger.py duplicate`, or a fresh clone when it is on the owner's GitHub) and say which copy it was.
