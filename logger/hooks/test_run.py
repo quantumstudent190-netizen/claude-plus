@@ -58,6 +58,14 @@ class T(unittest.TestCase):
         below = one.children(recursive=True); s.assertTrue(below); old, jobs.HOME, jobs.load = jobs.load, s.home / "jobs", lambda: {"long": {"pid": p.pid, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": "x"}}
         try: s.assertEqual(jobs.main(["stop", "long"]), 0); s.assertFalse(any(x.is_running() for x in below)); s.assertTrue(jobs.state("long", jobs.load()["long"]).startswith("failed (exit stopped")); s.assertEqual(jobs.main(["stop", "long"]), 0)
         finally: jobs.load = old; p.wait(5)
+    def test_the_door_is_real_where_guards_only_hint(s):
+        (s.home / "strict").unlink(); skill = s.home / "plugin/skills/ponytail"; skill.mkdir(parents=True); (skill / "SKILL.md").write_text("x")
+        try:
+            e = lambda **k: subprocess.run([sys.executable, str(s.home / "run.py"), "hooks/door.py", "hooks/logger_guard.py"], input=json.dumps({"session_id": "easy", "transcript_path": "", **k}), capture_output=True, text=True, encoding="utf-8").stdout
+            s.assertIn("ponytail=yes|no", e(hook_event_name="UserPromptSubmit", prompt="build it"))
+            s.assertEqual(json.loads(e(hook_event_name="PreToolUse", tool_name="Edit", tool_input={}))["hookSpecificOutput"]["permissionDecision"], "deny")
+            s.assertIn("HINT", s.go("hooks/logger_guard.py", command="python logger.py goal-done 3")[1])
+        finally: (s.home / "strict").write_text("")
     def test_off_missing_and_broken_parts(s):
         (s.home / "off.txt").write_text("logger_guard")
         try: s.assertFalse(s.denied("python logger.py goal-done 3"))
