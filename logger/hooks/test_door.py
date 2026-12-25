@@ -141,6 +141,11 @@ ev("UserPromptSubmit", "bg", prompt="x"); assert no(ev("PreToolUse", "bg", tool_
 ev("UserPromptSubmit", "G", prompt="x"); assert open_q("G") == ["new-goal"]; use(sid="G", command=reply(("new-goal",), ("new-goal",))); use(sid="G", command=reply(ALL)); assert d.NEED in use("Edit", "G")["say"] and use("Edit", "G") is None      # the old open goal does not count for a new wish
 ev("UserPromptSubmit", "G", prompt="x"); use(sid="G", command=reply(("new-goal",), ("new-goal",))); use(sid="G", command=reply(ALL)); c = sqlite3.connect(d.NOTEBOOK); c.execute("INSERT INTO state VALUES ('todo','goal 6/more','',?)", (d.time.time() + 1,)); c.commit(); c.close(); assert use("Edit", "G") is None      # a new step does
 assert "OWNERWORDS" in ev("Stop", "G", **idle)["stop"]; c = sqlite3.connect(d.STORE); L = c.execute("SELECT what, said FROM log").fetchall(); c.close(); assert not any("OWNERWORDS" in x for _, x in L) and any(w == "tidy-up" for w, _ in L)      # the log holds nobody's words
+# the end question belongs to the work, not to one round
+start("A"); use("Edit", "A"); ask_gate("blocked", "A"); ev("Stop", "A", **idle); ev("UserPromptSubmit", "A", "no", prompt="ok"); assert "its two habits" in ask_gate("done", "A")["say"]      # a question to the person in between
+use(sid="A", command=reply(d.END)); use(sid="A"); assert ask_gate("done", "A")["do"] == "allow"                  # looked again after the check: not asked twice
+for more in (lambda: use("Edit", "A"), lambda: (ev("UserPromptSubmit", "A", prompt="more"), use(sid="A", command=reply(open_q("A"))), use(sid="A"))): more(); assert "its two habits" in ask_gate("done", "A")["say"]; use(sid="A", command=reply(d.END)); r = ask_gate("done", "A"); assert r["do"] == "allow" or d.NEED in r["say"] and ask_gate("done", "A")["do"] == "allow"      # changed, or a new wish: again
+ev("UserPromptSubmit", "R", prompt="x"); ev("PreToolUse", "R", tool_name="Bash", tool_input={"command": reply(ALL), "run_in_background": True}); no(use("Agent", "R")); use(sid="R", command=reply(ALL)); use(sid="R"); assert "may still run" not in gate("done", "R")["say"] and gate("done", "R")["do"] == "allow"      # what was refused does not run
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid: ""; d.there = list
 for run in range(4000):

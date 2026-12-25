@@ -42,7 +42,7 @@ def said(prompt):
     return "" if p.startswith(AUTO + ("<system-reminder",)) else p
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "answered": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "ended": False}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "answered": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "did": False, "ended": False}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def text(n):
@@ -153,7 +153,7 @@ def report(v, sid, kind):
     elif v["runs"] or v["what"]: return "deny", "Something you started may still run" + (f" (at the last look: {'; '.join(f'{k} {x}' for k, x in v['what'].items())})" if v["what"] else "") + ". Wait for it: end your turn with the one word \"waiting\" (nobody sees it), you are called when it is back; if nothing runs, you are asked right away. Not needed any more, or hanging: stop it (TaskStop), then end your turn."
     elif kind == "done" and v["ask"]: return "deny", WAIT + command(v["ask"])
     elif kind == "done" and v["owed"]: return "deny", owes(v)
-    elif kind == "done" and v["n"] > v["from"] and not v["ended"] and there(END):
+    elif kind == "done" and v["did"] and not v["ended"] and there(END):
         v["ended"], v["ask"] = True, there(END); return "deny", f"The end of a job has its two habits. First answer the door: {command(v['ask'])} Then report=done again."
     elif kind == "done" and (g := left(sid)): return "deny", f"Goals still open: {', '.join(g)}. Do them, or have the keeper close what is proved. A step that only the person can do gets \"waits: owner\" from the keeper."
     elif kind == "done" and v["need"] and not v["nudged"] and not served(sid, v["need"]): v["nudged"] = 1; return "deny", f"{NEED} None was written. Have it written and closed with its proof. Was it too small for one: say report=done again."
@@ -183,7 +183,6 @@ def before(v, sid, tool, inp):
     if tool in SHOWN and not v["gate"]: return "deny", RULE
     if tool in SHOWN: return None, ""                                         # the gate is open for it
     if tool not in REPORTS: v["gate"] = ""                                    # work again: what was said was said, the next words wait for the gate
-    if tool in STARTS or inp.get("run_in_background"): v["runs"] = True
     if tool == "Skill": v["owed"] = [x for x in v["owed"] if x != skill(inp)]      # it was opened; one that cannot load never locks the chat
     if v["ask"]:
         said = answer(str(inp.get("command", "")), v["ask"]) if tool in ("Bash", "PowerShell") else None
@@ -197,7 +196,9 @@ def before(v, sid, tool, inp):
         return (None, "") if tool in LOOK else ("deny", WAIT + command(v["ask"]))
     if tool in LOOK: return None, ""
     if v["owed"]: return "deny", owes(v)
-    v["changed"] = v["changed"] or tool in CHANGES
+    if tool in STARTS or inp.get("run_in_background"): v["runs"] = True
+    if tool in CHANGES: v["changed"], v["ended"] = True, False           # changed after the check: the end of the job asks again
+    v["did"] = True
     if tool in CHANGES and v["need"] and not v["nudged"] and not served(sid, v["need"]): v["nudged"] = 1; return "deny", f"{NEED} First the goal (plan it, then the keeper), then this change. Too small for one: just go on."
     v["n"] += 1
     if v["n"] % EVERY: return None, ""
@@ -216,7 +217,7 @@ def on(e):
         if what == "PreToolUse" and r and r["do"]:
             cmd = str((e.get("tool_input") or {}).get("command", ""))
             c.note("gate" if " report=" in cmd and ME in cmd else "answer" if r["do"] == "allow" else "refused", (cmd.split(f'"{ME}" ', 1)[-1] if r["do"] == "allow" or " report=" in cmd and ME in cmd else str(e.get("tool_name"))) + ("" if r["do"] == "allow" else ": no. " + r["say"]))
-        if what == "PostToolUse" and e.get("tool_name") == "Skill": c.note("skill", skill(e.get("tool_input") or {}))
+        if what in ("PreToolUse", "PostToolUse") and e.get("tool_name") == "Skill": c.note("opened" if what == "PreToolUse" else "skill", skill(e.get("tool_input") or {}))
         if what == "Stop": c.note("end", "sent back: " + r["stop"].replace(goal(sid) or "-", "") if r else "waits: " + "; ".join(v["what"].values()) if v["what"] else "the round is over")
         return r
 
@@ -228,6 +229,7 @@ def event(c, sid, what, e):
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None)      # that one is back
             return None
         c.v = v = c.v or new(); v.update(shown=False, gate="", answered=False, again=0, told=False); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
+        if need != "no": v["ended"] = False
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
         if m and m[1] in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], m[1]})
         if need == "no" and not v["ask"]: return {"text": f"Plain words, so it seems: no goal, no habit questions. {now} {RULE}".replace("  ", " ")}
@@ -262,8 +264,9 @@ def stop(v, sid, e):
     if answered and (v["changed"] or runs or left(sid)) or v["gate"] == "tidy-up": v["gate"] = ""      # answered in the middle of the work, or a summary that never came: on with it
     if v["gate"]:
         if v["gate"] == "done" and worked and not v["shown"] and not v["told"]: v["told"] = True; return {"stop": "The final report has no visual yet. Show the status now (skill pstatus, show_widget), then one or two short sentences."}
+        if v["gate"] in ("done", "answer"): v["did"], v["ended"] = False, False
         if v["gate"] == "done": v["loaded"] = [x for x in v["loaded"] if x != "planmode"]; v["need"] = 0
-        v.update(gate="", shown=False, since=time.time(), again=0, changed=False, ended=False); v["from"] = v["n"]
+        v.update(gate="", shown=False, since=time.time(), again=0, changed=False); v["from"] = v["n"]
         if not goal(sid) and e.get("background_tasks") == [] and e.get("session_crons") == []: import wakemark; wakemark.wake(sid, "off")      # nothing open, nothing running: no need to wake this chat later
         return None
     if runs: return None
