@@ -38,6 +38,20 @@ QUIET = r"(?:\d?>&\d|(?:\d|&)?>[ ]?(?:/dev/null|\$null))(?=[\s;|&)]|\Z)"
 ODD = {"Bash": r"[\"'`]|\$[({'\"]|<<|(?<!\S)#", "PowerShell": r"[\"'`‘’‚‛“”„]|\$[({]|@(?=[\"'])|--%|<#|(?<!\S)#"}
 
 
+# What may stand beside one of our own commands: programs of their own and words that only look or wait. None of them can change what `python`, `~` or $HOME means in this line.
+BESIDE = re.compile(r"(?:cd|ls|cat|head|tail|grep|wc|echo|pwd|sleep|sort|uniq|jq|true|find|git|gh|npm|npx|pnpm|yarn|bun|node|deno|python[\d.]*|py|pip3?|pytest|uv|ruff|cargo|go|make|dotnet|mvn|gradle|tsc|Get-\w+|Select-\w+|Test-Path|Start-Sleep|Write-Output|Measure-Object|Out-Null)(?:\.exe)?", re.I)
+
+
+def beside(part, shell):
+    """a plain command of the list above, in plain words: no variable, no block, nothing that names or changes a thing of the shell"""
+    text = re.sub(HERE_TEXT[shell] + r"\s*\Z", "", part); word = rf"(?:{QUOTE[shell]}|{CHAR[shell]})+"
+    if not text.strip(): return True
+    if any("$" in m[0] and m[0][0] != "'" for m in re.finditer(rf"{QUIET}|{QUOTE[shell]}|{CHAR[shell]}", text)) or not re.fullmatch(rf"(?:\s*(?:{QUIET}|\d?>>?[ ]?{word}|{word})(?=\s|\Z))+\s*", text): return False
+    v = [plain(m[0]) for m in re.finditer(rf"{QUIET}|\d?>>?[ ]?{word}|{word}", text)]
+    while v and v[0] in ("until", "while", "if", "do", "then", "else", "!"): v = v[1:]
+    return not v or v in (["done"], ["fi"]) or BESIDE.fullmatch(v[0]) is not None
+
+
 def cut(text, shell):
     """[(a command, what ends it)], or None when the text holds anything whose end is not certain"""
     out, start, at = [], 0, 0; text = re.sub(r"\s+#\w+\s*\Z", "", text)
@@ -96,22 +110,27 @@ def bad(text, looks_only, inside=False, shell="Bash"):
 def touches(text, looks_only, inside, shell):
     # one plain form first: PowerShell ends a line at a lone return; in Bash >| and >& FILE are the same as >
     text = re.sub(r"\r\n?", "\n", text) if shell == "PowerShell" else re.sub(r">\||>&(?!\d(?:[\s;|&)]|\Z))", "> ", text)
-    parts = cut(text, shell); known = [ours(p, shell) for p, _ in parts or []]
-    rest = "".join(("true" if k else p) + end for (p, end), k in zip(parts, known)) if parts else text
-    if any(known):
-        named = inside or OURS.search(plain(rest)) or any(OURS.search(k[1]) for k in known if k)
-        if re.search(r"\b(?:HOME|USERPROFILE|PATH|PYTHON(?!UTF8|IOENCODING|UNBUFFERED)\w*)\s*=", rest, re.I) or named and any(k and k[0] == 3 for k in known): rest = text      # another home, or a page written over our files
-        else:
-            for k in known:
-                if k and k[2] and (why := bad(k[2], looks_only, bool(named), shell)): return why      # a job: what it starts counts, and it may start in a folder of ours named anywhere in the line
-    t = plain(rest); flows = any(known) and any(end == "|" for _, end in parts)      # what our own command prints may name our files too
+    if shell == "PowerShell": text = re.sub(r"\n\s*\|", " |", text)      # there a pipe may begin the next line
+    parts = cut(text, shell) or []; known = [ours(p, shell) for p, _ in parts]
+    if any(k and k[0] == 3 for k in known) and (inside or any(OURS.search(k[1] if k else plain(p)) for (p, _), k in zip(parts, known))): known = []      # a page could be written over our files
+    if not all(k or beside(p, shell) for (p, _), k in zip(parts, known)): known = []
+    rest = "".join(("true" if k else p) + end for (p, end), k in zip(parts, known)) if known else text
+    flows = pipe = False
+    for (p, end), k in zip(parts, known):                                 # what our own command prints may name our files: the next in the pipe may only look
+        flows |= pipe and not k and bool(p.strip()) and not looks_only(plain(p), shell)
+        if k or p.strip(): pipe = end == "|" and (pipe or bool(k))
+    near = inside or OURS.search(plain(rest)) or any(k and OURS.search(k[1]) for k in known)
+    for k in known:
+        if k and k[2] and (why := bad(k[2], looks_only, bool(near), shell)): return why      # a job: what it starts counts, and it may start in a folder of ours named anywhere in the line
+    t = plain(rest)
     if m := OFF.search(t): return m[0]
     if HIDDEN.search(rest) and RUNS.search(rest): return "a hidden program (encoded text that is run)"
     # One rule for the whole line: when it names our folder (or stands in it), every command in it may only look. What one finds, the next could delete.
     acts = [p.strip() for p in re.split(r"\|\|?|&&|;|\n|&", re.sub(QUIET, " ", t)) if p.strip() and not looks_only(p, shell)]      # what only sends words away is taken out first, so every & left ends a command
     if shell == "Bash" and "`" in rest: acts.append("`...`")              # plain() takes that sign away, and what stands between two of them runs
+    if flows: return "what a command of Claude+ prints, given to another one"
     if not acts: return ""
-    if inside or flows or OURS.search(t) or stars(t): return next((a for a in acts if OURS.search(a)), acts[0])[:160]
+    if inside or OURS.search(t) or stars(t): return next((a for a in acts if OURS.search(a)), acts[0])[:160]
     if re.search(r"\.claude(?:/settings(?:\.local)?)?\.json\b", t) and re.search(r">|\bsed\s+-i|\b(?:tee|cp|mv|rm|del|move|copy|dump|write\w*|Set-Content|Out-File|Remove-Item)\b", t, re.I): return acts[0][:160]
     if m := re.search(r"\.claude-plus|claude-plus@|logger\.db", joined(rest), re.I): return f"{m[0]}, written in pieces"
     return ""

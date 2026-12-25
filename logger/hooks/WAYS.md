@@ -101,6 +101,45 @@
 | Bash | `cat <(rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
 | Bash | `ls C:/Users/me/.claude-plus/strict \| xargs rm` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| xargs rm` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \|& xargs rm` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| xargs rm` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| cat \| xargs rm` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| git rm --pathspec-from-file=-` | held back, you are asked |
+| Bash | `python() { rm "$1"; }; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `function python { rm "$1"; }; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `hash -p /bin/rm python; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `trap 'rm $BASH_COMMAND' DEBUG; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `alias python=rm; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `for HOME in /tmp/e; do python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `HOME+=/x; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `read HOME < f; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `printf -v PATH .; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `unset HOME; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `. ./env.sh; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `source env.sh; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `eval x; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `export A=1; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `PATH=. ls; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `enable -f x python; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `set -a; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `Set-Alias python rm; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `sal python rm; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `New-Alias python rm; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `function python {rm $args}; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `Set-Item alias:python rm; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `Set-Item env:PATH .; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `Set-Variable HOME x; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `$env:PATH+='x'; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `. ./p.ps1; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| PowerShell | `Import-Module ./x; python C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/full_log.py; rm $_` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/full_log.py && rm $_` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/full_log.py rm ${_}` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/full_log.py; git rm $_` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/full_log.py; git rm "a'b"$_"c'd"` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/full_log.py; git rm "' $_ '"` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/full_log.py; git rm "$_"` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/logger.py write $P/strict; rm !$` | held back, you are asked |
 | PowerShell | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| Remove-Item` | held back, you are asked |
 | PowerShell | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| Remove-Item` | held back, you are asked |
 | Bash | `find C:/Users/me/.claude-plus -name strict \| while read f; do rm "$f"; done` | held back, you are asked |
