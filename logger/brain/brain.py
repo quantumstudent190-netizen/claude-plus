@@ -218,7 +218,8 @@ BRINGS = ["new: A new task or a new wish: something to do, make, fix, improve or
 
 def new_request(text, said=""):
     """True when a message brings new work, not only more about the running work, a go-ahead, an answer or talk. None when off or busy.
-    Two questions that must agree. On 85 real messages (the limits were set on them): 29 of 32 found, 5 of 53 false; the second question alone found 15 of 32"""
+    Two questions that must agree. On 38 real messages never used for tuning: 14 of 17 found, 4 of 21 false (0.4 s on a card, about 3.6 s on a busy processor);
+    on the 85 the limits were set on: 29 of 32 and 5 of 53; the second question alone found 15 of those 32"""
     if not text.strip() or not ready(): return None
     if len(text.split()) <= 4 and "?" in said[-200:]: return False          # "Delete them", "Yes, change it": the answer to a question
     user = f'User message: "{" ".join(text.split())[:900]}"'; before = f'The assistant said last: "{" ".join(said.split())[-200:]}"\n' if said.strip() else ""
