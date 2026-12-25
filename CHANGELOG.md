@@ -48,12 +48,14 @@
 |---|---|
 | `logger/brain` | `test_brain.py`, `exam.py`, clean PC |
 | `logger/browser` | `test_browser.py`, `test_door.py`, `test_server.py`, clean PC |
-| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_orders.py`, `test_own_guard.py`, `test_report_due.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
+| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_orders.py`, `test_own_guard.py`, `test_report_due.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC, `test_never.py` |
 | `logger/improve` | `test_improve.py`, `test_issues.py` |
-| `logger/jobs`, `logger/logger` | `test_logger.py`, `test_timers.py` |
+| `logger/jobs`, `logger/logger` | `test_logger.py`, `test_timers.py`, `test_full_log.py` |
 | `logger/mind` | `test_mind.py`, clean PC; `test_recall.py` |
 | `logger/watchdog` | `test_containers.py` |
 | `logger/setup.py`, `logger/run.py`, `logger/plugin`, `install.ps1` | `test_install.py`, clean PC: install, update, off switch, uninstall, everything of theirs back byte for byte |
+| `logger/kaggle` | `test_kaggle.py` |
+| `logger/packs` | `test_check.py`, `test_packs.py` |
 | `switcher` | `test_switch.py`, `test_rehearsal.py`, `test_plus.py`, `test_usage.py`, `test_pace.py`, `test_alarm.py`, `account.test.tsx` |
 | `usage-feed` | `feed.test.ts` |
 
