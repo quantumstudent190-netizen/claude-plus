@@ -35,6 +35,34 @@
 | Hidden browser: after a crash in the middle of a sync, the next page was signed out | `browser/hands/test_again.py` |
 | Hidden browser: a file of 13 MB or more closed the page | `browser/hands/test_again.py` |
 | A chat ended from outside showed up as a crash; no chat is ended that way any more | `test_switch.py`, `test_wake.py` |
+| The change at 100% hung while it listed the chats, and a second click was refused without a word | `test_switch.py` |
+| On a new PC the old notes never came by themselves: the newest version of a helper library dropped a function. Claude+ now keeps its own tested copies | `test_recall.py`, clean PC |
+| With the full log switched off, every guard crashed in strict mode, and a crashed guard stops nothing | `test_run.py` |
+| PC watchdog: one program whose Windows parent had just ended stopped the whole round, so on a busy PC nothing was held back for a while | `test_containers.py` |
+| New requests were often taken for remarks, so planmode was not asked for (15 of 32 real ones seen) | two questions that must agree: 29 of 32, 5 of 53 false; `test_workflows.py` |
+| A person's own `goal_gate.py` and `logger.py` in `~/.claude` were taken for an old Claude+, and their hook left their settings | `test_install.py`, clean PC with a setup of its own |
+| Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
+
+### How every part was checked
+| Part | Test |
+|---|---|
+| `logger/brain` | `test_brain.py`, `exam.py`, clean PC |
+| `logger/browser` | `test_browser.py`, `test_door.py`, `test_server.py`, clean PC |
+| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_orders.py`, `test_own_guard.py`, `test_report_due.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
+| `logger/improve` | `test_improve.py`, `test_issues.py` |
+| `logger/jobs`, `logger/logger` | `test_logger.py`, `test_timers.py` |
+| `logger/mind` | `test_mind.py`, clean PC; `test_recall.py` |
+| `logger/watchdog` | `test_containers.py` |
+| `logger/setup.py`, `logger/run.py`, `logger/plugin`, `install.ps1` | `test_install.py`, clean PC: install, update, off switch, uninstall, everything of theirs back byte for byte |
+| `switcher` | `test_switch.py`, `test_rehearsal.py`, `test_plus.py`, `test_usage.py`, `test_pace.py`, `test_alarm.py`, `account.test.tsx` |
+| `usage-feed` | `feed.test.ts` |
+
+"Clean PC" is a fresh Windows computer at GitHub, without a graphics card: `.github/workflows/clean-pc.yml`.
+
+### Known limits
+- Tried and left out: guessing the files for a request from past chats. It looked right for 26 of 48 first messages, but most hits were one file that nearly every chat opens; only 8 of 48 were a real help.
+- A live warning can be wrong. It is only a hint, and it says so.
+- The change at 100% ran once for real, on a very busy PC: it began by itself, but took two and a half minutes and said nothing. Both are cured and tested with a pretend Claude; the cured version has not met a real limit yet.
 
 ## 2.6.0
 
@@ -83,13 +111,6 @@
 |---|---|---|
 | A goal was claimed by a chat that did not make it | 3c4443a | `test_run.py` |
 | A new job was shown as lost | cba4e28 | `test_run.py` |
-| The change at 100% hung while it listed the chats, and a second click was refused without a word | `test_switch.py` |
-| On a new PC the old notes never came by themselves: the newest version of a helper library dropped a function. Claude+ now keeps its own tested copies | `test_recall.py`, clean PC |
-| With the full log switched off, every guard crashed in strict mode, and a crashed guard stops nothing | `test_run.py` |
-| PC watchdog: one program whose Windows parent had just ended stopped the whole round, so on a busy PC nothing was held back for a while | `test_containers.py` |
-| New requests were often taken for remarks, so planmode was not asked for (15 of 32 real ones seen) | two questions that must agree: 29 of 32, 5 of 53 false; `test_workflows.py` |
-| A person's own `goal_gate.py` and `logger.py` in `~/.claude` were taken for an old Claude+, and their hook left their settings | `test_install.py`, clean PC with a setup of its own |
-| Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
 | Failed actions were not logged | cba4e28 | `test_run.py` |
 
 ### How every part was checked
@@ -97,7 +118,7 @@
 |---|---|
 | `logger/brain` | `test_brain.py`, `exam.py`, clean PC |
 | `logger/browser` | `test_browser.py`, `test_door.py`, `test_server.py`, clean PC |
-| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_orders.py`, `test_own_guard.py`, `test_report_due.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
+| `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC |
 | `logger/improve` | `test_improve.py`, `test_issues.py` |
 | `logger/jobs`, `logger/logger` | `test_logger.py`, `test_timers.py` |
 | `logger/mind` | `test_mind.py`, clean PC; `test_recall.py` |
@@ -111,4 +132,4 @@
 ### Known limits
 - Tried and left out: guessing the files for a request from past chats. It looked right for 26 of 48 first messages, but most hits were one file that nearly every chat opens; only 8 of 48 were a real help.
 - A live warning can be wrong. It is only a hint, and it says so.
-- The change at 100% ran once for real, on a very busy PC: it began by itself, but took two and a half minutes and said nothing. Both are cured and tested with a pretend Claude; the cured version has not met a real limit yet.
+- A real account switch needs an account at its limit; it was tested with a pretend Claude.
