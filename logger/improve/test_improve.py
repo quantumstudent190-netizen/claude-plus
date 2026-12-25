@@ -47,4 +47,9 @@ lines = [f"line {k}\n" for k in range(30)]; T_ = lambda *at: "".join(dict(at).ge
 assert tried(T_(), T_((3, "slow\n")), T_((3, "slow\n"), (25, "a later cure\n"))) == (True, T_((25, "a later cure\n")), "taken back"), "a later edit was lost"
 both = T_((3, "slow, and cured\n")); assert tried(T_(), T_((3, "slow\n")), both) == (False, both, "by hand"), "the two cannot be told apart: touch nothing"
 assert tried(T_(), T_((3, "slow\n")), T_((3, "slow\n")), ("made", "made, then edited")) == (False, T_((3, "slow\n")), "by hand") and new.read_text() == "made, then edited", "half of it was put back"
+# what the self-check found stands in the list, old and broken entries do not
+i.H = str(T); day = lambda k: i.time.strftime("%m-%d", i.time.localtime(i.time.time() - k * 86400)); assert i.found() == ""
+(T / "issues.json").write_text(json.dumps({"at": 1, "told": [day(30) + " Shop: old one", day(1) + " Shop: the build broke twice", day(0) + " Shop: a rule was forgotten"]}), encoding="utf-8")
+for out in (i.next_(d), i.next_({"seen": {}})): assert "forgotten" in out and "broke twice" in out and "old one" not in out and out.index("forgotten") < out.index("broke twice"), out
+(T / "issues.json").write_text("{broken"); assert i.found() == ""
 shutil.rmtree(T, ignore_errors=True); print("ok")

@@ -3,7 +3,7 @@ the same kind of command, the same fault, the same file read again, with what it
 improve.py collect [SECONDS]   read what is new
 improve.py top [N]             the most expensive repeats, with examples
 Part 2, the improvements: one at a time, each in the cheapest form that works (leave something out, a check, a script, a rule, a skill, a cheaper helper).
-improve.py next                                the most expensive repeat nobody has worked on yet, and what was learned before
+improve.py next                                the most expensive repeat nobody has worked on yet, what the self-check found, and what was learned before
 improve.py begin KEY "WHAT" FILE [FILE ...]    notes what it costs now and keeps a copy of these files, BEFORE they are changed
 improve.py keep ID "COMMAND"                   the proof: a command that runs it on past cases; only if it succeeds does the improvement count
 improve.py review                              did it really become cheaper? helps: kept; does not: everything is put back, and the lesson is noted
@@ -201,12 +201,20 @@ def review(d):
     write(l); return out
 
 
+def found(days=7):
+    """what the daily self-check told the chats in the last days (issues.py keeps it), newest first"""
+    try: told = json.load(open(os.path.join(H, "issues.json"), encoding="utf-8"))["told"]
+    except (OSError, ValueError, KeyError): return ""
+    fresh = {time.strftime("%m-%d", time.localtime(time.time() - k * 86400)) for k in range(days)}; l = [x for x in told if x[:5] in fresh][::-1][:8]
+    return "\nFound by the self-check (check first whether it is cured; a real fault that comes back goes before a cost):\n" + "\n".join("- " + x for x in l) if l else ""
+
+
 def next_(d):
     l = ledger(); done = {x["key"] for x in l}; all_ = sum(x["cost"] for x in top(d, MOST)) or 1
     x = next((x for x in top(d, 200) if x["key"] not in done and not GUARDS.search(x["key"])), None)
-    if not x: return "Nothing new that is worth it."
+    if not x: return "Nothing new that is worth it." + found()
     return f"KEY {x['key']}\n{x['n']} times, {x['cost'] / all_ * 100:.1f}% of the cost of all steps. The last cases:\n" + "\n".join(f"- {w}: {t[:220]}" for w, t in x["last"]) \
-        + "\nFirst ask what all these cases have in common, not only the ones shown. Then the cheapest cure that works: leave it out, a check by code, a script, a rule, a skill, a cheaper helper." + ("\nLearned before:\n" + "\n".join(f"- {y['what'][:120]}: {y.get('lesson', y['state'])}" for y in l[-8:]) if l else "")
+        + "\nFirst ask what all these cases have in common, not only the ones shown. Then the cheapest cure that works: leave it out, a check by code, a script, a rule, a skill, a cheaper helper." + ("\nLearned before:\n" + "\n".join(f"- {y['what'][:120]}: {y.get('lesson', y['state'])}" for y in l[-8:]) if l else "") + found()
 
 
 if __name__ == "__main__":
