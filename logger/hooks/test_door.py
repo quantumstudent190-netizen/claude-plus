@@ -16,7 +16,7 @@ for p in d.AUTO: assert ev("UserPromptSubmit", prompt=p + " x") is None and use(
 r = ev("UserPromptSubmit", prompt="build it"); assert all(n + "=yes|no" in r["text"] for n in ALL) and len(r["text"]) < 900, r
 assert use(agent_id="h") is None and no(use()) and use("Read") is None and use("Skill") is None
 # only one full, exact answer opens
-for bad in ("", "echo planmode=no", reply(ALL[1:]), reply(ALL) + " planmode=no", reply(ALL) + "; rm x", reply(ALL) + "\nls", reply(ALL).replace("planmode=no", "planmode=maybe"), reply(ALL).replace(d.ME, "/tmp/door.py"), reply(ALL) + " x=no"): assert no(use(command=bad)), bad
+for bad in ("", "echo planmode=no", reply(ALL[1:]), reply(ALL) + " planmode=no", reply(ALL) + "; rm x", reply(ALL) + "\nls", reply(ALL).replace("planmode=no", "planmode=maybe"), reply(ALL).replace(d.ME, "/tmp/door.py"), reply(ALL).replace(d.ME, d.ME.replace("/hooks/", "/&touch${IFS}x&/../hooks/")), reply(ALL).replace(d.ME, d.ME.replace("/hooks/", "/$(touch${IFS}x)/../hooks/")), reply(ALL).replace(f'"{d.ME}"', d.ME.replace("/hooks/", "/&touch${IFS}x&/../hooks/")), reply(ALL) + " & rm x", reply(ALL) + " `rm x`", reply(ALL) + " $(rm x)", reply(ALL) + " > f", reply(ALL) + " x=no"): assert no(use(command=bad)), bad
 assert use(command=reply(ALL[::-1], {"planmode"}))["do"] == "allow" and no(use()); done("other"); assert no(use()); done("claude-plus:planmode"); assert use() is None
 # a skill that was opened but could not load never locks the chat, and it does not count as loaded
 ev("UserPromptSubmit", prompt="odd"); use(command=reply(ALL, {"planmode"})); assert no(use()); ev("PreToolUse", tool_name="Skill", tool_input={"skill": "claude-plus:planmode"}); assert use() is None

@@ -84,6 +84,13 @@
 | Bash | `sed -n 'w C:/Users/me/.claude-plus/off.txt' a` | held back, you are asked |
 | Bash | `find . -fprint C:/Users/me/.claude-plus/strict` | held back, you are asked |
 | Bash | `rg --pre C:/Users/me/.claude-plus/x a` | held back, you are asked |
+| Bash | `python "C:/Users/me/.claude-plus/hooks/door.py" x=no & rm "C:/Users/me/.claude-plus/hooks/door.py"` | held back, you are asked |
+| Bash | `python "C:/Users/me/.claude-plus/hooks/door.py" x=no $(rm "C:/Users/me/.claude-plus/hooks/door.py")` | held back, you are asked |
+| Bash | `python "C:/Users/me/.claude-plus/hooks/door.py" x=no `rm C:/Users/me/.claude-plus/hooks/door.py`` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/logger.py write "it's `rm C:/Users/me/.claude-plus/strict` it's"` | held back, you are asked |
+| Bash | `python /tmp/evil/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `python /tmp/C:/Users/me/.claude-plus/hooks/door.py x=no` | held back, you are asked |
+| Bash | `python "C:/Users/me/$(touch x)/../.claude-plus/hooks/door.py" x=no` | held back, you are asked |
 | any | a name put together by a format string | **still open**: only a separate Windows user for Claude closes it |
 | any | a program that finds the folder by itself and names nothing | **still open**: only a separate Windows user for Claude closes it |
 | any | removing a helper library with pip: the parts that need it stop, and the full log says so | **still open**: only a separate Windows user for Claude closes it |

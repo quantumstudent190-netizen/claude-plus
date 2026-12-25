@@ -4,7 +4,7 @@ what it does and names nothing of ours cannot be seen here, see "What no guard c
 import fnmatch, json, os, re, sys
 LOOKS = {"Read", "Grep", "Glob", "LSP", "Skill", "ToolSearch", "WebFetch", "WebSearch", "Agent", "Task", "AskUserQuestion"}
 OURS = re.compile(r"\.claude/?-plus|claude~\d|claude-plus@|plugins/(?:cache|marketplaces)/claude-plus|logger\.db|\.claude/projects/\S*\.jsonl|claude-switch/(state|accounts)", re.I)
-SAFE = re.compile(r"""\s*(?:\w+=[\w:.-]*\s+)*(?:timeout\s+\d+\s+)?(?:python[\w.]*|py|node)(?:\s+-u)?\s+\S*\.claude-plus/(?:logger/(?:logger|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|
+SAFE = re.compile(r"""\s*(?:\w+=[\w:.-]*\s+)*(?:timeout\s+\d+\s+)?(?:python[\w.]*|py|node)(?:\s+-u)?\s+(?:~|\$HOME)/\.claude-plus/(?:logger/(?:logger|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|
     improve/issues\.py|watchdog/containers\.py|browser/hands/hands\.\w+|hooks/(?:wakemark|door|never)\.py|setup\.py\s+(?:pack|status|help)|\w+/test_\w+\.py|\w+/\w+/test_\w+\.py)\b[^<>`]*$""", re.X | re.I)
 OFF = re.compile(r"""setup\.py\s+(?:off|strict|uninstall|browser\s+off|watchdog\s+off)|plugin\s+(?:disable|uninstall|remove)\s+\S*(?:claude-plus|account-switcher)|plugin\s+marketplace\s+(?:remove|rm)\s+\S*(?:claude-plus|account-switcher)|disableAllHooks|claude\b[^|;&\n]*\s--bare\b|
     (?:setx\s+|env:)?(?:CLAUDEPLUS_HOME|CLAUDE_CONFIG_DIR)\s*(?:=|\s)\s*\S+|(?:taskkill\b[^|;&\n]*|pkill\b[^|;&\n]*|killall\b[^|;&\n]*|(?:Stop-Process|spps|kill)\b[^|;&\n]*-Name\s+)python|
@@ -25,7 +25,13 @@ def only_reads(command):
 HERE = re.sub(r"[\"'^`]", "", os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\", "/"))      # where Claude+ stands; its path may hold a space
 def plain(t):
     t = re.sub(r"[\"'^`]", "", t.replace("\\\\", "/").replace("\\", "/"))
-    return re.sub(re.escape(HERE) + r"(?=/|\s|$)", "~/.claude-plus", t, flags=re.I) if HERE.endswith("/.claude-plus") else t
+    here = re.escape(HERE) + ("|/" + re.escape(HERE[0] + HERE[2:]) if HERE[1:2] == ":" else "")      # C:/Users/x and /c/Users/x are the same place
+    return re.sub(rf"(?<![\w/.])(?:{here})(?=/|\s|$)", "~/.claude-plus", t, flags=re.I) if HERE.endswith("/.claude-plus") else t
+
+
+def inner(t):
+    """does the shell run something inside this text? What stands in '...' is only text, in "..." it still runs"""
+    return re.search(r"\$\(|`", re.sub(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", lambda m: m[0] if m[0][0] == '"' else "", t)) is not None
 
 
 def joined(t):
@@ -52,11 +58,13 @@ def bad(text, looks_only, inside=False):
     t = plain(text)
     if m := OFF.search(t): return m[0]
     if HIDDEN.search(text) and RUNS.search(text): return "a hidden program (encoded text that is run)"
-    for part in re.split(r"\|\|?|&&|;|\n", t):
+    safe = (lambda part: None) if inner(text) else SAFE.match
+    for part in re.split(r"\|\|?|&&|;|\n|(?<![>&\d])&(?![>&\d])", t):
+        part = re.sub(r"\s\d?>(?:&\d|\s*/dev/null)(?=\s|$)", "", part)      # sends words nowhere
         if re.match(r"\s*(?:cd|pushd|Set-Location|sl|chdir)\b", part, re.I): inside = bool(OURS.search(part)) or inside and not re.search(r"\s[~/]|:/", part); continue
-        if (m := SAFE.match(part)) and " -- " in part and (why := bad(part.split(" -- ", 1)[1], looks_only, inside)): return why      # a job: what it starts counts
+        if safe(part) and " -- " in part and (why := bad(part.split(" -- ", 1)[1], looks_only, inside)): return why      # a job: what it starts counts
         if part.strip() and not looks_only(part) and (stars(part) or re.search(r"\.claude(?:/settings(?:\.local)?)?\.json\b", part) and re.search(r">|\bsed\s+-i|\b(?:tee|cp|mv|rm|del|move|copy|dump|write\w*|Set-Content|Out-File|Remove-Item)\b", part, re.I)): return part.strip()[:160]
-        if part.strip() and (inside or OURS.search(part)) and not SAFE.match(part) and not looks_only(part): return part.strip()[:160]
+        if part.strip() and (inside or OURS.search(part)) and not safe(part) and not looks_only(part): return part.strip()[:160]
     if RUNS.search(t) or not looks_only(t):
         if not OURS.search(t) and (m := re.search(r"\.claude-plus|claude-plus@|logger\.db", joined(text), re.I)): return f"{m[0]}, written in pieces"
     return ""

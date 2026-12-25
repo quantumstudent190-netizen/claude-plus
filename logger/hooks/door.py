@@ -69,11 +69,10 @@ def ask(v, names, first, now):
 
 
 def answer(cmd, names):
-    """{name: True or False} when the command is exactly one full answer, else None"""
-    m = re.fullmatch(r"(?:python3?|py) (\"[^\"]+\"|'[^']+'|\S+)((?: [a-z-]+=(?:yes|no))+)", cmd.strip())
-    same = lambda p: os.path.normcase(os.path.abspath(os.path.expanduser(p)))
-    if not m or same(m[1].strip("\"'")) != same(__file__): return None
-    said = [x.split("=") for x in m[2].split()]
+    """{name: True or False} when the command is exactly one full answer in the words the door printed, else None: no other spelling of the path, so nothing can ride along in it"""
+    m = re.fullmatch(r"(?:python3?|py) " + re.escape(f'"{ME}"') + r"((?: [a-z-]+=(?:yes|no))+)", cmd.strip())
+    if not m: return None
+    said = [x.split("=") for x in m[1].split()]
     return {k: v == "yes" for k, v in said} if sorted(k for k, _ in said) == sorted(names) else None
 
 
