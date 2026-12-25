@@ -115,7 +115,7 @@ def gather(session, old, now, named=(), home=HOME):
     """Everything a program can know. A closed goal is not a finished goal (it may be dropped or set aside), so a program never calls it complete;
     it only gets a box when Claude names it. Gives the data and the numbers of the closed goals in it."""
     book, listed = notebook(session, home / 'logger/logger.db'), jobs(run(sys.executable, str(home / 'jobs/jobs.py'), 'ls'))
-    d = {'session': session, 'accounts': {'use': usage(next((p for p in (home / 'claude-switch/usage.json', Path.home() / '.claude/claude-switch/usage.json') if p.exists()), ''), now)}, 'parts': [],
+    d = {'session': session, 'accounts': {'use': usage((home.with_name('.claude') if home.name == '.claude-plus' else home) / 'claude-switch/usage.json', now)}, 'parts': [],
          'made': f'Made on {day(now.timestamp())} from the goal notebook, the job list, the usage file and git.' + (' The goal notebook could not be read.' if book is None else '')}
     goals, state, shut = book or ([], {'todo': {}, 'plan': {}, 'final': {}}, {})
     before = {p['key']: p for p in old.get('parts', []) if p.get('key')} if old.get('session') == session else {}
