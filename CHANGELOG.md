@@ -41,12 +41,13 @@
 | PC watchdog: one program whose Windows parent had just ended stopped the whole round, so on a busy PC nothing was held back for a while | `test_containers.py` |
 | New requests were often taken for remarks, so planmode was not asked for (15 of 32 real ones seen) | two questions that must agree: 14 of 17 found and 4 of 21 false on messages never used for tuning; `test_workflows.py` |
 | A person's own `goal_gate.py` and `logger.py` in `~/.claude` were taken for an old Claude+, and their hook left their settings | `test_install.py`, clean PC with a setup of its own |
+| A model download whose line broke off was taken for the wrong file and thrown away, and the brain said "downloading" for ever | `test_download.py` |
 | Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
 
 ### How every part was checked
 | Part | Test |
 |---|---|
-| `logger/brain` | `test_brain.py`, `exam.py`, clean PC |
+| `logger/brain` | `test_brain.py`, `test_download.py`, `exam.py`, clean PC |
 | `logger/browser` | `test_browser.py`, `test_door.py`, `test_server.py`, clean PC |
 | `logger/hooks` | `test_asks.py`, `test_guard.py`, `test_live.py`, `test_orders.py`, `test_own_guard.py`, `test_report_due.py`, `test_run.py`, `test_stale.py`, `test_workflows.py`, clean PC, `test_never.py` |
 | `logger/improve` | `test_improve.py`, `test_issues.py` |

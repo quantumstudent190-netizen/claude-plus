@@ -11,7 +11,7 @@ PLUS = Path(os.environ.get("MIND_CLAUDE") or Path.home() / ".claude-plus")
 MODEL = Path(os.environ.get("MIND_MODEL") or HOME / "model")
 LIB = MODEL.parent / "lib"           # our own copies of the helper libraries: tokenizers 1.0 dropped what we use, and a new PC gets the newest (2026-12-24)
 SURE, TOP, IDLE, LONG = .45, 2, 3600, 1500        # 0.45: 52 of 61 picks were useful in our test (random notes: 16 of 60)
-FROM = "https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/main/"
+FROM = "https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c/"
 FILES = {"model.onnx": ("onnx/model.onnx", "d676a3d4f769e63de4bf6778068761eced1721f29b1b6909e94b3f9544e2edd3"), "tokenizer.json": ("tokenizer.json", "8bd47075711f75a143d1b78e01a41cc65c1c591b00d3cfeffc23db07adce1392")}
 PIPE = r"\\.\pipe\claude-recall-" + hashlib.sha256(str(HOME).lower().encode()).hexdigest()[:12]
 
@@ -167,7 +167,12 @@ def install():
     for n, (path, want) in FILES.items():
         f, t = MODEL / n, MODEL / (n + ".part"); good = lambda p: p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == want
         if good(f): continue
-        print(f"Getting {n}"); urllib.request.urlretrieve(FROM + path, t)
+        print(f"Getting {n}")
+        for turn in range(5):                                               # a broken line: once more
+            try: urllib.request.urlretrieve(FROM + path, t); break
+            except OSError as e:
+                if turn == 4: t.unlink(missing_ok=True); sys.exit(f"{n} could not be downloaded ({e}). Run this again later.")
+                time.sleep(5 * turn + 1)
         if not good(t): t.unlink(); sys.exit(f"{n} is not the file we tested. Nothing was turned on.")
         os.replace(t, f)
     (HOME / "recall.no").unlink(missing_ok=True); print("Ready. The first reading of your notes takes a minute or two in the background.")

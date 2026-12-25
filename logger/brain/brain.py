@@ -235,7 +235,9 @@ def fetch(url, sha, there):
     for turn in range(5):                                               # a broken line goes on where it stopped
         have = tmp.stat().st_size if tmp.exists() else 0
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {}), timeout=60) as r, open(tmp, "ab" if have and r.status == 206 else "wb") as f: shutil.copyfileobj(r, f, 1 << 20)
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {}), timeout=60) as r, open(tmp, "ab" if have and r.status == 206 else "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+                if r.length: raise OSError(f"the line broke off, {r.length} bytes are missing")      # Python itself says nothing about it
             break
         except OSError as e:
             if getattr(e, "code", 0) == 416: break                      # it is all there already
@@ -252,9 +254,11 @@ def fetch(url, sha, there):
 def install():
     HOME.mkdir(parents=True, exist_ok=True); OFF.unlink(missing_ok=True); BUSY.write_text(str(os.getpid())); EXE.parent.mkdir(exist_ok=True); free = shutil.disk_usage(HOME).free / 1e9
     if free < 4 and not installed(): sys.exit(f"The mini brain needs 4 GB of free disk, this one has {free:.0f}. Everything else works without it.")
-    fetch(*ENGINE, EXE); fetch(*SMALL, GGUF)
-    if card() and (BEST.is_file() or shutil.disk_usage(HOME).free > 8e9): fetch(*BIG, BEST)
-    BUSY.unlink(missing_ok=True); (HOME / "model.gguf").unlink(missing_ok=True)      # the model of Claude+ 2.5
+    try:
+        fetch(*ENGINE, EXE); fetch(*SMALL, GGUF)
+        if card() and (BEST.is_file() or shutil.disk_usage(HOME).free > 8e9): fetch(*BIG, BEST)
+    finally: BUSY.unlink(missing_ok=True)                                 # also when it failed: "downloading" must not stand there for ever
+    (HOME / "model.gguf").unlink(missing_ok=True)      # the model of Claude+ 2.5
     at = start(); print(f"The mini brain is on and runs on: {at['on']}." if at else "The mini brain is installed but could not start; the plain rules stay in charge.")
 
 
