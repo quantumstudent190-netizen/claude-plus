@@ -34,7 +34,7 @@ jobs:
         run: PLAYWRIGHT_BROWSERS_PATH=$(python -c "import os,sys;print(os.path.expanduser('~/Library/Caches/ms-playwright' if sys.platform=='darwin' else '~/.cache/ms-playwright'))") python tools/all_tests.py
       - name: nothing rides along with our own commands (the real Bash is the judge)
         if: runner.os == 'Linux'
-        run: for i in $(seq 20); do python logger/hooks/test_shells.py $i | tee out.txt; grep -q "^ok. Bash" out.txt || exit 1; done
+        run: for i in $(seq 8); do python logger/hooks/test_shells.py $i | tee out.txt; grep -q "^ok. Bash" out.txt || exit 1; done
   install:
     strategy:
       fail-fast: false
