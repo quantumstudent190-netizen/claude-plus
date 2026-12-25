@@ -29,7 +29,7 @@ class Notes(unittest.TestCase):
         for a in (["time"], ["list"], ["list", "2026-12-24..2026-12-25"], ["goals", "--all"], ["states"], ["calls", "3"], ["timers"], ["folders"], ["folders", str(TMP)], ["sessions"], ["read", "1"], ["write", "日本 'x'"], ["search", "gamma", "--where", "notes"]):
             r = run(*a); self.assertEqual(r.returncode, 0, r.stderr); json.loads(r.stdout)
         shown = json.loads(subprocess.run([sys.executable, L.__file__, "serve"], input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', capture_output=True, text=True, encoding="utf-8").stdout)["result"]["tools"]
-        self.assertEqual(len(shown), 17); self.assertTrue(all(t["description"] != t["name"] for t in shown), [t["name"] for t in shown])
+        self.assertEqual(len(shown), 15); self.assertTrue(all(t["description"] != t["name"] for t in shown), [t["name"] for t in shown])
 
 
 class Folders(unittest.TestCase):

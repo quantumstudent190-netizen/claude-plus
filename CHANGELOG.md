@@ -32,6 +32,8 @@ Much smaller and simpler: every part was judged again, and what guessed, or was 
 | Timers and alarms | two kinds | one: time, day, countdown or formula, and none gets lost |
 | Kaggle runner | stopped a command after 5 quiet minutes | runs to the end; `--limit MINUTES` if you want one |
 | Storm guard | could count programs you started | only what Claude started |
+| The door in a new install | the guards and gates only hinted | the door asks Claude for real; the guards still hint until `strict on` |
+| Goals | any chat could set one | only the keeper; the two tools for it are gone |
 | Change to Claude+ itself | only a hint in friendly mode | always asks you |
 | Update | files that are no longer shipped stayed | they go; one you changed is kept beside |
 

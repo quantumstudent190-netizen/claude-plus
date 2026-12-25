@@ -219,7 +219,7 @@ class Containers:
             elif name == "claude" and self.path(pid, born) in apps: b = "open"
             elif name == "claude" or pid in jobs or family == "claude": b = "claude"
             elif not any(w in name for w in NOT_GAMES) and any(d in self.path(pid, born) for d in GAME_DIRS): b = "game"
-            elif parent is None and name in TOOLS or (parent is None or POSIX) and self.path(pid, born).startswith(OURS): b = "claude"      # its shell has ended; or a helper that lives in our own folder, like the mini brain
+            elif parent is None and name in TOOLS or (parent is None or POSIX) and self.path(pid, born).startswith(OURS): b = "claude"      # its shell has ended; or a helper that lives in our own folder
             else: b = "open" if name in names or family == "open" or self.expected(name, born, family == "windows" and bool(parent) and parent[1] == "explorer") else "apps"
             box[pid] = b
             return b

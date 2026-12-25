@@ -121,7 +121,7 @@ def main(a):
         cmd = subprocess.list2cmdline(rest[1:]) if len(rest) > 1 else ""   # keeps quotes: " ".join turned bash -c "a; b" into a hung python prompt (2026-12-18)
         if not cmd: raise SystemExit("give the command after --")
         if goal is None or goal not in open_goals():
-            raise SystemExit(f"every job serves an open goal: --goal N (open goals: {sorted(open_goals())}; set one with logger goal_set)")
+            raise SystemExit(f"every job serves an open goal: --goal N (open goals: {sorted(open_goals())}; the logger-keeper agent sets one)")
         with _Lock():
           r = load()
           if name in r and state(name, r[name]) == "running": raise SystemExit(f"job {name} is still running")

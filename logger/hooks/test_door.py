@@ -18,6 +18,9 @@ assert use(agent_id="h") is None and no(use()) and use("Read") is None and use("
 # only one full, exact answer opens
 for bad in ("", "echo planmode=no", reply(ALL[1:]), reply(ALL) + " planmode=no", reply(ALL) + "; rm x", reply(ALL) + "\nls", reply(ALL).replace("planmode=no", "planmode=maybe"), reply(ALL).replace(d.ME, "/tmp/door.py"), reply(ALL) + " x=no"): assert no(use(command=bad)), bad
 assert use(command=reply(ALL[::-1], {"planmode"}))["do"] == "allow" and no(use()); done("other"); assert no(use()); done("claude-plus:planmode"); assert use() is None
+# a skill that was opened but could not load never locks the chat, and it does not count as loaded
+ev("UserPromptSubmit", prompt="odd"); use(command=reply(ALL, {"planmode"})); assert no(use()); ev("PreToolUse", tool_name="Skill", tool_input={"skill": "claude-plus:planmode"}); assert use() is None
+with d.Chat("a") as c: assert "planmode" not in c.v["loaded"]
 # all no: free at once; a slash command counts; the next message asks for planmode again, not for loaded habits
 ev("UserPromptSubmit", prompt="and this"); assert use(command=reply(ALL))["do"] == "allow" and use() is None
 ev("UserPromptSubmit", prompt="/planmode it"); use(command=reply(ALL, {"planmode", "laziness"})); assert no(use()); done("laziness"); assert use() is None
@@ -37,8 +40,10 @@ use(sid="c"); assert "stop" in ev("Stop", "c") and ev("Stop", "c") is None      
 use(sid="c"); assert ev("Stop", "c", stop_hook_active=True) is None and not marks
 ev("Stop", "c", background_tasks=[{"id": 1}], session_crons=[]); ev("Stop", "c", background_tasks=[]); assert not marks      # still waiting, or not told: the chat stays marked
 ev("Stop", "c", background_tasks=[], session_crons=[]); assert marks == [("c", "off")]
-for t, i in (("SendUserFile", {"files": ["C:/x/shop-status.html"]}), ("mcp__visualize__show_widget", {"title": "shop_status"})): use(sid="c"); ev("PostToolUse", "c", tool_name=t, tool_input=i); assert ev("Stop", "c") is None; use(sid="c"); assert "stop" in ev("Stop", "c")
-ev("PostToolUse", "c", tool_name="SendUserFile", tool_input={"files": ["notes.html"]}); use(sid="c"); assert "stop" in ev("Stop", "c")
+F = T / "shop-status.html"
+for t, i in (("SendUserFile", {"files": [str(F)]}), ("mcp__visualize__show_widget", {"title": "shop_status"})): use(sid="c"); F.write_text("x"); os.utime(F, (d.time.time() + 2,) * 2); ev("PostToolUse", "c", tool_name=t, tool_input=i); assert ev("Stop", "c") is None; use(sid="c"); assert "stop" in ev("Stop", "c")
+os.utime(F, (d.time.time() - 60,) * 2)
+for f in ("notes.html", str(F), "C:/nothing/fake-status.html"): ev("PostToolUse", "c", tool_name="SendUserFile", tool_input={"files": [f]}); use(sid="c"); assert "stop" in ev("Stop", "c"), f      # another file, an old one, none
 # a skill that is not installed is not asked for
 (T / "skills/second-check/SKILL.md").unlink(); assert "second-check" not in ev("UserPromptSubmit", "c", prompt="x")["text"]; (T / "skills/second-check/SKILL.md").write_text("x")
 # the current goal is shown

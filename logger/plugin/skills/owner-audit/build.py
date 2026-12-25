@@ -303,7 +303,7 @@ def tree(d, most=0):
          ['In numbers', *([f'{n} {s}', '', STATES.index(s)] for s, n in count.items() if n or s != 'not checked')],
          ['Size and speed', ['Size', a.get('size') or 'Not set yet'], ['Speed', a.get('pace') or 'Not checked']], ['The plan', *one(d.get('frozen'))],
          ['Work running', *known(d.get('jobs'), line)], ['Checks and robots', *known(d.get('checks'), line)], ['Code and copies', *known(d.get('copies'), line)],
-         ['Accounts', *use, 'Visual jobs go to Opus'], ['Money spent', *one(acc.get('money'))], ['Risks', *known(d.get('risks'), line)]]
+         ['Accounts', *use], ['Money spent', *one(acc.get('money'))], ['Risks', *known(d.get('risks'), line)]]
     if d.get('closed'):
         x.append(['Closed goals', *map(line, d['closed'])])
     x.append(['Your verdict', ['', '', None, 'I like it, proceed.', 'I like it, proceed'], ['', '', None, 'Keeper, update the plan: ', 'Change the plan']])

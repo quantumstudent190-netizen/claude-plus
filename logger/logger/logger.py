@@ -506,7 +506,7 @@ def folders(path=""):
                  "safe": r["safe"], "safe_at": iso(r["safe_at"]) if r["safe_at"] else None} for r in c.execute("SELECT * FROM folders ORDER BY at")]
 
 
-OPS = {"helper_brief": helper_brief, "owner_said": owner_said, "folders": folders, "snapshot": snapshot, "duplicate": duplicate, "search": search, "tx_index": tx_index, "goal_set": goal_set, "goal_get": goal_get, "goal_done": goal_done, "log_write": log_write, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
+OPS = {"helper_brief": helper_brief, "owner_said": owner_said, "folders": folders, "snapshot": snapshot, "duplicate": duplicate, "search": search, "tx_index": tx_index, "goal_get": goal_get, "log_write": log_write, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
        "sessions": sessions, "time_context": time_context,
        "state_set": state_set, "state_get": state_get, "state_del": state_del, "calls_recent": calls_recent, "call_log": call_log}
 
@@ -534,7 +534,7 @@ def serve():
     """the MCP protocol (JSON-RPC 2.0 over stdin/stdout), by hand: no library, so no version can break it"""
     import inspect
     sys.stdin.reconfigure(encoding="utf-8", errors="replace")   # Windows reads it as another alphabet: a note in Japanese was refused
-    instructions = ("CRITICAL shared memory (also holds the USER GOAL: goal_set on every new goal with their words + your meaning; goal_get whenever you cannot recall it word for word) for every Claude session on this PC. At session start: sessions() to see who else "
+    instructions = ("CRITICAL shared memory (also holds the GOALS: only the logger-keeper agent sets or closes them; goal_get shows the open ones word for word) for every Claude session on this PC. At session start: sessions() to see who else "
                     "works where, log_list() and search() to recall. At every task switch "
                     "or milestone: log_write() a short note and heartbeat() what you now do and which files you "
                     "touch. Never edit files another alive session lists. SUPREME MEMORY: "

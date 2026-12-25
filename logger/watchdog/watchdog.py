@@ -120,7 +120,7 @@ def pause_jobs(on, snap):
             if m != n: continue
             try:
                 if pause and p.status() != psutil.STATUS_STOPPED: p.suspend(); acted.add(f"RAM {ram:.0f}%: paused job {n}")
-                elif not pause and p.status() == psutil.STATUS_STOPPED and not j.get("paused"): p.resume(); acted.add(f"resumed job {n}")
+                elif not pause and p.status() == psutil.STATUS_STOPPED: p.resume(); acted.add(f"resumed job {n}")
             except psutil.Error:
                 pass
     for a in sorted(acted): log(a)

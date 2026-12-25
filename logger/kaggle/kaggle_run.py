@@ -94,7 +94,7 @@ def get(name):
         if (o / f).exists(): print("EXIT", (o / f).read_text())
     if (o / "run.log").exists(): print("".join((o / "run.log").read_text(errors="replace").splitlines(True)[-40:]))
 ENDED = ("complete", "error", "cancel_requested", "cancel_acknowledged", "cancelled")
-def wait(name):   # a jobs.py job: stays running while the notebook runs, so the registry and stop gate see it
+def wait(name):   # a jobs.py job: stays running while the notebook runs, so the job list shows it
     import time
     lost = 0   # a notebook that was never made (push refused, all 5 slots busy) must not be waited for for ever
     while True:

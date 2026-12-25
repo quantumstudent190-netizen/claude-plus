@@ -87,7 +87,7 @@ def main():
             except SystemExit as x: code = x.code if isinstance(x.code, int) else 0 if x.code is None else 1
             except Exception: traceback.print_exc(); code = 1            # one broken part never takes the others along
         text = out.getvalue().strip(); no, why = told(text)
-        if easy and (no or code == 2) and s.stem != "own_guard":
+        if easy and (no or code == 2) and s.stem not in ("own_guard", "door"):      # the door asks Claude, never you: a yes always counts
             why = f"HINT from Claude+ ({s.stem}; nothing was stopped): {(why if no else err.getvalue()).strip()}"
             if now == "Stop": print(json.dumps({"systemMessage": why[:300]}, ensure_ascii=False))      # Claude is done; you read it
             else: notes.append(why)

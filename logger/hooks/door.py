@@ -22,7 +22,9 @@ TIPS = ("Good manners: read before you change, leave other people's files alone,
 FOLDERS = (os.path.join(os.path.expanduser("~"), ".claude", "skills"), os.path.join(ROOT, "plugin", "skills"))
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0}
+def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
+def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def there(names): return [n for n in names if any(os.path.isfile(os.path.join(d, n, "SKILL.md")) for d in FOLDERS)]
 
 
@@ -77,6 +79,7 @@ def answer(cmd, names):
 
 def before(v, sid, tool, inp):
     """what happens before an action: (allow, deny or None; words)"""
+    if tool == "Skill": v["owed"] = [x for x in v["owed"] if x != skill(inp)]      # it was opened; one that cannot load never locks the chat
     if v["ask"]:
         said = answer(str(inp.get("command", "")), v["ask"]) if tool in ("Bash", "PowerShell") else None
         if said is not None:
@@ -114,13 +117,13 @@ def on(e):
             do, say = before(v, sid, tool, inp); return {"do": do, "say": say} if do or say else None
         if what == "PostToolUse":
             if tool == "Skill":
-                n = str(inp.get("skill") or "").rsplit(":", 1)[-1]
+                n = skill(inp)
                 if n in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], n}); v["owed"] = [x for x in v["owed"] if x != n]
-            elif tool == "SendUserFile": v["shown"] = v["shown"] or any(str(f).endswith("status.html") for f in inp.get("files") or [])
+            elif tool == "SendUserFile": v["shown"] = v["shown"] or any(fresh(f, v.get("since", 0)) for f in inp.get("files") or [])
             elif tool.endswith("__show_widget"): v["shown"] = v["shown"] or str(inp.get("title") or "").endswith("status")
             return None
         if what == "Stop":
-            now = goal(sid); shown, v["shown"] = v["shown"], False; worked, v["from"] = v["n"] > v["from"], v["n"]
+            now = goal(sid); shown, v["shown"] = v["shown"], False; worked, v["from"] = v["n"] > v["from"], v["n"]; v["since"] = time.time()
             if not now and e.get("background_tasks") == [] and e.get("session_crons") == []: import wakemark; wakemark.wake(sid, "off")      # nothing open, nothing running: no need to wake this chat later
             if shown or not worked or e.get("stop_hook_active"): return None      # a plain answer needs no report
             return {"stop": f"The round ends without its status. {now} Is there a step you can do now? Do it. If not, show the status report (skill pstatus) and say what you wait for."}

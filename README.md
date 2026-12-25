@@ -42,7 +42,7 @@ There it brings its own Python. Wherever this page says `python`, write `~/.clau
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
 Two hidden browsers, the PC watchdog and the search through your old chats are part of it. If one of them cannot be fetched, the installer names it and goes on.
 
-**It only gives hints.** A new install never stops Claude; the door and the guards only tell Claude what they would have asked or stopped. One exception: a change to Claude+ itself always asks you. An update keeps the strict mode of older versions.
+**You are never stopped.** The door is for Claude alone: it answers a few yes or no questions, then works. The guards of a new install only give Claude hints. One exception: a change to Claude+ itself always asks you. An update keeps the strict mode of older versions.
 
 **Your own setup stays yours.** Your hooks, agents, skills, commands and `CLAUDE.md` are not changed, even when they have the same names as ours: ours are called
 `claude-plus:NAME`. Only three numbers go into your `settings.json`, and only if you have none there (when a long chat is summarized, how much output Claude may see, and how long skill descriptions may be).
@@ -51,7 +51,7 @@ then uninstall it and compare.
 
 | You want to | Do this |
 |---|---|
-| Make the door a real door: Claude answers first, then works, and the guards really stop it | `python ~/.claude-plus/setup.py strict on` (`off` goes back to hints) |
+| Let the guards really stop Claude, not only hint | `python ~/.claude-plus/setup.py strict on` (`off` goes back to hints) |
 | Add skills | `python ~/.claude-plus/setup.py pack list`, then `pack on NAME` (see [Skill packs](#skill-packs)) |
 | See what ran, and what did not | `python ~/.claude-plus/logger/full_log.py` |
 | Switch one part off | `python ~/.claude-plus/setup.py off door` (`on` brings it back) |

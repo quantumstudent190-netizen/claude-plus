@@ -4,7 +4,7 @@ what it does and names nothing of ours cannot be seen here, see "What no guard c
 import fnmatch, json, os, re, sys
 LOOKS = {"Read", "Grep", "Glob", "LSP", "Skill", "ToolSearch", "WebFetch", "WebSearch", "Agent", "Task", "AskUserQuestion"}
 OURS = re.compile(r"\.claude/?-plus|claude~\d|claude-plus@|plugins/(?:cache|marketplaces)/claude-plus|logger\.db|\.claude/projects/\S*\.jsonl|claude-switch/(state|accounts)", re.I)
-SAFE = re.compile(r"""\s*(?:\w+=[\w:.-]*\s+)*(?:timeout\s+\d+\s+)?(?:python[\w.]*|py|node)(?:\s+-u)?\s+\S*\.claude-plus/(?:logger/(?:logger|accounts|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|
+SAFE = re.compile(r"""\s*(?:\w+=[\w:.-]*\s+)*(?:timeout\s+\d+\s+)?(?:python[\w.]*|py|node)(?:\s+-u)?\s+\S*\.claude-plus/(?:logger/(?:logger|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|
     improve/issues\.py|watchdog/containers\.py|browser/hands/hands\.\w+|hooks/(?:wakemark|door|never)\.py|setup\.py\s+(?:pack|status|help)|\w+/test_\w+\.py|\w+/\w+/test_\w+\.py)\b[^<>`]*$""", re.X | re.I)
 OFF = re.compile(r"""setup\.py\s+(?:off|strict|uninstall|browser\s+off|watchdog\s+off)|plugin\s+(?:disable|uninstall|remove)\s+\S*(?:claude-plus|account-switcher)|plugin\s+marketplace\s+(?:remove|rm)\s+\S*(?:claude-plus|account-switcher)|disableAllHooks|claude\b[^|;&\n]*\s--bare\b|
     (?:setx\s+|env:)?(?:CLAUDEPLUS_HOME|CLAUDE_CONFIG_DIR)\s*(?:=|\s)\s*\S+|(?:taskkill\b[^|;&\n]*|pkill\b[^|;&\n]*|killall\b[^|;&\n]*|(?:Stop-Process|spps|kill)\b[^|;&\n]*-Name\s+)python|
