@@ -1,90 +1,56 @@
 ---
 name: pstatus
-description: Full status report of the current project's final goal, as one interactive explorable widget inline in chat (show_widget; never artifacts), written so a non-programmer understands it at a glance. Use for "/pstatus", "status report", "how far are we", "project status", "evaluate the plan".
+description: The status report of this chat's project as one map with four states (complete, on work, incomplete, missing), made by one command, written so a non-programmer understands it at a glance. Show it at the end of every round, each time work stops or waits. Use for "/pstatus", "status report", "how far are we", "project status".
 ---
 
 # /pstatus
 
-The reader may not be a programmer. Show the project's FINAL goal and everything about it in one interactive inline widget
-that a person understands in seconds, with lots of visuals and very few words.
+The same map as owner-audit. The middle answers "Are we done?". Around it: parts, then steps. Every box says its state.
+**When**: each time work stops or waits. Not for a helper or a scheduled run.
 
-## Gather first (one command, real numbers only)
-- Logger: `python ~/.claude-plus/logger/logger.py goals`, `python ~/.claude-plus/logger/logger.py states final`, `python ~/.claude-plus/logger/logger.py states plan` (holds PROJECT/category = project size), `python ~/.claude-plus/logger/logger.py states todo`,
-  `python ~/.claude-plus/logger/logger.py states fact`, `python ~/.claude-plus/logger/logger.py states schedule`, `python ~/.claude-plus/logger/logger.py states account`.
-- Jobs: `python ~/.claude-plus/jobs/jobs.py ls --all`.
-- CI and git: `gh run list` for the main workflows, `git branch -r`, `git worktree list`.
-- Project memory index (MEMORY.md) and results from this conversation.
+## Do it: two steps
+1. One command. `OUT.html` = always the same file `NAME-status.html` in this chat's folder (the next run takes names and proof from it; the door knows the report by that ending):
+   ```
+   python ~/.claude-plus/plugin/skills/pstatus/status.py OUT.html - <<'E'
+   {"answer": {"pct": "~40", "why": "The map is ready. The tests still run."},
+    "problems": [], "next": [{"name": "Test it", "about": "About 10 min", "ask": "Run the tests."}],
+    "steps": {"90/1-engine": {"state": "complete", "proof": ["test_page.py: ALL OK, 14:05"]}}}
+   E
+   ```
+2. Show `OUT.html` with SendUserFile, display "render". Add one or two short sentences, no more.
+   Buttons that write in the chat box work only with show_widget: read `OUT-chat.html` whole (`cat ... #full`) and send exactly that text, title "pstatus". It costs about 20,000 letters, so only when the owner wants the buttons.
 
-Use only real numbers. A guess gets `~`. An unchecked item gets `?`. Never round an unverified item up to done.
+A program finds by itself: goals, steps, running jobs, usage, code copies, plan. You add only what it cannot know.
+It prints every step with its key and state. Wrong data is refused by name: repair the data, never the check.
 
-## The done rule (never bend it)
-A project is done only when EVERY part of the final goal is done AND perfect by its own definition of perfect.
-Never write "done when a report lists...": a report is never the finish line. Show "Not done" until every part is perfect.
+## The four states
+| State | Means |
+|---|---|
+| `complete` | Finished and proved. Needs `proof`: what was seen, and where |
+| `on work` | Somebody or a job is doing it now |
+| `incomplete` | Begun or planned, not finished. Say what is `left` or what it `waits` on |
+| `missing` | Nothing of it exists yet |
 
-## Easy-to-read rules (from dashboard and cognitive-load research)
-1. **Answer first, top left.** The first thing on screen answers "Are we done?" in one word (Yes / Not yet), with one big
-   number (% to perfect) and one short sentence why.
-2. **Fewer things at once.** Show at most 5 to 7 items per view. Everything else waits behind a "More" click.
-3. **Text lists first**: one line per
-   thing, its name and its state in words; the detail opens under the line. Signs and icons only where words cannot do it.
-4. **Plain words.** Sentences of at most 12 words. No technical words; when one is needed, explain it in 3 words.
-   Use a metaphor when it helps (for example "like a spell-checker for loops").
-5. **Same form every time.** Same order of sections, same place for buttons, same words for the same state.
-6. **Round numbers.** 51%, not 50.6%. Times as "about 30 min".
-7. **Context next to every number.** Say what it is compared to ("51% of the way to perfect").
-8. **Show what to do next.** Each card ends with one button for its next step.
+Nobody looked = `not checked`. A closed goal is not a finished goal: it may be dropped.
 
-## Show it: fill in data, never draw by hand
-This file holds only the form: which sections, in which order, with which facts. How it looks lives in the look files; never describe or change it here.
-1. Call visualize read_me once per session, silently.
-2. Read `link.html` in this folder (300 letters) and send it with show_widget. Change ONE thing: put your data in place of `DATA`.
-   Without internet, or if it stays empty: send `widget.html` the same way, it has everything inside.
-3. In data write `<\/` for `</`. Never change the style, the script or the order.
-
-Data (shape: `example.json`; read it once). States: `p` perfect, `w` working, `o` waiting, `b` broken, `n` not started, anything else = not checked.
+## What you can add (every key may be left out)
 | Key | What |
 |---|---|
-| `name`, `answer` {pct, why, size, pace} | section 1. `pct` as "51", "~40" or "?" |
-| `goal` {words, meaning} | 2. The owner's words, verbatim |
-| `faces` [{n, s, pct, d, perfect, proved, left, waits}] | 3. One per feature |
-| `plan` {frozen, goals [{n, s, todos [{n, s, d, done, waits}]}]} | 4. Every goal, every step |
-| `problems` [{n, why}], `jobs` / `checks` / `repo` [{n, s, d, t}] | 5 to 8 |
-| `accounts` {use [{n, p, reset}], money, you} | 9 |
-| `risks` ["..."], `next` [{n, d, ask}] | 10, 11. `ask` is what the button sends |
-**Leave a key out = the report says "Not checked". An empty list `[]` = checked, none.** Never send `[]` for something you did not look at.
-"Yes, done" appears by itself, only when all parts and steps are `p`, the number is 100 and `problems` is an empty list.
+| `answer` | `pct` (40, "~40" for a guess), `why`, `size`, `pace` |
+| `goals` | by number: `{"90": {"name", "does", "state", "pct", "perfect", "proof", "left", "waits"}}`. Give short names once |
+| `steps` | by key: `{"90/1-engine": {"name", "does", "state", "proof", "done", "left", "waits"}}` |
+| `parts` | parts that are in no goal: `[{"name", "does", "steps": [{"name", "does", "state", "proof"}]}]` |
+| `problems` `risks` `next` `checks` `copies` `you` | lists: a sentence, or `{"name", "about", "state", "when", "ask", "button"}`. `ask` makes a button. `you` = waits on the owner |
+| `goal` `name` `frozen` `money` | `goal` = `{"words", "meaning"}`, the owner's words copied |
 
-To change the look: `world.src.js`, `report.src.js`, `report.src.css`, then `python build.py`, then `python test.py` must say ALL OK.
-Text around the report stays short.
-
-## How much goes in
-- **EXTREMELY EXHAUSTIVE**: every
-  section and item below is in it, with its numbers, proof, what is left, what it waits on and what comes next. Size comes from
-  more things to explore, never from longer text: at most 2 short sentences together, then a number or a list.
-  This wins over rule 2 below 7 items: group items instead of dropping them.
-
-## Sections (always this order; lines open for detail)
-1. **The answer:** Are we done? Yes / Not yet. One big % to perfect, one sentence.
-   Next to it, always: the **project size** from `states plan PROJECT/category` (small, medium, large or enormous; the keeper sets it)
-   and the PACE line (gain or loss, which helpers fit now). Missing = say "size not set yet".
-2. **The final goal:** the owner's words (verbatim), the meaning in one sentence, and the done rule above.
-3. **The faces of the goal:** one line per feature, each with: its name in plain words, what it does in one
-   line, its % to perfect, its state in words, and a "What perfect means" line (the measurable definition, in plain
-   words), plus "What is proved", "What is left" and "What it waits on".
-4. **The plan:** the freeze state (from `states plan`), every goal, and every todo as a step with its state, what
-   it does in plain words, what finishes it, and what it waits on. Each todo has "Keep" and "Change" buttons; "Change"
-   sends the request to the keeper, never edits the plan here.
-5. **Problems right now:** broken things and why, in one sentence each.
-6. **Work running:** every job as a line with state, goal, start time; buttons filter by state.
-7. **Checks and robots:** CI workflows and schedules, last run and result.
-8. **Repo:** branches, what is pushed, what is backed up.
-9. **People, money, accounts:** account usage with reset times, money spent (zero if none), what waits on the owner.
-10. **Risks:** what could block the project, one plain sentence each.
-11. **Next steps:** 3 to 5 steps, each with a button (`sendPrompt`).
-12. **Your verdict:** "I like it, proceed" and "Keeper, update it" buttons.
+**Left out = "Not checked". An empty list `[]` = looked at, there is none.** Never send `[]` for something you did not look at.
+A chat without a goal: give `name` and `parts`.
 
 ## Rules
-- Draw only with the visualize show_widget tool, inline in chat. Never claude-artifacts.
-- Show every open goal and every todo, even when there are many (behind "More" if past 7 in a card).
-- Never fill in a number that is not real.
-- Extensive means all: read the project's memory folder first; every product, service, promise and outside wait in it gets a row.
+- Real numbers only. A guess gets `~`. Never round up to done.
+- "Yes, done" comes by itself: every part complete with proof, 100 percent, `problems` is `[]`.
+- Plain words, sentences up to 12 words, no text blocks. The detail opens with a click.
+- Asked for a full report: every product, promise and wait from `your notes` and the project's memory gets a line.
+- Nothing is published, never an artifact.
+
+Files: `status.py` (gathers). Look, checks and tests are in `~/.claude-plus/plugin/skills/owner-audit` (`map.html`, `build.py`, `test_page.py`).

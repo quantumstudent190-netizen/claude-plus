@@ -9,6 +9,7 @@ Much smaller and simpler: every part was judged again, and what guessed, or was 
 |---|---|
 | The door | One tip and a few yes or no questions with each message, every 12th action and after a summary. Yes = that skill is loaded first. It checks facts and never judges words (`test_door.py`: 119,843 steps in 4,000 random chats) |
 | `anti-overengineering`, `second-check` | Two new skills: make it simpler or take it out; a fresh helper checks the result |
+| `owner-audit` | A new skill: every part, feature and detail of a project on one map you can drag |
 | Plan page | `planmode` asks everything first, then shows the whole plan as one map; you approve it or comment on each piece |
 | Status report | One command makes it from the notebook, in the same look as the map: complete, on work, incomplete, missing |
 

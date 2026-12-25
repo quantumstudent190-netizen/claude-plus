@@ -66,7 +66,7 @@ The [PC watchdog](logger/README.md#usage-containers-and-the-pc-watchdog) sets a 
 
 ## What is inside
 
-- **Skills** (`/claude-plus:NAME`): `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `anti-overengineering` (simpler, or gone), `second-check` (a fresh helper checks the result), `ship-everywhere`, `pstatus` (the status report), `resume-jobs`, `keeper`.
+- **Skills** (`/claude-plus:NAME`): `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `anti-overengineering` (simpler, or gone), `second-check` (a fresh helper checks the result), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `resume-jobs`, `keeper`.
 - **Agents**: `logger-keeper` (checks every claim before a goal is closed), `light-helper` (cheap file work), `opus-advisor` (a second opinion).
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 

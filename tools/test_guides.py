@@ -14,6 +14,6 @@ for f in F:
         if re.fullmatch(r"[a-z][a-z-]+", word) and word not in (ROOT / p).read_text(encoding="utf-8"): bad.add(f"{f}: {m[1]} does not know \"{word}\"")
     for m in re.finditer(r"`((?:[\w-]+/)*[\w.-]+\.(?:py|ps1|js|json|tsx|ts|md|yml))`", t):
         n += 1
-        if Path(m[1]).name not in names and not THEIRS.search(m[1]): bad.add(f"{f}: no such file: {m[1]}")
+        if Path(m[1]).name not in names and not m[1].startswith("NAME") and not THEIRS.search(m[1]): bad.add(f"{f}: no such file: {m[1]}")
 if bad: sys.exit("\n".join(sorted(bad)))
 assert n > 50, n; print(f"ok: {n} programs, words and files named in the guides are there")
