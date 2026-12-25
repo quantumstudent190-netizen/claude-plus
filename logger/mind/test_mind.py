@@ -23,7 +23,7 @@ class T(unittest.TestCase):
         o = "line\n" * 300; s.bash(o); s.hook("SessionStart", source="compact"); s.assertIsNone(s.bash(o)); s.assertEqual(s.log(), "")
     def test_long(s):
         o = "\n".join(f"row {i}" for i in range(4000)); o = o.replace("row 2000\n", "row 2000 ERROR: disk é full\n"); r = s.bash(o)["stdout"]
-        s.assertLess(len(r), 8000); s.assertIn("ERROR: disk é full", r); s.assertIn("row 0\n", r); s.assertIn("row 3999", r)
+        s.assertLess(len(r), 8000); s.assertNotIn("disk", r); s.assertIn("Nobody read the left-out part", r); s.assertIn("row 0\n", r); s.assertIn("row 3999", r)
         f = r.split("Everything: ")[1].split(" (load")[0]; s.assertEqual(Path(f).read_text(encoding="utf-8"), o)
         s.assertIsNone(s.bash(o + "1", cmd="cat x #full")); s.assertIsNone(s.bash(o + "2", cmd="python mind.py load x"))
         s.assertIn("left out", s.bash(o + "3", tool="PowerShell")["stdout"])

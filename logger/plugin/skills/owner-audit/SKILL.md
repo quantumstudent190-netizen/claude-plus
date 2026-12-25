@@ -19,8 +19,8 @@ Three levels: **part** (6 to 15) > **feature** (1 to 12 in a part) > **function*
 4. **Write the map** `NAME.map.md` in the folder of this chat (form below). Nobody else's words: only what you read. Not sure = say so in `limit:`.
 5. **Check and build:** `python $A/build.py SCRATCH/inv.json NAME.map.md NAME-map.html`. It refuses by name until every file has a place and every sign is named. Repair the map, never the check. A real false find: `ignore: file#sign = reason`.
 6. **Test the page:** `python $A/test_page.py NAME-map.html` must end with ALL OK.
-7. **Show it in the chat**: the build also writes `NAME-map-chat.html`. Read it whole (`cat ... #full`) and send exactly that text with show_widget; change nothing. Call visualize read_me once before.
-   Then SendUserFile the page `NAME-map.html` with display "render": it also holds the proof (files, lines). Over about 60,000 characters: only the page. Nothing is ever published.
+7. **Show it in the chat**: show_widget with `{"title": "NAME-map", "widget_code": "page: C:/full/path/NAME-map-chat.html"}` (the build wrote it). The add-on puts the page in; never read or copy it yourself. Call visualize read_me once before.
+   The whole page `NAME-map.html` also holds the proof (files, lines): SendUserFile it when they want the proof, or when show_widget is missing. Nothing is ever published.
 8. **Report:** `python $A/build.py SCRATCH/inv.json NAME.map.md --report > SCRATCH/report.json` gives the status data: every part and feature, all "not checked". Fill in the states you can prove, then
    `python $A/build.py status SCRATCH/report.json NAME-status.html` and show it (skill pstatus: states, keys, rules).
 9. Delete your scratch files. Keep `NAME.map.md`: next time change only what is new.
@@ -67,7 +67,7 @@ Each writes `OUT.html` (the page) and `OUT-chat.html` (small, for show_widget). 
    {"name": "", "does": "", "files": [], "interfaces": [], "data": [], "fails": [], "test": "", "done": "", "open": [], "chosen": []}]}]}
 ```
 `fails` = what can go wrong and what happens then. `open` = open points. `chosen` = choices made for the owner. Names up to 60 letters, texts up to 300.
-Every piece has a comment field. "Put my comments in the chat box" sends all of them as one text, "I approve this plan" says yes. In the file both are copied instead, so show a plan with show_widget (`cat OUT-chat.html #full`, send exactly that text).
+Every piece has a comment field. "Put my comments in the chat box" sends all of them as one text, "I approve this plan" says yes. In the file both are copied instead, so show a plan with show_widget and `page: C:/full/path/OUT-chat.html`.
 
 Files: `scan.py`, `build.py` (checks, data shapes, page; with bun installed the chat text is a third shorter), `map.html` (the only source of look and code), `test_page.py` (run after any change, about 4 minutes).
 

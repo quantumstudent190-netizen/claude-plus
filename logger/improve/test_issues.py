@@ -12,4 +12,11 @@ assert 'Chat "Shop"' in r and "never to do this" in r and "an old wish" not in r
 assert all(w in r for w in ("a step failed: 1", "7 times Bash: Look at the log")) and not any(w in r for w in ("jo@x.com", "abcd1234")), r
 import re; assert "boom" in i.around(re.search(r"\[(aaaaaaaa:\d+)\] Bash: Build", r)[1]) and i.around("../x:1") == i.around("zzz") == "No such place."
 import subprocess; assert "noted" in subprocess.run([sys.executable, str(T / "improve/issues.py"), "done", "Shop: rule x"], capture_output=True, text=True).stdout and "Shop: rule x" in i.report(time.time() - 7200)
+# one round: exact counts, the lesson moves the mark, the daily list keeps both
+import os; bad = lambda k, t: {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": k, "is_error": True, "content": t}]}}; go = lambda *a, sid="dddddddd-0": subprocess.run([sys.executable, "-c", f"import runpy,sys; sys.argv=['issues.py',*{list(a)!r}]; import os; os.path.expanduser=lambda p: {i.CHATS!r}; runpy.run_path({str(T / 'improve/issues.py')!r}, run_name='__main__')"], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "CLAUDE_CODE_SESSION_ID": sid}).stdout
+cmd = lambda k, c, mid, n: {"type": "assistant", "message": {"id": mid, "usage": {"output_tokens": n}, "content": [{"type": "tool_use", "id": k, "name": "Bash", "input": {"command": c}}]}}
+chat("dddddddd", "C:\\z", (3, cmd("1", "ls a", "m1", 10)), (3, cmd("2", "ls a", "m1", 10)), (3, cmd("3", "ls a", "m2", 5)), (3, bad("1", "no file 12")), (3, bad("2", "no file 13")), (3, {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "3", "content": "fine"}]}}), (3, {"type": "user", "message": {"content": "words"}}))
+r = go("round"); assert "3 steps, 2 failed, 15 tokens" in r and "failed 2 times: Bash: no file 13" in r and "done 3 times: Bash: ls a" in r and "Lessons" not in r, r
+assert "noted" in go("learned", "wrong path => a script => delete it") and "0 steps, 0 failed" in go("round") and "wrong path => a script" in go("round")
+go("done", "x"); assert "wrong path" in go("round"); go("learned", "nothing"); assert go("round").count("\n- ") == 1 and "not known" in go("round", sid="") and "not known" in go("round", sid="../x*") and "issues.py [HOURS]" in go("learned", " ")
 shutil.rmtree(T, ignore_errors=True); print("ok")

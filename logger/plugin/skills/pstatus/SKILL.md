@@ -1,14 +1,14 @@
 ---
 name: pstatus
-description: The status report of this chat's project as one map with four states (complete, on work, incomplete, missing), made by one command, written so a non-programmer understands it at a glance. Show it at the end of every round, each time work stops or waits. Use for "/pstatus", "status report", "how far are we", "project status".
+description: The status report of this chat's project as one map with four states (complete, on work, incomplete, missing), made by one command, written so a non-programmer understands it at a glance. Show it with the final report of a job. Use for "/pstatus", "status report", "how far are we", "project status".
 ---
 
 # /pstatus
 
 The same map as owner-audit. The middle answers "Are we done?". Around it: parts, then steps. Every box says its state.
-**When**: each time work stops or waits. Not for a helper or a scheduled run.
+**When**: with the final report, when everything is done or only the person can go on. Never while something runs, never in the middle. Not for a helper or a scheduled run.
 
-## Do it: two steps
+## Do it: three steps
 1. One command. `OUT.html` = always the same file `NAME-status.html` in this chat's folder (the next run takes names and proof from it; the door knows the report by that ending):
    ```
    python ~/.claude-plus/plugin/skills/pstatus/status.py OUT.html - <<'E'
@@ -17,8 +17,9 @@ The same map as owner-audit. The middle answers "Are we done?". Around it: parts
     "steps": {"90/1-engine": {"state": "complete", "proof": ["test_page.py: ALL OK, 14:05"]}}}
    E
    ```
-2. Show `OUT.html` with SendUserFile, display "render". Add one or two short sentences, no more.
-   Buttons that write in the chat box work only with show_widget: read `OUT-chat.html` whole (`cat ... #full`) and send exactly that text, title "pstatus". It costs about 20,000 letters, so only when the owner wants the buttons.
+2. Open the gate (`report=done`), then show it as a visual in the chat: show_widget with `{"title": "NAME-status", "widget_code": "page: C:/full/path/NAME-status-chat.html"}`. The add-on puts the page in place of that short note, so never read or copy the page yourself. Afterwards your call holds the whole page: that is right, nothing to explain. Its buttons and comments write into the chat box.
+   No such tool here, or the note itself shows up instead of the page: SendUserFile `OUT.html`, display "render".
+3. Then the final report in one to five short sentences.
 
 A program finds by itself: goals, steps, running jobs, usage, code copies, plan. You add only what it cannot know.
 It prints every step with its key and state. Wrong data is refused by name: repair the data, never the check.

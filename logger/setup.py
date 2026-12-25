@@ -9,6 +9,7 @@ SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
 VERSION = "3.0.0"
+OURS = ("claude-plus@claude-plus", "plus-quiet@claude-plus")      # the add-on has its own name: Claude Code keeps names like ours for itself when a plugin brings a module
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
 OBSCURA, MOLI = {      # the same version for each system, from their makers
@@ -144,6 +145,8 @@ def plugin():
     """the plugin that switches everything on, written for this PC"""
     out = PLUS / "plugin"
     if SRC != PLUS.resolve(): shutil.rmtree(out, ignore_errors=True); shutil.copytree(SRC / "plugin", out)      # run from the installed copy, the source is this folder
+    if SRC != PLUS.resolve(): shutil.rmtree(PLUS / "quiet-addon", ignore_errors=True); shutil.copytree(SRC / "quiet", PLUS / "quiet-addon", ignore=shutil.ignore_patterns("*.test.ts"))
+    f = PLUS / "quiet-addon/hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
     for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()).replace("python " + PLUS.as_posix(), ("python" if WINDOWS else sys.executable) + " " + PLUS.as_posix()), encoding="utf-8")
     if left := packs().place(out, CLAUDE): print("You have these skills yourself, so yours stay: " + ", ".join(left))
     want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
@@ -158,7 +161,7 @@ def plugin():
         server["obscura"] = {"command": next((f for f in sorted((b / "obscura").rglob("obscura" + EXE)) if f.is_file()), b / "obscura/obscura").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
     (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "MIT", "mcpServers": server}, indent=1), encoding="utf-8")
-    (PLUS / ".claude-plugin/marketplace.json").write_text(json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}]}, indent=1), encoding="utf-8")
+    (PLUS / ".claude-plugin/marketplace.json").write_text(json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}, {"name": "plus-quiet", "source": "./quiet-addon", "description": "Claude+: only the final report shows"}]}, indent=1), encoding="utf-8")
     return want
 
 
@@ -186,7 +189,7 @@ def install():
     if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
     (PLUS / "installed.json").write_text(json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1), encoding="utf-8")
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
-    claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+    for i in OURS: claude("uninstall", i, need=False); claude("install", i)
     if real:
         if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
@@ -230,7 +233,7 @@ The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off
 def refresh():
     """Claude Code reads the plugin again"""
     plugin(); claude("marketplace", "update", "claude-plus", need=False)
-    claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
+    for i in OURS: claude("uninstall", i, need=False); claude("install", i)
 
 
 def shortcut(what="watchdog"):
@@ -329,7 +332,8 @@ def stop_watchdog():
 def uninstall(everything):
     was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog(); shortcut().unlink(missing_ok=True)
     if not WINDOWS: switcher(False)
-    claude("uninstall", "claude-plus@claude-plus", need=False); claude("marketplace", "remove", "claude-plus", need=False)
+    for i in OURS: claude("uninstall", i, need=False)
+    claude("marketplace", "remove", "claude-plus", need=False)
     remover = PLUS / "switcher-uninstall.ps1"
     if WINDOWS and remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
         if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
@@ -354,7 +358,7 @@ def uninstall(everything):
         for name, h in was.get("files", {}).items():
             f = PLUS / name
             if f.is_file() and hash_(f.read_bytes()) == h: f.unlink()
-        for d in ("plugin", ".claude-plugin", "packs/kept"): shutil.rmtree(PLUS / d, ignore_errors=True)
+        for d in ("plugin", "quiet-addon", "quiet", ".claude-plugin", "packs/kept"): shutil.rmtree(PLUS / d, ignore_errors=True)
         if not WINDOWS: shutil.rmtree(PLUS / "node", ignore_errors=True); shutil.rmtree(PLUS / "python", ignore_errors=True)      # fetched by install.sh; the program that runs now goes on without its files
         (PLUS / "installed.json").unlink(missing_ok=True); (PLUS / "strict").unlink(missing_ok=True)
     print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; add --all to delete them too."))
@@ -369,7 +373,9 @@ def switch(name, on):
     parts = sorted({"full_log"} | {f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})
     if name not in parts: sys.exit(f"No part named {name}. Parts: {', '.join(parts)}")
     f = PLUS / "off.txt"; off = set(f.read_text(encoding="utf-8").split()) if f.exists() else set()
-    off = off - {name} if on else off | {name}; f.write_text("\n".join(sorted(off)), encoding="utf-8"); print(f"{name} is {'on' if on else 'off'}.")
+    off = off - {name} if on else off | {name}; f.write_text("\n".join(sorted(off)), encoding="utf-8")
+    if name == "door" and not on: shutil.rmtree(PLUS / "quiet", ignore_errors=True)      # nobody could open the gate any more: every chat talks again
+    print(f"{name} is {'on' if on else 'off'}.")
 
 
 if __name__ == "__main__":

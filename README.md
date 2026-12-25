@@ -66,7 +66,7 @@ The [PC watchdog](logger/README.md#usage-containers-and-the-pc-watchdog) sets a 
 
 ## What is inside
 
-- **Skills** (`/claude-plus:NAME`): `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `anti-overengineering` (simpler, or gone), `second-check` (a fresh helper checks the result), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `resume-jobs`, `keeper`.
+- **Skills** (`/claude-plus:NAME`): `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `anti-overengineering` (simpler, or gone), `second-check` (a fresh helper checks the result), `good-habits` (all small wishes in one place, and one lesson after every job), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `resume-jobs`, `keeper`.
 - **Agents**: `logger-keeper` (checks every claim before a goal is closed), `light-helper` (cheap file work), `opus-advisor` (a second opinion).
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
@@ -144,19 +144,76 @@ The log stays on your PC, below about 8 MB, and hides what looks like a key or a
 
 ## The door
 
-Claude forgets good habits in long work. Older versions tried to guess from words when a habit was missing; that was often wrong. The door guesses nothing:
+Claude forgets good habits in long work. Older versions tried to guess from words when a habit was missing; that was often wrong. The door guesses nothing. It asks Claude, yes or no, at fixed moments:
 
-- **When:** with each message of yours, every 12th action, and after a chat was summarized.
-- **What:** one tip, the current goal, and yes or no for each habit: `planmode` (with a new message), `laziness`, `ponytail`, `generalize`, `robustness`, `anti-overengineering`, `second-check`. A skill that is not installed is not asked for.
-- **yes** = that skill must be loaded before the next action. One that is loaded already counts. **no** = go on. Not on the current goal = back to it, or the new wish goes to the keeper.
-- **At the end of a round** in which something was done, it asks once for the status report.
-- Helpers, planned runs and plain answers never meet it. It uses no model and reads none of your words.
+| Moment | Asked |
+|---|---|
+| your message asks for work and a goal is open | one question: does it need a new goal? |
+| a new goal is needed | `planmode`, `laziness`, `ponytail`, `generalize`, `robustness`, `anti-overengineering` |
+| every 12th action | two of these habits, in turn, and: still on the goal? |
+| a chat was summarized | the five habits again, for their texts are gone |
+| Claude says a job is done | `second-check`, `good-habits` |
 
-What it cannot do: it knows that a skill was loaded, not that it was followed, and Claude can say no where yes was right. For that there is `second-check`.
+- A question stays until it is answered: no new message, summary or report drops it.
+- **yes** = the answer itself prints the skill, so Claude has read it before the next action. One that was read already is not printed twice. **no** = go on. Not on the current goal = back to it, or the new wish goes to the keeper.
+- **Work or only words?** A small quick model (Haiku) sees only your newest message and says it. Only words: no questions at all. No answer in 5 seconds: the door asks. Tested on 200 real messages it had not seen: 2% of the work missed, 89% right, 0.7 seconds; half of the messages with only words (18 of 36) still got a question. Whether the open goal covers the work, the door asks Claude itself, for the small model got that wrong in 1 of 4 cases.
+- **The log:** `python ~/.claude-plus/hooks/door.py log all 24` shows every question, answer, printed skill, refusal, gate and end, for 90 days, without your words. The keeper reads it before a goal is closed.
+- Helpers and planned runs never meet the door.
+
+What it cannot do: it knows that a skill was read, not that it was followed, and Claude can say no where yes was right.
+
+### What acts by itself
+
+Everything is one of three kinds: the **goal** question, a question of the **door**, or a **fixed** situation. Nothing else looks for a meaning in words.
+
+| Part | Kind | Acts when |
+|---|---|---|
+| `register.ts` | goal | you write a message; it also holds words back while the gate is shut |
+| `door.py` | door | the moments above; a round ends; a visual, file or question card is sent |
+| `prompt_memory.py` | fixed | you write a message: other account, due timer, usage; once a day the backup |
+| `mind.py` | fixed | a summary is made or read, a helper starts with `LOAD:` lines, an output is over 10,000 letters or the same as before |
+| `wake.py` | fixed | a chat starts or rests, and a note for it is there |
+| `after_compact.py` | fixed | a chat was summarized or opened again |
+| `never.py` | fixed | a chat, a helper or a step of the task list starts, and you put orders on its list |
+| `afk_answer.py` | fixed | Claude asks a question and no key or mouse moved for 10 minutes |
+| `log_calls.py` | fixed | after every action |
+| `logger_guard.py` | fixed | somebody else than the keeper writes goals |
+| `folder_guard.py` | fixed | a chat writes into a folder another chat has reserved |
+| `own_guard.py` | fixed | something touches Claude+ itself: you are asked |
+
+Outside the chats:
+
+| Program | Kind | Acts when |
+|---|---|---|
+| `watchdog.py`, `containers.py` | fixed | measured numbers: processor and memory in use, the window in front, the game folders and names on your list |
+| `tray.py`, `switch.py` | fixed | the usage Claude reports is 100%, a limit resets, or you click |
+| `register.tsx` | fixed | Claude Code reports new usage: it is written down |
+| `server.py` | fixed | a cookie changes in a browser whose add-on you loaded yourself |
+
+The three guards must read commands to know what they do. They go by fixed lists, and in doubt they refuse or ask; that can be one time too often, never quietly too few for what stands on the list.
+Two places outside Claude have no exact sign, so they wait a fixed time: the account switcher takes a chat for resting after 30 seconds of silence behind a finished answer, and Kaggle's upload is known by its answer "successfully pushed".
+
+## The quiet chat
+
+The chat holds your messages and the true final report, nothing else. While Claude works its words are neither shown nor stored; the lines for its steps stay.
+
+| Claude is... | You see |
+|---|---|
+| working, or waiting for something that runs | no words |
+| stopping although nothing runs and the job is not done | no words; it is sent back to work |
+| done, and nothing runs | the report: a visual with the state of every step, then a few sentences |
+| stopped by something only you can solve | the one question |
+| asked a plain question by you | the short answer |
+
+Visuals, sent files, notices to your phone and question cards wait for the same gate; it shuts again at the next piece of work. Pages published as artifacts do not wait for it. Three empty stops in a row open it, so a chat never falls silent for good. Helpers and planned runs are never held back, and if the add-on has a fault you see everything.
+Chats that were open during the installation become quiet after a restart of Claude. You want the talk back: `claude plugin disable plus-quiet@claude-plus`.
+
+What it cannot do: a program that hangs in the background keeps the chat silent until it ends or you write.
 
 ## Signs of trouble
 
 `python ~/.claude-plus/improve/issues.py 24` lists what went wrong in all chats of the last 24 hours, with the exact place: failed steps, refusals, limits, the same step again and again. No Claude usage.
+`issues.py round` gives the exact numbers of one chat: steps, failed steps, repeats, words written. After a job Claude takes the one thing that cost most, cures it, proves it and notes the lesson (skill `good-habits`). Your own small wishes stand in `~/.claude-plus/habits.md`; no update touches that file.
 For a daily check, make a scheduled task in the Claude app that runs it and sends what it finds to the chat of that project.
 
 ## Hidden browsers

@@ -111,7 +111,7 @@
         ]
       },
       {
-        "matcher": "Skill|SendUserFile|mcp__visualize__show_widget",
+        "matcher": "Skill|SendUserFile|mcp__visualize__show_widget|AskUserQuestion",
         "hooks": [
           {
             "type": "command",
@@ -201,6 +201,15 @@
       }
     ],
     "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/door.py",
+            "timeout": 20
+          }
+        ]
+      },
       {
         "hooks": [
           {

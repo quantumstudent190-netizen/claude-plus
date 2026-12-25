@@ -7,7 +7,11 @@ Much smaller and simpler: every part was judged again, and what guessed, or was 
 ### New
 | What | What it does |
 |---|---|
-| The door | One tip and a few yes or no questions with each message, every 12th action and after a summary. Yes = that skill is loaded first. It checks facts and never judges words (`test_door.py`: 119,843 steps in 4,000 random chats) |
+| The door | Yes or no questions at fixed moments: a message with work, a new goal, every 12th action, a summary, the end of a job. Yes prints the skill at once. It never judges words, and `door.py log` shows all of it (`test_door.py`: 4,000 random chats) |
+| Quiet chat | You see your messages and the final report. Words in the middle of the work are held back by a small add-on, `plus-quiet`; the gate opens when all is done and nothing runs, for a problem only you can solve, or for a plain question (`quiet.test.ts`, `test_door.py`) |
+| Work or only words | Haiku reads only your newest message: 2% of the work missed, 0.7 seconds, on 200 real messages. Does it need a new goal? The door asks Claude |
+| Pages in the chat | Claude sends a short note, the add-on puts the saved page in its place. Buttons and comment fields work there |
+| `good-habits` | The seventh habit: your small wishes in one file, tidying up, and one lesson after every job |
 | `anti-overengineering`, `second-check` | Two new skills: make it simpler or take it out; a fresh helper checks the result |
 | `owner-audit` | A new skill: every part, feature and detail of a project on one map you can drag |
 | Plan page | `planmode` asks everything first, then shows the whole plan as one map; you approve it or comment on each piece |
@@ -20,7 +24,7 @@ Much smaller and simpler: every part was judged again, and what guessed, or was 
 | The old stop, goal, report and advisor gates | Four parts with exceptions on exceptions; the door does their job |
 | Helper pace | A forecast that was 21% off on average. Claude works up to 100%, then the switcher changes the account |
 | Old notes by themselves (234 MB) | A model picked what might fit. `search` finds it exactly |
-| Self-improvement with trials and undo | `issues.py` stays: it lists signs of trouble |
+| The automatic half of self-improvement | It guessed costs and judged changes with made-up numbers. The simple half is new: exact numbers of the chat, one cure, one proof, one lesson |
 | Folds, brief, progress, tasks, user goal, loop break | Commands nobody needed beside notes, goals and `search`. Old day summaries still open: `read fold:N` |
 | Hang check and queue for heavy jobs | A quiet job was called finished. The PC watchdog keeps the PC free |
 | Reading the usage from the screen | Claude Code hands it over itself |
@@ -31,6 +35,8 @@ Much smaller and simpler: every part was judged again, and what guessed, or was 
 |---|---|---|
 | Timers and alarms | two kinds | one: time, day, countdown or formula, and none gets lost |
 | Kaggle runner | stopped a command after 5 quiet minutes | runs to the end; `--limit MINUTES` if you want one |
+| Long outputs | left-out lines with words like "error" were shown | the cut says plainly that nobody read the middle, and where it is |
+| `never.py find` | guessed which sentences forbid something | shows every sentence with exactly your word |
 | Storm guard | could count programs you started | only what Claude started |
 | The door in a new install | the guards and gates only hinted | the door asks Claude for real; the guards still hint until `strict on` |
 | Goals | any chat could set one | only the keeper; the two tools for it are gone |

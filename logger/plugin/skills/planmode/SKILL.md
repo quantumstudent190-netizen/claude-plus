@@ -46,7 +46,7 @@ Read the sheet once as a stranger: could they write it without one question? No 
 ## 7. The plan page
 Medium and big: write the build sheet as `NAME-plan.json` (shape: skill owner-audit, "Plan data") and run
 `python ~/.claude-plus/plugin/skills/owner-audit/build.py plan NAME-plan.json NAME-plan.html`. It refuses by name what is missing.
-Show `NAME-plan-chat.html` with show_widget (`cat` it whole, send exactly that text): there the comments go into the chat box with one click. Too long, or no such tool: send the page `NAME-plan.html`; its button copies the comments.
+Show it in the chat: show_widget with `{"title": "NAME-plan", "widget_code": "page: C:/full/path/NAME-plan-chat.html"}` (first `report=blocked`, for your plan waits for them): there the comments go into the chat box with one click. No such tool: send the page `NAME-plan.html`; its button copies the comments.
 Every piece has a comment field, and all comments go at once. Change the plan, show it again, until they approve it. They said "do it alone": go on, and leave the page for them.
 
 ## 8. Goals

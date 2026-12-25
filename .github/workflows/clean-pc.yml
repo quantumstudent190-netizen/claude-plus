@@ -81,7 +81,7 @@ jobs:
           .\install.ps1
           $app = "$env:LOCALAPPDATA\claude-account-switcher\app"; $vbs = "$([Environment]::GetFolderPath('Startup'))\Claude account switcher.vbs"
           foreach ($f in "$app\switch.py", "$app\tray.py", $vbs, "$HOME\.claude-plus\setup.py") { if (-not (Test-Path $f)) { throw "missing after install: $f" } }
-          $list = (claude plugin list | Out-String); foreach ($n in 'claude-plus@claude-plus', 'account-switcher@claude-account-switcher') { if ($list -notmatch $n) { throw "plugin not on: $n`n$list" } }
+          $list = (claude plugin list | Out-String); foreach ($n in 'claude-plus@claude-plus', 'plus-quiet@claude-plus', 'account-switcher@claude-account-switcher') { if ($list -notmatch $n) { throw "plugin not on: $n`n$list" } }
           if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
           python -c "import sys; sys.path.insert(0, r'$app'); import switch, badge; print('switcher loads')"; if ($LASTEXITCODE) { throw 'switcher does not load' }
       - name: The one line gave everything, and it only gives hints
@@ -119,6 +119,7 @@ jobs:
         timeout-minutes: 15
         run: |
           python "$HOME\.claude-plus\hooks\test_door.py"; if ($LASTEXITCODE) { throw 'the door went wrong' }
+          claude plugin test "$env:GITHUB_WORKSPACE\logger\quiet"; if ($LASTEXITCODE) { throw 'the quiet chat went wrong' }
           python "$HOME\.claude-plus\mind\test_mind.py"; if ($LASTEXITCODE) { throw 'mind went wrong' }
           python "$HOME\.claude-plus\hooks\test_wake.py"; if ($LASTEXITCODE) { throw 'a chat was not woken' }
           python "$HOME\.claude-plus\hooks\test_never.py"; if ($LASTEXITCODE) { throw 'the never-list went wrong' }

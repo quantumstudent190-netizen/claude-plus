@@ -1,14 +1,13 @@
 """What the owner forbade in this project, word for word, in front of Claude whenever work starts: at the start of a chat, after a summary, at every new step
 of the task list, and for every helper. Old code and Claude's own plan are no proof that something is wanted (2026-12-24: a chat improved a part that ran
 programs, one month after "we would never run it"). A small model could not judge this (it scored .2 for real cases, .5 for harmless work), so Claude judges.
-  never.py find               sentences of the owner in this project's chats that forbid something: pick the lasting ones
+  never.py find WORD          every sentence of the owner in this project's chats with exactly that word or phrase (never, don't, ...): pick the lasting ones
   never.py add "WORDS"        only words the owner really wrote are taken
   never.py drop N "WORDS"     the owner took number N back; WORDS: how they said it
   never.py list
 All with --project FOLDER for another project than the one you are in; --from FOLDER: the words were written in that older project."""
 import glob, json, os, re, sys
 HOME = os.path.join(os.path.expanduser("~"), ".claude", "projects")
-BAN = re.compile(r"\b(never|don'?t|do not|won'?t|not allowed|must ?n[o']t|should ?n'?t|no more|forbid|forget|we ain'?t|instead of|only)\b", re.I)
 
 
 def folder(cwd): return os.path.join(HOME, re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(cwd)))
@@ -68,10 +67,10 @@ def main(a):
         if not os.path.isdir(x): sys.exit(f"no chats of this project: {x}")
     L, cmd = load(d), a[0]
     said = lambda w: next((day for day, t in owner(src) if flat(w).lower() in t.lower()), None)
-    if cmd == "find":
+    if cmd == "find" and len(a) == 2 and flat(a[1]):
         for day, t in owner(src):
             for s in re.split(r"(?<=[.!?])\s+", t):
-                if 12 < len(s) < 500 and BAN.search(s): print(day, s[:300])
+                if 12 < len(s) < 500 and flat(a[1]).lower() in flat(s).lower(): print(day, s[:300])
     elif cmd == "add" and len(a) == 2 and len(flat(a[1])) >= 12:
         w = flat(a[1]); day = said(w)
         if not day: sys.exit("refused: the owner did not write these words in this project's chats. Copy them from never.py find.")

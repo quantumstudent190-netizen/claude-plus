@@ -22,7 +22,6 @@ BUDGET = 80000                                       # most characters one load 
 PACK = 60000                                         # most characters a pack made during a summary may bring
 PART = 8600             # characters of a pack that one hook brings (Claude Code allows 10,000)
 CARD = 8600                                          # hook text is cut at 10,000 characters
-BAD = re.compile(r"\b(errors?|fail(ed|ures?|s)?|warn(ings?)?|exception|traceback|fatal|denied|panic|not ok)\b", re.I)
 SECRET = re.compile(r"(\.pem|\.key|\.pfx|\.p12|\.env(\.(?!example|sample|template)[\w-]+)?|credentials(\.json)?|PERMANENT\.md|\.npmrc|\.pypirc|\.netrc|\.git-credentials|(secrets?|tokens?)\.(json|ya?ml|toml|txt|js)|kaggle\.json|id_(rsa|dsa|ecdsa|ed25519))$|/\.[\w-]*signing/|/\.ssh/", re.I)
 
 
@@ -247,7 +246,7 @@ def guard(e):
     elif tool.startswith("mcp__"): text = text_of(r) or ""
     else: return                                     # Read already has its own "unchanged" answer
     cmd = str((e.get("tool_input") or {}).get("command", ""))
-    if len(text) < SAME or "#full" in cmd or "mind.py" in cmd: return
+    if len(text) < SAME or "#full" in cmd or "mind.py" in cmd or "hooks/door" in cmd.replace("\\", "/"): return
     h = hashlib.sha256((tool + "\0" + text + "\0" + str(r.get("stderr") if shell else "")).encode("utf-8", "replace")).hexdigest()
     c = db()
     with c:
@@ -260,9 +259,9 @@ def guard(e):
             copy = keep_copy(text)
             c.execute("INSERT OR REPLACE INTO seen VALUES (?,?,?,?,0)", (who(e), h, time.time(), copy))
             if len(text) <= (LONG if shell or tool.startswith("mcp__logger__") else LONG_TOOL) or "codegraph" in tool: return   # a fold opened with all its notes can be 200,000
-            mid = text[HEAD:-TAIL]; bad = [cut(l.strip(), 300) for l in mid.splitlines() if BAD.search(l)]
+            mid = text[HEAD:-TAIL]
             new = (text[:HEAD] + f"\n[... {len(mid)} characters left out. Everything: {copy} (load a part with {SELF} load {copy}:10-80" + (", or add #full to the command)" if shell else ")")
-                   + (f". {len(bad)} left-out lines speak of errors or warnings" + (", the first 40" if len(bad) > 40 else "") + ":\n" + "\n".join(bad[:40]) + "\n" if bad else "") + "]\n" + text[-TAIL:])
+                   + ". Nobody read the left-out part: search it before you call the result good.]\n" + text[-TAIL:])
     if len(new) >= len(text): return
     say("PostToolUse", updatedToolOutput={**r, "stdout": new} if shell else new)
 

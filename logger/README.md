@@ -12,7 +12,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 
 | Hook | What it does |
 |---|---|
-| `door.py` | one tip and a few yes or no questions, then the way is free: [the door](../README.md#the-door). At the end of a round it asks once for the status report |
+| `door.py` | a few yes or no questions at fixed moments; a yes prints the skill; the gate of the quiet chat; a log of all of it: [the door](../README.md#the-door) |
 | `prompt_memory.py` | with your message Claude sees: a changed account, due timers, your own rules (`hooks/card.txt`, optional), the usage of each account. Once a day it saves a checked copy of the notebook |
 | `logger_guard.py` | only the keeper writes goals and plans; a helper starts no helpers and writes no notes |
 | `folder_guard.py` | one project folder, one writer; others get their own copy (`duplicate PATH`) |

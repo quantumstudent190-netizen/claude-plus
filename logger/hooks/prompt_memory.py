@@ -60,7 +60,7 @@ def copy(sid): import logger; backup(logger.DB)
 def main():
     e = json.load(sys.stdin); sid = str(e.get("session_id") or ""); import door
     if sid: import wakemark; wakemark.wake(sid, "on")                      # a new message: woken after a reset or a switch, until its goals are done
-    if not sid or str(e.get("prompt") or "").lstrip().startswith(door.AUTO): return      # a notice of the program, not you
+    if not sid or not door.said(e.get("prompt")): return      # a notice of the program, not you
     for part in (account, timers, card, usage, copy):
         try: text = part(sid)
         except Exception as x: text = f"({part.__name__}: {type(x).__name__}: {x})"

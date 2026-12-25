@@ -77,6 +77,8 @@ class T(unittest.TestCase):
         call = lambda: py(s.p / "run.py", "hooks/planted.py", input='{"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "t"}')
         r = call(); s.assertEqual(r.returncode, 0); s.assertIn("do the goal first", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
         py(s.p / "setup.py", "strict", "on"); s.assertEqual(call().returncode, 2); py(s.p / "setup.py", "strict", "off"); s.assertEqual(call().returncode, 0)
+        q = s.p / "quiet"; q.mkdir(exist_ok=True); (q / "t").write_text(""); py(s.p / "setup.py", "off", "door"); s.assertFalse(q.exists()); py(s.p / "setup.py", "on", "door")      # without the door no chat stays silent
+        s.assertIn((s.p.as_posix() + "/quiet/").lower(), (s.p / "quiet-addon/hooks/register.ts").read_text(encoding="utf-8").lower())
         r = py(s.p / "logger/full_log.py", "planted").stdout; s.assertEqual(r.count("stopped"), 3, r)
         d = json.loads((s.p / "installed.json").read_text()); d["version"] = "2.6.0"; (s.p / "installed.json").write_text(json.dumps(d)); s.ps("install.ps1"); s.assertTrue(f.exists())
 

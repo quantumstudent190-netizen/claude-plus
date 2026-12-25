@@ -11,7 +11,7 @@ def hook(what, d=chat, **i): r = run(ev={"hook_event_name": what, "transcript_pa
 
 
 assert hook("SessionStart") == ""                                                                  # no list: silent
-out = run("find").stdout; assert "never run it" in out and "moon" not in out and "blue" not in out and "trust" not in out, out
+out = run("find", "never").stdout; assert "never run it" in out and "moon" not in out and "blue" not in out and "trust" not in out, out
 assert run("add", "we would never run it, take this as for your LIFE ü").returncode == 0 and run("add", "we would never run it, take this as for your life ü").returncode == 0
 for lie in ("never use blue again", "never touch the moon base", "never trust this output", "never eat fish on monday", "run it"): assert run("add", lie).returncode, lie      # Claude's words, a program's, an invention, too short
 assert run("list").stdout.count("\n") == 1

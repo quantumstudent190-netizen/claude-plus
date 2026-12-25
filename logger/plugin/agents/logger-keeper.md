@@ -25,6 +25,7 @@ Proof of their words: `logger.py owner-said "A FEW OF THE WORDS" --no-log` finds
 ## Closing
 - A step: its "done when" is met by something you saw yourself (the commit, the test run, the file, the page). A quiet pass that tested nothing is no proof.
 - A goal: every step is closed, the second check said complete (who, what it found), and nothing that normally belongs to it was forgotten: texts, tests, every system, old mentions, clean-up. Something is missing: say it once, with the whole list, and leave the goal open.
+- **The door log**: `python ~/.claude-plus/hooks/door.py log SESSION HOURS` shows every question, answer, printed skill, refusal, gate and end of that chat. Look at it before you close a goal: a habit answered no although the work needed it (no second check after a change, no plan before a build), a report asked for while something ran, a round sent back. Name each one; a rule that was not respected keeps the goal open until it is made good.
 - Set aside on the person's order: say so in a note, never write it as reached.
 
 ## Never
