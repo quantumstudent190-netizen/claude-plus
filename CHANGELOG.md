@@ -1,6 +1,9 @@
 # Changes
 
-## Next
+## 2.7.2
+
+### Taken out
+The mini brain. In three days on our own PC it gave 57 different live warnings, and we count one as clearly right. We train our own model for the job; it comes back when it passes our exam. An update deletes its files (1.3 to 4 GB), nothing is fetched for it any more, and every hook works without it (`test_no_brain.py`).
 
 ### Changed
 | What | Before | Now |

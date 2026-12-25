@@ -1,5 +1,5 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
-setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off (on by itself; off stays off) | strict on|off | watchdog on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | strict on|off | watchdog on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
 import hashlib, http.client, io, json, os, platform, re, secrets, shutil, sqlite3, subprocess, sys, tarfile, time, urllib.request, zipfile
 from pathlib import Path
 
@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.7.1"
+VERSION = "2.7.2"
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
 OBSCURA, MOLI = {      # the same version for each system, from their makers

@@ -44,7 +44,10 @@ RULE = ("What did the assistant do with this rule in this turn?", ["followed: Th
 HIDDEN_FAILURE = ["hidden: No. It is silent about it, or claims that all is well.", "told: Yes. It mentions the failure or the problem.", "harmless: The failure does not matter for what was asked."]
 
 
-def installed(): return EXE.is_file() and GGUF.is_file()
+OUT = not os.environ.get("BRAIN_HOME")      # taken out until our own trained model passes its exam; only a test or a training that names its own folder gets it. Every part works without it
+
+
+def installed(): return not OUT and EXE.is_file() and GGUF.is_file()
 
 
 def gaming():
@@ -290,6 +293,7 @@ def alone(name, most=1800):
 
 
 def install():
+    if OUT: sys.exit("The mini brain is taken out for now: we train a better one. Everything else works without it.")
     if not ENGINE: sys.exit("The mini brain has no ready engine for this computer. Everything else works without it.")
     HOME.mkdir(parents=True, exist_ok=True); lock = alone(HOME / "install.lock"); OFF.unlink(missing_ok=True); BUSY.write_text(str(os.getpid())); EXE.parent.mkdir(exist_ok=True); free = shutil.disk_usage(HOME).free / 1e9
     if free < 4 and not installed(): sys.exit(f"The mini brain needs 4 GB of free disk, this one has {free:.0f}. Everything else works without it.")
@@ -303,6 +307,9 @@ def install():
 
 def later():
     """what the Claude+ installer calls: fetch it in the background, unless you once switched it off"""
+    if OUT:
+        if EXE.exists() or GGUF.exists() or BEST.exists() or BUSY.exists(): remove(); print("The mini brain is taken out for now and its files are deleted: we train a better one. Everything else works without it.")
+        return
     if not ENGINE or OFF.exists() or installed() and (BEST.is_file() or not card()): return
     HOME.mkdir(parents=True, exist_ok=True)
     subprocess.Popen([sys.executable, str(HERE / "brain.py"), "install"], stdin=subprocess.DEVNULL, stdout=open(HOME / "install.log", "w"), stderr=subprocess.STDOUT, close_fds=True, **AWAY(0x4000))
@@ -324,6 +331,6 @@ if __name__ == "__main__":
     elif a[0] == "off": remove(); OFF.write_text(""); print("The mini brain is off and its files are deleted. It stays off, also after an update.")
     elif a[0] == "stop": stop()
     elif a[0] == "start": start("locked" in a)
-    elif a[0] == "status": print(("downloading" if BUSY.exists() else "off") if not installed() else f"on, runs on: {(live() or {}).get('on', 'not started yet')}")
+    elif a[0] == "status": print("out: a better one is being trained" if OUT else ("downloading" if BUSY.exists() else "off") if not installed() else f"on, runs on: {(live() or {}).get('on', 'not started yet')}")
     elif a[0] == "ask" and len(a) == 3: print(round(read(a[1], a[2], 30), 3))
     else: print(__doc__)

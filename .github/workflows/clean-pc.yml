@@ -111,22 +111,20 @@ jobs:
           $o = (& "$p\browser\obscura\obscura.exe" fetch https://example.com --dump text | Out-String); if ($o -notmatch 'documentation examples') { throw "the reading browser failed: $o" }
           claude plugin disable claude-plus@claude-plus; if ((Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json).enabledPlugins.'claude-plus@claude-plus' -ne $false) { throw 'disable did not switch it off' }
           claude plugin enable claude-plus@claude-plus; if ($LASTEXITCODE) { throw 'enable failed' }
-      - name: The mini brain works on a PC without a graphics card
+      - name: The mini brain is out, and an update takes an old one away
         shell: powershell
         run: |
           $p = "$HOME\.claude-plus"
-          for ($i = 0; $i -lt 60 -and -not (Test-Path "$p\brain\live.json"); $i++) { Start-Sleep 5 }      # the installer started it by itself, in the background
-          Get-Content "$p\brain\install.log"; python "$p\brain\brain.py" status
-          if (-not (Test-Path "$p\brain\live.json")) { throw 'the installer did not switch the mini brain on' }
-          if ((python "$p\brain\brain.py" status) -notmatch 'processor') { throw 'it should run on the processor here' }
-          python "$p\brain\test_brain.py"; if ($LASTEXITCODE) { throw 'the mini brain answers wrong' }
+          if ((python "$p\brain\brain.py" status) -notmatch '^out' -or (Test-Path "$p\brain\engine")) { throw 'the mini brain is still there' }
+          python "$p\hooks\test_no_brain.py"; if ($LASTEXITCODE) { throw 'something needs the mini brain' }
           python "$p\hooks\test_workflows.py"; if ($LASTEXITCODE) { throw 'a workflow went wrong' }
-      - name: Live warnings, fitting skills and thoughts work without a graphics card
+          [IO.File]::WriteAllText("$p\brain\small.gguf", 'old'); python "$p\setup.py" install; if ($LASTEXITCODE) { throw 'the update failed' }
+          if (Test-Path "$p\brain\small.gguf") { throw 'the update left the old model there' }
+      - name: The other hooks
         shell: powershell
         timeout-minutes: 15
         run: |
-          $env:BRAIN_HOME = "$HOME\.claude-plus\brain"
-          python -u "$HOME\.claude-plus\hooks\test_live.py" skills thoughts goal alone; if ($LASTEXITCODE) { throw 'live warnings went wrong' }
+          python -u "$HOME\.claude-plus\hooks\test_live.py"; if ($LASTEXITCODE) { throw 'live warnings went wrong' }
           python "$HOME\.claude-plus\mind\test_mind.py"; if ($LASTEXITCODE) { throw 'mind went wrong' }
           python "$HOME\.claude-plus\hooks\test_stale.py"; if ($LASTEXITCODE) { throw 'forgotten background tasks went wrong' }
           python "$HOME\.claude-plus\hooks\test_wake.py"; if ($LASTEXITCODE) { throw 'a chat was not woken' }
@@ -145,14 +143,6 @@ jobs:
           if ((claude plugin list | Out-String) -notmatch 'claude-plus') { throw 'the plugin is gone after a failed download' }
           python "$p\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook broke' }
           python $f browser on; if ($LASTEXITCODE -or -not (Get-ChildItem "$p\browser\moli" -Recurse -Filter moli.exe)) { throw 'the browser did not come back later' }
-      - name: Switched off, the mini brain stays off after an update
-        shell: powershell
-        run: |
-          $p = "$HOME\.claude-plus"
-          python "$p\setup.py" brain off; if ($LASTEXITCODE) { throw 'brain off failed' }
-          if (Test-Path "$p\brain\small.gguf") { throw 'the model was not deleted' }
-          python "$p\setup.py" install; if ($LASTEXITCODE) { throw 'the update failed' }
-          Start-Sleep 5; if ((python "$p\brain\brain.py" status) -notmatch '^off') { throw 'an update switched it on again' }
       - name: Uninstall, and everything of theirs is back
         shell: powershell
         run: |

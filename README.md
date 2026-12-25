@@ -42,7 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/quantumstudent190-netizen/claude-pl
 There it brings its own Python. Wherever this page says `python`, write `~/.claude-plus/python/bin/python3`. What is different there: [On Linux and macOS](#on-linux-and-macos).
 
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
-The mini brain, two hidden browsers, the PC watchdog, the search through your old chats and the old notes that come by themselves are part of it. If one of them cannot be fetched, the installer names it and goes on.
+Two hidden browsers, the PC watchdog, the search through your old chats and the old notes that come by themselves are part of it. If one of them cannot be fetched, the installer names it and goes on.
 
 **It only gives hints.** A new install never stops Claude; it tells Claude what it would have stopped. An update keeps the strict mode of older versions.
 
@@ -59,7 +59,6 @@ then uninstall it and compare.
 | Switch one part off | `python ~/.claude-plus/setup.py off goal_gate` (`on` brings it back) |
 | Make a small model ask Opus before it starts a goal | `python ~/.claude-plus/setup.py on advisor_gate` (off at first) |
 | Remove the hidden browsers, or the PC watchdog | `python ~/.claude-plus/setup.py browser off`, `... watchdog off` (updates leave them off) |
-| Switch the mini brain off (it is on by itself, see [Mini brain](#mini-brain)) | `python ~/.claude-plus/setup.py brain off` |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
 | Update | run the install line again |
@@ -82,7 +81,6 @@ Not inside, on purpose: our own rules, notes and accounts.
 |---|---|---|---|
 | Notebook, goals, hooks, work packs, jobs, timers, skill packs | yes | yes | yes |
 | Two hidden browsers, search through old notes | yes | yes | yes |
-| Mini brain | yes | yes | with an Apple chip. On an Intel Mac it is left out: the makers of its engine have no ready file for it |
 | Account switcher: menu in the app, switch at 100%, chats go on by themselves | yes | yes | yes |
 | Accounts page | a window of its own, and an icon beside the clock | opens in your browser | opens in your browser |
 | Live usage of the account in use | from Claude's label and from Claude Code | from Claude Code | from Claude Code |
@@ -141,7 +139,7 @@ A command that does nothing for 5 minutes is stopped. Kaggle's own rules for its
 
 | Command (`python ~/.claude-plus/logger/full_log.py ...`) | Shows |
 |---|---|
-| (nothing) | the switcher, the watchdog, the mini brain and the browsers: running, off or missing, with their last word; the newest long jobs; then each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off, and how long it takes |
+| (nothing) | the switcher, the watchdog and the browsers: running, off or missing, with their last word; the newest long jobs; then each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off, and how long it takes |
 | `problems` | only what failed, was cut off, is switched off, or should have run and did not |
 | `last 40`, `goal_gate` | the newest lines, of all parts or of one |
 
@@ -149,35 +147,9 @@ The sign-in bridge and the hidden browser keep no log of their own: the table on
 The log stays on your PC, below about 8 MB, and hides what looks like a key or a password. Off: `python ~/.claude-plus/setup.py off full_log`.
 
 ## Mini brain
+**Taken out since 2.7.2.** It was a small model on your PC that read each message and warned Claude. Too many of its warnings were wrong: of 57 real ones in three days we count one as clearly right. So we train our own model for this job, and it comes back when it passes our exam.
 
-A small model on your own PC that reads along, so that Claude+ acts on what a message means instead of on fixed numbers. Nothing leaves your PC and no Claude usage is spent.
-The installer fetches it in the background; Claude+ works without it until then. Off for good, also after updates: `python ~/.claude-plus/setup.py brain off`.
-
-| It reads | Claude+ then |
-|---|---|
-| Is your message a small or a big task? | small: Claude just works, up to 120 actions; big: it must plan after 8 (in strict mode; else it is only told). Without the brain: 25 for everything |
-| Did you say stop? Are you correcting Claude? | lets Claude stop at once; tells it to fix exactly that first |
-| Does Claude's own report say that work is left? | sends Claude back to work, even when no task list says so |
-| Did a check fail, and does the report keep quiet about it? | asks for a fix or an honest word |
-| Does a step break one of your own rules, and which skill fits this request? | reads your `CLAUDE.md` files, rules folders, what you said in the chat and the skills you have; Claude hears it at its next step. Claude+ adds no rules of its own |
-| **The whole chat**: what did you ask for, and which rules did you give ("from now on ...")? | keeps a list with the state of each request (`python ~/.claude-plus/hooks/asks.py CHAT_ID` shows it), also after a summary |
-| **Every turn**: what is wrong, where, and what should happen next? | tells Claude once, for example: *asked for, but neither done nor mentioned: "update the calendar". Best next step: do it now* |
-| **Every action, live**: does it break a rule in your CLAUDE.md, or one you gave in this chat? | warns Claude at one of its next steps, about 6 seconds later on a quiet PC, later on a busy one. It never stops anything and names each rule once an hour. In 48 real steps it gave no false warning in one run and 1 in another |
-| **Every thought, live**: does Claude decide something that is yours to decide, or leave something out on purpose? | tells Claude to ask you, or to say it openly |
-| Does Claude work against the goal you gave: a test made to pass, a made-up result, something deleted, a guard gone around? | warns Claude, with the step it means |
-| Which of your installed skills are made for this request? | names them, and says so again when they were not loaded after five steps |
-| Is the message a new request? | the planmode skill must be loaded before the first change; additions and answers need nothing |
-| **Background tasks**: which one does nothing any more, or was left behind? (plain code; needs `psutil`) | tells the chat that started it, once, with its age and how to stop it. It stops nothing itself |
-
-The whole chat, every turn and the live rows are best with a graphics card with 6 GB; without one they work too, only slower and with a smaller model. Each message is read once, when it comes, so the length of the chat does not matter: in our made-up chat of about a million tokens
-the rule of the very first message was still enforced at the end. The end of a turn takes about 1 second for a short turn and 2 for one with a hundred actions; after 6 seconds (a very busy PC) it gives up and says nothing.
-
-**The model:** [Sage-Decision 1.5](https://huggingface.co/internlm/Sage-Decision-1.5-4B) (Apache-2.0), run by [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT): 4B on a card with 6 GB or more (NVIDIA, AMD or Intel; 4 GB of downloads),
-else 2B on the processor (1.3 GB). The old notes are found by a second, small model: [bekko-embedding-v1-a25m](https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m) (MIT, 234 MB). Every download is one checked version, compared with a fingerprint. While a game runs it stays off the card. We chose it by an exam (`brain/exam.py`): on "did Claude break this rule?" the model before it was guessing (0.46, where 0.5 is chance), this one reaches 0.94.
-
-**What it cannot do:** it errs. On our invented texts: 60 short questions, 0 wrong and 5 "not sure"; 37 whole turns, 14 of 17 faults found, each at the right place, and 2 false alarms.
-On 19 long turns of our own real work it raised 4 alarms, and 3 of those were false or not worth a word. Live warnings: with a short rules file 4 of 4 broken rules noticed; with a very long one (about 130 rules) 5 to 6 of 10, so about every second one is missed. The smaller model for PCs without a card answers short questions in 0.8 seconds (measured on a 4-core PC) and errs more often.
-So it only ever reminds, and when it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
+An update deletes the old files (1.3 to 4 GB). Every part of Claude+ works without it: the plain rules decide. The search through old notes stays; its small model is [bekko-embedding-v1-a25m](https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m) (MIT, 234 MB).
 
 ## Gets better by itself
 

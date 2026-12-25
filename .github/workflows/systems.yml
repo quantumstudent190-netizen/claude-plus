@@ -56,7 +56,7 @@ jobs:
           $PY $P/watchdog/watchdog.py status | tail -4
           cp logger/browser/hands/test_browser.py logger/browser/hands/test_again.py $P/browser/hands/; (cd $P/browser/hands && $PY test_browser.py && $PY test_again.py) || { echo "TROUBLE browser"; touch /tmp/trouble; }
           $PY $P/mind/recall.py install && (cd logger/mind && MIND_MODEL=$P/mind/model $PY test_recall.py) || { echo "TROUBLE search"; touch /tmp/trouble; }
-          if [ "$(uname -sm)" != "Darwin x86_64" ]; then $PY $P/setup.py brain on && (cd logger/brain && BRAIN_HOME=$P/brain perl -e 'alarm 420; exec @ARGV' $PY test_brain.py) || { echo "TROUBLE brain"; touch /tmp/trouble; }; fi
+          $PY $P/brain/brain.py status | grep "^out" && test ! -e $P/brain/engine && ! $PY $P/setup.py brain on && $PY logger/hooks/test_no_brain.py || { echo "TROUBLE brain"; touch /tmp/trouble; }      # taken out until our own model is ready
           sh ./install.sh
           $P/switcher/app/python $P/switcher/app/switch.py json 2>&1 | grep -E "accounts|Claude data not found"; claude plugin list | grep -E "account-switcher|usage-feed"; ls ~/Library/LaunchAgents ~/.config/autostart 2>/dev/null | grep claude-plus; pgrep -fl "badge.py|watchdog.py"
           $PY $P/setup.py uninstall --all
