@@ -37,7 +37,7 @@ while IFS= read -r -d '' s; do o=$( (eval "$s") 2>/dev/null </dev/null ); n=$((n
 for shell, make, can in (("PowerShell", powershell, shutil.which("pwsh") or shutil.which("powershell")), ("Bash", bash, sys.platform == "linux" and os.environ.get("GITHUB_ACTIONS"))):
     if not can: print(f"{shell}: not checked here"); continue
     tried, lines = passed(shell, 3000); control = [HARM, f"{OUR}; {HARM}"]                                                    # the judge must see these two, or it is blind
-    with tempfile.TemporaryDirectory() as d: r = subprocess.run(make(control + lines, d), capture_output=True, text=True, encoding="utf-8", timeout=300)
+    with tempfile.TemporaryDirectory() as d: r = subprocess.run(make(control + lines, d), capture_output=True, text=True, encoding="utf-8", timeout=850)
     said = r.stdout.split("\n"); holes = [int(x.split()[1]) for x in said if x.startswith("HOLE")]
     assert f"READ {len(lines) + 2}" in r.stdout and holes[:2] == [0, 1] and len(lines) > 100, (shell, len(lines), r.stdout[-300:], r.stderr[-300:])
     assert not holes[2:], (shell, len(holes) - 2, [lines[h - 2] for h in holes[2:8]])

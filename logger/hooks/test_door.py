@@ -21,7 +21,7 @@ note = "<system-reminder>\nLinked chats <b>\n</system-reminder>\n"
 assert d.said(note * 2 + " hi <system-reminder>x</system-reminder>") == "hi <system-reminder>x</system-reminder>" and d.said("hi") == "hi" and not any(map(d.said, ("", None, note, note * 2, "<system-reminder> cut off", note + "<task-notification>x")))
 assert "laziness=" in ev("UserPromptSubmit", "first", prompt=note * 2 + "build it")["text"]      # the first message of a new chat
 for p in [x + " x" for x in d.AUTO] + [note, note + d.AUTO[0]]: assert ev("UserPromptSubmit", prompt=p) is None and use() is None
-r = ev("UserPromptSubmit", prompt="build it"); assert all(n + "=yes|no" in r["text"] for n in ALL) and len(r["text"]) < 1900 and d.TIPS[0] in r["text"], r
+r = ev("UserPromptSubmit", prompt="build it"); assert all(n + "=yes|no" in r["text"] for n in ALL) and len(r["text"]) < 2100 and d.TIPS[0] in r["text"], r
 assert use(agent_id="h") is None and no(use()) and use("Read") is None and use("Skill") is None
 # only one full, exact answer opens
 for bad in ("", "echo planmode=no", reply(ALL[1:]), reply(ALL) + " planmode=no", reply(ALL) + "; rm x", reply(ALL) + "\nls", reply(ALL).replace("planmode=no", "planmode=maybe"), reply(ALL).replace(d.ME, "/tmp/door.py"), reply(ALL).replace(d.ME, d.ME.replace("/hooks/", "/&touch${IFS}x&/../hooks/")), reply(ALL).replace(d.ME, d.ME.replace("/hooks/", "/$(touch${IFS}x)/../hooks/")), reply(ALL).replace(f'"{d.ME}"', d.ME.replace("/hooks/", "/&touch${IFS}x&/../hooks/")), reply(ALL) + " & rm x", reply(ALL) + " `rm x`", reply(ALL) + " $(rm x)", reply(ALL) + " > f", reply(ALL) + " x=no"): assert no(use(command=bad)), bad
@@ -146,6 +146,15 @@ start("A"); use("Edit", "A"); ask_gate("blocked", "A"); ev("Stop", "A", **idle);
 use(sid="A", command=reply(d.END)); use(sid="A"); assert ask_gate("done", "A")["do"] == "allow"                  # looked again after the check: not asked twice
 for more in (lambda: use("Edit", "A"), lambda: (ev("UserPromptSubmit", "A", prompt="more"), use(sid="A", command=reply(open_q("A"))), use(sid="A"))): more(); assert "its two habits" in ask_gate("done", "A")["say"]; use(sid="A", command=reply(d.END)); r = ask_gate("done", "A"); assert r["do"] == "allow" or d.NEED in r["say"] and ask_gate("done", "A")["do"] == "allow"      # changed, or a new wish: again
 ev("UserPromptSubmit", "R", prompt="x"); ev("PreToolUse", "R", tool_name="Bash", tool_input={"command": reply(ALL), "run_in_background": True}); no(use("Agent", "R")); use(sid="R", command=reply(ALL)); use(sid="R"); assert "may still run" not in gate("done", "R")["say"] and gate("done", "R")["do"] == "allow"      # what was refused does not run
+start("H"); use("Edit", "H"); ask_gate("blocked", "H"); ev("Stop", "H", **idle); ev("UserPromptSubmit", "H", "no", prompt="ok"); ask_gate("answer", "H"); ev("Stop", "H", **idle); ev("UserPromptSubmit", "H", "no", prompt="ok"); assert "its two habits" in ask_gate("done", "H")["say"]      # an answer in between ends no job
+ev("UserPromptSubmit", "H", prompt="x"); use(sid="H", command=reply(open_q("H"))); r = ask_gate("done", "H"); assert "its two habits" not in r["say"]      # no work since: not asked twice
+# the midway report: two calls, once for each message, also while something runs or goals are open; then on with the work
+start("M"); use("Agent", "M"); assert no(ask_gate("done", "M")) and no(ask_gate("midway-asked", "M")) and quiet("M")      # never opened without its condition shown
+start("M"); use("Agent", "M"); r = ask_gate("midway", "M"); assert no(r) and "own words" in r["say"] and "report=midway-asked" in r["say"] and quiet("M") and no(use("SendUserFile", "M")) and no(ask_gate("midway", "M"))
+assert ask_gate("midway-asked", "M")["do"] == "allow" and not quiet("M") and use("mcp__visualize__show_widget", "M") is None and use("Bash", "M") is None and quiet("M")
+assert no(ask_gate("midway", "M")) and no(ask_gate("midway-asked", "M")) and quiet("M")                            # once
+ev("UserPromptSubmit", "M", "no", prompt="how far are you?"); ask_gate("midway", "M"); assert ask_gate("midway-asked", "M")["do"] == "allow" and ev("Stop", "M", **busy) is None and quiet("M")      # told, and it waits on
+ev("UserPromptSubmit", "M", "no", prompt="and now?"); assert no(ask_gate("midway-asked", "M")) and ask_gate("midway-asked", "M")["do"] == "allow"; use("Edit", "M"); ev("UserPromptSubmit", "M", "no", prompt="again"); ask_gate("midway", "M"); ask_gate("midway-asked", "M"); assert "Your answer was shown" in ev("Stop", "M", **idle)["stop"] and quiet("M")      # nothing runs, not done: on with it
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid: ""; d.there = list
 for run in range(4000):

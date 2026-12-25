@@ -6,7 +6,7 @@ description: The status report of this chat's project as one map with four state
 # /pstatus
 
 The same map as owner-audit. The middle answers "Are we done?". Around it: parts, then steps. Every box says its state.
-**When**: with the final report, when everything is done or only the person can go on. Never while something runs, never in the middle. Not for a helper or a scheduled run.
+**When**: with the final report, when everything is done or only the person can go on. In the middle only when they asked for it in their newest message (`report=midway`). Not for a helper or a scheduled run.
 
 ## Do it: three steps
 1. One command. `OUT.html` = always the same file `NAME-status.html` in this chat's folder (the next run takes names and proof from it; the door knows the report by that ending):

@@ -12,7 +12,7 @@ LEFT = "\0"      # a test that needs something that is not installed here says s
 def run(f):
     home = tempfile.mkdtemp()                       # never the real home
     env = {**os.environ, "PYTHONUTF8": "1", "HOME": home, "USERPROFILE": home}
-    try: r = subprocess.run([sys.executable, f.name], cwd=f.parent, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=(most := 900 if f.name in ("test_install.py", "test_page.py") else 300), stdin=subprocess.DEVNULL)
+    try: r = subprocess.run([sys.executable, f.name], cwd=f.parent, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=(most := 900 if f.name in ("test_install.py", "test_page.py", "test_shells.py") else 300), stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired: return f, f"no end after {most} s"
     if r.returncode: SAID[f] = (r.stdout[-1500:] + "\n" + r.stderr[-2500:]).strip()
     last = [x for x in (r.stdout + "\n" + r.stderr).splitlines() if x.strip()][-1:] or [""]

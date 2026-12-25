@@ -8,7 +8,7 @@ Much smaller and simpler: every part was judged again, and what guessed, or was 
 | What | What it does |
 |---|---|
 | The door | Yes or no questions at fixed moments: a message with work, a new goal, every 12th action, a summary, the end of a job. Yes prints the skill at once. It never judges words, and `door.py log` shows all of it (`test_door.py`: 4,000 random chats) |
-| Quiet chat | You see your messages and the final report. Words in the middle of the work are held back by a small add-on, `plus-quiet`; the gate opens when all is done and nothing runs, for a problem only you can solve, or for a plain question (`quiet.test.ts`, `test_door.py`) |
+| Quiet chat | You see your messages and the final report. Words in the middle of the work are held back by a small add-on, `plus-quiet`; the gate opens when all is done and nothing runs, for a problem only you can solve, for a plain question, or for a report you asked for in the middle of the work (`quiet.test.ts`, `test_door.py`) |
 | Work or only words | Haiku reads only your newest message: 2% of the work missed, 0.7 seconds, on 200 real messages. Does it need a new goal? The door asks Claude |
 | Pages in the chat | Claude sends a short note, the add-on puts the saved page in its place. Buttons and comment fields work there |
 | `good-habits` | The seventh habit: your small wishes in one file, tidying up, and one lesson after every job |
