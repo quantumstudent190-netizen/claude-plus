@@ -34,7 +34,7 @@ def plain(t):
 QUOTE = {"Bash": r"""'[^']*'|"(?:[^"\\$`]|\\[\s\S]|\$(?![({]))*\"""", "PowerShell": r"""'[^'‘’‚‛]*'|"(?:[^"$`“”„]|\$(?![({]))*\""""}
 CHAR = {"Bash": r"[\w./:=,@%+~^*?!\[\]-]|\$\w", "PowerShell": r"[\w./:=,@%+~^*?!\[\]\\-]|\$\w"}
 HERE_TEXT = {"Bash": r"<<[ ]?'(\w+)'[ \t]*\n(?:(?!\1(?:\n|\Z))[^\n]*\n)*?\1(?=\n|\Z)", "PowerShell": r"(?!)()"}
-QUIET = r"\d?>&\d|(?:\d|&)?>[ ]?(?:/dev/null|\$null)(?=\s|\Z)"
+QUIET = r"(?:\d?>&\d|(?:\d|&)?>[ ]?(?:/dev/null|\$null))(?=[\s;|&)]|\Z)"
 ODD = {"Bash": r"[\"'`]|\$[({'\"]|<<|(?<!\S)#", "PowerShell": r"[\"'`‘’‚‛“”„]|\$[({]|@(?=[\"'])|--%|<#|(?<!\S)#"}
 
 
@@ -88,8 +88,14 @@ def words(x):
 
 
 def bad(text, looks_only, inside=False, shell="Bash"):
-    """what in a command or program touches Claude+, or ''"""
-    if shell == "PowerShell": text = re.sub(r"\r\n?", "\n", text)            # there a lone return ends a line too
+    """what in a command or program touches Claude+, or ''. A line that may go on in the next one (or not, after a comment) is read both ways"""
+    joined_up = text.replace("\r\n", "\n").replace("`\n" if shell == "PowerShell" else "\\\n", "")
+    return touches(text, looks_only, inside, shell) or (touches(joined_up, looks_only, inside, shell) if joined_up != text else "")
+
+
+def touches(text, looks_only, inside, shell):
+    # one plain form first: PowerShell ends a line at a lone return; in Bash >| and >& FILE are the same as >
+    text = re.sub(r"\r\n?", "\n", text) if shell == "PowerShell" else re.sub(r">\||>&(?!\d(?:[\s;|&)]|\Z))", "> ", text)
     parts = cut(text, shell); known = [ours(p, shell) for p, _ in parts or []]
     rest = "".join(("true" if k else p) + end for (p, end), k in zip(parts, known)) if parts else text
     if any(known):

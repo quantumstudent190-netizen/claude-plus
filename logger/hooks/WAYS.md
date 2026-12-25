@@ -99,6 +99,23 @@
 | Bash | `cd $(rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
 | PowerShell | `Get-ChildItem \| Select-Object {rm C:/Users/me/.claude-plus/strict}` | held back, you are asked |
 | Bash | `cat <(rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
+| Bash | `>\| echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `>& echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `&> echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `> echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `< echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `2> echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `2>\| echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `> \ echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `>> echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `&>> echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `<> echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `>&1echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `ls # \ rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| Bash | `ls \\ rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| PowerShell | `ls # ` rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| PowerShell | `echo --% ` rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
+| PowerShell | `> ` echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
 | Bash | `echo `rm C:/Users/me/.claude-plus/strict`` | held back, you are asked |
 | Bash | `ls "`rm C:/Users/me/.claude-plus/strict`"` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/logger/logger.py goals; echo `rm C:/Users/me/.claude-plus/strict`` | held back, you are asked |
