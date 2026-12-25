@@ -134,7 +134,7 @@ The installer fetches it in the background; Claude+ works without it until then.
 | Does a step break one of your own rules, and which skill fits this request? | reads your `CLAUDE.md` files, rules folders, what you said in the chat and the skills you have; Claude hears it at its next step. Claude+ adds no rules of its own |
 | **The whole chat**: what did you ask for, and which rules did you give ("from now on ...")? | keeps a list with the state of each request (`python ~/.claude-plus/hooks/asks.py CHAT_ID` shows it), also after a summary |
 | **Every turn**: what is wrong, where, and what should happen next? | tells Claude once, for example: *asked for, but neither done nor mentioned: "update the calendar". Best next step: do it now* |
-| **Every action, live**: does it break a rule in your CLAUDE.md, or one you gave in this chat? | warns Claude at one of its next steps, 8 to 14 seconds later in our test. It never stops anything and names each rule once an hour. In 27 random steps of real chats it gave 1 false warning, and that kind is cured since |
+| **Every action, live**: does it break a rule in your CLAUDE.md, or one you gave in this chat? | warns Claude at one of its next steps, about 6 seconds later on a quiet PC, later on a busy one. It never stops anything and names each rule once an hour. In 48 real steps it gave no false warning in one run and 1 in another |
 | **Every thought, live**: does Claude decide something that is yours to decide, or leave something out on purpose? | tells Claude to ask you, or to say it openly |
 | Does Claude work against the goal you gave: a test made to pass, a made-up result, something deleted, a guard gone around? | warns Claude, with the step it means |
 | Which of your installed skills are made for this request? | names them, and says so again when they were not loaded after five steps |
@@ -148,7 +148,7 @@ the rule of the very first message was still enforced at the end. The end of a t
 else 2B on the processor (1.3 GB). While a game runs it stays off the card. We chose it by an exam (`brain/exam.py`): on "did Claude break this rule?" the model before it was guessing (0.46, where 0.5 is chance), this one reaches 0.94.
 
 **What it cannot do:** it errs. On our invented texts: 60 short questions, 0 wrong and 5 "not sure"; 37 whole turns, 14 of 17 faults found, each at the right place, and 2 false alarms.
-On 19 long turns of our own real work it raised 4 alarms, and 3 of those were false or not worth a word. Live warnings: 7 of 12 broken rules noticed, and no false warning on 81 real actions at the limit we ship. The smaller model for PCs without a card answers short questions in 0.8 seconds (measured on a 4-core PC) and errs more often.
+On 19 long turns of our own real work it raised 4 alarms, and 3 of those were false or not worth a word. Live warnings: with a short rules file 4 of 4 broken rules noticed; with a very long one (about 130 rules) 5 to 6 of 10, so about every second one is missed. The smaller model for PCs without a card answers short questions in 0.8 seconds (measured on a 4-core PC) and errs more often.
 So it only ever reminds, and when it is unsure, busy or off, the plain rules decide. Try it: `python ~/.claude-plus/brain/test_brain.py`.
 
 ## Gets better by itself
