@@ -39,7 +39,7 @@
 | On a new PC the old notes never came by themselves: the newest version of a helper library dropped a function. Claude+ now keeps its own tested copies | `test_recall.py`, clean PC |
 | With the full log switched off, every guard crashed in strict mode, and a crashed guard stops nothing | `test_run.py` |
 | PC watchdog: one program whose Windows parent had just ended stopped the whole round, so on a busy PC nothing was held back for a while | `test_containers.py` |
-| New requests were often taken for remarks, so planmode was not asked for (15 of 32 real ones seen) | two questions that must agree: 14 of 17 found and 4 of 21 false on messages never used for tuning; `test_workflows.py` |
+| New requests were often taken for remarks, so planmode was not asked for (15 of 32 real ones seen) | two questions that must agree: 14 of 17 found and 4 of 21 false on messages never used for tuning, 10 of 17 and 2 of 21 without a graphics card; `test_workflows.py` |
 | A person's own `goal_gate.py` and `logger.py` in `~/.claude` were taken for an old Claude+, and their hook left their settings | `test_install.py`, clean PC with a setup of its own |
 | A model download whose line broke off was taken for the wrong file and thrown away, and the brain said "downloading" for ever | `test_download.py` |
 | Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
