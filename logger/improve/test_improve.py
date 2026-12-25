@@ -32,7 +32,8 @@ for k in range(400): step("b.jsonl", 1, "Bash", {"command": "make"})
 step("b.jsonl", 1, "Read", {"file_path": "/p/big.py"}); d = i.collect(); assert "helps" in i.review(d)[0] and i.ledger()[0]["state"] == "helps"
 l = i.ledger(); l[0]["state"] = "on trial"; i.write(l)
 for k in range(1200): step("c.jsonl", 2, "Read", {"file_path": "/p/big.py"}, "x" * 9000)
-d = i.collect(); assert "taken back" in i.review(d)[0] and rules.read_text().startswith("a\n") and not new.exists(), "it was not put back"
+d = i.collect(); was = rules.read_text(), new.read_text(), i.ledger(); assert "takes it back" in i.review(d, look=True)[0] and (rules.read_text(), new.read_text(), i.ledger()) == was, "looking changed something"
+assert "taken back" in i.review(d)[0] and rules.read_text().startswith("a\n") and not new.exists(), "it was not put back"
 assert "changed nothing" in i.ledger()[0]["lesson"]
 
 

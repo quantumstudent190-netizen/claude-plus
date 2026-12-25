@@ -7,6 +7,7 @@
 |---|---|---|
 | Releases | a rule in words | `tools/release.sh` refuses unless Windows, Linux and macOS are green for exactly that commit |
 | The list of things to improve | only what costs the most | also what the daily check of the chats found in the last 7 days (`test_improve.py`) |
+| Schedules and the improvement list | `improve.py review` could put files back, also when a schedule ran it | `improve.py review look` only says it, for everything that may only report (`test_improve.py`) |
 
 ## 2.7.1
 

@@ -7,6 +7,7 @@ improve.py next                                the most expensive repeat nobody 
 improve.py begin KEY "WHAT" FILE [FILE ...]    notes what it costs now and keeps a copy of these files, BEFORE they are changed
 improve.py keep ID "COMMAND"                   the proof: a command that runs it on past cases; only if it succeeds does the improvement count
 improve.py review                              did it really become cheaper? helps: kept; does not: everything is put back, and the lesson is noted
+improve.py review look                         the same, but only says it: nothing is changed
 improve.py undo ID | list
 Never touched, by code: permissions and settings, hooks that guard, logs, sign-ins, and lines marked PERMANENT."""
 import fnmatch, glob, hashlib, json, os, re, shutil, subprocess, sys, time
@@ -188,7 +189,8 @@ def keep(x, command):
     x.update(state="on trial", proof=command, since=time.strftime("%Y-%m-%dT%H", time.gmtime())); return f"On trial. Say to the owner in one line: Learned: {x['what']}"
 
 
-def review(d):
+def review(d, look=False):
+    """look: only says what it would do; no file and no list is changed (for schedules, which only report)"""
     l, out = ledger(), []
     for x in l:
         if x["state"] != "on trial": continue
@@ -196,9 +198,11 @@ def review(d):
         if n < FEW: out.append(f"{x['id']}: too early ({n} steps): {x['what']}"); continue
         x["after"], x["steps after"] = round(r, 2), n
         if less >= .3: x.update(state="helps", lesson=f"cost of a step {x['before']} -> {r:.1f}"); out.append(f"{x['id']}: helps, {less * 100:.0f}% cheaper: {x['what']}")
+        elif n >= ENOUGH and look: out.append(f"{x['id']}: changed nothing after {n} steps (cost of a step {x['before']} -> {r:.1f}); `improve.py review` takes it back: {x['what']}")
         elif n >= ENOUGH: ok = undo(x, f"changed nothing: cost of a step {x['before']} -> {r:.1f}"); out.append(f"{x['id']}: " + ("taken back, it changed nothing: " if ok else "it changed nothing, but its files were edited later, so nothing was put back. Take it out by hand: ") + x["what"])
         else: out.append(f"{x['id']}: {less * 100:.0f}% cheaper so far ({n} steps): {x['what']}")
-    write(l); return out
+    if not look: write(l)
+    return out
 
 
 def found(days=7):
@@ -225,7 +229,7 @@ if __name__ == "__main__":
         for x in top(d, int(a[1]) if len(a) > 1 else 15): print(f"{x['cost'] / all_ * 100:5.1f}%  {x['n']:5} times  {x['key'][:130]}\n           e.g. {x['last'][-1][1][:150]}")
     elif a == ["next"]: print(next_(collect(5)))
     elif a[:1] == ["begin"] and len(a) > 3: print(begin(collect(5), a[1], a[2], a[3:]))
-    elif a == ["review"]: print(*review(collect(5)) or ["nothing on trial"], sep="\n")
+    elif a in (["review"], ["review", "look"]): print(*review(collect(5), a[-1] == "look") or ["nothing on trial"], sep="\n")
     elif a == ["list"]: print(*[f"{x['id']}: {x['state']}: {x['what']} ({x['before']} -> {x.get('after', '?')} for each step)" for x in ledger()] or ["nothing yet"], sep="\n")
     elif a[:1] in (["undo"], ["keep"]) and len(a) == (2 if a[0] == "undo" else 3) and a[1].isdigit():
         l = ledger(); x = next((x for x in l if x["id"] == int(a[1])), None) or sys.exit("No improvement with this number.")
