@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.7.2"
+VERSION = "2.7.1"
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
 OBSCURA, MOLI = {      # the same version for each system, from their makers

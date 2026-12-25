@@ -1,6 +1,14 @@
 # Changes
 
-## 2.7.2
+## 2.7.1
+
+For a few hours on 2026-12-25 this version was out with the mini brain still in it. If you installed it then, run the install line once more.
+
+### New
+| What | What it does |
+|---|---|
+| Linux and macOS | One install line for both, without administrator rights: `install.sh`. What each system gets, and what not: [table](README.md#on-linux-and-macos) |
+| Usage without a name | The live usage finds its account by the number that the app gives each chat; before, an account needed a name in the notebook |
 
 ### Taken out
 The mini brain. In three days on our own PC it gave 57 different live warnings, and we count one as clearly right. We train our own model for the job; it comes back when it passes our exam. An update deletes its files (1.3 to 4 GB), nothing is fetched for it any more, and every hook works without it (`test_no_brain.py`).
@@ -12,23 +20,6 @@ The mini brain. In three days on our own PC it gave 57 different live warnings, 
 | The list of things to improve | only what costs the most | also what the daily check of the chats found in the last 7 days (`test_improve.py`) |
 | Schedules and the improvement list | `improve.py review` could put files back, also when a schedule ran it | `improve.py review look` only says it, for everything that may only report (`test_improve.py`) |
 
-## 2.7.1
-
-### New
-| What | What it does |
-|---|---|
-| Linux and macOS | One install line for both, without administrator rights: `install.sh`. What each system gets, and what not: [table](README.md#on-linux-and-macos) |
-| Usage without a name | The live usage finds its account by the number that the app gives each chat; before, an account needed a name in the notebook |
-
-### Changed
-| What | Before | Now |
-|---|---|---|
-| Requests the mini brain remembers in one chat | the last 40 | 1000; one leaves the list only when it is surely done |
-| Long commands | only the start was read | the parts that do something: real pushes with force seen 17 of 17 (before 2), deleted folders 577 of 615 (before 215) |
-| Destroyed work and made-up claims, 20 planted cases | 9 noticed | 15 noticed, still no false warning in 93 real groups of steps |
-| Mini brain without a graphics card | read a long message to the end | reads its start and its end |
-| Mini brain on the disk | each look could write about 70 MB for nothing | only lists that are read again are kept: ten at most, none unused for a day when a new one is written |
-
 ### Faults found and cured
 | Fault | Proved by |
 |---|---|
@@ -37,12 +28,10 @@ The mini brain. In three days on our own PC it gave 57 different live warnings, 
 | Taking back an improvement put whole old files back, so later edits in them would have been lost | `test_improve.py`: only that one change goes; where the two cannot be told apart, nothing is touched |
 | Forgotten background tasks: two programs with long paths looked the same, and one was never named | `test_stale.py` |
 | Windows: two hooks at the same moment could bring the same part of a work pack twice, or stop with an error | `test_parts_once.py`: 8 at once, 150 rounds, every part once (before: 149 rounds wrong) |
-| Installing twice at the same moment (or `recall.py install` while the installer still fetches it) could break the search or the mini brain | `test_install_twice.py`: the second one waits, everything is fetched once |
+| Installing twice at the same moment (or `recall.py install` while the installer still fetches it) could break the search | `test_install_twice.py`: the second one waits, everything is fetched once |
 
 ### Known limits
 - Linux and macOS: the account switcher was tested with the real Claude app and made-up sign-ins, not with two real accounts.
-- Without a graphics card the mini brain usually takes 0.7 s (Linux, Intel) to about 2 s (Linux on ARM, Mac with an Apple chip, Windows) for an answer on our test machines. The slowest took 10 s, on the Mac.
-- Tried and left out: a warning when Claude works on something the goal does not ask for. On 270 groups of real steps it noticed 16 of 120 strayings at 7 false in 150. What you forbade in plain words ("Never ...") is shown to Claude at each new step, but the live check notices only some of the steps that break it.
 
 ## 2.7.0
 

@@ -23,7 +23,7 @@ And hooks that keep Claude honest:
 | `prompt_memory.py` (UserPromptSubmit) | marks each message so it must land on the to-do list; shows what the shared state holds. |
 | `pace_gate.py` (PreToolUse on Agent) | starts a new helper only when the usage forecast has room for its kind: Haiku, Sonnet, Opus or Fable (settings: right-click, Accounts…, the sliders button; off by default). |
 | `log_calls.py` (PostToolUse) | records every tool call. |
-| `live.py` (PostToolUse) | live warnings of the mini brain; says nothing since 2.7.2, until our own trained model is in. |
+| `live.py` (PostToolUse) | live warnings of the mini brain; says nothing since 2.7.1, until our own trained model is in. |
 | `after_compact.py` (SessionStart) | after a summary, puts back your rules and the live state. |
 | `afk_answer.py` (AskUserQuestion, Windows) | when you are away 10+ minutes, Claude takes its own recommended option and logs it; money, publishing and deleting stay on hold. |
 

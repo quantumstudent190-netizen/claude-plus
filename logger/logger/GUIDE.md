@@ -5,7 +5,7 @@ Registered for every project as the user-scope MCP server `logger` (`claude mcp 
 ~/.claude-plus/logger/logger.py serve`). If the MCP tools are not loaded in a session, use the command line: same
 database, same answers.
 
-Mini brain: taken out since 2.7.2 until our own trained model passes its exam; every part works without it, the plain rules decide.
+Mini brain: taken out since 2.7.1 until our own trained model passes its exam; every part works without it, the plain rules decide.
 Hidden browsers for Claude (off at first): `python ~/.claude-plus/setup.py browser on`, see "Hidden browsers" in the README.
 
 ## Why

@@ -147,7 +147,7 @@ The sign-in bridge and the hidden browser keep no log of their own: the table on
 The log stays on your PC, below about 8 MB, and hides what looks like a key or a password. Off: `python ~/.claude-plus/setup.py off full_log`.
 
 ## Mini brain
-**Taken out since 2.7.2.** It was a small model on your PC that read each message and warned Claude. Too many of its warnings were wrong: of 57 real ones in three days we count one as clearly right. So we train our own model for this job, and it comes back when it passes our exam.
+**Taken out since 2.7.1.** It was a small model on your PC that read each message and warned Claude. Too many of its warnings were wrong: of 57 real ones in three days we count one as clearly right. So we train our own model for this job, and it comes back when it passes our exam.
 
 An update deletes the old files (1.3 to 4 GB). Every part of Claude+ works without it: the plain rules decide. The search through old notes stays; its small model is [bekko-embedding-v1-a25m](https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m) (MIT, 234 MB).
 
