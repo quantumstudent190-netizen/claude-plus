@@ -55,11 +55,6 @@ def iso(t):
     return datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M:%S") if t else None
 
 
-def dur(s):
-    s = int(s)
-    return f"{s // 3600}h{s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m{s % 60:02d}s"
-
-
 def day_range(start, end=None):
     """'2026-12-09' or '2026-12-01..2026-12-09' or (start, end) -> unix span covering whole days"""
     if end is None and start and ".." in start:

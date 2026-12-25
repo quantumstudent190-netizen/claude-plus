@@ -44,7 +44,7 @@ def said(prompt):
     return "" if p.startswith(AUTO + ("<system-reminder",)) else p
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "answered": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "did": False, "ended": False, "wish": False, "midway": ""}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "answered": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "did": False, "ended": False, "wish": False, "midway": "", "chats": {}}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def text(n):
@@ -157,7 +157,7 @@ def report(v, sid, kind):
     elif kind == "answer":
         if v["answered"]: return "deny", "You answered this message already. Go on with the work; the next words are the final report."
         v["answered"] = True
-    elif v["runs"] or v["what"]: return "deny", "Something you started may still run" + (f" (at the last look: {'; '.join(f'{k} {x}' for k, x in v['what'].items())})" if v["what"] else "") + ". Wait for it: end your turn with the one word \"waiting\" (nobody sees it), you are called when it is back; if nothing runs, you are asked right away. Not needed any more, or hanging: stop it (TaskStop), then end your turn."
+    elif v["runs"] or v["what"]: return "deny", "Something you started may still run" + (f" (at the last look: {'; '.join(f'{k} {x}' for k, x in v['what'].items())})" if v["what"] else "") + ". Wait for it: end your turn with the one word \"waiting\" (nobody sees it), you are called when it is back; if nothing runs, you are asked right away. Not needed any more, or hanging: stop it (TaskStop; a chat you started: archive it), then end your turn."
     elif kind == "done" and v["ask"]: return "deny", WAIT + command(v["ask"])
     elif kind == "done" and v["owed"]: return "deny", owes(v)
     elif kind == "done" and v["did"] and not v["ended"] and there(END):
@@ -203,6 +203,7 @@ def before(v, sid, tool, inp):
         return (None, "") if tool in LOOK else ("deny", WAIT + command(v["ask"]))
     if tool in LOOK: return None, ""
     if v["owed"]: return "deny", owes(v)
+    if tool in ("mcp__ccd_session_mgmt__archive_session", "mcp__ccd_session_mgmt__stop_session"): v["chats"].pop(str(inp.get("session_id")), None); v["what"].pop(str(inp.get("session_id")), None)
     if tool in STARTS or inp.get("run_in_background"): v["runs"] = True
     if v["wish"]: v["wish"], v["ended"] = False, False
     if tool in CHANGES: v["changed"], v["ended"] = True, False           # changed after the check: the end of the job asks again
@@ -234,6 +235,7 @@ def event(c, sid, what, e):
     """what the door says to one event; on() writes it into the log"""
     if what == "UserPromptSubmit":
         if not (p := said(e.get("prompt"))):
+            for x in re.findall(r"\((local_[\w-]+)\) (?:finished|was stopped|failed|ended)", str(e.get("prompt"))) if c.v else (): c.v["chats"].pop(x, None)      # a chat it started has ended its turn
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None)      # that one is back
             return None
         c.v = v = c.v or new(); v.update(shown=False, gate="", answered=False, again=0, told=False); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
@@ -258,6 +260,7 @@ def event(c, sid, what, e):
         if tool == "Skill":
             n = skill(inp)
             if n in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], n}); v["owed"] = [x for x in v["owed"] if x != n]
+        elif tool == "mcp__ccd_session__start_session": v["chats"].update({x: time.time() for x in re.findall(r"session_id: (local_[\w-]+)", json.dumps(e.get("tool_response")))})      # Claude Code does not count a started chat as running
         elif tool == "AskUserQuestion": v["gate"] = ""                # they answered on the card: on with it
         elif tool == "SendUserFile": v["shown"] = v["shown"] or any(fresh(f, v.get("since", 0)) for f in inp.get("files") or [])
         elif tool.endswith("__show_widget"): v["shown"] = v["shown"] or str(inp.get("title") or "").endswith("status")
@@ -267,7 +270,7 @@ def event(c, sid, what, e):
 
 def stop(v, sid, e):
     """the round wants to end: with an open gate it may, once the visual was shown; with something running it may, in silence; else it goes on"""
-    v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["runs"], runs = False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]
+    v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["chats"] = {k: t for k, t in v["chats"].items() if t > time.time() - 7200}; v["what"].update({k: "a chat you started" for k in v["chats"]}); v["runs"], runs = False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]
     answered = v["gate"] in ("answer", "midway-asked")
     if v["gate"] == "midway-asked" or answered and (v["changed"] or runs or left(sid)) or v["gate"] == "tidy-up": v["gate"] = ""      # answered in the middle of the work, or a summary that never came: on with it
     if v["gate"]:

@@ -157,6 +157,13 @@ ev("UserPromptSubmit", "M", "no", prompt="how far are you?"); ask_gate("midway",
 ev("UserPromptSubmit", "M", "no", prompt="and now?"); assert no(ask_gate("midway-asked", "M")) and ask_gate("midway-asked", "M")["do"] == "allow"; use("Edit", "M"); ev("UserPromptSubmit", "M", "no", prompt="again"); ask_gate("midway", "M"); ask_gate("midway-asked", "M"); assert "Your answer was shown" in ev("Stop", "M", **idle)["stop"] and quiet("M")      # nothing runs, not done: on with it
 start("N"); ask_gate("midway", "N"); ask_gate("midway-asked", "N"); status("N"); assert "stop" in ev("Stop", "N", **idle) and quiet("N")      # midway ends no job, also a small one
 use(sid="N"); gate("done", "N"); gate("done", "N"); assert not quiet("N") and "visual" in ev("Stop", "N", **idle)["stop"]                              # and its picture is not the final one
+# a chat it started runs until its note comes, for two hours at most
+new_chat = lambda x: ev("PostToolUse", "S", tool_name="mcp__ccd_session__start_session", tool_input={}, tool_response=[{"type": "text", "text": f'Started session "x" (session_id: {x}, name: x).'}])
+ends = lambda x: ev("UserPromptSubmit", "S", prompt=f'<system-reminder>\nThe session "x" you started ({x}) finished a turn. Read it\n</system-reminder>')
+start("S"); use("mcp__ccd_session__start_session", "S"); new_chat("local_a-1"); new_chat("local_b-2"); assert ev("Stop", "S", **idle) is None and quiet("S") and "local_a-1" in ask_gate("done", "S")["say"]
+ends("local_a-1"); assert ev("Stop", "S", **idle) is None and "local_b-2" in ask_gate("done", "S")["say"]; ends("local_b-2"); assert "stop" in ev("Stop", "S", **idle)
+new_chat("local_d"); assert ev("Stop", "S", **idle) is None; ev("PreToolUse", "S", tool_name="mcp__ccd_session_mgmt__archive_session", tool_input={"session_id": "local_d"}); assert "stop" in ev("Stop", "S", **idle)      # archived = no longer waited for
+new_chat("local_c"); now_ = d.time.time; d.time.time = lambda: now_() + 7300; assert "stop" in ev("Stop", "S", **idle); d.time.time = now_
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid: ""; d.there = list
 for run in range(4000):

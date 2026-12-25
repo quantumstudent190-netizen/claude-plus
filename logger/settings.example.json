@@ -111,7 +111,7 @@
         ]
       },
       {
-        "matcher": "Skill|SendUserFile|mcp__visualize__show_widget|AskUserQuestion",
+        "matcher": "Skill|SendUserFile|mcp__visualize__show_widget|AskUserQuestion|mcp__ccd_session__start_session",
         "hooks": [
           {
             "type": "command",
