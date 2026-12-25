@@ -1,0 +1,86 @@
+name: Linux and Mac
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/systems.yml', 'logger/**', 'switcher/**', 'tools/**', '*.py', '*.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: python -m pip install -q psutil numpy playwright && python -m playwright install chromium >/dev/null && npm install -g --silent @anthropic-ai/claude-code
+      - name: what a Mac tells about a running program
+        if: runner.os == 'macOS'
+        run: |
+          PROBE=here python - <<'P'
+          import os, psutil, subprocess, sys, time
+          for how in ({}, {'start_new_session': True}):
+              p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(9)'], **how); time.sleep(1); q = psutil.Process(p.pid)
+              try: print('environ', q.environ().get('PROBE'), len(q.environ()))
+              except Exception as e: print('environ', repr(e))
+              print(q.name(), q.ppid(), q.exe(), subprocess.run(['ps', 'eww', '-o', 'command=', '-p', str(p.pid)], capture_output=True, text=True).stdout.count('PROBE'))
+          P
+      - name: every test, each on its own
+        run: PLAYWRIGHT_BROWSERS_PATH=$(python -c "import os,sys;print(os.path.expanduser('~/Library/Caches/ms-playwright' if sys.platform=='darwin' else '~/.cache/ms-playwright'))") python tools/all_tests.py
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Claude Code itself
+        run: npm install -g --silent @anthropic-ai/claude-code && claude --version
+      - name: install, look, again, uninstall
+        run: |
+          set -eu
+          mkdir -p ~/.claude; printf '{\n  "cleanupPeriodDays": 77\n}\n' > ~/.claude/settings.json; cp ~/.claude/settings.json /tmp/before.json
+          sh ./install.sh
+          P=~/.claude-plus; PY=$P/python/bin/python3
+          claude plugin list | grep -A3 claude-plus
+          test -f $P/browser/on && find $P/browser/obscura $P/browser/moli -maxdepth 3 -type f -perm -u+x
+          $PY $P/logger/logger.py write "hello" "from $(uname -s)" && $PY $P/logger/logger.py list "$(date +%F)" | grep hello
+          echo '{"session_id":"t","prompt":"hello","hook_event_name":"UserPromptSubmit"}' | $PY $P/run.py hooks/prompt_memory.py
+          $PY $P/watchdog/watchdog.py status | tail -4
+          cp logger/browser/hands/test_browser.py logger/browser/hands/test_again.py $P/browser/hands/; (cd $P/browser/hands && $PY test_browser.py && $PY test_again.py) || { echo "TROUBLE browser"; touch /tmp/trouble; }
+          $PY $P/mind/recall.py install && (cd logger/mind && MIND_MODEL=$P/mind/model $PY test_recall.py) || { echo "TROUBLE search"; touch /tmp/trouble; }
+          if [ "$(uname -sm)" != "Darwin x86_64" ]; then $PY $P/setup.py brain on && (cd logger/brain && BRAIN_HOME=$P/brain perl -e 'alarm 420; exec @ARGV' $PY test_brain.py) || { echo "TROUBLE brain"; touch /tmp/trouble; }; fi
+          sh ./install.sh
+          $P/switcher/app/python $P/switcher/app/switch.py json 2>&1 | grep -E "accounts|Claude data not found"; claude plugin list | grep -E "account-switcher|usage-feed"; ls ~/Library/LaunchAgents ~/.config/autostart 2>/dev/null | grep claude-plus; pgrep -fl "badge.py|watchdog.py"
+          $PY $P/setup.py uninstall --all
+          test -z "$(pgrep -f 'badge.py|watchdog.py')" && test -z "$(ls ~/Library/LaunchAgents ~/.config/autostart 2>/dev/null | grep claude-plus)"
+          cmp ~/.claude/settings.json /tmp/before.json && test ! -e $P && echo "everything as before"; test ! -e /tmp/trouble
+  switch:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: the Claude app itself, from its maker
+        run: |
+          pip install -q psutil
+          if [ "$(uname -s)" = Darwin ]; then brew install --cask --quiet claude | tail -1; xattr -dr com.apple.quarantine /Applications/Claude.app; exit; fi
+          sudo curl -fsSLo /usr/share/keyrings/claude-desktop-archive-keyring.asc https://downloads.claude.ai/claude-desktop/key.asc
+          echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main" | sudo tee /etc/apt/sources.list.d/claude-desktop.list
+          sudo apt-get -q update >/dev/null; sudo apt-get install -yq --no-install-recommends claude-desktop xvfb gnome-keyring dbus-x11 xdg-utils >/dev/null 2>&1; dpkg -s claude-desktop | grep Version
+      - name: switch with the real app
+        run: |
+          if [ "$(uname -s)" = Darwin ]; then python -u switcher/app/real_app.py; exit; fi
+          xvfb-run -a dbus-run-session -- sh -c 'echo -n x | gnome-keyring-daemon --unlock >/dev/null 2>&1; python -u switcher/app/real_app.py'

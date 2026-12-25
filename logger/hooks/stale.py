@@ -5,7 +5,7 @@ import glob, json, os, re, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); NOTES = os.path.join(H, "live-tasks.json")
 EVERY, OLD, QUIET, STAYS = 300, 900, 600, 3 * 3600          # seconds between two looks; younger is never stale; how long nothing happens; programs that are meant to stay
 SHELL = re.compile(r"^(bash|sh|zsh|dash|pwsh|powershell|cmd)(\.exe)?$", re.I); APP = re.compile(r"^(claude|node|electron)(\.exe)?$", re.I)
-OURS = re.compile(r"claude-account-switcher|[\\/]watchdog[\\/]|[\\/]brain[\\/]|live\.py\W+work|recall\.py|remote-control|--mcp\b|[\w-]*mcp(\.exe|\b)", re.I)
+OURS = re.compile(r"claude-account-switcher|[\\/]switcher[\\/]app|[\\/]watchdog[\\/]|[\\/]brain[\\/]|live\.py\W+work|recall\.py|remote-control|--mcp\b|[\w-]*mcp(\.exe|\b)", re.I)
 
 
 WAITS = re.compile(r"\b(sleep|wait\w*|watch\w*|until|poll\w*|tail\s+-f|Start-Sleep|Monitor|jobs\.py\W+done)\b", re.I)          # it waits on purpose, for another computer or another program
@@ -23,9 +23,9 @@ def inner(p, kids):
         k = todo.pop(0)
         if SHELL.match(k.info["name"] or ""): todo += kids.get(k.pid, []); continue
         if (k.info["name"] or "").lower() == "conhost.exe": continue
-        try: return " ".join(k.cmdline())
+        try: return k.cmdline()
         except Exception: pass
-    return "a shell command that only waits"
+    return ["a shell command that only waits"]
 
 
 def on_purpose(p, kids):
@@ -52,7 +52,9 @@ def found(old, now):
     all_, out = {}, {}
     for p in psutil.process_iter(["name", "ppid", "create_time", "cpu_times"]): all_[p.pid] = p
     def above(p):
-        q = all_.get(p.info["ppid"]); return q if q and (q.info["create_time"] or 0) <= (p.info["create_time"] or 0) + 1 else None      # a number that was given to another program is no parent
+        q = all_.get(p.info["ppid"])
+        if q and os.name != "nt" and (q.pid == 1 or q.info["name"] == "systemd"): return None      # Linux and macOS give a program whose parent ended to the first program of all
+        return q if q and (q.info["create_time"] or 0) <= (p.info["create_time"] or 0) + 1 else None      # a number that was given to another program is no parent
     kids = {}
     for p in all_.values():
         if q := above(p): kids.setdefault(q.pid, []).append(p)
@@ -64,11 +66,11 @@ def found(old, now):
         if not inside and q is not None: continue
         key = f"{p.pid}:{int(start)}"; o = old.get(key)
         if o is None:
-            sid = sid_of(p); cmd = ""
+            sid = sid_of(p); cmd = []
             if sid:
-                try: cmd = inner(p, kids) if inside else " ".join(p.cmdline())
+                try: cmd = inner(p, kids) if inside else p.cmdline()
                 except Exception: sid = ""
-            o = {"sid": sid if not OURS.search(cmd) else "", "what": " ".join(cmd.split())[:220] or name, "start": start, "cpu": -1, "seen": now, "left": not inside, "pid": p.pid}
+            o = {"sid": sid if not OURS.search(" ".join(cmd)) else "", "what": " ".join(" ".join([re.split(r"[\\/]", cmd[0])[-1], *cmd[1:]] if cmd else []).split())[:400] or name, "start": start, "cpu": -1, "seen": now, "left": not inside, "pid": p.pid}
         c = cpu(p); idle = c - o["cpu"] < max(.3, (now - o["seen"]) * .002)      # waiting costs next to nothing
         if inside or "jobs.py" in o["what"]: o = {**o, "waits": o.get("waits") or on_purpose(p, kids)}
         out[key] = {**o, "cpu": o["cpu"] if idle else c, "seen": o["seen"] if idle else now}
@@ -114,7 +116,7 @@ def look(stays=lambda what: False, now=None, force=False):
         if not t["sid"] or age < OLD: continue
         closed = t["sid"] not in open_
         if not (quiet >= QUIET or t["left"] and closed): continue
-        same = f"{t['sid']}|{re.sub(r'[0-9]+', '', t['what'])[:120]}|{t['left']}"
+        same = f"{t['sid']}|{re.sub(r'[0-9]+', '', t['what'])}|{t['left']}"
         if same in told or quiet < STAYS and (t.get("waits") or stays(t["what"])): continue
         told[same] = now; job = re.search(r"jobs\.py\W+_wrap\W+(\S+)", t["what"]); name = f"the job {job[1]}" if job else f'"{t["what"][:150]}"'
         out.append((t["sid"], key, f"- A background task looks forgotten: {name}, started {age / 60:.0f} minutes ago, " + (f"has done nothing for {quiet / 60:.0f} minutes" if quiet >= QUIET else "is still at work") + (", its chat is closed" if closed else ", the command that started it has ended" if t["left"] and not job else "")

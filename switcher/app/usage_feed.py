@@ -30,6 +30,11 @@ def session_account(names, current):
     app), named as in the switcher; with none given, nothing (current is not a safe guess). A session started before a switch still measures
     its old account, so 'current' alone filed the other account's used-up week under this one (2026-12-20)."""
     import os
+    mine = os.environ.get('CLAUDE_CODE_ACCOUNT_UUID')
+    if mine:                                             # the app tells each chat the number of its account: no name has to be known
+        import switch as S
+        hit = [n for n in names if S.owner_id(n) == mine]
+        if hit: return hit[0]
     email = os.environ.get('CLAUDE_CODE_USER_EMAIL', '').strip().lower()
     if email:
         try:

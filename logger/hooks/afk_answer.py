@@ -1,18 +1,13 @@
 """PreToolUse hook for AskUserQuestion: when the owner has been away (no keyboard/mouse input for AFK_MIN minutes),
 the question is not shown; Claude is told to take its own recommended (first) option, log it, and go on. Only
 Claude's own questions: permission prompts are never touched."""
-import ctypes, json, os, subprocess, sys
+import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 AFK_MIN = 10
 
 
-def idle_minutes():
-    class LII(ctypes.Structure):
-        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
-    li = LII(); li.cbSize = ctypes.sizeof(LII)
-    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)): return 0.0
-    return ((ctypes.windll.kernel32.GetTickCount() - li.dwTime) & 0xFFFFFFFF) / 60000.0
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from places import idle_minutes
 
 
 def main():

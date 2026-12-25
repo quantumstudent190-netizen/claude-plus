@@ -1,6 +1,6 @@
 # Claude+
 
-Claude+ is **claude-logger** and **claude-account-switcher** merged into one tool for Claude Code on Windows.
+Claude+ is **claude-logger** and **claude-account-switcher** merged into one tool for Claude Code on Windows, Linux and macOS.
 Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free and open source (MIT). See it move: **[lemwright.pages.dev/claude-plus](https://lemwright.pages.dev/claude-plus/)**
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
@@ -25,11 +25,21 @@ Both histories are kept (git subtree), so nothing from the two old projects is l
 
 What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
-## Install (Windows, PowerShell)
+## Install
+
+Windows, in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.ps1 | iex
 ```
+
+Linux and macOS, in a terminal (from 2.7.1 on; no administrator rights, everything stays in your home folder):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.sh | sh
+```
+
+There it brings its own Python. Wherever this page says `python`, write `~/.claude-plus/python/bin/python3`. What is different there: [On Linux and macOS](#on-linux-and-macos).
 
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
 The mini brain, two hidden browsers, the PC watchdog, the search through your old chats and the old notes that come by themselves are part of it. If one of them cannot be fetched, the installer names it and goes on.
@@ -65,6 +75,24 @@ The [PC watchdog](logger/README.md#usage-containers-the-pc-watchdog-and-the-smar
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
 Not inside, on purpose: our own rules, notes and accounts.
+
+### On Linux and macOS
+
+| Part | Windows | Linux | macOS |
+|---|---|---|---|
+| Notebook, goals, hooks, work packs, jobs, timers, skill packs | yes | yes | yes |
+| Two hidden browsers, search through old notes | yes | yes | yes |
+| Mini brain | yes | yes | with an Apple chip. On an Intel Mac it is left out: the makers of its engine have no ready file for it |
+| Account switcher: menu in the app, switch at 100%, chats go on by themselves | yes | yes | yes |
+| Accounts page | a window of its own, and an icon beside the clock | opens in your browser | opens in your browser |
+| Live usage of the account in use | from Claude's label and from Claude Code | from Claude Code | from Claude Code |
+| PC watchdog | a ceiling for every program | a ceiling for Claude's own work; other programs are left alone | Claude's heavy work steps back while a game runs or the Mac is busy; macOS has no ceiling for processors |
+| Your Claude sign-in for the app's own browser panel | through a small helper | not there | not there |
+
+Needed: Linux with glibc (Ubuntu, Debian, Fedora, Arch and others; not Alpine), or macOS. The account switcher needs the Claude desktop app, which its maker offers for Ubuntu and Debian.
+
+How it was tested: every test runs on Linux and on Macs with Apple and Intel chips; there Claude+ is also installed, updated and removed for real, and the real Claude app is closed, given another sign-in and opened again.
+**Not tested: a change between two real accounts on Linux or macOS**, because the test machines are signed in to none. If something goes wrong there, please [tell us](https://github.com/quantumstudent190-netizen/claude-plus/issues).
 
 ### What no guard can do
 
@@ -153,7 +181,7 @@ So it only ever reminds, and when it is unsure, busy or off, the plain rules dec
 
 ## Gets better by itself
 
-`improve/` looks for what keeps costing you, cures it, and checks that the cure really helped. No second Claude, no Claude usage for the search.
+`improve/` looks for what keeps costing you, cures it, and checks that the cure really helped. No second Claude, no Claude usage for the search. [Why it works this way](logger/improve/DESIGN.md)
 
 | Step | Command (`python ~/.claude-plus/improve/...`) |
 |---|---|

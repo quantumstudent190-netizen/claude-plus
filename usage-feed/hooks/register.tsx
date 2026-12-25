@@ -5,7 +5,8 @@ const FEED = "import os,runpy,sys;p=os.path.expandvars(r'%LOCALAPPDATA%\\claude-
 
 async function feed($: EngineInterface, limits: SessionRateLimit[]) {
   if (limits.length === 0) return
-  const r = await $.process.run(['python', '-c', FEED, JSON.stringify(limits)], { timeoutMs: 30000 }).catch((e: unknown) => ({ exitCode: -1, stdout: '', stderr: String(e) }))
+  const windows = (await $.session.info()).platform === 'windows'
+  const r = await $.process.run(windows ? ['python', '-c', FEED, JSON.stringify(limits)] : ['sh', '-c', 'd="$HOME/.claude-plus/switcher/app"; exec "$d/python" "$d/usage_feed.py" "$1"', 'sh', JSON.stringify(limits)], { timeoutMs: 30000 }).catch((e: unknown) => ({ exitCode: -1, stdout: '', stderr: String(e) }))
   if (r.exitCode !== 0) $.ui.log(`plus-usage-feed: ${r.stderr.slice(-300)}`, { to: 'debug' })
 }
 

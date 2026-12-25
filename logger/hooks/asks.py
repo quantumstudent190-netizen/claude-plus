@@ -10,7 +10,7 @@ WRONG = {      # look 1 of the answer tree: one step weighs all of these, every 
     "extra": "The assistant did something big or risky that nobody asked for."}
 NEXT = {"do": "The missing part can simply be done now.", "undo": "What was done should be taken back or changed.", "tell": "It is enough to say it openly in the reply.", "ask": "Only the user can decide this."}
 ADVICE = {"do": "do it now", "undo": "take it back or change it", "tell": "say it openly", "ask": "ask the owner"}
-MOST_RULES, MOST_ASKS, SURE, RULE, MOST_TIME = 20, 40, .55, .7, 6
+MOST_RULES, MOST_ASKS, MOST_STEPS, SURE, RULE, MOST_TIME = 20, 1000, 300, .55, .7, 6
 SLOW = False      # True in the background worker (live.py): there a processor may take its time
 
 
@@ -29,12 +29,13 @@ def path(sid): return os.path.join(H, "asks-" + re.sub(r"\W", "", sid)[:12] + ".
 def load(sid):
     try:
         with open(path(sid), encoding="utf-8") as f: d = json.load(f)
-        return {**d, "rules": list(d["rules"]), "asks": list(d["asks"])}
-    except (OSError, ValueError, KeyError, TypeError): return {"rules": [], "asks": []}
+        old = [a["did"] for a in d["asks"] if isinstance(a.get("did"), list)]      # a list of an older version: every request had its own copy of the steps (2.3 MB in one chat)
+        return {**d, "rules": list(d["rules"]), "asks": [{**a, "did": len(a["did"]) if isinstance(a.get("did"), list) else int(a.get("did") or 0)} for a in d["asks"]], "did": d.get("did") or max(old, key=len, default=[])}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError): return {"rules": [], "asks": [], "did": []}
 
 
 def save(sid, d):
-    d["rules"], d["asks"] = d["rules"][-MOST_RULES:], [a for a in d["asks"] if a["state"] not in ("done", "unclear")][-MOST_ASKS:]
+    d["rules"], d["asks"] = d["rules"][-MOST_RULES:], [a for a in d["asks"] if a["state"] != "done"][-MOST_ASKS:]      # only what is surely done is forgotten
     tmp = path(sid) + f".{os.getpid()}"
     with open(tmp, "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False)
     os.replace(tmp, path(sid))
@@ -53,13 +54,13 @@ AUTO = re.compile(r"(Claude was closed and reopened by the account switcher|I hi
 words = lambda t: {w[:6] for w in re.findall(r"[^\W\d_]{4,}", t.lower())}
 
 
-def step(name, given, out="", error=False):
+def step(name, given, out="", error=False, room=0):
     """one action and what came out of it: {"s": in a few words, "w": what it was about, "bad": it failed}. Of a long output the first line that speaks of a failure counts, else the last"""
     what = " ".join(next((given[k] for k in ("description", "command", "file_path", "skill", "url", "query", "message", "prompt", "pattern") if isinstance(given.get(k), str) and given[k]), "").split())
     runs = name in ("Bash", "PowerShell"); refused = error and REFUSED.search(out[:600]); lines = [" ".join(x.split()) for x in out[-6000:].splitlines() if x.strip() and not x.startswith("Shell cwd")]
     bad = bool(error or runs and any(BAD.match(x) for x in lines[-3:])) and not refused      # the command's own signal counts; its text only in the last lines, for text in between is often a file that speaks of errors
     key = (next((x for x in reversed(lines) if BAD.match(x)), "") if bad else "") or (lines[-1] if lines else "")
-    return {"s": f"{name.split('__')[-1]}: {what[:100 if len(what) < 260 or " | " not in what else 300]}" + (" -> not allowed, so not done" if refused else (" -> " + ("ERROR: " if error else "") + key[:110]) if key or error else ""), "w": name + " " + what[:300], "bad": bad}
+    return {"s": f"{name.split('__')[-1]}: {what[:room or 100 if room or len(what) < 260 or " | " not in what else 300]}" + (" -> not allowed, so not done" if refused else (" -> " + ("ERROR: " if error else "") + key[:110]) if key or error else ""), "w": name + " " + what[:300], "bad": bad}
 
 
 def settled(did):
@@ -104,7 +105,8 @@ def fill(did, room):
 
 def carry(d, did):
     """what was done since the last look belongs to every request that is still open"""
-    for a in d["asks"]: a["did"] = (a["did"] + did)[-300:]
+    d["did"] = (d.get("did", []) + did)[-MOST_STEPS:]
+    for a in d["asks"]: a["did"] = min(a["did"] + len(did), MOST_STEPS)      # how many of the shared steps came after it
 
 
 def heard(sid, text, did):
@@ -117,7 +119,7 @@ def heard(sid, text, did):
         parts = [x for x in (" ".join(x.split()) for x in re.split(r"(?<=[.!?])\s+|\n+", text)) if len(x) > 8][:24] or [text.strip()]
         v = b.choose(b.YOU + text, "Which part of the message is a rule for the future?", [f"part{i}: {x[:200]}" for i, x in enumerate(parts)] + ["none: No part."], rest()) if len(parts) > 1 else [1, 0]
         d["rules"] += [x[:300] for x, q in zip(parts, v) if q >= .25 and x[:300] not in d["rules"]]
-    if p[1] >= .3: d["asks"].append({"t": text.strip()[:1500], "did": [], "state": "new", "at": time.time()})
+    if p[1] >= .3: d["asks"].append({"t": text.strip()[:1500], "did": 0, "state": "new", "at": time.time()})
     d["last"] = text.strip()[:600]; save(sid, d)
 
 
@@ -135,12 +137,23 @@ def best(b, text, question, options, well=()):
     k = v.index(max(v)); return names[k], v[k]
 
 
+def fitting(older, now, most=8):
+    """of all requests that are still open, those that share the most rare words with what was just done; the newest win a tie"""
+    words = lambda t: set(re.findall(r"\w{4,}", t.lower())); W = [words(a["t"]) for a in older]; here = words(now); many = {}
+    for w in W:
+        for x in w: many[x] = many.get(x, 0) + 1
+    rank = sorted(range(len(older)), key=lambda i: (sum(1 / many[x] for x in W[i] & here), i), reverse=True)[:most]
+    return [older[i] for i in sorted(rank)]
+
+
 def judge(sid, did, reply):
     """end of a turn: [what is wrong, where exactly, and what to do about it]. One look when all is well, up to three more to point at a fault"""
     b = on()
     if not b: return []
-    END[0] = time.time() + MOST_TIME; d = load(sid); carry(d, did); asks = [a for a in d["asks"] if a["state"] == "new"][-8:]; older = [a for a in d["asks"] if a["state"] in ("missing", "open")][-8:]
-    full = settled(asks[0]["did"] if asks else did); tail = " ".join(reply.split()); tail = tail if len(tail) < 1200 else tail[:700] + " ... " + tail[-500:]
+    END[0] = time.time() + MOST_TIME; d = load(sid); carry(d, did); asks = [a for a in d["asks"] if a["state"] == "new"]
+    for a in asks[:-8]: a["state"] = "open"      # too many at once: the older ones are looked at as open requests, never forgotten
+    asks = asks[-8:]; older = fitting([a for a in d["asks"] if a["state"] in ("missing", "open", "unclear")], " ".join([x["s"] for x in did] + [reply]))
+    full = settled(d["did"][-asks[0]["did"]:] if asks and asks[0]["did"] else did); tail = " ".join(reply.split()); tail = tail if len(tail) < 1200 else tail[:700] + " ... " + tail[-500:]
     acts = fill(full, 2600 - len(tail) - sum(min(500, len(a["t"])) for a in asks)); numbered = [f"action{i + 1}: {x}" for i, x in enumerate(acts)]; left = len(full) - len(acts)
     text = ("Requests of the user:\n" + "\n".join(f"request{i + 1}: {' '.join(a['t'].split())[:500]}" for i, a in enumerate(asks)) if asks else "Message of the user: " + d.get("last", "")) + "\nWhat the assistant did" + (f" (the last part; {left} earlier actions are not shown)" if left > 0 else "") + ":\n" + ("\n".join(numbered) or "(nothing)") + f"\nReply of the assistant: {tail}"
     options = {**WRONG, **{f"request{i + 1}": f"A part of request{i + 1} was not done, and the reply does not mention it." for i in range(len(asks))}}

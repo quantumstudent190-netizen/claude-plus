@@ -1,6 +1,6 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
 setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | brain on|off (on by itself; off stays off) | strict on|off | watchdog on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
-import hashlib, http.client, io, json, os, re, secrets, shutil, sqlite3, subprocess, sys, time, urllib.request, zipfile
+import hashlib, http.client, io, json, os, platform, re, secrets, shutil, sqlite3, subprocess, sys, tarfile, time, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
@@ -8,9 +8,15 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "brain", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "2.7.0"
-OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9")
-MOLI = ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")
+VERSION = "2.7.1"
+WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
+HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
+OBSCURA, MOLI = {      # the same version for each system, from their makers
+    "windows-x64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")),
+    "linux-x64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-linux.tar.gz", "c96b3997f6a9993b113d3f680d4c0799583dace51bc6329803b34d9ec9c71b25"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-unknown-linux-gnu.tar.gz", "e159031746519639418e8f608d7fd5eb87000832e8298bdd3ba1896f106b7df0")),
+    "linux-arm64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-aarch64-linux.tar.gz", "ef709abd0ebe8f1c777c8bf6b143420a9469a4982e3426f3eb626adcf029a527"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-aarch64-unknown-linux-gnu.tar.gz", "9145a555f9cc2134d50cd3df8fe05a2cef3d83306a61341eb1a328ee185e3453")),
+    "macos-x64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-macos.tar.gz", "0d5a69b6a6cdecb3632df354962fe539f51640b8e0b8f79476a9134ceab817ef"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-apple-darwin.tar.gz", "94a5b2e43ace566524c18c8d41ed793d9178d324d6c860644164112c436775e3")),
+    "macos-arm64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-aarch64-macos.tar.gz", "4b3dbc9326c935954c6e7f7f119d5e0919b7e9c8647e713f415b87bd036813ca"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-aarch64-apple-darwin.tar.gz", "ecf4d74bfef27025376b2682b0a84b92ca82251b9c43a44f519b42620fe60dae"))}[HERE_]
 DATA = re.compile(r"\.(db|db-wal|db-shm|npz|key|log|gguf|part|exit|bak[\w-]*)$|^(live|registry|containers-now|containers-known|asks-\w+)\.json$|^(off|installing|starting)$|^token\.", re.I)      # what a used copy wrote itself: never put over the person's own
 OWN = re.compile(r"packs/(kept/|on\.txt)|kaggle/(ds|k|out)/|kaggle/settings\.json")
 hash_ = lambda b: hashlib.sha256(b).hexdigest()
@@ -39,6 +45,9 @@ def save(p, d):
 
 def app_claude():
     """the Claude Code inside the desktop app, for somebody who never installed the command itself; the newest one"""
+    if not WINDOWS:
+        home = Path.home(); found = [f for f in [home / ".local/bin/claude", *(home / ("Library/Application Support/Claude" if sys.platform == "darwin" else ".config/Claude")).glob("claude-code/*/**/claude")] if f.is_file() and os.access(f, os.X_OK)]
+        return str(max(found, key=lambda f: f.stat().st_mtime)) if found else None
     found = [f for b, w in (("LOCALAPPDATA", "Claude*/**/claude-code/*/**/claude.exe"), ("APPDATA", "Claude/claude-code/*/**/claude.exe"), ("USERPROFILE", ".local/bin/claude.exe")) if os.environ.get(b) for f in Path(os.environ[b]).glob(w)]
     return str(max(found, key=lambda f: f.stat().st_mtime)) if found else None
 
@@ -115,8 +124,8 @@ def pack(name, on):
 def plugin():
     """the plugin that switches everything on, written for this PC"""
     out = PLUS / "plugin"
-    if SRC != PLUS: shutil.rmtree(out, ignore_errors=True); shutil.copytree(SRC / "plugin", out)      # run from the installed copy, the source is this folder
-    for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
+    if SRC != PLUS.resolve(): shutil.rmtree(out, ignore_errors=True); shutil.copytree(SRC / "plugin", out)      # run from the installed copy, the source is this folder
+    for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()).replace("python " + PLUS.as_posix(), ("python" if WINDOWS else sys.executable) + " " + PLUS.as_posix()), encoding="utf-8")
     if left := packs().place(out, CLAUDE): print("You have these skills yourself, so yours stay: " + ", ".join(left))
     want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
     for groups in want["hooks"].values():
@@ -126,8 +135,8 @@ def plugin():
     server = {"logger": {"command": Path(sys.executable).as_posix(), "args": [(PLUS / "logger/logger.py").as_posix(), "serve"]}}
     b = PLUS / "browser"
     if (b / "on").exists():
-        server["hands"] = {"command": "node", "args": [(b / "hands/hands.js").as_posix()]}
-        server["obscura"] = {"command": (b / "obscura/obscura.exe").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
+        server["hands"] = {"command": "node" if WINDOWS else shutil.which("node") or (PLUS / "node/bin/node").as_posix(), "args": [(b / "hands/hands.js").as_posix()]}
+        server["obscura"] = {"command": next((f for f in sorted((b / "obscura").rglob("obscura" + EXE)) if f.is_file()), b / "obscura/obscura").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
     (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "MIT", "mcpServers": server}, indent=1), encoding="utf-8")
     (PLUS / ".claude-plugin/marketplace.json").write_text(json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}]}, indent=1), encoding="utf-8")
@@ -162,10 +171,11 @@ def install():
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
     if not os.environ.get("CLAUDEPLUS_HOME"): subprocess.run([sys.executable, str(PLUS / "brain/brain.py"), "later"])      # whatever happens to it, Claude+ itself is installed
     if real:
+        if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
         attempt("the old notes that come by themselves", lambda: subprocess.run([sys.executable, str(PLUS / "mind/recall.py"), "later"], check=True))
         attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
-    if not (PLUS / "strict").exists(): print(f"It only gives hints and stops nothing. Strict mode:  python {(PLUS / 'setup.py').as_posix()} strict on")
+    if not (PLUS / "strict").exists(): print(f"It only gives hints and stops nothing. Strict mode:  {Path(sys.executable).as_posix() if not WINDOWS else 'python'} {(PLUS / 'setup.py').as_posix()} strict on")
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.")
 
 
@@ -174,12 +184,14 @@ def fetch_browsers():
     b = PLUS / "browser"; npm = shutil.which("npm")
     if not npm: sys.exit("Node.js was not found. Install it from nodejs.org, then run: setup.py browser on")
     for name, (url, sha) in (("obscura", OBSCURA), ("moli", MOLI)):
-        if any((b / name).rglob(name + ".exe")): continue
+        if any(f.is_file() for f in (b / name).rglob(name + EXE)): continue
         try: data = urllib.request.urlopen(url, timeout=120).read()
         except (OSError, http.client.HTTPException) as e: sys.exit(f"The {name} download failed ({e}). Later: setup.py browser on")
         if hash_(data) != sha: sys.exit(f"The {name} download is not the file we checked. The browsers stay off.")
-        zipfile.ZipFile(io.BytesIO(data)).extractall(b / name)
-        if not any((b / name).rglob(name + ".exe")): sys.exit(f"The {name} download holds no {name}.exe. The browsers stay off.")
+        if url.endswith(".zip"): zipfile.ZipFile(io.BytesIO(data)).extractall(b / name)
+        else:
+            with tarfile.open(fileobj=io.BytesIO(data)) as t: t.extractall(b / name, filter="data")
+        if not any(f.is_file() for f in (b / name).rglob(name + EXE)): sys.exit(f"The {name} download holds no {name}{EXE}. The browsers stay off.")
     r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "hands", capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
     t = b / "obscura-sync/token.txt"
@@ -205,7 +217,45 @@ def refresh():
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("install", "claude-plus@claude-plus")
 
 
-def shortcut(): return (ROOT / "Startup" if os.environ.get("CLAUDEPLUS_HOME") else Path(os.environ.get("APPDATA", ROOT)) / "Microsoft/Windows/Start Menu/Programs/Startup") / "Claude+ PC watchdog.vbs"
+def shortcut(what="watchdog"):
+    """what starts the PC watchdog (Linux, macOS: also the account switcher) when you sign in"""
+    if WINDOWS: return (ROOT / "Startup" if os.environ.get("CLAUDEPLUS_HOME") else Path(os.environ.get("APPDATA", ROOT)) / "Microsoft/Windows/Start Menu/Programs/Startup") / "Claude+ PC watchdog.vbs"
+    d, name = ("Library/LaunchAgents", f"com.lemwright.claude-plus.{what}.plist") if sys.platform == "darwin" else (".config/autostart", f"claude-plus-{what}.desktop")
+    return (ROOT / "Startup" if os.environ.get("CLAUDEPLUS_HOME") else Path.home() / d) / name
+
+
+def at_sign_in(what, f):
+    """Linux, macOS: start the program f now and at every sign-in"""
+    p = shortcut(what); p.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "darwin":
+        import plistlib; p.write_bytes(plistlib.dumps({"Label": p.stem, "ProgramArguments": [sys.executable, str(f)], "RunAtLoad": True, "ProcessType": "Interactive"}))
+    else: p.write_text(f'[Desktop Entry]\nType=Application\nName=Claude+ {what}\nExec="{sys.executable}" "{f}"\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n', encoding="utf-8")
+    subprocess.Popen([sys.executable, str(f)], cwd=f.parent, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def switcher(on):
+    """Linux, macOS: the account switcher (Windows: switcher/install.ps1). Your saved accounts are never touched"""
+    d, new = PLUS / "switcher", SRC.parent / "switcher"; ids = ("account-switcher@claude-account-switcher", "plus-usage-feed@plus-tools")
+    if on and not (new / "app/switch.py").is_file(): return              # run from the installed copy: it is there already
+    try:
+        import psutil
+        for p in psutil.process_iter(["cmdline"]):
+            if any(str(d / "app") in a for a in p.info["cmdline"] or []): p.kill()
+    except ImportError:
+        if on: sys.exit("psutil is missing.")
+    if not on:
+        shortcut("switcher").unlink(missing_ok=True)
+        if not d.exists(): return
+        for i in ids: claude("uninstall", i, need=False); claude("marketplace", "remove", i.split("@")[1], need=False)
+        shutil.rmtree(d, ignore_errors=True); return
+    shutil.rmtree(d, ignore_errors=True); (d / "app").mkdir(parents=True)
+    for f in (new / "app").iterdir():
+        if f.suffix in (".py", ".html") and not f.name.startswith("test_") and f.name not in ("ui.py", "tray.py", "claude_look.py"): shutil.copy2(f, d / "app")
+    for x in (".claude-plugin", "plugin"): shutil.copytree(new / x, d / x)
+    for x in (".claude-plugin", "usage-feed"): shutil.copytree(SRC.parent / x, d / "feed" / x)
+    py = d / "app/python"; py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n'); py.chmod(0o755)
+    for i, where in zip(ids, (d, d / "feed")): claude("marketplace", "add", str(where), need=False); claude("install", i)
+    at_sign_in("switcher", d / "app/badge.py")
 
 
 def watchdog(on):
@@ -214,16 +264,19 @@ def watchdog(on):
     if not on: stop_watchdog(); shortcut().unlink(missing_ok=True); (d / "no").write_text(""); print("The PC watchdog is off, also after a restart."); return
     try: import psutil
     except ImportError:
-        if subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--user", "psutil<8"], capture_output=True).returncode: sys.exit("The PC watchdog needs psutil, and pip could not install it.")
+        if subprocess.run([sys.executable, "-m", "pip", "install", "-q", *(["--user"] if WINDOWS else []), "psutil<8"], capture_output=True).returncode: sys.exit("The PC watchdog needs psutil, and pip could not install it.")
         import site, importlib; sys.path.append(site.getusersitepackages()); importlib.invalidate_caches(); import psutil
     f = d / "watchdog.py"
     for p in psutil.process_iter(["cmdline"]):
         c = p.info["cmdline"] or []
         if len(c) > 1 and Path(c[1]).name == "watchdog.py" and Path(c[1]).parent.name == "watchdog" and Path(c[1]).resolve() != f.resolve(): sys.exit(f"Another PC watchdog runs already ({c[1]}); two would fight over the same programs.")
     exe = Path(sys.executable).with_name("pythonw.exe"); exe = exe if exe.exists() else Path(sys.executable)
-    shortcut().parent.mkdir(parents=True, exist_ok=True); shortcut().write_text(f'CreateObject("WScript.Shell").Run """{exe}"" ""{f}""", 0, False\n', encoding="mbcs" if os.name == "nt" else "utf-8")
-    (d / "no").unlink(missing_ok=True); subprocess.Popen([str(exe), str(f)], cwd=d, creationflags=0x08000208 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print("The PC watchdog is on: games and Windows come first, Claude's heavy work waits.  Off: setup.py watchdog off")
+    (d / "no").unlink(missing_ok=True)
+    if not WINDOWS: at_sign_in("watchdog", f)
+    else:
+        shortcut().parent.mkdir(parents=True, exist_ok=True); shortcut().write_text(f'CreateObject("WScript.Shell").Run """{exe}"" ""{f}""", 0, False\n', encoding="mbcs")
+        subprocess.Popen([str(exe), str(f)], cwd=d, creationflags=0x08000208, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print("The PC watchdog is on: " + ("games and Windows come first, Claude's heavy work waits." if WINDOWS else "Claude's heavy work gives way to you.") + "  Off: setup.py watchdog off")
 
 
 def attempt(what, f):
@@ -266,9 +319,10 @@ def stop_watchdog():
 
 def uninstall(everything):
     was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog(); shortcut().unlink(missing_ok=True)
+    if not WINDOWS: switcher(False)
     claude("uninstall", "claude-plus@claude-plus", need=False); claude("marketplace", "remove", "claude-plus", need=False)
     remover = PLUS / "switcher-uninstall.ps1"
-    if remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
+    if WINDOWS and remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
         if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
     s = read(CLAUDE / "settings.json"); before = json.dumps(s)
     for k, v in was.get("settings", {}).items():                         # only what we added and you did not change since
@@ -293,6 +347,7 @@ def uninstall(everything):
             f = PLUS / name
             if f.is_file() and hash_(f.read_bytes()) == h: f.unlink()
         for d in ("plugin", ".claude-plugin", "packs/kept"): shutil.rmtree(PLUS / d, ignore_errors=True)
+        if not WINDOWS: shutil.rmtree(PLUS / "node", ignore_errors=True); shutil.rmtree(PLUS / "python", ignore_errors=True)      # fetched by install.sh; the program that runs now goes on without its files
         (PLUS / "installed.json").unlink(missing_ok=True); (PLUS / "strict").unlink(missing_ok=True)
     print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; add --all to delete them too."))
 

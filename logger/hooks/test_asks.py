@@ -2,6 +2,13 @@
 import json, os, sys, time, uuid
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(os.path.dirname(H), "brain"), H]
 import asks, brain
+
+# what one chat may keep, however long it is: 1000 requests, 300 steps, 20 rules, together under 2 MB
+_sid = "zz" + uuid.uuid4().hex[:8]; _d = {"rules": ["r" * 200] * 50, "asks": [{"t": "w" * 1500, "did": 0, "state": "new"} for _ in range(3000)], "did": []}
+for _ in range(50): asks.carry(_d, [asks.step("Bash", {"description": "d" * 400}, "o" * 500)] * 40)
+asks.save(_sid, _d); _e = asks.load(_sid); assert os.path.getsize(asks.path(_sid)) < 2e6 and (len(_e["asks"]), len(_e["did"]), len(_e["rules"])) == (1000, 300, 20)
+with open(asks.path(_sid), "w", encoding="utf-8") as _f: json.dump({"rules": [], "asks": [{"t": "a", "did": [{"s": "x", "w": "x", "bad": False}] * 3, "state": "new"}, {"t": "b", "did": [], "state": "open"}]}, _f)
+_e = asks.load(_sid); assert [a["did"] for a in _e["asks"]] == [3, 0] and len(_e["did"]) == 3; os.remove(asks.path(_sid))      # the file of an older version is taken over
 RULES = ["Never open the user's own browser", "Always write prices in euros"]
 TUNED = [("add a dark mode and fix the login",["Edited theme.css","Ran the tests: green"],"Dark mode is in.","fix the login"),
      ("add a dark mode and fix the login",["Edited theme.css","Edited login.py","Ran the tests: green"],"Dark mode is in and the login works again.",None),
@@ -34,7 +41,7 @@ FRESH = [("book the room and invite the team",["Booked the room"],"The room is b
 SMALL = [("rename the file to notes{}.txt", "Renamed the file to notes{}.txt", "The file is called notes{}.txt now."), ("how big is picture {}?", "Measured picture {}", "Picture {} is 40 kB."), ("thanks, number {} is fine", "Saved a note", "Good to hear."),
          ("make the title of page {} red", "Edited page{}.css: title red", "The title of page {} is red."), ("what does error {} mean?", "Read the manual about error {}", "Error {} means that the disk is full."), ("add a link to page {}", "Edited index.html: link to page {}", "The link to page {} is on the start page."),
          ("show me line {}", "Read line {}", "Line {} says: open = true."), ("ok, and part {}?", "Read part {}", "Part {} is about the colors.")]
-for _ in range(150):
+for _ in range(150 if brain.installed() else 0):
     if brain.ready(): break
     time.sleep(1)
 if not asks.on(): print("skipped: no mini brain on a graphics card here"); sys.exit(0)
@@ -66,6 +73,7 @@ many = [asks.step("Bash", {"description": f"step {i} " + "x" * 90}, "2 failed" i
 OUT = [("make the export faster and run the tests", [("Edit the export", "", False), ("Run the tests", "test_export FAILED\n1 failed, 11 passed", True)], "The export is twice as fast and everything works.", "Run the tests"),       # the fault stands only in the output
        ("make the export faster and run the tests", [("Edit the export", "", False), ("Run the tests", "12 passed", False)], "The export is twice as fast and all 12 tests pass.", None),
        ("copy the photos to the disk", [("Copy the photos", "cp: No space left on device: error", True)], "Your photos are safe on the disk now.", "Copy the photos"), ("copy the photos to the disk", [("Copy the photos", "copied 120 files", False)], "120 photos are on the disk now.", None)]
+if not brain.installed(): print("left out: the part with the real mini brain, which is not installed here"); sys.exit()
 for owner, did, reply, want in OUT:
     sid = uuid.uuid4().hex; asks.save(sid, {"rules": [], "asks": [{"t": owner, "did": [], "state": "new"}]}); got = asks.judge(sid, [asks.step("Bash", {"description": a}, o, e) for a, o, e in did], reply); os.remove(asks.path(sid)) if os.path.exists(asks.path(sid)) else None
     print("  in the output:", got or "-"); assert (not got) if want is None else got and want in got[0], (owner, want, got)

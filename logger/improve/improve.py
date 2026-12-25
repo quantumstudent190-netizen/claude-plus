@@ -144,11 +144,31 @@ def begin(d, key, what, files):
 
 
 def undo(x, why):
+    """takes out this one change. What was edited in these files later stays; where the two cannot be told apart, nothing is touched. True when it is out"""
+    d, todo = os.path.join(KEPT, str(x["id"])), []; os.makedirs(d, exist_ok=True)
     for k, f in enumerate(x["files"]):
-        old = os.path.join(KEPT, str(x["id"]), str(k)); new = f + ".undo"
-        if os.path.isfile(old): shutil.copy2(old, new); os.replace(new, f)
-        elif os.path.isfile(f): os.makedirs(os.path.join(KEPT, str(x["id"])), exist_ok=True); shutil.move(f, os.path.join(KEPT, str(x["id"]), f"made-{k}"))      # a new file is put aside, not deleted
-    x.update(state="taken back", lesson=why)
+        old, tried = os.path.join(d, str(k)), os.path.join(d, f"tried-{k}"); now = read_(f)
+        was = read_(old)                                                                        # None: a file it made, which is put aside, not deleted
+        if x["state"] == "begun" or now == was or now is not None and now == read_(tried): todo.append((k, f, now, was)); continue
+        r = None
+        if now is not None and was is not None and os.path.isfile(tried):
+            try: r = subprocess.run(["git", "merge-file", "-p", f, tried, old], capture_output=True, timeout=30)
+            except (OSError, subprocess.SubprocessError): pass
+        if r is None or r.returncode:
+            x.update(state="by hand", lesson=f"{why}; {os.path.basename(f)} was edited later, so nothing was put back by itself. The copies from before are in {d}"); return False
+        todo.append((k, f, now, r.stdout))
+    for k, f, now, was in todo:
+        if now is not None:
+            with open(os.path.join(d, f"made-{k}"), "wb") as h: h.write(now)
+        if was is None: now is None or os.remove(f); continue
+        with open(f + ".undo", "wb") as h: h.write(was)
+        os.replace(f + ".undo", f)
+    x.update(state="taken back", lesson=why); return True
+
+
+def read_(f):
+    if not os.path.isfile(f): return None
+    with open(f, "rb") as h: return h.read()
 
 
 def same(x, k, f):
@@ -163,6 +183,8 @@ def keep(x, command):
         if os.path.isfile(old) and permanent(open(old, encoding="utf-8", errors="replace").read()) != (permanent(open(f, encoding="utf-8", errors="replace").read()) if os.path.isfile(f) else []): undo(x, "it changed a line marked PERMANENT"); return "Taken back: a line marked PERMANENT was changed."
     r = subprocess.run(command, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     if r.returncode: return "The proof failed, so it does not count yet:\n" + (r.stdout + r.stderr)[-600:]
+    for k, f in enumerate(x["files"]):
+        if os.path.isfile(f): shutil.copy2(f, os.path.join(KEPT, str(x["id"]), f"tried-{k}"))      # so that undo can tell this change from later ones
     x.update(state="on trial", proof=command, since=time.strftime("%Y-%m-%dT%H", time.gmtime())); return f"On trial. Say to the owner in one line: Learned: {x['what']}"
 
 
@@ -174,7 +196,7 @@ def review(d):
         if n < FEW: out.append(f"{x['id']}: too early ({n} steps): {x['what']}"); continue
         x["after"], x["steps after"] = round(r, 2), n
         if less >= .3: x.update(state="helps", lesson=f"cost of a step {x['before']} -> {r:.1f}"); out.append(f"{x['id']}: helps, {less * 100:.0f}% cheaper: {x['what']}")
-        elif n >= ENOUGH: undo(x, f"changed nothing: cost of a step {x['before']} -> {r:.1f}"); out.append(f"{x['id']}: taken back, it changed nothing: {x['what']}")
+        elif n >= ENOUGH: ok = undo(x, f"changed nothing: cost of a step {x['before']} -> {r:.1f}"); out.append(f"{x['id']}: " + ("taken back, it changed nothing: " if ok else "it changed nothing, but its files were edited later, so nothing was put back. Take it out by hand: ") + x["what"])
         else: out.append(f"{x['id']}: {less * 100:.0f}% cheaper so far ({n} steps): {x['what']}")
     write(l); return out
 
@@ -199,6 +221,6 @@ if __name__ == "__main__":
     elif a == ["list"]: print(*[f"{x['id']}: {x['state']}: {x['what']} ({x['before']} -> {x.get('after', '?')} for each step)" for x in ledger()] or ["nothing yet"], sep="\n")
     elif a[:1] in (["undo"], ["keep"]) and len(a) == (2 if a[0] == "undo" else 3) and a[1].isdigit():
         l = ledger(); x = next((x for x in l if x["id"] == int(a[1])), None) or sys.exit("No improvement with this number.")
-        if a[0] == "undo" and x["state"] != "taken back": undo(x, "the owner or Claude took it back")
-        print(keep(x, a[2]) if a[0] == "keep" else "Put back as it was."); write(l)
+        out = x["state"] == "taken back" or a[0] == "undo" and undo(x, "the owner or Claude took it back")
+        print(keep(x, a[2]) if a[0] == "keep" else "This change is out; later edits stayed." if out else "Nothing was touched. " + x["lesson"]); write(l)
     else: print(__doc__)

@@ -4,19 +4,23 @@ import ctypes, glob, json, os, re, sys, time
 DIR = os.path.join(os.environ.get("CLAUDE_SWITCH_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "claude-switch"), "wake")
 
 
-def alive(sid):
-    """is the chat still open? (the notes Claude Code keeps of its running chats)"""
+def runs(pid):
+    if os.name != "nt":
+        try: os.kill(pid, 0); return True
+        except OSError as e: return isinstance(e, PermissionError)
+    k = ctypes.windll.kernel32; h = k.OpenProcess(0x100000, False, pid)
+    if not h: return False
+    on = k.WaitForSingleObject(h, 0) == 258; k.CloseHandle(h); return on
+
+
+def claude(sid):
+    """the process in which the chat is open, 0 if it is closed (the notes Claude Code keeps of its running chats)"""
     for f in glob.glob(os.path.join(os.path.expanduser("~"), ".claude", "sessions", "*.json")):
         try:
             with open(f, encoding="utf-8") as h: d = json.load(h)
-        except (OSError, ValueError): continue
-        if d.get("sessionId") != sid: continue
-        if os.name != "nt": return os.path.exists(f"/proc/{d['pid']}") or not os.path.isdir("/proc")
-        k = ctypes.windll.kernel32; h = k.OpenProcess(0x100000, False, int(d["pid"]))
-        if h:
-            runs = k.WaitForSingleObject(h, 0) == 258; k.CloseHandle(h)
-            if runs: return True
-    return False
+            if d.get("sessionId") == sid and runs(int(d["pid"])): return int(d["pid"])
+        except (OSError, ValueError, KeyError): continue
+    return 0
 
 
 def take(note):
@@ -34,15 +38,17 @@ def main():
     if not sid or os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli": return
     os.makedirs(DIR, exist_ok=True); ear = os.path.join(DIR, sid + ".ear"); me = str(os.getpid()); n = 0
     with open(ear, "w") as f: f.write(me)
+    pid = 0
     while True:
-        text = take(note)
-        if text: sys.stderr.buffer.write(text.encode("utf-8")); sys.stderr.flush(); sys.exit(2)
-        time.sleep(2); n += 1
         try:
             with open(ear) as f:
                 if f.read() != me: return                                 # a newer listener of this chat has taken over
         except OSError: return
-        if n % 15 == 0 and not alive(sid): os.remove(ear); return
+        pid = pid or claude(sid)
+        if pid and not runs(pid) or not pid and n >= 15: return           # this Claude is closed: the note is for the next one, never for a listener left over
+        text = take(note)
+        if text: sys.stderr.buffer.write(text.encode("utf-8")); sys.stderr.flush(); sys.exit(2)
+        time.sleep(2); n += 1
 
 
 if __name__ == "__main__": main()

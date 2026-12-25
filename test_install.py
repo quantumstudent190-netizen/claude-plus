@@ -11,7 +11,7 @@ class T(unittest.TestCase):
         s.home = Path(s.t.name) / "a b"; s.c, s.p = s.home / ".claude", s.home / ".claude-plus"; s.c.mkdir(parents=True)
 
     def ps(s, name, *a, ok=True):
-        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(s.src / name), *a], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)})
+        r = subprocess.run([sys.executable, str(s.src / "logger/setup.py"), "install"] if os.name != "nt" else ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(s.src / name), *a], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)})
         s.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr); return r.stdout + r.stderr
 
     def out(s, *a):

@@ -121,7 +121,7 @@ class T(unittest.TestCase):
     def test_json_and_window_api(self):
         signin('A'); st = json.loads(S.run('json', '', False))
         self.assertEqual((st['accounts'], st['current'], st['signedIn']), ([], None, True))
-        import ui; api = ui.Api(); spawned = []
+        ui = __import__('api' if S.POSIX else 'ui'); api = ui.Api(); spawned = []
         S.detach = lambda a: spawned.append(a)
         self.assertEqual(api.act('bogus', 'x')['ok'], False)
         self.assertEqual(api.act('switch', 'nope')['ok'], False)          # refused, nothing spawned
@@ -331,6 +331,7 @@ class HookTests(unittest.TestCase):
         ok = sp.run([sys.executable, h], input=json.dumps({'tool_response': 'Clicked on element'}), capture_output=True, text=True)
         self.assertEqual(ok.stdout, '')
 
+@unittest.skipIf(S.POSIX, 'the look of a Windows window')
 class LookTests(unittest.TestCase):
     def test_claude_path_only(self):
         from claude_look import is_claude_path as c

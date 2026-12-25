@@ -33,3 +33,5 @@ switcher/app/*.log
 
 # written by the stop hook
 logger/hooks/.*.json
+full.log
+/Microsoft/

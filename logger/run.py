@@ -3,10 +3,15 @@ and gives the hooks the short names of the notebook tools and the agents (inside
 run.py a.py b.py c.py runs several in one go (starting Python costs more than the checks): the first refusal wins, notes are put together.
 What each part did goes to the full log (logger/full_log.py).
 Friendly mode (no file named strict beside this one): a part never stops anything, Claude reads its reason as a hint. setup.py strict on|off"""
-import contextlib, io, json, os, runpy, sys, time, traceback
+import contextlib, io, json, os, re, runpy, sys, time, traceback
 from pathlib import Path
 
 PLUS = Path(__file__).resolve().parent
+
+
+def right_python(t, posix=os.name != "nt"):
+    """Linux and macOS often have no command named python: a hint to run one of our programs names the one that is there"""
+    return re.sub(r"\bpython3?(?= (?:-\w )?[\"'\\]*(?:~/\.claude-plus|" + re.escape(PLUS.as_posix()) + "))", lambda m: Path(sys.executable).as_posix(), t) if posix else t
 
 
 class Both(io.TextIOBase):
@@ -15,8 +20,9 @@ class Both(io.TextIOBase):
     def write(s, t):
         if isinstance(t, (bytes, bytearray)) and not hasattr(s.to, "buffer"): t = t.decode("utf-8", "replace")
         if isinstance(t, (bytes, bytearray)): s.kept += t.decode("utf-8", "replace")[:3000]; s.to.flush(); s.to.buffer.write(t); return len(t)
+        n = len(t); t = right_python(t)
         if len(s.kept) < 3000: s.kept += t[:3000]
-        return s.to.write(t)
+        s.to.write(t); return n
     def flush(s): s.to.flush()
     def reconfigure(s, **k): getattr(s.to, "reconfigure", lambda **k: None)(**k)      # text kept in memory needs none
     def fileno(s): return s.to.fileno()

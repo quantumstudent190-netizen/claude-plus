@@ -2,6 +2,7 @@
 import json, os, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 HERE = Path(__file__).parent; MODEL = Path(os.environ.get("MIND_MODEL") or Path.home() / ".claude-plus/mind/model")
+if not (MODEL / "model.onnx").is_file(): print(f"left out: no search model in {MODEL} (`recall.py install`, or MIND_MODEL)"); sys.exit()
 
 
 class T(unittest.TestCase):

@@ -2,6 +2,7 @@
 import http.server, json, os, queue, re, subprocess, sys, tempfile, threading
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
+if not list((HERE.parent / "moli").rglob("moli*")) or not (HERE / "node_modules").is_dir(): print("left out: the hidden browsers are not installed here (`setup.py browser on`)"); raise SystemExit
 PAGE = b"<title>lab</title><input id=t aria-label=box><button onclick=\"document.title=t.value+'|'+event.isTrusted\">Post</button><div contenteditable aria-label=rich role=textbox>x</div>"
 
 

@@ -30,8 +30,11 @@ def log(msg):
 
 
 def notify(msg):
-    try:   # a Windows notice, no window left open
+    try:   # a notice of the system, no window left open
         import subprocess
+        if containers.POSIX:
+            t = "PC watchdog: " + msg[:180]
+            subprocess.Popen(["osascript", "-e", "on run a", "-e", "display notification (item 1 of a)", "-e", "end run", t] if containers.MAC else ["notify-send", t], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return
         ps = ("[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;"
               "$x=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(1);"
               f"$x.GetElementsByTagName('text')[0].AppendChild($x.CreateTextNode('PC watchdog: {msg[:180]}'))>$null;"
@@ -75,11 +78,13 @@ def job_procs(snap):
     return out
 
 
-def storm_guard(snap, seen, births):
+def storm_guard(snap, seen, births, kin=None):
+    """`kin` (Linux and macOS): only copies that Claude's work started count; servers there start many copies of themselves"""
     now = time.time()
     for pid, (ppid, name, born, *_) in snap.items():
         if (pid, born) in seen: continue                       # number AND start time: Windows gives the number of an ended program to a new one
         seen.add((pid, born)); mark = born
+        if containers.POSIX and (kin or {}).get(pid, (0, ""))[1] != "claude" and (kin or {}).get(ppid, (0, ""))[1] != "claude": continue
         name, born = name + ".exe", born / 1e7 - 11644473600   # Windows time to seconds since 1970
         if name in MANY_OK or now - born > STORM_SECONDS: continue
         births[(name, ppid)].append((born, pid, mark))   # a storm: one parent starting the same program again and again
@@ -88,7 +93,7 @@ def storm_guard(snap, seen, births):
         if not q: births.pop((name, parent)); continue
         while q and now - q[0][0] > STORM_SECONDS: q.popleft()
         alive = [(pid, born) for born, pid, mark in q if pid in snap and snap[pid][2] == mark]   # a build starts hundreds of tiny programs that end by themselves: only copies that pile up are a storm
-        if len(alive) >= STORM_NEW:
+        if len(alive) >= (max(STORM_NEW, 3 * containers.N) if containers.POSIX else STORM_NEW):
             stopped = 0
             for pid, born in alive[STORM_KEEP:]:
                 try:
@@ -132,14 +137,14 @@ def run():
     except (OSError, ValueError, psutil.Error):
         pass
     me.write_text(str(os.getpid()))
-    psutil.Process().cpu_affinity([])                   # started from inside a container: out of it
-    psutil.Process().nice(psutil.HIGH_PRIORITY_CLASS)   # it must still run when everything else is stuck
+    if not containers.MAC: psutil.Process().cpu_affinity([] if not containers.POSIX else list(range(containers.N)))                   # started from inside a container: out of it
+    if not containers.POSIX: psutil.Process().nice(psutil.HIGH_PRIORITY_CLASS)   # it must still run when everything else is stuck
     seen, births, load, last, boxes = {(pid, s[2]) for pid, s in containers.snapshot().items()}, defaultdict(deque), deque(maxlen=15), 0, containers.Containers(log)
     log("watchdog started")
     while True:
         try:
             snap = containers.snapshot()
-            storm_guard(snap, seen, births)
+            storm_guard(snap, seen, births, boxes.kin)
             boxes.tick(snap)
             pause_jobs(containers.config()["on"], snap)
             load.append(max(psutil.cpu_percent(), psutil.virtual_memory().percent)); avg = sum(load) / len(load)
@@ -148,7 +153,7 @@ def run():
             at = e.__traceback__
             while at.tb_next: at = at.tb_next
             log(f"error: {type(e).__name__}: {e} ({Path(at.tb_frame.f_code.co_filename).name}:{at.tb_lineno})")
-        front, end = containers.in_front(), time.time() + 2
+        front, end = containers.in_front(), time.time() + (5 if containers.POSIX else 2)
         while time.time() < end and containers.in_front() == front: time.sleep(.2)   # you clicked another window: give it its place at once
 
 

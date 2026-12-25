@@ -342,7 +342,7 @@ def waiting(session): return sorted(HOME.glob("pack-" + re.sub(r"[^A-Za-z0-9-]",
 
 
 def drop(session):
-    for f in waiting(session): f.unlink(missing_ok=True)
+    for f in [*waiting(session), *HOME.glob("taken-pack-" + re.sub(r"[^A-Za-z0-9-]", "", str(session)) + ".*")]: f.unlink(missing_ok=True)
 
 
 def lay_out(name, session):
@@ -368,9 +368,13 @@ def deliver(e):
     if e.get("agent_id"): return ""
     for f in waiting(e.get("session_id")):
         mine = f.with_name(f"taken-{f.name}")
-        try: os.rename(f, mine)                       # hooks run side by side: a part goes to the one that moves it first
+        try: open(mine, "x").close()                  # hooks run side by side: a part goes to the one that can make this file. (Moving the part itself is no proof: Windows tells two of them that they moved it)
         except OSError: continue
-        part = json.loads(mine.read_text(encoding="utf-8")); mine.unlink()
+        try: part = json.loads(f.read_text(encoding="utf-8")); f.unlink()
+        except OSError: part = None                   # another one had it already
+        try: mine.unlink()
+        except OSError: pass
+        if part is None: continue
         if "load @" + part["name"] in str((e.get("tool_input") or {}).get("command", "")): drop(e["session_id"]); return ""
         text = ""
         for x in part["pieces"]:

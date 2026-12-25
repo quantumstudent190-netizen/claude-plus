@@ -1,6 +1,6 @@
 """python test_never.py    the list of what the owner forbade: only real words of the owner get on it or off it, and it is shown when work starts. Temporary folder."""
 import json, os, re, subprocess, sys, tempfile
-T = tempfile.mkdtemp(); H = os.path.dirname(os.path.abspath(__file__)); P = os.path.join(T, "My Project"); os.makedirs(P)
+T = os.path.realpath(tempfile.mkdtemp()); H = os.path.dirname(os.path.abspath(__file__)); P = os.path.join(T, "My Project"); os.makedirs(P)
 D = os.path.join(T, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", P)); os.makedirs(D); chat = os.path.join(D, "c.jsonl")
 say = lambda t, **k: json.dumps({"type": "user", "message": {"content": t}, "timestamp": "2026-11-25T10:00:00Z", **k})
 with open(chat, "w", encoding="utf-8") as f: f.write("\n".join([say("nice. we would never run it,\n take this as for your life ü"), say("never touch the moon base", isMeta=True), "broken line",

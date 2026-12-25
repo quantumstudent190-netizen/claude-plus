@@ -2,6 +2,7 @@
 import os, sys, tempfile, time, unittest
 from pathlib import Path
 import brain, exam
+if not brain.installed(): print("left out: the mini brain is not installed here (`brain.py install`, or BRAIN_HOME)"); sys.exit()
 class T(unittest.TestCase):
     def test_answers(s):
         G, slow = {}, []

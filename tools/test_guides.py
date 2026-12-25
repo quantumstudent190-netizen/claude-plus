@@ -1,0 +1,19 @@
+"""python tools/test_guides.py    Every program, command word and file that a guide names exists in the repo."""
+import re, subprocess, sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent; F = [f for f in subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout.split("\0") if f]
+names, bad, n = {Path(f).name for f in F}, set(), 0
+THEIRS = re.compile(r"settings|config\.json|\.claude|CLAUDE|MEMORY|installed\.json|containers.*json|registry|directives|DESIGN|package|SKILL")      # files of Claude itself, of the person, or made while it runs
+for f in F:
+    if not f.endswith(".md") or f.startswith("logger/packs/own") or "CHANGELOG" in f: continue
+    t = (ROOT / f).read_text(encoding="utf-8")
+    for m in re.finditer(r"(?:python|py|node)\s+(?:-\w+\s+)*\"?~?/?\.claude-plus/([\w./-]+\.(?:py|js))\"?([^`\n]*)", t):
+        n += 1; p = "logger/" + m[1]
+        if p not in F: bad.add(f"{f}: no such program: {m[1]}"); continue
+        word = (m[2].split() or [""])[0].strip("\"'.,;:)|")
+        if re.fullmatch(r"[a-z][a-z-]+", word) and word not in (ROOT / p).read_text(encoding="utf-8"): bad.add(f"{f}: {m[1]} does not know \"{word}\"")
+    for m in re.finditer(r"`((?:[\w-]+/)*[\w.-]+\.(?:py|ps1|js|json|tsx|ts|md|yml))`", t):
+        n += 1
+        if Path(m[1]).name not in names and not THEIRS.search(m[1]): bad.add(f"{f}: no such file: {m[1]}")
+if bad: sys.exit("\n".join(sorted(bad)))
+assert n > 50, n; print(f"ok: {n} programs, words and files named in the guides are there")

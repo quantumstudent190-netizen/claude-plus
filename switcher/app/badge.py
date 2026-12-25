@@ -5,7 +5,8 @@ from ctypes import wintypes
 from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from claude_look import claude_window
+POSIX = os.name != 'nt'
+if not POSIX: from claude_look import claude_window
 from usage_store import reset_at, USAGE
 STATE = Path.home() / '.claude' / 'claude-switch' / 'state.json'
 
@@ -129,7 +130,27 @@ def ring():
         if not info: continue                                             # that chat is gone: the alarm stays in the list
         for x in timers.due(sid, alarms=True): S.resume(info, f"ALARM {x['id']} ({x['repeat']}, due {x['due']}): {x['message']}")
 
+def watch_posix():
+    """Linux and macOS: the live figures come from the usage feed, so there is no window to read; messages are shown by the system"""
+    import fcntl, switch as S
+    S.HOME.mkdir(parents=True, exist_ok=True); one = open(S.HOME / 'watcher.lock', 'w')
+    try: fcntl.flock(one, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: return                                               # one is at work already
+    note = S.HOME / 'notice.txt'
+    while True:
+        for what, f in (('wait', lambda: check_wait(account())), ('alarm', ring)):
+            try: f()
+            except Exception as e: sys.stderr.write(f'{what}: {e!r}\n')
+        for _ in range(5):
+            try:
+                if note.exists():
+                    fresh = time.time() - note.stat().st_mtime < 120; t = note.read_text('utf-8'); note.unlink()
+                    if fresh: subprocess.Popen(['osascript', '-e', 'on run a', '-e', 'display notification (item 1 of a) with title "Claude accounts"', '-e', 'end run', t] if S.MAC else ['notify-send', 'Claude accounts', t], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError: pass
+            time.sleep(1)
+
 def watch():
+    if POSIX: return watch_posix()
     global _UIA; last = None
     import uiautomation as a
     u = ctypes.windll.user32

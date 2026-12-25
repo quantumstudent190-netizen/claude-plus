@@ -4,10 +4,12 @@ Usage: switch.py list | current | save NAME | switch NAME | add NAME | remove NA
        [--no-restart]  (skip closing/reopening Claude; for tests and manual use)"""
 import ctypes, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
+POSIX, MAC = os.name != 'nt', sys.platform == 'darwin'
 
 def _find_data():
     """Claude desktop keeps its data in one of these places, depending on how it was installed."""
     if os.environ.get('CLAUDE_SWITCH_DATA'): return Path(os.environ['CLAUDE_SWITCH_DATA'])
+    if POSIX: return Path.home() / 'Library/Application Support/Claude' if MAC else Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'Claude'
     local, roaming = Path(os.environ.get('LOCALAPPDATA', '')), Path(os.environ.get('APPDATA', ''))
     for p in [local / 'Claude-Data' / 'claude_pzs8sxrjxfjjc', roaming / 'Claude']:
         if (p / 'config.json').exists(): return p
@@ -15,9 +17,10 @@ def _find_data():
 DATA = _find_data()
 HOME = Path(os.environ.get('CLAUDE_SWITCH_HOME') or Path.home() / '.claude' / 'claude-switch')
 FILES = ['Network/Cookies', 'Network/Cookies-journal']          # claude.ai session cookie
+if POSIX: FILES += ['Cookies', 'Cookies-journal']               # there the app keeps it one folder higher; both places are taken along
 KEYS = ['oauth:tokenCache', 'oauth:tokenCacheV2', 'lastKnownAccountUuid', 'lastActiveOrgUuid']
 APP = 'shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude'
-NO_WIN = 0x08000000
+NO_WIN = 0 if POSIX else 0x08000000
 
 class Fail(Exception): pass
 class Busy(Fail): pass
@@ -97,7 +100,7 @@ def restore(name):
         if (DATA / f).exists(): shutil.copy2(DATA / f, bak / f)
     try:
         for f in FILES:
-            if (src / f).exists(): shutil.copy2(src / f, DATA / f)
+            if (src / f).exists(): (DATA / f).parent.mkdir(exist_ok=True); shutil.copy2(src / f, DATA / f)
             elif (DATA / f).exists(): os.remove(DATA / f)
         cfg = read_config(); auth = json.loads((src / 'auth.json').read_text())
         for k in KEYS: cfg.pop(k, None)
@@ -121,7 +124,9 @@ def app_pids():
     out = []
     for p in psutil.process_iter(['name', 'exe']):
         exe = (p.info['exe'] or '')
-        if (p.info['name'] or '').lower() == 'claude.exe' and ('\\WindowsApps\\Claude_' in exe or '\\AnthropicClaude\\' in exe):
+        if POSIX:
+            if '/Claude.app/Contents/' in exe and '/claude-code/' not in exe if MAC else exe.removesuffix(' (deleted)').endswith('/claude-desktop/claude-desktop'): out.append(p.pid)      # deleted: the app was updated while it ran
+        elif (p.info['name'] or '').lower() == 'claude.exe' and ('\\WindowsApps\\Claude_' in exe or '\\AnthropicClaude\\' in exe):
             out.append(p.pid)
     return out
 
@@ -130,7 +135,14 @@ def close_app():
     program needs seconds to end, and a part of Claude can start another one meanwhile. Files are touched only after."""
     import psutil
     pids = app_pids(); end = time.time() + 25; wait = 1.5
-    if pids: subprocess.Popen(['taskkill'] + sum([['/PID', str(p)] for p in pids], []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WIN)      # not waited for: on a busy PC its answer took many seconds
+    if POSIX:
+        wait = 5                                                       # only the program itself is asked; it ends its own parts
+        for p in pids:
+            try:
+                q = psutil.Process(p)
+                if not any(a.startswith('--type=') for a in q.cmdline()): q.terminate()
+            except psutil.Error: pass
+    elif pids: subprocess.Popen(['taskkill'] + sum([['/PID', str(p)] for p in pids], []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WIN)      # not waited for: on a busy PC its answer took many seconds
     while pids:
         procs = []
         for p in pids:
@@ -152,7 +164,14 @@ def sync_chats():
     except subprocess.TimeoutExpired: return '; chat sync took too long, it goes on in the background'
     return '' if r.returncode == 0 else '; chat sync failed, it is tried again in the background'
 
+def launch(*link):
+    """Linux and macOS: the app, or a link in it, free of what a chat's own programs carry in their environment"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ELECTRON_', 'NODE_', 'ANTHROPIC_'))}
+    at = next((str(p) for p in (Path('/Applications/Claude.app'), Path.home() / 'Applications/Claude.app') if p.exists()), None) if MAC else None
+    subprocess.Popen(['open', *(['-a', at] if at else ['-b', 'com.anthropic.claudefordesktop']), *link] if MAC else ['claude-desktop', *link], env=env, cwd=Path.home(), start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 def open_app():
+    if POSIX: return launch()
     squirrel = Path(os.environ.get('LOCALAPPDATA', '')) / 'AnthropicClaude' / 'claude.exe'
     target = str(squirrel) if 'WindowsApps' not in str(DATA) and squirrel.exists() and DATA.name == 'Claude' else APP
     subprocess.Popen(['explorer.exe', target], creationflags=NO_WIN)
@@ -225,7 +244,7 @@ def background_work(sid, pid):
     """True when an idle session still has a helper or a background command running: closing Claude ends those too."""
     import psutil
     if helpers_work(sid): return True
-    try: return any(c.name().lower() in ('bash.exe', 'pwsh.exe', 'powershell.exe') and 'wake.py' not in ' '.join(c.cmdline()) for c in psutil.Process(pid).children())      # wake.py only listens
+    try: return any(c.name().lower().removesuffix('.exe') in ('bash', 'zsh', 'sh', 'pwsh', 'powershell') and 'wake.py' not in ' '.join(c.cmdline()) for c in psutil.Process(pid).children())      # wake.py only listens
     except psutil.Error: return False
 
 def _messages(f):
@@ -297,6 +316,12 @@ def marked_only():
 
 def window_open():
     """a window of Claude is there; left-over parts of a program that would not close have none"""
+    if POSIX:
+        import psutil
+        def draws(p):
+            try: return '--type=renderer' in psutil.Process(p).cmdline()
+            except psutil.Error: return False
+        return any(map(draws, app_pids()))
     from ctypes import wintypes; u, pids, got = ctypes.windll.user32, set(app_pids()), []
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def look(h, _):
@@ -339,7 +364,7 @@ def waker():
     try: os.close(os.open(f, os.O_CREAT | os.O_EXCL)); return True
     except OSError: return False
 
-def open_link(sid): os.startfile(f'claude://resume?session={sid}')
+def open_link(sid): (launch if POSIX else os.startfile)(f'claude://resume?session={sid}')
 
 def wake_all(tries=3, wait=20):
     """opens each chat that has a note, one after the other, until its hook has taken the note"""
@@ -387,6 +412,7 @@ def run(cmd, name, restart):
     if cmd == 'json': return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in read_config() for k in KEYS[:2]),
                                          'theme': read_config().get('userThemeMode', 'system'),
                                          'ended': [a for a in s.get('ended', []) if a in accounts() and a != s['current']], 'usage': usage()})
+    if cmd == 'window' and POSIX: subprocess.Popen([sys.executable, str(Path(__file__).with_name('page.py'))], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return ''
     if cmd == 'window': import claude_look; claude_look.show_window(); return ''      # the menu's row "All accounts"
     if cmd == '_wake': wake_all(); return ''
     if cmd == 'tell':                            # tell SESSION_ID "text": sent once usage is free
@@ -434,6 +460,7 @@ def detach(args):
     log = open(HOME / 'switch.log', 'a', encoding='utf-8')
     log.write(time.strftime('%Y-%m-%d %H:%M:%S ') + ' '.join(args) + '\n'); log.flush()
     cmd = [sys.executable, '-u', __file__, '--here', '--log'] + args
+    if POSIX: subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True, cwd=Path.home()); return
     flags = 0x00000008 | 0x00000200 | NO_WIN                 # detached, own process group, no window
     try:   # leave any job object too, so closing Claude cannot stop it
         subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, creationflags=flags | 0x01000000, close_fds=True)

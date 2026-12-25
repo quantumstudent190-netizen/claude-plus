@@ -5,7 +5,7 @@ import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 T = Path(tempfile.mkdtemp()); HOME = T / 'user'
 for d in (HOME / '.claude/projects/x', HOME / '.claude/sessions', T / 'data/Network'): d.mkdir(parents=True)
-os.environ.update(CLAUDE_SWITCH_DATA=str(T / 'data'), CLAUDE_SWITCH_HOME=str(HOME / '.claude/claude-switch'), USERPROFILE=str(HOME))
+os.environ.update(CLAUDE_SWITCH_DATA=str(T / 'data'), CLAUDE_SWITCH_HOME=str(HOME / '.claude/claude-switch'), USERPROFILE=str(HOME), HOME=str(HOME))
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import switch as S
 assert str(S.DATA).startswith(str(T)) and str(S.HOME).startswith(str(T)) and str(Path.home()) == str(HOME), 'not in the temporary folders'
 
@@ -13,12 +13,12 @@ assert str(S.DATA).startswith(str(T)) and str(S.HOME).startswith(str(T)) and str
 import ctypes, json, os, subprocess, sys, time
 T = sys.argv[1]; data = T + "/data/"
 if len(sys.argv) > 2: time.sleep(300); sys.exit()
-subprocess.Popen([sys.executable, __file__, T, "child"], creationflags=0x08000000)
+subprocess.Popen([sys.executable, __file__, T, "child"], creationflags=0x08000000 if os.name == "nt" else 0)
 key = open(data + "Network/Cookies").read() if os.path.exists(data + "Network/Cookies") else ""
 cfg = json.load(open(data + "config.json")); good = json.load(open(T + "/server.json")); who = good.get(key)
 ok = bool(who) and cfg.get("lastKnownAccountUuid") == who
 if ok: cfg["oauth:tokenCacheV2"] = "renewed %s" % time.time(); json.dump(cfg, open(data + "config.json", "w"))
-if key: k = ctypes.WinDLL("kernel32"); k.CreateFileW(data + "Network/Cookies", 0x80000000, 0, None, 3, 0, None)      # as Claude does: nobody else may read it now
+if key and os.name == "nt": k = ctypes.WinDLL("kernel32"); k.CreateFileW(data + "Network/Cookies", 0x80000000, 0, None, 3, 0, None)      # as Claude does: nobody else may read it now
 open(T + "/screen", "w").write("home of " + who if ok else "login page")
 time.sleep(300)
 ''')
@@ -33,7 +33,7 @@ def pids():
 
 
 def opened():
-    (T / 'screen').unlink(missing_ok=True); subprocess.Popen([sys.executable, str(T / 'app.py'), str(T)], creationflags=0x08000000)
+    (T / 'screen').unlink(missing_ok=True); subprocess.Popen([sys.executable, str(T / 'app.py'), str(T)], creationflags=S.NO_WIN)
     for _ in range(100):
         if (T / 'screen').exists() and (t := (T / 'screen').read_text()): return t
         time.sleep(.1)
@@ -79,7 +79,7 @@ try:
     sign_in('U-A'); S.main(['save', 'Alfa', '--no-restart']) if not pids() else (S.close_app(), S.main(['save', 'Alfa', '--no-restart']), opened())
     assert S.main(['add', 'Zeta', '--here']) == 0 and (T / 'screen').read_text() == 'login page'; sign_in('U-B')
     assert switch('Alfa') == 'home of U-A' and switch('Zeta') == 'home of U-B' and switch('Alfa') == 'home of U-A'; print('switching to and fro: no login page')
-    try: (T / 'data/Network/Cookies').read_bytes(); raise AssertionError('the pretend app does not lock its file')
+    try: (T / 'data/Network/Cookies').read_bytes(); assert S.POSIX, 'the pretend app does not lock its file'
     except PermissionError: pass
 
     notice = {'type': 'user', 'message': {'content': '<task-notification>a helper failed</task-notification>'}}

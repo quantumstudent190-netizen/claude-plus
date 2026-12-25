@@ -1,5 +1,7 @@
 """python test_containers.py          rules only, touches nothing
 python test_containers.py live     also starts a short full-speed load and checks the running watchdog holds it down"""
+import os, sys
+if os.name != "nt": print("ok: Windows only; Linux and macOS: test_posix.py"); sys.exit()
 import subprocess, sys, time
 import psutil
 import containers as k

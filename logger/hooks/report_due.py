@@ -38,6 +38,7 @@ def main():
     e = json.load(sys.stdin)
     if e.get("stop_hook_active") or e.get("agent_id"): return              # asked once already, or a helper
     f = e.get("transcript_path") or ""
+    if not os.path.isfile(f): return                                        # a chat without a history has no finished task
     with open(f, "rb") as h: h.seek(max(0, os.path.getsize(f) - 6_000_000)); lines = h.read().decode("utf-8", "replace").splitlines()
     if due(lines): print(json.dumps({"decision": "block", "reason": "The task is finished and its report is missing. Claude+ closes a finished task with the complete /pstatus widget (skill claude-plus:pstatus; real numbers only, short words around it). Show it now. If the task is not really finished, put the open steps on the task list."}))
 

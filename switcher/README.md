@@ -1,6 +1,6 @@
 # Claude Account Switcher
 
-Switch between your Claude accounts in the **Claude desktop app on Windows** in one click, without logging out and back in.
+Switch between your Claude accounts in the **Claude desktop app** (Windows; Linux and macOS [with small differences](../README.md#on-linux-and-macos)) in one click, without logging out and back in.
 
 > Unofficial. Not made or endorsed by Anthropic.
 

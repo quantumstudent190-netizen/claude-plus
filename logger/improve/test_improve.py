@@ -33,4 +33,18 @@ step("b.jsonl", 1, "Read", {"file_path": "/p/big.py"}); d = i.collect(); assert 
 l = i.ledger(); l[0]["state"] = "on trial"; i.write(l)
 for k in range(1200): step("c.jsonl", 2, "Read", {"file_path": "/p/big.py"}, "x" * 9000)
 d = i.collect(); assert "taken back" in i.review(d)[0] and rules.read_text().startswith("a\n") and not new.exists(), "it was not put back"
-assert "changed nothing" in i.ledger()[0]["lesson"]; shutil.rmtree(T, ignore_errors=True); print("ok")
+assert "changed nothing" in i.ledger()[0]["lesson"]
+
+
+def tried(before, change, later, made=None):
+    """a change on trial, then a later edit by somebody else, then undo: (is it out, the file, the state)"""
+    i.write([]); shutil.rmtree(i.KEPT, ignore_errors=True); f = T / "tool.py"; f.write_text(before); new.unlink(missing_ok=True); i.begin(d, "read: big.py", "x", [str(f), str(new)]); l = i.ledger(); f.write_text(change)
+    if made: new.write_text(made[0])
+    assert "On trial" in i.keep(l[0], "exit 0"); f.write_text(later)
+    if made: new.write_text(made[1])
+    return i.undo(l[0], "why"), f.read_text(), l[0]["state"]
+lines = [f"line {k}\n" for k in range(30)]; T_ = lambda *at: "".join(dict(at).get(k, x) for k, x in enumerate(lines))
+assert tried(T_(), T_((3, "slow\n")), T_((3, "slow\n"), (25, "a later cure\n"))) == (True, T_((25, "a later cure\n")), "taken back"), "a later edit was lost"
+both = T_((3, "slow, and cured\n")); assert tried(T_(), T_((3, "slow\n")), both) == (False, both, "by hand"), "the two cannot be told apart: touch nothing"
+assert tried(T_(), T_((3, "slow\n")), T_((3, "slow\n")), ("made", "made, then edited")) == (False, T_((3, "slow\n")), "by hand") and new.read_text() == "made, then edited", "half of it was put back"
+shutil.rmtree(T, ignore_errors=True); print("ok")

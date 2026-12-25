@@ -17,7 +17,7 @@ def _backup_notebook(db, keep=7):
     for old in sorted(glob.glob(os.path.join(d, "notebook-*.db")))[:-keep]: os.remove(old)
 
 
-sys.path.insert(0, os.path.join(ROOT, "logger"))
+sys.path[:0] = [os.path.join(ROOT, "logger"), os.path.join(ROOT, "hooks")]; import places
 try:   # owner's order 2026-12-16: every request goes on the to-do list; keep_going checks that one was written since
     _ev = json.load(sys.stdin)
     _sid = str(_ev.get("session_id", ""))[:12]
@@ -86,11 +86,11 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
     _w = os.path.expanduser("~/.claude/claude-switch/waiting.json")
     import usage_view as _uv   # owner 2026-12-20: per account, per meter (5-hour / weekly), full dates, signed-in account named
     try:
-        sys.path.insert(0, os.path.expandvars(r"%LOCALAPPDATA%\claude-account-switcher\app")); import switch as _sw; _cur = _sw.state().get("current")
+        sys.path.insert(0, places.SWITCHER); import switch as _sw; _cur = _sw.state().get("current")
     except Exception: _cur = None
     _lines, _warn = _uv.report(_u, _cur)
     try:   # gain or loss against the plan, and which helpers fit now (Claude+ helper pace, when it is on)
-        sys.path.insert(0, os.path.expandvars(r"%LOCALAPPDATA%\claude-account-switcher\app")); import pace as _pc
+        sys.path.insert(0, places.SWITCHER); import pace as _pc
         if _pc.settings()["on"]: _lines.append(_pc.line(chat=_sid))
     except Exception: pass
     print("\n".join(_lines) + ("\n  WAITING: " + open(_w).read() if os.path.exists(_w) else ""))
@@ -102,9 +102,9 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
         open(_mu, "w").close()
         try: _backup_notebook(logger.DB)
         except Exception as e: print(f"NOTEBOOK BACKUP FAILED: {type(e).__name__}: {e}")
-        _sp.Popen(["python", "-u", os.path.join(ROOT, "logger/logger.py"), "memory-update"],   # no goal tie: runs every day forever
+        _sp.Popen([sys.executable, "-u", os.path.join(ROOT, "logger/logger.py"), "memory-update"],   # no goal tie: runs every day forever
                   stdout=open(os.path.join(ROOT, "logger/memory_update.log"), "a"), stderr=_sp.STDOUT,
-                  stdin=_sp.DEVNULL, creationflags=0x08000000 | 0x00000200)
+                  stdin=_sp.DEVNULL, **places.AWAY)
     # owner 2026-12-19/20: each meter on its own; a meter whose reset passed counts as 0; warnings name account + meter + date
     _now = _dt.datetime.now()
     _top = lambda v: max([_uv.state(e, _now)[0] for k, _n in _uv.METERS if (e := _uv.meter(v, k))] or [0])   # worst meter now
@@ -112,6 +112,6 @@ try:   # live usage per account (claude-account-switcher reads Claude's own Usag
     _sdt = _dt.datetime.combine(_now.date(), _dt.time(*map(int, _sd[0].split(":")))) if _sd else None
     if _sdt and _u and all(_top(v) >= 99 for v in _u.values()) and _now >= _sdt - _dt.timedelta(minutes=30):
         print("SHUTDOWN TIME: near the shutdown time and no usage left on any account: save logger todos/state and memory, note running jobs "
-              "(background jobs elsewhere keep running), then run: shutdown /s /t 60.")
+              "(background jobs elsewhere keep running), then run: " + ("shutdown /s /t 60." if os.name == "nt" else "osascript -e 'tell app \"System Events\" to shut down'." if sys.platform == "darwin" else "systemctl poweroff."))
 except Exception:
     pass

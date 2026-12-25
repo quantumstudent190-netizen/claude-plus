@@ -5,6 +5,20 @@ on:
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
+  public:                                                                # the line of the README itself, from the public address
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The public one line installs the newest release
+        shell: powershell
+        run: |
+          npm install -g @anthropic-ai/claude-code | Out-Null
+          $line = Select-String -Path README.md -Pattern '^\s*(irm \S+install\.ps1 \| iex)\s*$' | Select-Object -First 1; if (-not $line) { throw 'the README has no install line' }
+          Invoke-Expression $line.Matches[0].Groups[1].Value
+          $v = (Invoke-RestMethod https://api.github.com/repos/${{ github.repository }}/releases/latest -Headers @{ Authorization = "Bearer ${{ github.token }}" }).tag_name
+          $have = 'v' + (Get-Content "$HOME\.claude-plus\installed.json" -Raw | ConvertFrom-Json).version; if ($have -ne $v) { throw "installed $have, newest release $v" }
+          python "$HOME\.claude-plus\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook does not start' }; "installed $have from the public line"
   bare:                                                                  # a new PC: no Python, no Node.js, no claude command, only the desktop app
     runs-on: windows-latest
     timeout-minutes: 20

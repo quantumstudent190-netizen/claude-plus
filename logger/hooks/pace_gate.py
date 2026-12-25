@@ -2,7 +2,7 @@
 There is no fixed count; chats that want helpers share the room. The goal and the on switch are in the Claude+ window (right-click in a chat, Accounts…, then the slider button);
 off = this hook does nothing. The keeper and the advisor always start: other rules wait for them."""
 import json, os, sys
-sys.path.insert(0, os.path.expandvars(r'%LOCALAPPDATA%\claude-account-switcher\app'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import places; sys.path.insert(0, places.SWITCHER)
 
 
 def main():

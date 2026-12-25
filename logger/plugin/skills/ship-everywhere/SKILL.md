@@ -32,7 +32,7 @@ Never claim more than the tests showed; say what it does not do yet.
 ## 3. Tell people
 
 Post the update on the product's own channels (the project's marketing doc lists them and the access, e.g.
-`docs/market-protocol.md`): what changed, why it matters to the reader, one real example, the link. Respect each
+a file the project keeps for it): what changed, why it matters to the reader, one real example, the link. Respect each
 channel's rules and length. Log every post in that doc. Never cold email.
 
 ## 4. Check

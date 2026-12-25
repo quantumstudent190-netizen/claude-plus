@@ -3,13 +3,14 @@ import json, os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 try: import psutil
 except ImportError: print("ok (skipped: no psutil)"); sys.exit()
-T = Path(tempfile.mkdtemp()); shutil.copy(Path(__file__).parent / "stale.py", T); (T / "u/.claude/sessions").mkdir(parents=True); os.environ["USERPROFILE"] = os.environ["HOME"] = str(T / "u"); sys.path.insert(0, str(T)); import stale
+T = Path(tempfile.mkdtemp()) / ("a-long-folder-name-" * 5); T.mkdir();      # a Mac has such long paths: two programs must not look the same
+shutil.copy(Path(__file__).parent / "stale.py", T); (T / "u/.claude/sessions").mkdir(parents=True); os.environ["USERPROFILE"] = os.environ["HOME"] = str(T / "u"); sys.path.insert(0, str(T)); import stale
 me = os.getpid(); (T / "u/.claude/sessions/a.json").write_text(json.dumps({"sessionId": "open-1", "pid": me})); runs = []
 def start(sid, code, name="x.py"):
     """a program whose starter has ended, as with a detached command"""
     f = T / name; f.write_text(code); out = subprocess.run([sys.executable, "-c", f"import subprocess,sys; print(subprocess.Popen([sys.executable, {str(f)!r}], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL).pid)"], capture_output=True, text=True, env={**os.environ, "CLAUDE_CODE_SESSION_ID": sid}); runs.append(int(out.stdout)); return runs[-1]
 try:
-    waits, works, gone, serve = start("open-1", "import time; time.sleep(120)", "quiet.py"), start("open-1", "import time; t = time.time()\nwhile time.time() - t < 120: sum(range(9999))", "works.py"), start("closed-1", "import time; t = time.time()\nwhile time.time() - t < 120: sum(range(9999))", "gone.py"), start("open-1", "import time; time.sleep(120)", "server.py")
+    waits, works, gone, serve = start("open-1", "import time; time.sleep(900)", "quiet.py"), start("open-1", "import time; t = time.time()\nwhile time.time() - t < 900: sum(range(9999))", "works.py"), start("closed-1", "import time; t = time.time()\nwhile time.time() - t < 900: sum(range(9999))", "gone.py"), start("open-1", "import time; time.sleep(900)", "server.py")
     time.sleep(2); now = time.time(); mine = lambda out: {next((n for n, p in (("waits", waits), ("works", works), ("gone", gone), ("serve", serve)) if key.startswith(f"{p}:")), None): (sid, text) for sid, key, text in out if sid in ("open-1", "closed-1")}
     stays = lambda what: "server" in what
     assert not mine(stale.look(stays, now, True)), "a young task is not stale"
@@ -35,5 +36,5 @@ finally:
     for p in runs:
         try: psutil.Process(p).kill()
         except psutil.Error: pass
-    shutil.rmtree(T, ignore_errors=True)
+    shutil.rmtree(T.parent, ignore_errors=True)
 print("ok")

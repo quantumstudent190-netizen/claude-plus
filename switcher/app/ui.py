@@ -24,32 +24,9 @@ W, H = 460, 600
 HIDDEN = '--hidden' in sys.argv
 HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
 
-class Api:
-    def state(self):
-        s = json.loads(S.run('json', '', False)); s['logo'] = logo_data_url()
-        return s
-    def act(self, cmd, name):
-        name = str(name).strip()
-        try:
-            if cmd == 'remove': return {'ok': True, 'msg': S.run('remove', name, False)}
-            if cmd not in ('switch', 'add', 'save'): return {'ok': False, 'msg': 'unknown action'}
-            S.run_checks(cmd, name); S.detach([cmd, name])
-            return {'ok': True}
-        except S.Fail as e:
-            return {'ok': False, 'msg': str(e)}
-        except Exception as e:                                   # never fail silently
-            return {'ok': False, 'msg': f'Could not start: {e}'}
-    def pace(self):
-        import pace
-        return pace.look()
-    def pace_set(self, key, value):
-        import pace
-        try: pace.change(key, value); return {'ok': True, **pace.look()}
-        except (ValueError, OSError) as e: return {'ok': False, 'msg': str(e)}
-    def auto(self, on=None):
-        s = S.state()
-        if on is not None: s['autoSwitch'] = bool(on); S.put_state(s)
-        return s.get('autoSwitch') is not False
+from api import Api as Base
+class Api(Base):
+    def logo(self): return logo_data_url()
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
         back_to_claude()

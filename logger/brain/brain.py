@@ -2,18 +2,23 @@
 brain.py install | off | later | remove | status | stop | ask "TEXT" "QUESTION"        Without it every answer is None, so the plain rules decide.
 Sage-Decision 1.5 (Apache-2.0, made from Qwen3.5): 4B on a graphics card with 6 GB or more (NVIDIA, AMD or Intel), else, and while a game runs, 2B on the processor.
 It is asked for one small fact at a time (measured, see README) and code combines the answers. "Not sure" is an answer too."""
-import ctypes, hashlib, json, math, os, re, secrets, shutil, socket, subprocess, sys, time, urllib.request, zipfile
+import ctypes, hashlib, json, math, os, re, secrets, shutil, socket, subprocess, sys, time, urllib.request, zipfile, platform, tarfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("BRAIN_HOME") or HERE)
-ENGINE = ("https://github.com/ggml-org/llama.cpp/releases/download/b13665/llama-b13665-bin-win-vulkan-x64.zip", "c34fe372c6ff1917e379fdc6a6a1577e1fd833064efb4731f43ce807aa79ebd0")
+WINDOWS = os.name == "nt"; ARM = platform.machine().lower() in ("arm64", "aarch64")
+ENGINE = {("win32", False): ("win-vulkan-x64.zip", "c34fe372c6ff1917e379fdc6a6a1577e1fd833064efb4731f43ce807aa79ebd0"), ("win32", True): ("win-vulkan-x64.zip", "c34fe372c6ff1917e379fdc6a6a1577e1fd833064efb4731f43ce807aa79ebd0"),
+          ("linux", False): ("ubuntu-vulkan-x64.tar.gz", "dfc8faf7ad3012a9581e442bfd2ec9c890e0038b8425d03b6dfe49b72a27b2cb"), ("linux", True): ("ubuntu-vulkan-arm64.tar.gz", "891b9b13a6c25fae33ffcfcdaf9db59d5dd46a530b85446e9bfbf71d51bf8eb0"),
+          ("darwin", True): ("macos-arm64.tar.gz", "14bbc8c4fb70ce519b6c3b6483284b8b55bf2faafe376ef278155960573b4fb7")}.get((sys.platform, ARM))      # its makers have no ready file for a Mac with Intel
+MAKER = "https://github.com/ggml-org/llama.cpp/releases/download/b13665/llama-b13665-bin-"
 HUB = "https://huggingface.co/mradermacher/Sage-Decision-1.5-%s-GGUF/resolve/%s/Sage-Decision-1.5-%s.gguf"
 SMALL = (HUB % ("2B", "223c3833da6b85a6f2e8d2a42a10e080b20dec76", "2B.Q4_K_M"), "86e36966d022df83a3c404ae5bc8a92ae8be893a5c3b5f908ae95b69bd3ca0f2")
 BIG = (HUB % ("4B", "ff150eac4906b7375cf24b917373d1171ede344a", "4B.Q4_K_M"), "90f11b9912d4631dec09a0053001e5b955284d43514b5c00ab3bbf3b30e1b3ea")
-EXE, GGUF, BEST = HOME / "engine/llama-server.exe", HOME / "small.gguf", HOME / "big.gguf"
+EXE, GGUF, BEST = HOME / ("engine/llama-server" + (".exe" if WINDOWS else "")), HOME / "small.gguf", HOME / "big.gguf"
 LIVE, LOCK, OFF = HOME / "live.json", HOME / "starting", HOME / "off"; BUSY = HOME / "installing"
-IDLE, HIDDEN, THREADS, MOST_CPU = 1800, 0x08000000, min(4, max(2, (os.cpu_count() or 4) // 2)), 900
+AWAY = lambda more=0: {"creationflags": HIDDEN | 0x200 | more} if WINDOWS else {"start_new_session": True}      # no window, and it lives on when this program ends
+IDLE, HIDDEN, THREADS, MOST_CPU = 1800, 0x08000000 if WINDOWS else 0, min(4, max(2, (os.cpu_count() or 4) // 2)), 900
 SYSTEM = ("You are a careful decision assistant. Use the state and decision schema in the user message to make the requested decisions. For every field, choose exactly one answer symbol (e.g. A, B, C, ...) from its listed options and "
           "return one valid JSON object mapping each field name to its chosen symbol. Use the field names and symbols exactly as given. Do not include explanations, Markdown, or extra text.")
 FRAME = f"<|im_start|>system\n{SYSTEM}<|im_end|>\n<|im_start|>user\nReturn one answer for every field using the supplied answer symbols.\n\n## State\n"      # the same in front of every question: read once, kept in a file
@@ -49,12 +54,16 @@ def gaming():
 
 def card(least=6000):
     """the name of a real graphics card with enough memory (MB) that the engine can use, or ''"""
-    r = subprocess.run([str(EXE), "--list-devices"], capture_output=True, text=True, errors="replace", timeout=20, creationflags=HIDDEN)
-    return next((m[1].strip() for m in re.finditer(r"^\s+Vulkan\d+: (.+?) \((\d+) MiB", r.stdout + r.stderr, re.M) if int(m[2]) >= least and not re.search(r"llvmpipe|swiftshader|basic render", m[1], re.I)), "")
+    try: r = subprocess.run([str(EXE), "--list-devices"], capture_output=True, text=True, errors="replace", timeout=20 if WINDOWS else 60, creationflags=HIDDEN)      # a Mac prepares its card the first time
+    except subprocess.TimeoutExpired: return ""                          # a card that does not answer is none
+    return next((m[1].strip() for m in re.finditer(r"^\s+(?:Vulkan|MTL)\d+: (.+?) \((\d+) MiB", r.stdout + r.stderr, re.M) if int(m[2]) >= least and not re.search(r"llvmpipe|swiftshader|basic render", m[1], re.I)), "")
 
 
 def alive(pid):
     """is the engine itself still there? (Windows gives old process numbers to other programs)"""
+    if not WINDOWS:
+        stat, _, name = subprocess.run(["ps", "-o", "stat=,comm=", "-p", str(pid)], capture_output=True, text=True).stdout.strip().partition(" ")
+        return bool(name) and "Z" not in stat and EXE.name.startswith(os.path.basename(name.strip())[:15])      # Linux keeps 15 letters of a name
     k = ctypes.WinDLL("kernel32"); k.OpenProcess.restype = ctypes.c_void_p; h = k.OpenProcess(0x1000, False, pid)
     if not h: return False
     name, n, code = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024), ctypes.c_ulong()
@@ -76,6 +85,7 @@ def call(path, body=None, timeout=2.0, at=None):
 def stop():
     """ends every engine of this folder, also one that a broken start left behind"""
     LIVE.unlink(missing_ok=True)
+    if not WINDOWS: subprocess.run(["pkill", "-KILL", "-f", "^" + re.escape(str(EXE))], capture_output=True); return
     subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process llama-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:ENGINE } | Stop-Process -Force"], env={**os.environ, "ENGINE": str(EXE)}, capture_output=True, creationflags=HIDDEN)
 
 
@@ -102,7 +112,7 @@ def launch():
         with socket.socket() as s: s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
         key = secrets.token_hex(16)
         p = subprocess.Popen([str(EXE), "-m", str(BEST if gpu else GGUF), "--host", "127.0.0.1", "--port", str(port), "-c", "4096", "-np", "1", "-t", "2" if gpu else str(THREADS), "--ctx-checkpoints", "0", "--cache-ram", "0", "--slot-save-path", str(HOME), "--no-webui", "--sleep-idle-seconds", str(IDLE), "-ngl", "99" if gpu else "0", *([] if gpu else ["--device", "none", "-b", "128", "-ub", "128"])],
-                             env={**os.environ, "LLAMA_API_KEY": key}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=HIDDEN | 0x200, close_fds=True)
+                             env={**os.environ, "LLAMA_API_KEY": key}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **AWAY())
         at = {"port": port, "key": key, "pid": p.pid, "on": gpu or "processor", "model": f"{(BEST if gpu else GGUF).stat().st_size}"}      # another model never gets the saved readings of this one
         try:
             for _ in range(200):
@@ -118,7 +128,7 @@ def launch():
 
 def wake():
     if not lock(): return                                                # somebody else is starting it
-    subprocess.Popen([sys.executable, str(HERE / "brain.py"), "start", "locked"], creationflags=HIDDEN | 0x200, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    subprocess.Popen([sys.executable, str(HERE / "brain.py"), "start", "locked"], **AWAY(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
 
 
 def fit(text, on):
@@ -153,6 +163,10 @@ def hold(text, timeout=5.0):
     at = live(); body = json.dumps(clean(fit(text, at["on"])), ensure_ascii=False); cut = body.rfind(" ", 0, -12); held = {"body": body, "file": ""}      # ends before a space, or the last word would be read differently
     if at.get("frame") and cut > 200:
         call("/slots/0?action=restore", {"filename": "frame.part"}, timeout, at); call("/completion", {"prompt": FRAME + body[:cut], "n_predict": 0, "cache_prompt": True}, timeout, at)
+        for old in HOME.glob("turn-*.part"):                              # left by a process that was ended in the middle
+            try:
+                if time.time() - old.stat().st_mtime > 600: old.unlink()
+            except OSError: pass
         held["file"] = f"turn-{os.getpid()}.part"; call("/slots/0?action=save", {"filename": held["file"]}, timeout, at)
     return held
 
@@ -218,13 +232,15 @@ BRINGS = ["new: A new task or a new wish: something to do, make, fix, improve or
 
 def new_request(text, said=""):
     """True when a message brings new work, not only more about the running work, a go-ahead, an answer or talk. None when off or busy.
-    Two questions that must agree. On 38 real messages never used for tuning: 14 of 17 found, 4 of 21 false; the small model of PCs without a card 10 of 17 and 2 of 21 (0.4 s on a card, about 3.6 s on a busy processor);
+    Two questions that must agree. On 38 real messages never used for tuning: 14 of 17 found, 4 of 21 false; the small model of PCs without a card 12 of 17 and 0 of 21;
     on the 85 the limits were set on: 29 of 32 and 5 of 53; the second question alone found 15 of those 32"""
     if not text.strip() or not ready(): return None
     if len(text.split()) <= 4 and "?" in said[-200:]: return False          # "Delete them", "Yes, change it": the answer to a question
-    user = f'User message: "{" ".join(text.split())[:900]}"'; before = f'The assistant said last: "{" ".join(said.split())[-200:]}"\n' if said.strip() else ""
+    small = (live() or {}).get("on") == "processor"; text = " ".join(text.split())[:900]
+    if small and len(text) > 300: text = text[:200] + " ... " + text[-100:]      # judged as well, and read faster: 1.5 s, or 3.5 to 5 s for a new request, on 4 threads of a busy PC
+    user = f'User message: "{text}"'; before = f'The assistant said last: "{" ".join(said.split())[-200:]}"\n' if said.strip() else ""
     for wait in (patience(), 2 * patience()):                              # the card may be busy with another chat: once more, with more time
-        try: return read(user, NEW, wait) >= .5 and choose(before + user, "What does the user message bring?", BRINGS, wait)[0] >= (.2 if (live() or {}).get("on") == "processor" else .1)      # the small model says "new" to additions more easily
+        try: return read(user, NEW, wait) >= .5 and choose(before + user, "What does the user message bring?", BRINGS, wait)[0] >= (.2 if small else .1)      # the small model says "new" to additions more easily
         except (OSError, ValueError, KeyError): pass
     return None
 
@@ -247,30 +263,54 @@ def fetch(url, sha, there):
     with open(tmp, "rb") as f:
         while b := f.read(1 << 20): h.update(b)
     if h.hexdigest() != sha: tmp.unlink(); sys.exit(f"{url} is not the file we checked. Nothing was switched on.")
-    if there == EXE: zipfile.ZipFile(tmp).extractall(HOME / "engine"); tmp.unlink()
+    if there == EXE: unpack(tmp, EXE.parent); tmp.unlink()
     else: tmp.replace(there)
 
 
+def unpack(file, to):
+    """the engine and its libraries straight into the folder, also when the makers put a folder around them"""
+    if zipfile.is_zipfile(file): zipfile.ZipFile(file).extractall(to); return
+    with tarfile.open(file) as t: t.extractall(to, filter="data")
+    inner = next(to.rglob(EXE.name)).parent
+    if inner != to:
+        for f in list(inner.iterdir()): os.replace(f, to / f.name)
+
+
+def alone(name, most=1800):
+    """only one install at a time: a second one waits here until the first is done, then finds everything there. The lock ends with its program, however that ends"""
+    h = open(name, "a+b"); end = time.time() + most
+    while True:
+        try:
+            if os.name == "nt": import msvcrt; h.seek(0); msvcrt.locking(h.fileno(), msvcrt.LK_NBLCK, 1)
+            else: import fcntl; fcntl.flock(h, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return h
+        except OSError:
+            if time.time() > end: h.close(); sys.exit("Another install of this part has been running for half an hour. Try again later.")
+            time.sleep(1)
+
+
 def install():
-    HOME.mkdir(parents=True, exist_ok=True); OFF.unlink(missing_ok=True); BUSY.write_text(str(os.getpid())); EXE.parent.mkdir(exist_ok=True); free = shutil.disk_usage(HOME).free / 1e9
+    if not ENGINE: sys.exit("The mini brain has no ready engine for this computer. Everything else works without it.")
+    HOME.mkdir(parents=True, exist_ok=True); lock = alone(HOME / "install.lock"); OFF.unlink(missing_ok=True); BUSY.write_text(str(os.getpid())); EXE.parent.mkdir(exist_ok=True); free = shutil.disk_usage(HOME).free / 1e9
     if free < 4 and not installed(): sys.exit(f"The mini brain needs 4 GB of free disk, this one has {free:.0f}. Everything else works without it.")
     try:
-        fetch(*ENGINE, EXE); fetch(*SMALL, GGUF)
+        fetch(MAKER + ENGINE[0], ENGINE[1], EXE); fetch(*SMALL, GGUF)
         if card() and (BEST.is_file() or shutil.disk_usage(HOME).free > 8e9): fetch(*BIG, BEST)
-    finally: BUSY.unlink(missing_ok=True)                                 # also when it failed: "downloading" must not stand there for ever
+    finally: BUSY.unlink(missing_ok=True); lock.close()                   # also when it failed: "downloading" must not stand there for ever
     (HOME / "model.gguf").unlink(missing_ok=True)      # the model of Claude+ 2.5
     at = start(); print(f"The mini brain is on and runs on: {at['on']}." if at else "The mini brain is installed but could not start; the plain rules stay in charge.")
 
 
 def later():
     """what the Claude+ installer calls: fetch it in the background, unless you once switched it off"""
-    if OFF.exists() or installed() and (BEST.is_file() or not card()): return
+    if not ENGINE or OFF.exists() or installed() and (BEST.is_file() or not card()): return
     HOME.mkdir(parents=True, exist_ok=True)
-    subprocess.Popen([sys.executable, str(HERE / "brain.py"), "install"], creationflags=HIDDEN | 0x4000 | 0x200, stdin=subprocess.DEVNULL, stdout=open(HOME / "install.log", "w"), stderr=subprocess.STDOUT, close_fds=True)
+    subprocess.Popen([sys.executable, str(HERE / "brain.py"), "install"], stdin=subprocess.DEVNULL, stdout=open(HOME / "install.log", "w"), stderr=subprocess.STDOUT, close_fds=True, **AWAY(0x4000))
     print("The mini brain is downloading in the background (1.3 GB, or 4 GB with a good graphics card). Switch it off any time: setup.py brain off")
 
 
 def remove():
+    if BUSY.exists() and not WINDOWS: subprocess.run(["pkill", "-f", re.escape(str(HERE / "brain.py")) + " install"], capture_output=True); BUSY.unlink(missing_ok=True)
     if BUSY.exists(): subprocess.run(["taskkill", "/F", "/FI", f"PID eq {BUSY.read_text() or 0}", "/FI", "IMAGENAME eq python*"], capture_output=True, creationflags=HIDDEN); BUSY.unlink(missing_ok=True)      # still downloading
     stop(); time.sleep(.5); shutil.rmtree(HOME / "engine", ignore_errors=True)
     for f in (GGUF, BEST, LIVE, LOCK, HOME / "install.log", HOME / "model.gguf", *HOME.glob("*.part"), *(HOME / "engine").glob("*.part")): f.unlink(missing_ok=True)

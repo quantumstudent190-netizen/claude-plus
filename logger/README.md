@@ -31,7 +31,7 @@ Your rules live in `hooks/directives.md` (`## SKILLS`, `## MID`, `## END`): the 
 
 ## Install
 
-Use the one install line in the [main README](../README.md#install-windows-powershell). By hand, from this folder: `python setup.py install`.
+Use the one install line in the [main README](../README.md#install). By hand, from this folder: `python setup.py install`.
 Then write your own rules in `~/.claude-plus/hooks/directives.md`.
 
 Escape hatches: create `~/.claude-plus/hooks/ALLOW_STOP` to turn the stop gate off; `~/.claude-plus/hooks/ASKED` lets one turn end for a real question.

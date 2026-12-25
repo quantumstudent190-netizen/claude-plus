@@ -1,6 +1,6 @@
 """Brings the old notes that fit a new message, picked by a small language model on this PC (bekko-embedding-v1-a25m, MIT). Nothing leaves the PC.
 recall.py install | serve | ask "a message" | stop        Without `install` it is off. One quiet program keeps the model open and ends after an hour without messages."""
-import hashlib, json, os, re, subprocess, sys, time
+import hashlib, json, os, re, subprocess, sys, tempfile, time
 from multiprocessing import AuthenticationError
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
@@ -13,7 +13,7 @@ LIB = MODEL.parent / "lib"           # our own copies of the helper libraries: t
 SURE, TOP, IDLE, LONG = .45, 2, 3600, 1500        # 0.45: 52 of 61 picks were useful in our test (random notes: 16 of 60)
 FROM = "https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c/"
 FILES = {"model.onnx": ("onnx/model.onnx", "d676a3d4f769e63de4bf6778068761eced1721f29b1b6909e94b3f9544e2edd3"), "tokenizer.json": ("tokenizer.json", "8bd47075711f75a143d1b78e01a41cc65c1c591b00d3cfeffc23db07adce1392")}
-PIPE = r"\\.\pipe\claude-recall-" + hashlib.sha256(str(HOME).lower().encode()).hexdigest()[:12]
+PIPE = (r"\\.\pipe" + "\\" if os.name == "nt" else tempfile.gettempdir() + "/") + "claude-recall-" + hashlib.sha256(str(HOME).lower().encode()).hexdigest()[:12]      # Linux, macOS: a socket file; the key keeps others out
 
 
 def usable(t): return 25 <= len(t) and not t.startswith(("<", "[SYSTEM", "/", "This session is"))
@@ -49,7 +49,7 @@ def start():
         if not (MODEL / "model.onnx").is_file() or f.exists() and time.time() - f.stat().st_mtime < 60: return
         f.touch()
     except OSError: return
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], creationflags=0x08000000 | 0x00000200, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **({"creationflags": 0x08000200} if os.name == "nt" else {"start_new_session": True}))
 
 
 def ask(text, session):
@@ -90,6 +90,11 @@ def serve():
     sys.path.insert(0, str(LIB))
     import numpy as np, onnxruntime as ort
     from tokenizers import Tokenizer
+    if os.name != "nt":
+        import fcntl; global _one; _one = open(HOME / "recall.lock", "w")      # held as long as this program lives
+        try: fcntl.flock(_one, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError: return                                           # another one is at work
+        Path(PIPE).unlink(missing_ok=True)                               # left by one that was ended hard
     try: door = Listener(PIPE, authkey=key())
     except OSError: return                                    # one is running already
     import threading
@@ -155,12 +160,25 @@ def serve():
         except Exception as x: open(HOME / "mind.log", "a", encoding="utf-8").write(f"{time.strftime('%F %T')} recall {type(x).__name__}: {x}\n")
 
 
+def alone(name, most=1800):
+    """only one install at a time: a second one waits here until the first is done, then finds everything there. The lock ends with its program, however that ends"""
+    h = open(name, "a+b"); end = time.time() + most
+    while True:
+        try:
+            if os.name == "nt": import msvcrt; h.seek(0); msvcrt.locking(h.fileno(), msvcrt.LK_NBLCK, 1)
+            else: import fcntl; fcntl.flock(h, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return h
+        except OSError:
+            if time.time() > end: h.close(); sys.exit("Another install of this part has been running for half an hour. Try again later.")
+            time.sleep(1)
+
+
 def install():
-    import urllib.request
+    import urllib.request; lock = alone(HOME / "install.lock")
     if not LIB.is_dir():
         part = LIB.with_name("lib.part"); __import__("shutil").rmtree(part, ignore_errors=True)
         for want in (["numpy<3", "onnxruntime<2"], ["--no-deps", "tokenizers<1"]):
-            r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--target", str(part), *want], capture_output=True, text=True, stdin=-3, creationflags=0x08000000 if os.name == "nt" else 0)
+            r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--target", str(part), *want], capture_output=True, text=True, stdin=-3, creationflags=0x08000000 * (os.name == "nt") if os.name == "nt" else 0)
             if r.returncode: sys.exit(f"The helper libraries could not be fetched ({' '.join(want)}): {r.stderr.strip()[-300:]}")
         os.replace(part, LIB)
     MODEL.mkdir(parents=True, exist_ok=True)
@@ -175,7 +193,7 @@ def install():
                 time.sleep(5 * turn + 1)
         if not good(t): t.unlink(); sys.exit(f"{n} is not the file we tested. Nothing was turned on.")
         os.replace(t, f)
-    (HOME / "recall.no").unlink(missing_ok=True); print("Ready. The first reading of your notes takes a minute or two in the background.")
+    (HOME / "recall.no").unlink(missing_ok=True); lock.close(); print("Ready. The first reading of your notes takes a minute or two in the background.")
 
 
 if __name__ == "__main__":

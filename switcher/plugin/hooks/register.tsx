@@ -6,8 +6,10 @@ type Known = { accounts: string[]; current: string | null }
 const q = (a: string) => "'" + a.replace(/'/g, "''") + "'"
 const ps = (cmd: string) => ['powershell', '-NoProfile', '-NonInteractive', '-Command',
   "$a=Join-Path $env:LOCALAPPDATA 'claude-account-switcher\\app'; " + cmd]
-const run = ($: any, ...args: string[]) =>
-  $.process.run(ps("& (Join-Path $a 'python.cmd') -u (Join-Path $a 'switch.py') " + args.map(q).join(' ')), { timeoutMs: 15000 })
+// Linux and macOS: Claude+ keeps it in its own folder.
+const sh = (args: string[]) => ['sh', '-c', 'd="$HOME/.claude-plus/switcher/app"; exec "$d/python" -u "$d/switch.py" "$@"', 'sh', ...args]
+const run = async ($: any, ...args: string[]) =>
+  $.process.run((await $.session.info()).platform !== 'windows' ? sh(args) : ps("& (Join-Path $a 'python.cmd') -u (Join-Path $a 'switch.py') " + args.map(q).join(' ')), { timeoutMs: 15000 })
 
 // Claude opens the right-click menu without waiting for a slow answer, and asks anew for every new spot. So the rows come
 // from memory at once; the shared list is read behind them, and the menu is drawn again only when it changed.

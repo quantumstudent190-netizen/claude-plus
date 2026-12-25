@@ -2,6 +2,8 @@
 import subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+try: import playwright
+except ImportError: print("left out: playwright is not installed here"); sys.exit()
 HEAD = '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>Test</title><style>body{font:16px/1.5 sans-serif;margin:16px;color:#222;background:#fff}%s</style></head><body><main><h1>Send a parcel</h1>%s</main></body></html>'
 OK = '<p>Pick a size and pay.</p><form><label for="m">E-mail</label> <input id="m" type="email"> <label><input type="radio" name="s" checked> Small</label> <label><input type="radio" name="s"> Large</label> <button type="button">Send parcel</button></form><p><a href="#x">See all prices</a></p><details id="x"><summary>What is a large parcel?</summary>Up to 10 kg.</details>'
 CASES = {  # name: (css, html, words that must be in the answer; None = no FAIL at all)

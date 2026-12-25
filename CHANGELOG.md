@@ -1,5 +1,37 @@
 # Changes
 
+## 2.7.1
+
+### New
+| What | What it does |
+|---|---|
+| Linux and macOS | One install line for both, without administrator rights: `install.sh`. What each system gets, and what not: [table](README.md#on-linux-and-macos) |
+| Usage without a name | The live usage finds its account by the number that the app gives each chat; before, an account needed a name in the notebook |
+
+### Changed
+| What | Before | Now |
+|---|---|---|
+| Requests the mini brain remembers in one chat | the last 40 | 1000; one leaves the list only when it is surely done |
+| Long commands | only the start was read | the parts that do something: real pushes with force seen 17 of 17 (before 2), deleted folders 577 of 615 (before 215) |
+| Destroyed work and made-up claims, 20 planted cases | 9 noticed | 15 noticed, still no false warning in 93 real groups of steps |
+| Mini brain without a graphics card | read a long message to the end | reads its start and its end |
+| Mini brain on the disk | each look could write about 70 MB for nothing | only lists that are read again are kept: ten at most, none unused for a day when a new one is written |
+
+### Faults found and cured
+| Fault | Proved by |
+|---|---|
+| A hook stopped with an error in a chat that had no saved history yet | `test_install.py`, `report_due.py` |
+| After an account change a chat could stay asleep: a listener left over from the closed Claude took its wake-up note. In the first real change with 2.7.0 it was one of three chats | `test_wake_closed.py`; at the next real change (2026-12-25, Windows) three of three chats woke by themselves, the last after 50 seconds |
+| Taking back an improvement put whole old files back, so later edits in them would have been lost | `test_improve.py`: only that one change goes; where the two cannot be told apart, nothing is touched |
+| Forgotten background tasks: two programs with long paths looked the same, and one was never named | `test_stale.py` |
+| Windows: two hooks at the same moment could bring the same part of a work pack twice, or stop with an error | `test_parts_once.py`: 8 at once, 150 rounds, every part once (before: 149 rounds wrong) |
+| Installing twice at the same moment (or `recall.py install` while the installer still fetches it) could break the search or the mini brain | `test_install_twice.py`: the second one waits, everything is fetched once |
+
+### Known limits
+- Linux and macOS: the account switcher was tested with the real Claude app and made-up sign-ins, not with two real accounts.
+- Without a graphics card the mini brain usually takes 0.7 s (Linux, Intel) to about 2 s (Linux on ARM, Mac with an Apple chip, Windows) for an answer on our test machines. The slowest took 10 s, on the Mac.
+- Tried and left out: a warning when Claude works on something the goal does not ask for. On 270 groups of real steps it noticed 16 of 120 strayings at 7 false in 150. What you forbade in plain words ("Never ...") is shown to Claude at each new step, but the live check notices only some of the steps that break it.
+
 ## 2.7.0
 
 ### New
@@ -10,7 +42,7 @@
 | Full log | What every part did, and what did not happen: failed, cut off, switched off, or should have run and did not |
 | Friendly mode | A new install only gives hints. `setup.py strict on` lets it stop work; an update keeps strict as it was |
 | Everything in one install | Hidden browsers, PC watchdog, the search through old chats and old notes that come by themselves are part of it. A failed extra is named and never breaks the install |
-| Chats go on after a reset | When the limit of the account in use resets, every unfinished chat goes on in the app, never hidden. A chat that is done, or archived, stays asleep |
+| Chats go on after a reset | When the limit of the account in use resets, unfinished chats go on in the app, never hidden (not always all of them yet, see Known limits). A chat that is done, or archived, stays asleep |
 | New look of the report | `/pstatus` fills one ready template: 12 sections as plain text lists under a 3D rope, light and dark, the same every time |
 | A report after every task | When a task list in the Claude app is finished, Claude closes it with the full `/pstatus` report. Off: `setup.py off report_due` |
 | Never-list | What you forbade in a project is shown to Claude, in your own words, at each new step (`hooks/never.py`) |
@@ -65,7 +97,8 @@
 ### Known limits
 - Tried and left out: guessing the files for a request from past chats. It looked right for 26 of 48 first messages, but most hits were one file that nearly every chat opens; only 8 of 48 were a real help.
 - A live warning can be wrong. It is only a hint, and it says so.
-- The change at 100% ran once for real, on a very busy PC: it began by itself, but took two and a half minutes and said nothing. Both are cured and tested with a pretend Claude; the cured version has not met a real limit yet.
+- Corrected on 2026-12-24, after the first real change at 100% with 2.7.0: it began by itself and Claude was open again after 20 seconds, but only two of three unfinished chats woke by themselves. The cause is found and cured; the cure comes with 2.7.1. Until then, click on a chat that stayed asleep.
+- Waking up after a reset without a change of account has only been tested with a pretend Claude so far.
 
 ## 2.6.0
 

@@ -3,7 +3,9 @@ python test_again.py   (after `setup.py browser on`; uses its own pretend cookie
 import http.server, json, os, queue, re, subprocess, tempfile, threading, time
 from pathlib import Path
 import psutil
-HERE = Path(__file__).resolve().parent; wait = 0.0; asked = threading.Event()
+HERE = Path(__file__).resolve().parent
+if not list((HERE.parent / "moli").rglob("moli*")) or not (HERE / "node_modules").is_dir(): print("left out: the hidden browsers are not installed here (`setup.py browser on`)"); raise SystemExit
+wait = 0.0; asked = threading.Event()
 PAGE = b"<title>lab</title><input type=file id=f aria-label=film><script>f.onchange=async()=>{let n=0,F=f.files[0];for(let i=0;i<F.size;i+=4e6){const d=new FormData();d.append('m',F.slice(i,i+4e6));await fetch('/',{method:'POST',body:d});n++}document.title='sent '+F.size+' in '+n}</script>"
 
 

@@ -15,13 +15,18 @@ it moves live without closing anything. RAM is softer: over its ceiling, a conta
 Graphics cards have no hard limit in Windows, so jobs and background programs only get a lower turn on the card.
 The watchdog runs tick() every 2 s.
 
+Linux and macOS: only Claude's helpers and jobs (and programs you gave a limit) are held back, everything else is left alone:
+there is no way to see every window there, and a priority once lowered cannot be raised again without the administrator.
+Linux: the same ceiling of processor threads. macOS has no such ceiling: Claude's heavy work goes to the system's own
+background level while a game runs or the Mac is busy, and comes back after.
+
   python containers.py                       show the containers
   python containers.py claude 40 | apps 80   move a ceiling (percent of the PC)
   python containers.py reserve auto | 66     processor share only the game may use (auto measures the game)
   python containers.py limit NAME 25 | off   give one program its own ceiling
   python containers.py game NAME             also treat NAME as a game
   python containers.py on | off              off gives every program the whole PC back"""
-import ctypes, json, math, os, struct, sys, time
+import ctypes, json, math, os, struct, subprocess, sys, time
 from collections import deque
 from pathlib import Path
 import psutil
@@ -47,11 +52,24 @@ BROWSERS = {"comet", "chrome", "msedge", "firefox", "brave", "opera", "vivaldi",
 START, REST = 120, 1800   # seconds: how long a starting program is helped, and how long one keeps its place without a window
 N = os.cpu_count() or 1
 OURS = str(HOME.parent).lower() + os.sep
-ntdll = ctypes.WinDLL("ntdll")
+POSIX, MAC = os.name != "nt", sys.platform == "darwin"
+if POSIX: NORMAL, BELOW, IDLE = 0, 5, 10; GAME_DIRS = ("/steamapps/common/",)
+else: NORMAL, BELOW, IDLE = psutil.NORMAL_PRIORITY_CLASS, psutil.BELOW_NORMAL_PRIORITY_CLASS, psutil.IDLE_PRIORITY_CLASS; ntdll = ctypes.WinDLL("ntdll")
+CLAUDE_APP = ("/claude-desktop/", "/claude.app/")      # the app itself on Linux and macOS, not the command line
+
+
+def snapshot_posix():
+    """the same list from psutil; `session` is 1 for your own programs, 0 for those of the system and of others"""
+    out, me = {}, os.getuid()
+    for p in psutil.process_iter(["ppid", "name", "create_time", "cpu_times", "memory_info", "uids"]):
+        i = p.info; t, m, u = i["cpu_times"], i["memory_info"], i["uids"]; name = (i["name"] or "").lower()
+        if p.pid: out[p.pid] = (i["ppid"] or 0, "claude" if name.startswith("claude-desktop") else name.removesuffix(".exe"), int(((i["create_time"] or 0) + 11644473600) * 1e7), t.user + t.system if t else 0.0, m.rss if m else 0, int(bool(u) and u.real == me))
+    return out
 
 
 def snapshot():
     """{pid: (ppid, name, created, cpu seconds, RAM bytes, session)} of every process, in one cheap Windows call"""
+    if POSIX: return snapshot_posix()
     size = ctypes.c_ulong(1 << 20)
     while True:
         buf = ctypes.create_string_buffer(size.value)
@@ -92,6 +110,7 @@ def threads(percent):
 
 def in_front():
     """pid of the window you are using"""
+    if POSIX: return None
     u = ctypes.WinDLL("user32"); u.GetForegroundWindow.restype = ctypes.c_void_p
     q = ctypes.c_ulong(); w = u.GetForegroundWindow()
     if w: u.GetWindowThreadProcessId(ctypes.c_void_p(w), ctypes.byref(q))
@@ -100,6 +119,7 @@ def in_front():
 
 def windows_open(snap):
     """(pid of the window you are using, pids of every program with a window on screen)"""
+    if POSIX: return None, set()
     u, dwm = ctypes.WinDLL("user32"), ctypes.WinDLL("dwmapi"); u.GetForegroundWindow.restype = ctypes.c_void_p
     each = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
     def owner(w):
@@ -151,7 +171,7 @@ class Containers:
         self.heavy, self.load, self.own, self.shown_at = {}, {}, set(), {}
         try: self.known = {n: float(t) for n, t in json.loads(KNOWN.read_text(encoding="utf-8")).items()}
         except (OSError, ValueError, AttributeError): self.known = {}
-        self.me = os.getpid()
+        self.me = os.getpid(); self.low, self.busy = {}, False
 
     def path(self, pid, created):
         if (pid, created) not in self.paths:
@@ -177,6 +197,7 @@ class Containers:
         jobs, box, work = job_pids(), {}, set()
         names = {snap[p][1] for p in seen if p in snap}
         apps = {self.path(p, snap[p][2]) for p in seen if p in snap and snap[p][1] == "claude"}   # the Claude app, not its command line
+        if POSIX: apps = {x for x in (self.path(p, v[2]) for p, v in snap.items() if v[1] == "claude" and v[5]) if any(d in x for d in CLAUDE_APP)}
         mine = snap[self.me][5]
 
         def place(pid, deep=0):
@@ -188,6 +209,7 @@ class Containers:
             mine_too = name in BROWSERS and (pid in seen or family == "open")      # your browser, also when a link in the Claude app opened it
             if family == "open" and parent[1] == "claude": family = "claude"      # what the Claude app starts is Claude's work
             if family is None and ppid in self.kin and self.kin[ppid][0] <= born: family = self.kin[ppid][1]   # its parent has ended
+            if POSIX and self.kin.get(pid, (0, ""))[:2] == (born, "claude"): family = "claude"      # its parent ended and the system took it over: still Claude's
             if pid in jobs or (ppid in work and parent and parent[2] <= born): work.add(pid)
             if session != mine or pid == self.me: b = "windows"
             elif any(name.startswith(g) for g in c["games"]): b = "game"
@@ -197,7 +219,7 @@ class Containers:
             elif name == "claude" and self.path(pid, born) in apps: b = "open"
             elif name == "claude" or pid in jobs or family == "claude": b = "claude"
             elif not any(w in name for w in NOT_GAMES) and any(d in self.path(pid, born) for d in GAME_DIRS): b = "game"
-            elif parent is None and (name in TOOLS or self.path(pid, born).startswith(OURS)): b = "claude"      # its shell has ended; or a helper that lives in our own folder, like the mini brain
+            elif parent is None and name in TOOLS or (parent is None or POSIX) and self.path(pid, born).startswith(OURS): b = "claude"      # its shell has ended; or a helper that lives in our own folder, like the mini brain
             else: b = "open" if name in names or family == "open" or self.expected(name, born, family == "windows" and bool(parent) and parent[1] == "explorer") else "apps"
             box[pid] = b
             return b
@@ -209,13 +231,14 @@ class Containers:
     def apply(self, pid, born, cpus, nice, gpu):
         want = (tuple(sorted(cpus)), nice, gpu)
         if self.done.get((pid, born)) == want or (pid, born) in self.refused: return
+        if POSIX: return self.apply_posix(pid, born, want)
         try:
             p = psutil.Process(pid)
-            if nice == psutil.NORMAL_PRIORITY_CLASS:                 # given back once, then the program ranks its own parts (a browser its tabs)
+            if nice == NORMAL:                 # given back once, then the program ranks its own parts (a browser its tabs)
                 if (pid, born) in self.own: nice = None
                 self.own.add((pid, born))
             elif nice is not None: self.own.discard((pid, born))
-            disk = None if nice is None else psutil.IOPRIO_LOW if nice == psutil.IDLE_PRIORITY_CLASS else psutil.IOPRIO_NORMAL
+            disk = None if nice is None else psutil.IOPRIO_LOW if nice == IDLE else psutil.IOPRIO_NORMAL
             if disk is not None and p.ionice() != disk: p.ionice(disk)
             if p.cpu_affinity() != list(want[0]): p.cpu_affinity(list(want[0]))
             if nice is not None and p.nice() != nice: p.nice(nice)
@@ -227,6 +250,24 @@ class Containers:
         except psutil.NoSuchProcess: pass
         except (psutil.Error, OSError, ValueError): self.refused.add((pid, born))
 
+    def apply_posix(self, pid, born, want):
+        try:
+            p = psutil.Process(pid)
+            if abs((p.create_time() + 11644473600) * 1e7 - born) > 1e7: return      # another program has its number now
+            if MAC:
+                low = want[1] == IDLE and self.busy
+                if low != (self.low.get(pid) == born):
+                    subprocess.run(["/usr/sbin/taskpolicy", "-b" if low else "-B", "-p", str(pid)], capture_output=True, timeout=5, check=True)
+                    if low: self.low[pid] = born
+                    else: self.low.pop(pid, None)
+            else:
+                disk = psutil.IOPRIO_CLASS_IDLE if want[1] == IDLE else psutil.IOPRIO_CLASS_BE
+                if p.ionice().ioclass not in (disk, psutil.IOPRIO_CLASS_NONE if disk == psutil.IOPRIO_CLASS_BE else disk): p.ionice(disk)
+                if p.cpu_affinity() != list(want[0]): p.cpu_affinity(list(want[0]))
+            self.done[pid, born] = want
+        except psutil.NoSuchProcess: pass
+        except (psutil.Error, OSError, ValueError, subprocess.SubprocessError): self.refused.add((pid, born))
+
     def sound(self, pid, born):
         """a browser's own sound process: left alone, or music would crackle"""
         if (pid, born) not in self.plays:
@@ -236,6 +277,7 @@ class Containers:
 
     def trim(self, snap, box, name, over):
         """hand memory of the container's biggest programs back to Windows until it is under its ceiling"""
+        if POSIX: return      # the system does this by itself, and offers no way to ask for it
         for pid in sorted((p for p, b in box.items() if b == name), key=lambda p: -snap[p][4]):
             if over <= 0 or snap[pid][4] < 200e6: break
             if snap[pid][1] == "claude" or time.time() - self.trimmed.get(pid, 0) < 120: continue   # emptying a live chat makes it stutter
@@ -272,17 +314,22 @@ class Containers:
         self.game.append(self.peaks[-1].get("game", 0)) if gaming else self.game.clear()
         busy = sorted(self.game)[int(len(self.game) * 0.9)] if self.game else 0      # a short loading spike does not count
         room = ceilings(c, gaming, used, busy)
+        if POSIX:
+            room = {b: t for b, t in room.items() if b == "claude" or b in c["limits"]}
+            was, self.busy = self.busy, gaming or sum(used.values()) > c["claude"]      # the peak of the last looks: no going back and forth
+            if was != self.busy: self.done = {}
+            self.low = {p: t for p, t in self.low.items() if p in snap and snap[p][2] == t}
         if time.time() - self.checked > 30: self.done, self.checked = {}, time.time()   # something else may have moved them
         for pid, b in box.items():
             if b in room:
                 name = snap[pid][1]
-                nice = (psutil.NORMAL_PRIORITY_CLASS if name == "claude" or b == "open" and (name == front or not gaming) else
+                nice = (NORMAL if name == "claude" or b == "open" and (name == front or not gaming) else
                         # a big build and a small helper share Claude's threads: the build steps back, or the small one waits seconds just to start
-                        (psutil.IDLE_PRIORITY_CLASS if pid in work or (pid, snap[pid][2]) in self.heavy else psutil.BELOW_NORMAL_PRIORITY_CLASS) if b == "claude" else None if name in SOUND or self.sound(pid, snap[pid][2]) else
-                        psutil.BELOW_NORMAL_PRIORITY_CLASS if b == "open" else psutil.IDLE_PRIORITY_CLASS)
+                        (IDLE if pid in work or (pid, snap[pid][2]) in self.heavy else BELOW) if b == "claude" else None if name in SOUND or self.sound(pid, snap[pid][2]) else
+                        BELOW if b == "open" else IDLE)
                 self.apply(pid, snap[pid][2], room[b], nice, 2 if b == "open" else 1)
             elif b == "game" and box.get(snap[pid][0]) in room and (pid, snap[pid][2]) not in self.done:
-                self.apply(pid, snap[pid][2], set(range(N)), psutil.NORMAL_PRIORITY_CLASS, 2)   # started from inside a container: let it out
+                self.apply(pid, snap[pid][2], set(range(N)), NORMAL, 2)   # started from inside a container: let it out
         mem = psutil.virtual_memory()
         for b in ("claude", "apps"):
             over = (mem.percent - c[b]) / 100 * mem.total
@@ -292,14 +339,15 @@ class Containers:
         if gaming != self.gaming:
             self.gaming = gaming
             self.log("containers: " + ("game running, everything else moves out of its way" if gaming else "no game running"))
-        now = {"on": True, "game": gaming, "kept": N - max(len(t) for b, t in room.items() if b != "open"), "threads": {b: len(t) for b, t in room.items()}, "refused": len(self.refused)}
+        now = {"on": True, "game": gaming, "kept": N - max((len(t) for b, t in room.items() if b != "open"), default=N), "threads": {b: len(t) for b, t in room.items()}, "refused": len(self.refused)}
         if now != self.shown: self.shown = now; STATE.write_text(json.dumps(now), encoding="utf-8")
 
     def release(self, snap, box, work):
         if self.shown == {"on": False}: return
+        self.busy = False
         for pid, b in box.items():
-            if b not in ("windows", "game"):
-                self.apply(pid, snap[pid][2], set(range(N)), psutil.BELOW_NORMAL_PRIORITY_CLASS if pid in work else psutil.NORMAL_PRIORITY_CLASS, 2)
+            if b not in ("windows", "game") and (not POSIX or b == "claude" or b in config()["limits"]):
+                self.apply(pid, snap[pid][2], set(range(N)), BELOW if pid in work else NORMAL, 2)
         self.done, self.shown = {}, {"on": False}
         STATE.write_text(json.dumps(self.shown), encoding="utf-8"); self.log("containers: off, every program has the whole PC again")
 

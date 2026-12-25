@@ -20,7 +20,8 @@ let started = 0;
 async function shared() {
   try { return await bridge('get'); } catch (e) { if (e.code !== 'ECONNREFUSED' || Date.now() - started < 60000) throw e; }
   started = Date.now();
-  spawn(process.platform === 'win32' ? 'pythonw' : 'python3', [path.join(SYNC, 'server.py')], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', e => say(e.message)).unref();
+  const own = path.join(__dirname, '../../python/bin/python3');      // Linux and macOS: the Python that install.sh brought
+  spawn(process.platform === 'win32' ? 'pythonw' : fs.existsSync(own) ? own : 'python3', [path.join(SYNC, 'server.py')], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', e => say(e.message)).unref();
   for (let i = 0; ; i++) { await sleep(400); try { return await bridge('get'); } catch (e) { if (i > 20) throw e; } }
 }
 const key = c => [c.name, c.domain.replace(/^\./, ''), c.path || '/'].join('\n');
