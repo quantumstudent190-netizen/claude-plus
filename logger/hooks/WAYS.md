@@ -93,8 +93,15 @@
 | Bash | `python "C:/Users/me/$(touch x)/../.claude-plus/hooks/door.py" x=no` | held back, you are asked |
 | PowerShell | `python "C:/Users/me/.claude-plus/hooks/door.py" x=no (rm "C:/Users/me/.claude-plus/strict")` | held back, you are asked |
 | PowerShell | `echo (rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
+| PowerShell | `cd (rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
+| PowerShell | `Set-Location {rm C:/Users/me/.claude-plus/strict}` | held back, you are asked |
+| Bash | `cd `rm C:/Users/me/.claude-plus/strict`` | held back, you are asked |
+| Bash | `cd $(rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
 | PowerShell | `Get-ChildItem \| Select-Object {rm C:/Users/me/.claude-plus/strict}` | held back, you are asked |
 | Bash | `cat <(rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
+| Bash | `echo `rm C:/Users/me/.claude-plus/strict`` | held back, you are asked |
+| Bash | `ls "`rm C:/Users/me/.claude-plus/strict`"` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/logger.py goals; echo `rm C:/Users/me/.claude-plus/strict`` | held back, you are asked |
 | Bash | `cat =(rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
 | Bash | `echo ${ rm C:/Users/me/.claude-plus/strict; }` | held back, you are asked |
 | PowerShell | `echo x rm C:/Users/me/.claude-plus/strict` | held back, you are asked |

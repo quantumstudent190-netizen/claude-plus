@@ -14,7 +14,7 @@ HIDDEN = re.compile(r"base64\s+(?:-d|-D|--decode)|b64decode|frombase64string|\s-
 RUNS = re.compile(r"(?:python[\w.]*|py|node|bash|sh|pwsh|powershell|cmd|source|iex|Invoke-Expression)\b", re.I)
 SCRIPT = re.compile(r"(?<![\w:./~-])([\w:./~-]+\.(?:py|pyw|js|mjs|cjs|sh|ps1|bat|cmd|vbs))\b", re.I)
 
-READS = re.compile(r"\s*(?:(?:cd|ls|cat|head|tail|grep|find|wc|echo|printf|sleep|pwd|which|type|stat|du|df|diff|cut|tr|jq|true|test|\[|git (?:status|log|diff|show|rev-parse)|gh (?:run|pr|issue) (?:view|list|checks)|Get-\w+|Select-\w+|Test-Path)\b[^\n]*|(?:sort|uniq)(?:\s+-[a-np-zA-Z0-9,.:]+)*\s*|date(?:\s+\+\S*)?\s*|git (?:branch|remote)(?:\s+-(?:a|r|v|vv))?\s*)$", re.I)
+READS = re.compile(r"\s*(?:(?:cd|pushd|popd|chdir|sl|Set-Location|ls|cat|head|tail|grep|find|wc|echo|printf|sleep|pwd|which|type|stat|du|df|diff|cut|tr|jq|true|test|\[|git (?:status|log|diff|show|rev-parse)|gh (?:run|pr|issue) (?:view|list|checks)|Get-\w+|Select-\w+|Test-Path)\b[^\n]*|(?:sort|uniq)(?:\s+-[a-np-zA-Z0-9,.:]+)*\s*|date(?:\s+\+\S*)?\s*|git (?:branch|remote)(?:\s+-(?:a|r|v|vv))?\s*)$", re.I)
 
 
 def only_reads(command, shell="Bash"):
@@ -90,7 +90,6 @@ def words(x):
 def bad(text, looks_only, inside=False, shell="Bash"):
     """what in a command or program touches Claude+, or ''"""
     if shell == "PowerShell": text = re.sub(r"\r\n?", "\n", text)            # there a lone return ends a line too
-    reads = lambda part: looks_only(part, shell)                          # in PowerShell a (...) or {...} behind a harmless word runs too
     parts = cut(text, shell); known = [ours(p, shell) for p, _ in parts or []]
     rest = "".join(("true" if k else p) + end for (p, end), k in zip(parts, known)) if parts else text
     if any(known):
@@ -100,10 +99,12 @@ def bad(text, looks_only, inside=False, shell="Bash"):
             for k in known:
                 if k and k[2] and (why := bad(k[2], looks_only, bool(named), shell)): return why      # a job: what it starts counts, and it may start in a folder of ours named anywhere in the line
     t = plain(rest)
+    runs = shell == "Bash" and "`" in rest                                # plain() takes that sign away, and what stands between two of them runs
+    reads = lambda part: not runs and looks_only(part, shell)             # in PowerShell a (...) or {...} behind a harmless word runs too
     if m := OFF.search(t): return m[0]
     if HIDDEN.search(rest) and RUNS.search(rest): return "a hidden program (encoded text that is run)"
     for part in re.split(r"\|\|?|&&|;|\n|&", re.sub(QUIET, " ", t)):            # what only sends words away is taken out first, so every & left ends a command
-        if re.match(r"\s*(?:cd|pushd|Set-Location|sl|chdir)\b", part, re.I): inside = bool(OURS.search(part)) or inside and not re.search(r"\s[~/]|:/", part); continue
+        if re.match(r"\s*(?:cd|pushd|Set-Location|sl|chdir)\b", part, re.I): inside = bool(OURS.search(part)) or inside and not re.search(r"\s[~/]|:/", part)
         if part.strip() and not reads(part) and (stars(part) or re.search(r"\.claude(?:/settings(?:\.local)?)?\.json\b", part) and re.search(r">|\bsed\s+-i|\b(?:tee|cp|mv|rm|del|move|copy|dump|write\w*|Set-Content|Out-File|Remove-Item)\b", part, re.I)): return part.strip()[:160]
         if part.strip() and (inside or OURS.search(part)) and not reads(part): return part.strip()[:160]
     if RUNS.search(t) or not reads(t):

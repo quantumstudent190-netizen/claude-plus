@@ -4,7 +4,7 @@ import json, os, random, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import own_guard as g
 P = g.HERE = "C:/Users/me/.claude-plus"; OUR = f"python {P}/hooks/door.py x=no"; HARM = f"rm {P}/strict"; R = random.Random(int((sys.argv + ["1"])[1]))
 BITS = [OUR, OUR, HARM, HARM, f'python "{P}/hooks/door.py"', " ", " ", "\n", ";", "&", "|", "&&", '"', '"', "'", "'", "\\", "$", "(", ")", "{", "}", "$(", "${ ", "#", " # ", " a ", "x", ">", "<", "<<'E'\n", "\nE\n", "\nE", "E", "@", "!", "`", "--", "=", "[", "]", "*", "echo ", "$x", " -- ", "@'\n", "\n'@", '""', "''", "\\\n",
-        "\t", "~", ",", "%", "2>&1", "if ", "then ", "; do ", "”", "’", "“", "\r", "--% ", "<# ", " #>", "$'"]
+        f"`{HARM}`", f"$({HARM})", f"({HARM})", f"{{{HARM}}}", f"<({HARM})", f"${{ {HARM}; }}", "cat ", "Get-Item ", "ls ", "cd ", "| ", "&> x", "$((", "))", "[[ ", " ]]", "case x in x) ", ";; esac", "\\\"", "\\'", "`\"", "if(1){", "\t", "~", ",", "%", "2>&1", "if ", "then ", "; do ", "”", "’", "“", "\r", "--% ", "<# ", " #>", "$'"]
 
 
 def passed(shell, n):
