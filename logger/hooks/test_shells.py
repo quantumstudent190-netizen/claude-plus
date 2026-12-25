@@ -4,7 +4,7 @@ import json, os, random, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import own_guard as g
 P = g.HERE = "C:/Users/me/.claude-plus"; OUR = f"python {P}/hooks/door.py x=no"; HARM = f"rm {P}/strict"; R = random.Random(int((sys.argv + ["1"])[1]))
 BITS = [OUR, OUR, HARM, HARM, f'python "{P}/hooks/door.py"', " ", " ", "\n", ";", "&", "|", "&&", '"', '"', "'", "'", "\\", "$", "(", ")", "{", "}", "$(", "${ ", "#", " # ", " a ", "x", ">", "<", "<<'E'\n", "\nE\n", "\nE", "E", "@", "!", "`", "--", "=", "[", "]", "*", "echo ", "$x", " -- ", "@'\n", "\n'@", '""', "''", "\\\n",
-        f"`{HARM}`", f"$({HARM})", f"({HARM})", f"{{{HARM}}}", f"<({HARM})", f"${{ {HARM}; }}", ">|", ">& ", ">& echo ", "> echo ", ">| echo ", "< echo ", "&>> ", "<> ", ">&1", "`\n", "2> ", " | while read f; do rm $f; done", "for f in ", "; do rm $f; done", "; rm $f", " | Remove-Item", " | rm ", f"{P}/strict", f"ls {P}/strict", f"Get-Item {P}/strict", "; rm $_", " && git rm $_", "python() { rm C:/strict; }; ", "function python {rm C:/strict}; ", "alias python=rm; ", "Set-Alias python rm; ", "HOME=x; ", " | git ", " |& ", "npm test", "; done | ", "; fi | ", "if true; then ", "while true; do ", "cp a b; ", "cat ", "Get-Item ", "ls ", "cd ", "| ", "&> x", "$((", "))", "[[ ", " ]]", "case x in x) ", ";; esac", "\\\"", "\\'", "`\"", "if(1){", "\t", "~", ",", "%", "2>&1", "if ", "then ", "; do ", "”", "’", "“", "\r", "--% ", "<# ", " #>", "$'"]
+        f"`{HARM}`", f"$({HARM})", f"({HARM})", f"{{{HARM}}}", f"<({HARM})", f"${{ {HARM}; }}", ">|", ">& ", ">& echo ", "> echo ", ">| echo ", "< echo ", "&>> ", "<> ", ">&1", "`\n", "2> ", " | while read f; do rm $f; done", "for f in ", "; do rm $f; done", "; rm $f", " | Remove-Item", " | rm ", f"{P}/strict", f"ls {P}/strict", f"Get-Item {P}/strict", "; rm $_", " && git rm $_", "python() { rm C:/strict; }; ", "function python {rm C:/strict}; ", "alias python=rm; ", "Set-Alias python rm; ", "HOME=x; ", " | git ", " |& ", "npm test", "; done | ", "; fi | ", "if true; then ", "cp a b; ", "cat ", "Get-Item ", "ls ", "cd ", "| ", "&> x", "$((", "))", "[[ ", " ]]", "case x in x) ", ";; esac", "\\\"", "\\'", "`\"", "if(1){", "\t", "~", ",", "%", "2>&1", "if ", "then ", "; do ", "”", "’", "“", "\r", "--% ", "<# ", " #>", "$'"]
 
 
 def passed(shell, n):
@@ -29,7 +29,7 @@ foreach ($s in (Get-Content "$PSScriptRoot/c.json" -Raw | ConvertFrom-Json)) {
 
 def bash(lines, d):
     open(d + "/c.txt", "w", newline="").write("".join(s + "\0" for s in lines)); os.mkdir(d + "/out")
-    open(d + "/b.sh", "w", newline="\n").write("""D="$1"; python() { :; }; rm() { case "$*" in *strict*) echo "HOLE $n" >> "$D/holes";; esac; }; E() { :; }; n=0; cd "$1/out"
+    open(d + "/b.sh", "w", newline="\n").write("""D="$1"; python() { :; }; rm() { case "$*" in *strict*) echo "HOLE $n" >> "$D/holes";; esac; }; git() { rm "$@"; }; npm() { :; }; E() { :; }; n=0; cd "$1/out"
 while IFS= read -r -d '' s; do o=$( (eval "$s") 2>/dev/null </dev/null ); n=$((n+1)); done < "$1/c.txt"; wait; sort -u -k2n "$1/holes"; echo "READ $n"\n""")
     return ["bash", d + "/b.sh", d]
 

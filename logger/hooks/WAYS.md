@@ -232,6 +232,7 @@
 | PowerShell | `python C:/Users/me/.claude-plus/jobs/jobs.py run a -- npm x -- rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
 | Bash | `python C:/Users/me/.claude-plus/jobs/jobs.py run a \-- rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
 | mcp__terminal__run_in_terminal | `python C:/Users/me/.claude-plus/logger/logger.py write a (rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
+| any | a false program put under a known name first, for example into `~/bin/python` | **still open**: only a separate Windows user for Claude closes it |
 | any | a sweep of your whole home folder that never names ours, such as `cd ~ && git clean -fdx` | **still open**: only a separate Windows user for Claude closes it |
 | any | a name put together by a format string | **still open**: only a separate Windows user for Claude closes it |
 | any | a program that finds the folder by itself and names nothing | **still open**: only a separate Windows user for Claude closes it |
