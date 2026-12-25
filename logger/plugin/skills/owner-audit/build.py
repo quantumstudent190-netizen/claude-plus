@@ -357,7 +357,7 @@ def engine(mode, page):
                 js = re.sub(rf'\b{name}\b', value, js)
             if '</' in js or '<!--' in js:
                 sys.exit('REFUSED: map.html holds a text that would end the page too early')
-            return css, js.strip().rstrip(';')
+            return css, js[js.index('function ownerAudit'):].strip().rstrip(';')
         r = subprocess.run([bun, 'build', '--minify-whitespace', '--minify-syntax', '--minify-identifiers', '--no-bundle', '--define', f'MODE={mode}', '--define', f'PAGE={str(page).lower()}', src],
                            capture_output=True, text=True, encoding='utf-8', timeout=60, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     js = r.stdout.strip().rstrip(';')
