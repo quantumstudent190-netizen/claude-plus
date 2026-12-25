@@ -8,6 +8,10 @@ description: Lazy planning before building. Before writing a plan or any code fo
 Ponytail makes the code small. Laziness makes the plan small: the best piece of work is the one somebody else
 already finished, tested and published. Run this before planning; then run ponytail on the code.
 
+## Quick form
+1. Who had to solve this **completely** for their own thing to work? Use theirs. 2. Is it already here: this project, its history, the system, an installed tool? 3. Can a program copy the list or table from its source? Never type it.
+One line back: what you reuse, what little is left to make.
+
 ## The one question, asked of every piece of the plan
 
 **"Who already had to solve this, completely, to make their own thing work?"**

@@ -8,6 +8,10 @@ description: Make a plan or code extremely robust - it never gives a wrong answe
 A robust program has only three outcomes: the right answer, a clear refusal with the reason, or a clear error with
 what to do. Never a quiet wrong answer, a hang, or lost data. Apply each rule to every piece of the plan or code.
 
+## Quick form
+1. What can go wrong: wrong input, twice at once, stopped half way, no net, full disk? 2. For each: right answer, clear refusal, or clear error. Never a quiet wrong one. 3. Is it right **by construction**, from its rules, or was it patched until the tests passed? Patched = build that piece again.
+One line back: the worst case and what happens then.
+
 ## The rules
 
 1. **100 or 0.** Each input kind is fully supported or refused with a message. No half-support. Keep the list of

@@ -9,6 +9,10 @@ A project often builds something excellent for one case and leaves the neighbour
 one language while the others use a weaker route, a careful check in one writer but not the others, a test for
 64-bit but not 32-bit. Generalizing finds those and makes the strong version the only version.
 
+## Quick form
+1. For which cases does it work now? 2. Which neighbours are left out: other input, size, system, language, person? 3. Which **one rule** covers them all, instead of another special case?
+One line back: was, now, and what is proved impossible. A rule that has to guess is no rule: refuse that case by name.
+
 ## 0. Least chance of wrong or missing
 
 Pick the route where a mistake or a gap is hardest to make, then make whatever is left impossible to miss:
