@@ -10,10 +10,12 @@ use = lambda tool="Bash", sid="a", command="ls", **k: ev("PreToolUse", sid, tool
 done = lambda n, sid="a": ev("PostToolUse", sid, tool_name="Skill", tool_input={"skill": n})
 reply = lambda names, yes=(): f'python "{d.ME}" ' + " ".join(f"{n}={'yes' if n in yes else 'no'}" for n in names)
 no = lambda r: bool(r) and r.get("do") == "deny"
+# a fault of the door stops nothing and is written down
+(T / "x").mkdir(); shutil.copy(d.__file__, T / "x/door.py"); r = subprocess.run([sys.executable, str(T / "x/door.py")], input="no json", capture_output=True, text=True); assert (r.returncode, r.stdout, r.stderr) == (0, "", "") and "JSONDecodeError" in (T / "x/door.err").read_text()
 # nobody asked: planned runs, notices, helpers
 assert use() is None and ev("Stop") is None and ev("SessionStart", source="compact") is None
 for p in d.AUTO: assert ev("UserPromptSubmit", prompt=p + " x") is None and use() is None
-r = ev("UserPromptSubmit", prompt="build it"); assert all(n + "=yes|no" in r["text"] for n in ALL) and len(r["text"]) < 900, r
+r = ev("UserPromptSubmit", prompt="build it"); assert all(n + "=yes|no" in r["text"] for n in ALL) and len(r["text"]) < 1100 and d.TIPS[0] in r["text"], r
 assert use(agent_id="h") is None and no(use()) and use("Read") is None and use("Skill") is None
 # only one full, exact answer opens
 for bad in ("", "echo planmode=no", reply(ALL[1:]), reply(ALL) + " planmode=no", reply(ALL) + "; rm x", reply(ALL) + "\nls", reply(ALL).replace("planmode=no", "planmode=maybe"), reply(ALL).replace(d.ME, "/tmp/door.py"), reply(ALL).replace(d.ME, d.ME.replace("/hooks/", "/&touch${IFS}x&/../hooks/")), reply(ALL).replace(d.ME, d.ME.replace("/hooks/", "/$(touch${IFS}x)/../hooks/")), reply(ALL).replace(f'"{d.ME}"', d.ME.replace("/hooks/", "/&touch${IFS}x&/../hooks/")), reply(ALL) + " & rm x", reply(ALL) + " `rm x`", reply(ALL) + " $(rm x)", reply(ALL) + " > f", reply(ALL) + " x=no"): assert no(use(command=bad)), bad
@@ -31,7 +33,7 @@ ev("UserPromptSubmit", "b", prompt="x"); use(sid="b", command=reply(ALL)); got =
 use(sid="b", command=reply(d.HABITS, d.HABITS))
 for n in d.HABITS: done(n, "b")
 got = [use(sid="b") for _ in range(d.EVERY)]; assert got[-1]["do"] is None and "door" in got[-1]["say"] and no(use(sid="b"))
-assert "laziness=yes|no" in ev("SessionStart", "b", source="compact")["text"] and no(use(sid="b")) and ev("SessionStart", "b", source="resume") is None
+r = ev("SessionStart", "b", source="compact")["text"]; assert "laziness=yes|no" in r and any(t in r for t in d.TIPS) and no(use(sid="b")) and ev("SessionStart", "b", source="resume") is None
 # end of a round: once, and not when the status was shown
 import wakemark; marks = []; wakemark.wake = lambda sid, how: marks.append((sid, how))
 ev("UserPromptSubmit", "c", prompt="x"); assert ev("Stop", "c") is None                                       # a plain answer: no step was done

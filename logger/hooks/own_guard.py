@@ -104,17 +104,16 @@ def touches(text, looks_only, inside, shell):
         else:
             for k in known:
                 if k and k[2] and (why := bad(k[2], looks_only, bool(named), shell)): return why      # a job: what it starts counts, and it may start in a folder of ours named anywhere in the line
-    t = plain(rest)
-    runs = shell == "Bash" and "`" in rest                                # plain() takes that sign away, and what stands between two of them runs
-    reads = lambda part: not runs and looks_only(part, shell)             # in PowerShell a (...) or {...} behind a harmless word runs too
+    t = plain(rest); flows = any(known) and any(end == "|" for _, end in parts)      # what our own command prints may name our files too
     if m := OFF.search(t): return m[0]
     if HIDDEN.search(rest) and RUNS.search(rest): return "a hidden program (encoded text that is run)"
-    for part in re.split(r"\|\|?|&&|;|\n|&", re.sub(QUIET, " ", t)):            # what only sends words away is taken out first, so every & left ends a command
-        if re.match(r"\s*(?:cd|pushd|Set-Location|sl|chdir)\b", part, re.I): inside = bool(OURS.search(part)) or inside and not re.search(r"\s[~/]|:/", part)
-        if part.strip() and not reads(part) and (stars(part) or re.search(r"\.claude(?:/settings(?:\.local)?)?\.json\b", part) and re.search(r">|\bsed\s+-i|\b(?:tee|cp|mv|rm|del|move|copy|dump|write\w*|Set-Content|Out-File|Remove-Item)\b", part, re.I)): return part.strip()[:160]
-        if part.strip() and (inside or OURS.search(part)) and not reads(part): return part.strip()[:160]
-    if RUNS.search(t) or not reads(t):
-        if not OURS.search(t) and (m := re.search(r"\.claude-plus|claude-plus@|logger\.db", joined(rest), re.I)): return f"{m[0]}, written in pieces"
+    # One rule for the whole line: when it names our folder (or stands in it), every command in it may only look. What one finds, the next could delete.
+    acts = [p.strip() for p in re.split(r"\|\|?|&&|;|\n|&", re.sub(QUIET, " ", t)) if p.strip() and not looks_only(p, shell)]      # what only sends words away is taken out first, so every & left ends a command
+    if shell == "Bash" and "`" in rest: acts.append("`...`")              # plain() takes that sign away, and what stands between two of them runs
+    if not acts: return ""
+    if inside or flows or OURS.search(t) or stars(t): return next((a for a in acts if OURS.search(a)), acts[0])[:160]
+    if re.search(r"\.claude(?:/settings(?:\.local)?)?\.json\b", t) and re.search(r">|\bsed\s+-i|\b(?:tee|cp|mv|rm|del|move|copy|dump|write\w*|Set-Content|Out-File|Remove-Item)\b", t, re.I): return acts[0][:160]
+    if m := re.search(r"\.claude-plus|claude-plus@|logger\.db", joined(rest), re.I): return f"{m[0]}, written in pieces"
     return ""
 
 

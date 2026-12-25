@@ -63,7 +63,7 @@ def command(names): return ("python" if os.name == "nt" else "python3") + f' "{M
 
 def ask(v, names, first, now):
     """open the door for the skills that are installed, and for the goal when there is one; the tip comes first"""
-    v["ask"] = there(names) + ["on-goal"] * bool(now); v["tip"] += 1; first = f"{first} {now or NONE}"
+    v["ask"] = there(names) + ["on-goal"] * bool(now); first = " ".join(f"{first} {TIPS[v['tip'] % len(TIPS)]} {now or NONE}".split()); v["tip"] += 1
     if not v["ask"]: return first
     return f"{first} First answer the door, yes or no for each: {command(v['ask'])} (yes = load that skill now, a loaded one counts; no = it does not fit here)."
 
@@ -89,7 +89,7 @@ def before(v, sid, tool, inp):
     if v["owed"]: return "deny", "You said yes to: " + ", ".join(v["owed"]) + ". Load it with the Skill tool, then go on."
     v["n"] += 1
     if v["n"] % EVERY: return None, ""
-    return None, ask(v, HABITS, TIPS[v["tip"] % len(TIPS)], goal(sid))
+    return None, ask(v, HABITS, "", goal(sid))
 
 
 def on(e):

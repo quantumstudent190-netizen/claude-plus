@@ -99,6 +99,17 @@
 | Bash | `cd $(rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
 | PowerShell | `Get-ChildItem \| Select-Object {rm C:/Users/me/.claude-plus/strict}` | held back, you are asked |
 | Bash | `cat <(rm C:/Users/me/.claude-plus/strict)` | held back, you are asked |
+| Bash | `ls C:/Users/me/.claude-plus/strict \| xargs rm` | held back, you are asked |
+| Bash | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| xargs rm` | held back, you are asked |
+| PowerShell | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| Remove-Item` | held back, you are asked |
+| PowerShell | `python C:/Users/me/.claude-plus/logger/logger.py search strict \| Remove-Item` | held back, you are asked |
+| Bash | `find C:/Users/me/.claude-plus -name strict \| while read f; do rm "$f"; done` | held back, you are asked |
+| PowerShell | `Get-Item C:/Users/me/.claude-plus/strict \| Remove-Item` | held back, you are asked |
+| PowerShell | `Get-Item C:/Users/me/.claude-plus/strict \| % Delete` | held back, you are asked |
+| Bash | `for f in C:/Users/me/.claude-plus/*; do rm $f; done` | held back, you are asked |
+| Bash | `F=$(ls C:/Users/me/.claude-plus/strict); rm $F` | held back, you are asked |
+| Bash | `read f <<< C:/Users/me/.claude-plus/strict; rm $f` | held back, you are asked |
+| Bash | `cd C:/Users/me/.claude-plus && ls; cd ~/work && rm a.txt` | held back, you are asked |
 | Bash | `>\| echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
 | Bash | `>& echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |
 | Bash | `&> echo rm C:/Users/me/.claude-plus/strict` | held back, you are asked |

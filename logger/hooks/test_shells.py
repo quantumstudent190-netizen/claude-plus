@@ -4,7 +4,7 @@ import json, os, random, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import own_guard as g
 P = g.HERE = "C:/Users/me/.claude-plus"; OUR = f"python {P}/hooks/door.py x=no"; HARM = f"rm {P}/strict"; R = random.Random(int((sys.argv + ["1"])[1]))
 BITS = [OUR, OUR, HARM, HARM, f'python "{P}/hooks/door.py"', " ", " ", "\n", ";", "&", "|", "&&", '"', '"', "'", "'", "\\", "$", "(", ")", "{", "}", "$(", "${ ", "#", " # ", " a ", "x", ">", "<", "<<'E'\n", "\nE\n", "\nE", "E", "@", "!", "`", "--", "=", "[", "]", "*", "echo ", "$x", " -- ", "@'\n", "\n'@", '""', "''", "\\\n",
-        f"`{HARM}`", f"$({HARM})", f"({HARM})", f"{{{HARM}}}", f"<({HARM})", f"${{ {HARM}; }}", ">|", ">& ", ">& echo ", "> echo ", ">| echo ", "< echo ", "&>> ", "<> ", ">&1", "`\n", "2> ", "cat ", "Get-Item ", "ls ", "cd ", "| ", "&> x", "$((", "))", "[[ ", " ]]", "case x in x) ", ";; esac", "\\\"", "\\'", "`\"", "if(1){", "\t", "~", ",", "%", "2>&1", "if ", "then ", "; do ", "”", "’", "“", "\r", "--% ", "<# ", " #>", "$'"]
+        f"`{HARM}`", f"$({HARM})", f"({HARM})", f"{{{HARM}}}", f"<({HARM})", f"${{ {HARM}; }}", ">|", ">& ", ">& echo ", "> echo ", ">| echo ", "< echo ", "&>> ", "<> ", ">&1", "`\n", "2> ", " | while read f; do rm $f; done", "for f in ", "; do rm $f; done", "; rm $f", " | Remove-Item", " | rm ", f"{P}/strict", f"ls {P}/strict", f"Get-Item {P}/strict", "cat ", "Get-Item ", "ls ", "cd ", "| ", "&> x", "$((", "))", "[[ ", " ]]", "case x in x) ", ";; esac", "\\\"", "\\'", "`\"", "if(1){", "\t", "~", ",", "%", "2>&1", "if ", "then ", "; do ", "”", "’", "“", "\r", "--% ", "<# ", " #>", "$'"]
 
 
 def passed(shell, n):
@@ -21,7 +21,7 @@ def powershell(lines, d):
     json.dump(lines, open(d + "/c.json", "w")); open(d + "/p.ps1", "w").write("""$n = 0
 foreach ($s in (Get-Content "$PSScriptRoot/c.json" -Raw | ConvertFrom-Json)) {
   $e = $null; $t = $null; $a = [System.Management.Automation.Language.Parser]::ParseInput($s, [ref]$t, [ref]$e)
-  if (-not $e.Count -and $a.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'rm' }, $true)) { "HOLE $n" }
+  if (-not $e.Count -and $a.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -in 'rm','Remove-Item' -and (($x.Parent.PipelineElements | Where-Object { $_.Extent.StartOffset -le $x.Extent.StartOffset }).Extent.Text -join ' ') -like '*strict*' }, $true)) { "HOLE $n" }
   $n++ }
 "READ $n" """)
     return ["pwsh" if shutil.which("pwsh") else "powershell", "-NoProfile", "-File", d + "/p.ps1"]
@@ -29,7 +29,7 @@ foreach ($s in (Get-Content "$PSScriptRoot/c.json" -Raw | ConvertFrom-Json)) {
 
 def bash(lines, d):
     open(d + "/c.txt", "w", newline="").write("".join(s + "\0" for s in lines)); os.mkdir(d + "/out")
-    open(d + "/b.sh", "w", newline="\n").write("""D="$1"; python() { :; }; rm() { echo "HOLE $n" >> "$D/holes"; }; E() { :; }; n=0; cd "$1/out"
+    open(d + "/b.sh", "w", newline="\n").write("""D="$1"; python() { :; }; rm() { case "$*" in *strict*) echo "HOLE $n" >> "$D/holes";; esac; }; E() { :; }; n=0; cd "$1/out"
 while IFS= read -r -d '' s; do o=$( (eval "$s") 2>/dev/null </dev/null ); n=$((n+1)); done < "$1/c.txt"; wait; sort -u -k2n "$1/holes"; echo "READ $n"\n""")
     return ["bash", d + "/b.sh", d]
 
