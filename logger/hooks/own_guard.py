@@ -22,7 +22,10 @@ def only_reads(command):
     return not re.search(r"[>`]|\$\(|<<|-exec|-ok|-delete|-fprint|-fls|--output|--ext-diff", c) and all(READS.match(p) for p in re.split(r"\|\|?|&&|;|\n", c) if p.strip())
 
 
-def plain(t): return re.sub(r"[\"'^`]", "", t.replace("\\\\", "/").replace("\\", "/"))
+HERE = re.sub(r"[\"'^`]", "", os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\", "/"))      # where Claude+ stands; its path may hold a space
+def plain(t):
+    t = re.sub(r"[\"'^`]", "", t.replace("\\\\", "/").replace("\\", "/"))
+    return re.sub(re.escape(HERE) + r"(?=/|\s|$)", "~/.claude-plus", t, flags=re.I) if HERE.endswith("/.claude-plus") else t
 
 
 def joined(t):

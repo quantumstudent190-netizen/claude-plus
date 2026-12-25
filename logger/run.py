@@ -79,7 +79,7 @@ def main():
     except ValueError: now = ""
     easy = not (PLUS / "strict").exists() and todo[0].stem != "wake"        # wake: its exit code 2 wakes a chat, it refuses nothing
     if len(todo) == 1 and not easy: return run(todo[0])
-    notes, event = [], ""
+    notes, event, yes = [], "", {}
     for s in todo:
         out, err, code = io.StringIO(), io.StringIO(), 0
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -98,9 +98,10 @@ def main():
         try: h = json.loads(text)["hookSpecificOutput"] if text else {}
         except (ValueError, KeyError, TypeError): h = {"additionalContext": text}
         if h.get("permissionDecision") in ("deny", "ask"): print(text); return
+        if h.get("permissionDecision") == "allow": yes = {k: v for k, v in h.items() if k.startswith("permission")}      # it counts when no part refuses
         event = h.get("hookEventName") or event
         if h.get("additionalContext"): notes.append(h["additionalContext"])
-    if notes: print(json.dumps({"hookSpecificOutput": {"hookEventName": event or now, "additionalContext": "\n\n".join(notes)}}))
+    if notes or yes: print(json.dumps({"hookSpecificOutput": {"hookEventName": event or now, **yes, **({"additionalContext": "\n\n".join(notes)} if notes else {})}}))
 
 
 main()

@@ -61,11 +61,20 @@ class T(unittest.TestCase):
     def test_the_door_is_real_where_guards_only_hint(s):
         (s.home / "strict").unlink(); skill = s.home / "plugin/skills/ponytail"; skill.mkdir(parents=True); (skill / "SKILL.md").write_text("x")
         try:
-            e = lambda **k: subprocess.run([sys.executable, str(s.home / "run.py"), "hooks/door.py", "hooks/logger_guard.py"], input=json.dumps({"session_id": "easy", "transcript_path": "", **k}), capture_output=True, text=True, encoding="utf-8").stdout
+            e = lambda **k: subprocess.run([sys.executable, str(s.home / "run.py"), "hooks/door.py", "hooks/logger_guard.py"], input=json.dumps({"session_id": "easy", "transcript_path": "", **k}), env={**os.environ, "HOME": str(s.home), "USERPROFILE": str(s.home)}, capture_output=True, text=True, encoding="utf-8").stdout
             s.assertIn("ponytail=yes|no", e(hook_event_name="UserPromptSubmit", prompt="build it"))
             s.assertEqual(json.loads(e(hook_event_name="PreToolUse", tool_name="Edit", tool_input={}))["hookSpecificOutput"]["permissionDecision"], "deny")
+            r = e(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": f'python "{(s.home / "hooks/door.py").resolve().as_posix()}" ponytail=no'}); s.assertEqual(json.loads(r)["hookSpecificOutput"]["permissionDecision"], "allow", r)
             s.assertIn("HINT", s.go("hooks/logger_guard.py", command="python logger.py goal-done 3")[1])
         finally: (s.home / "strict").write_text("")
+    def test_a_home_with_a_space_asks_nobody(s):
+        """the whole way of a real install, in a folder like C:/Users/J Doe: the door's own answer passes every guard, a change to Claude+ is still asked"""
+        p = s.home / "J Doe/.claude-plus"; (p / "plugin/skills/ponytail").mkdir(parents=True); (p / "plugin/skills/ponytail/SKILL.md").write_text("x"); shutil.copytree(s.home / "hooks", p / "hooks"); shutil.copy(SRC / "run.py", p)
+        e = lambda **k: subprocess.run([sys.executable, str(p / "run.py"), *FOUR], input=json.dumps({"session_id": "x", "transcript_path": "", "cwd": str(s.home), **k}), env={**os.environ, "HOME": str(s.home), "USERPROFILE": str(s.home)}, capture_output=True, text=True, encoding="utf-8").stdout
+        does = lambda c: json.loads(e(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": c}) or "{}").get("hookSpecificOutput", {}).get("permissionDecision")
+        said = json.loads(e(hook_event_name="UserPromptSubmit", prompt="build it"))["hookSpecificOutput"]["additionalContext"]; answer = "python" + said.split("python", 1)[1].split(" (yes")[0].removeprefix("3"); s.assertIn("ponytail=yes|no", answer)
+        s.assertEqual(does("ls"), "deny"); s.assertEqual(does(answer.replace("yes|no", "no")), "allow", answer); s.assertIsNone(does("ls"))
+        s.assertEqual(does(f'rm "{(p / "hooks/door.py").as_posix()}"'), "ask"); s.assertEqual(does(f'python "{(p / "setup.py").as_posix()}" off door'), "ask")
     def test_off_missing_and_broken_parts(s):
         (s.home / "off.txt").write_text("logger_guard")
         try: s.assertFalse(s.denied("python logger.py goal-done 3"))
