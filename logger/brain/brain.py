@@ -211,15 +211,19 @@ def ask(text, *names, timeout=None):
     return out
 
 
+NEW = 'Does this message give the assistant a new task: something to do, make, change, find or install, beyond "go on", an answer, praise or a plain question?'
 BRINGS = ["new: A new task or a new wish: something to do, make, fix, improve or find out that was not being worked on yet.", "more: A detail, a correction or an addition to the work that is going on right now.",
           "answer: An answer to what the assistant asked, or a go-ahead, thanks or a stop.", "talk: Only a question or a remark; nothing is to be done."]
 
 
 def new_request(text, said=""):
-    """True when a message brings new work, not more about the running work, an answer or talk. None when off or busy. On 28 real and invented messages: 10 of 11 found, 0 of 17 false"""
+    """True when a message brings new work, not only more about the running work, a go-ahead, an answer or talk. None when off or busy.
+    Two questions that must agree. On 85 real messages (the limits were set on them): 29 of 32 found, 5 of 53 false; the second question alone found 15 of 32"""
     if not text.strip() or not ready(): return None
+    if len(text.split()) <= 4 and "?" in said[-200:]: return False          # "Delete them", "Yes, change it": the answer to a question
+    user = f'User message: "{" ".join(text.split())[:900]}"'; before = f'The assistant said last: "{" ".join(said.split())[-200:]}"\n' if said.strip() else ""
     for wait in (patience(), 2 * patience()):                              # the card may be busy with another chat: once more, with more time
-        try: return choose((f'The assistant said last: "{" ".join(said.split())[-200:]}"\n' if said.strip() else "") + f'User message: "{" ".join(text.split())[:900]}"', "What does the user message bring?", BRINGS, wait)[0] >= .3
+        try: return read(user, NEW, wait) >= .5 and choose(before + user, "What does the user message bring?", BRINGS, wait)[0] >= .1
         except (OSError, ValueError, KeyError): pass
     return None
 

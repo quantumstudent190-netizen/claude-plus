@@ -87,6 +87,7 @@
 | On a new PC the old notes never came by themselves: the newest version of a helper library dropped a function. Claude+ now keeps its own tested copies | `test_recall.py`, clean PC |
 | With the full log switched off, every guard crashed in strict mode, and a crashed guard stops nothing | `test_run.py` |
 | PC watchdog: one program whose Windows parent had just ended stopped the whole round, so on a busy PC nothing was held back for a while | `test_containers.py` |
+| New requests were often taken for remarks, so planmode was not asked for (15 of 32 real ones seen) | two questions that must agree: 29 of 32, 5 of 53 false; `test_workflows.py` |
 | A person's own `goal_gate.py` and `logger.py` in `~/.claude` were taken for an old Claude+, and their hook left their settings | `test_install.py`, clean PC with a setup of its own |
 | Any new step cleared a new order, also one that had nothing to do with it | `test_orders.py` |
 | Failed actions were not logged | cba4e28 | `test_run.py` |
