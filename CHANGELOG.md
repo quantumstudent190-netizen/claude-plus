@@ -3,7 +3,7 @@
 ## 3.3.0
 
 - Heavy jobs of all chats stand in one queue: one after another, so each has the whole speed. Two lines, one for the processor and one (`--gpu`) for the graphics card. `--now` is for servers and jobs that only wait, `--after JOB` makes a chain; `jobs.py ls` shows who waits for whom (`test_queue.py`). Measured: of two equal jobs the first is done in half the time, the second no later (`watchdog/MEASURED.md`).
-- The containers are simpler. Without a game nobody has a ceiling any more: the place in line decides, one thread stays free, and what you see goes first. While a game runs, Claude fills the PC up to 60% and background programs up to 90%, never on the threads of the game. Measured eight times on empty Windows PCs with 4 threads: no late picture, and 54% to 66% more work done than under the old ceiling (`watchdog/measure_feel.py`).
+- The containers are simpler. Without a game nobody has a ceiling any more: the place in line decides, one thread stays free, and what you see goes first. While a game runs, Claude fills the PC up to 60% and background programs up to 90%, never on the threads of the game. Measured nine times on empty Windows PCs with 4 threads: no late picture, and 54% to 66% more work done than under the old ceiling (`watchdog/measure_feel.py`).
 - The README names the way back for copied rules, timers and never-rules too.
 
 ## 3.2.0
