@@ -104,6 +104,7 @@ LAYOUT = """(() => { const v = OA.all.filter(o => o.v), r = v.map(o => { const b
 # no scroll bar and nothing that sticks out: every element inside is looked at
 TIGHT = """(() => { const box = document.getElementById('oa'), B = box.getBoundingClientRect(), bad = [], d = document.documentElement; if (d.scrollWidth > innerWidth) bad.push('page is wider than the window');
   for (const e of box.querySelectorAll('*')) { const s = getComputedStyle(e), n = e.tagName + '.' + e.className; if (!e.getClientRects().length || !e.matches('details, summary') && e.closest('details:not([open])')) continue;
+    if (e.closest('.talk')) continue;
     if (/auto|scroll/.test(s.overflowX + s.overflowY)) bad.push('scrolls: ' + n);
     if (e.tagName === 'TEXTAREA' && e.scrollHeight > e.clientHeight + 1) bad.push('text is cut: ' + n);
     if (e.closest('.info')) { const r = e.getBoundingClientRect(), i = document.querySelector('.info').getBoundingClientRect(); if (r.left < i.left - 1 || r.right > i.right + 1 || r.bottom > i.bottom + 1 || i.right > B.right + 1) bad.push('sticks out: ' + n + ' ' + e.textContent.slice(0, 30)); if (e.scrollWidth > e.clientWidth + 1 && s.display !== 'inline') bad.push('too wide: ' + n + ' ' + e.textContent.slice(0, 30)); } }
@@ -242,8 +243,8 @@ def use_test(job):
             say('two buttons, no comment yet', shut == 2 and pg.inner_text('.go >> nth=0') == word, pg.inner_text('.go >> nth=0'))
             pg.click('.go >> nth=0'); say('no comment: nothing is sent', not J('document.querySelector(".out")') and (not chat or not J('SENT.length')))
             J('window.G = OA.root.kids[0]; window.F = G.kids[0]; window.N = F.kids[0]')
-            for o, words in (('OA.root', 'whole'), ('G', 'first line\nsecond </script><img src=x onerror="BOOM=1"> line'), ('F', 'x' * 700 + ' long ' * 200), ('N', 'on a detail')):
-                J(f'OA.pick({o})'); pg.fill('.talk textarea', words); say('the comment box grows', not J(TIGHT), J(TIGHT))
+            for o, words in (('OA.root', 'whole'), ('G', 'first line\nsecond </script><img src=x onerror="BOOM=1"> line'), ('F', 'x' * 700 + ' long ' * 4000), ('N', 'on a detail')):
+                J(f'OA.pick({o})'); pg.fill('.talk textarea', words); say('a comment of any length stays on the map', not J(TIGHT) and J('(() => { const t = document.querySelector(".talk").getBoundingClientRect(), m = document.querySelector(".map").getBoundingClientRect(); return t.top >= m.top && t.bottom <= m.bottom; })()'), J(TIGHT))
             J('OA.pick(G)'); pg.fill('.talk textarea', '   '); say('an emptied comment does not count', '(3)' in pg.inner_text('.go >> nth=0')); pg.fill('.talk textarea', 'first line\nsecond </script><img src=x onerror="BOOM=1"> line')
             pg.press('.talk textarea', 'Escape'); pg.click('.bar button:text-is("Whole map")'); rest()
             say('comments stay when the branch closes, and are counted', '(4)' in pg.inner_text('.go >> nth=0') and J('[OA.root, G, F, N].every(o => o.c) && document.querySelectorAll(".n.c").length === 4'))

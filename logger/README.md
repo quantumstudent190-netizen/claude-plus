@@ -19,7 +19,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `own_guard.py` | a change to Claude+ itself asks you first, also in friendly mode |
 | `never.py` | a wish you withdrew does not come back onto the task list |
 | `after_compact.py` | after a summary: your rules and what the notebook holds |
-| `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you |
+| `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. A new install only gives Claude this as a hint; `setup.py strict on` makes it act |
 | `wake.py` | goes on with a chat after a reset or a switch |
 | `log_calls.py` | writes down every tool call |
 

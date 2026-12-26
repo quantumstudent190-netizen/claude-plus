@@ -16,7 +16,11 @@ While something runs a round ends without a word. Nothing runs and the gate is s
 import glob, json, os, re, shutil, sqlite3, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); ME = os.path.abspath(__file__).replace("\\", "/")
 STORE = os.path.join(H, "door.db"); QUIET = os.path.join(ROOT, "quiet"); NOTEBOOK = os.path.join(ROOT, "logger", "logger.db")
-TURN = ("laziness", "ponytail", "generalize", "robustness", "anti-overengineering"); START = ("planmode",) + TURN; END = ("second-check", "good-habits"); HABITS = TURN + END; ORDER = START + END + ("on-goal", "new-goal")
+TURN = ("laziness", "ponytail", "generalize", "robustness", "anti-overengineering"); START = ("planmode",) + TURN; END = ("second-check", "good-habits"); HABITS = TURN + END; CHECKS = {        # what must be true all the time: asked again and again; no = the command says what to do now
+    "tasks-true": ("the task list shows the truth right now", "Make the task list true now: tick what is done, one step in work, new wishes added."),
+    "notes-true": ("every new fact and decision is saved, and nothing saved is wrong now", "Write it into the notebook or your memory now, and correct what is no longer true."),
+    "texts-true": ("every guide, text, help and rule your changes touch says the new way", "Search for the old words now and correct every place.")}
+WORDS = ("on-goal", "new-goal", *CHECKS); ORDER = START + END + WORDS
 EVERY = 12
 ROOM = 28000      # letters one command may print before Claude Code cuts it
 NONE = "No goal yet: for more than a small job the keeper sets small goals after the plan, before you build."
@@ -37,11 +41,7 @@ LAST = ("Every wish in the newest messages is done, or you name it as not done."
         "The status page is made new, with real numbers.")
 TIPS = ("Good manners: read before you change, leave other people's files alone, say plainly what failed.",
         "A second mind: ask Gemini or an advisor before a hard decision.",
-        "Clean up: delete your own finished files, dead code and old versions.",
-        "Right by construction: if you are patching error after error, stop and build that piece again from its rules.",
-        "Task finished? A fresh helper checks the request, the goal and the result.",
-        "Task list: is it true right now?",
-        "New facts and decisions: save them in the notebook or your memory now. Is what stands there still true?")
+        "Right by construction: if you are patching error after error, stop and build that piece again from its rules.")      # small ones only: what matters is a question of the door or stands in LAST
 FOLDERS = (os.path.join(os.path.expanduser("~"), ".claude", "skills"), os.path.join(ROOT, "plugin", "skills"))
 
 
@@ -181,9 +181,9 @@ def report(v, sid, kind):
 
 def ask(v, names, first, now, more=("on-goal",)):
     """open the door for the skills that are installed, and for the goal when there is one; the tip comes first"""
-    all_ = {*v["ask"], *there(names), *(x for x in more if now or x == "new-goal")}; v["ask"] = [x for x in ORDER if x in all_]; first = " ".join(f"{first} {TIPS[v['tip'] % len(TIPS)]} {now or NONE}".split()); v["tip"] += 1
+    all_ = {*v["ask"], *there(names), *(x for x in more if now or x != "on-goal")}; v["ask"] = [x for x in ORDER if x in all_]; first = " ".join(f"{first} {TIPS[v['tip'] % len(TIPS)]} {now or NONE}".split()); v["tip"] += 1
     if not v["ask"]: return first
-    return f"{first} First answer the door, yes or no for each: {command(v['ask'])} (yes = the command prints that skill: read it, then follow it; no = it does not fit here)."
+    return f"{first} First answer the door, yes or no for each: {command(v['ask'])} (yes = the command prints that skill: read it, then follow it; no = it does not fit here)." + "".join(f" {k}=yes: {CHECKS[k][0]}." for k in v["ask"] if k in CHECKS)
 
 
 def answer(cmd, names):
@@ -206,11 +206,12 @@ def before(v, sid, tool, inp):
         said = answer(str(inp.get("command", "")), v["ask"]) if tool in ("Bash", "PowerShell") else None
         if said is not None:
             if inp.get("run_in_background"): return "deny", "Give the answer in front, not in the background: it prints what you have to read."
-            v["owed"] = [k for k in ORDER if k in v["owed"] or said.get(k) and k not in ("on-goal", "new-goal", *v["loaded"])]; v["ask"] = []
+            v["owed"] = [k for k in ORDER if k in v["owed"] or said.get(k) and k not in (*WORDS, *v["loaded"])]; v["ask"] = []
+            now = " ".join([BACK] * (said.get("on-goal") is False) + [CHECKS[k][1] for k in CHECKS if said.get(k) is False])
             if said.get("new-goal"):
                 v["need"], v["nudged"] = time.time(), 0; v["ask"] = there([x for x in START if x not in said]) if v["n"] - v["started"] >= EVERY else []; v["started"] = v["n"]      # wishes in a row: asked once
-                return "allow", NEED + (f" Before it is planned, the door asks once more: {command(v['ask'])}" if v["ask"] else "")
-            return "allow", BACK if said.get("on-goal") is False else ""
+                return "allow", f"{now} {NEED}".strip() + (f" Before it is planned, the door asks once more: {command(v['ask'])}" if v["ask"] else "")
+            return "allow", now
         return (None, "") if tool in LOOK else ("deny", WAIT + command(v["ask"]))
     if tool in LOOK: return None, ""
     if v["owed"]: return "deny", owes(v)
@@ -224,7 +225,7 @@ def before(v, sid, tool, inp):
     v["n"] += 1
     if v["n"] % EVERY: return None, ""
     two = [TURN[(v["turn"] + i) % len(TURN)] for i in (0, 1)]; v["turn"] = (v["turn"] + 2) % len(TURN)
-    return None, ask(v, two, "", goal(sid))
+    return None, ask(v, two, "", goal(sid), ("on-goal", "tasks-true", ("notes-true", "texts-true")[v["n"] // EVERY % 2]))
 
 
 def on(e):
@@ -251,7 +252,7 @@ def event(c, sid, what, e):
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None)      # that one is back
             return None
         c.v = v = c.v or new(); v.update(shown=False, gate="", answered=False, again=0, told=False); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
-        v["wish"], v["midway"] = v["wish"] or need != "no", ""
+        v["wish"], v["midway"], v["last"] = v["wish"] or need != "no", "", False
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
         if m and m[1] in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], m[1]})
         if need == "no" and not v["ask"]: return {"text": f"Plain words, so it seems: no goal, no habit questions. {now} {RULE}".replace("  ", " ")}
@@ -263,7 +264,7 @@ def event(c, sid, what, e):
     if what == "SessionStart":
         if e.get("source") != "compact": return None
         v["loaded"], v["gate"] = [], ""; c.note("tidy-up", "the printed skills are gone from the chat")
-        return {"text": ask(v, TURN, "The chat was tidied up.", goal(sid)) + " " + RULE}
+        return {"text": ask(v, TURN, "The chat was tidied up.", goal(sid), ("on-goal", *CHECKS)) + " " + RULE}
     if what == "PreCompact": v["gate"] = "tidy-up"; return None      # the summary is no message: it must never be held back
     tool, inp = str(e.get("tool_name") or ""), e.get("tool_input") if isinstance(e.get("tool_input"), dict) else {}
     if what == "PreToolUse":

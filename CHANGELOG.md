@@ -9,6 +9,7 @@
 | Mouse wheel | in the chat only after a click into the map | zooms at once |
 | Lower half of status and plan | all texts below each other | one group open, the others behind their button: 524 instead of 2,013 pixels for our own report |
 | Wishes in a row | each asked the habits of a new goal again | asked once for 12 actions |
+| Reminders that matter | tips Claude could pass by | questions of the door: task list, notes and texts, are they true right now? Three small tips are left |
 | Current goal | could be one that only waits for you | the first one with work left |
 | `good-habits` | "correct the old texts" | after every change and before the final report, all texts, rules and notes |
 

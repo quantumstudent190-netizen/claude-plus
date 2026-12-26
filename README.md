@@ -5,7 +5,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
   to-dos, notes, timers, live state, and long jobs that survive restarts.
-- **The door** (`logger/hooks/door.py`): one short tip and a few yes or no questions with each message of yours, every 12th action and after a summary. A yes makes Claude load that skill
+- **The door** (`logger/hooks/door.py`): one small tip and a few yes or no questions with each message of yours, every 12th action and after a summary. A yes makes Claude load that skill
   before it goes on, a no lets it go on. It checks only facts (was the skill loaded?), it never judges words. [How it works](#the-door)
 - **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds (longer while the PC is very busy). At 100% it goes by itself to a saved account that has room, never while a chat is still answering; a tick box turns that off.
   When the limit of the account in use resets, every chat that was not finished goes on 2 minutes later, in the app where you can see it; after a switch too. [How it works](switcher/README.md)
@@ -150,12 +150,12 @@ Claude forgets good habits in long work. Older versions tried to guess from word
 |---|---|
 | your message asks for work and a goal is open | one question: does it need a new goal? |
 | a new goal is needed | `planmode`, `laziness`, `ponytail`, `generalize`, `robustness`, `anti-overengineering`; wishes in a row: once for 12 actions |
-| every 12th action | two of these habits, in turn, and: still on the goal? |
-| a chat was summarized | the five habits again, for their texts are gone |
+| every 12th action | two of these habits, in turn, and: still on the goal? Is the task list true? And in turn: is all that is new saved in the notes, or: does every text say the new way? |
+| a chat was summarized | the five habits again, for their texts are gone, and all four "is it true?" questions |
 | Claude says a job is done | `second-check`, `good-habits` |
 
 - A question stays until it is answered: no new message, summary or report drops it.
-- **yes** = the answer itself prints the skill, so Claude has read it before the next action. One that was read already is not printed twice. **no** = go on. Not on the current goal = back to it, or the new wish goes to the keeper.
+- **yes** = the answer itself prints the skill, so Claude has read it before the next action. One that was read already is not printed twice. **no** = go on. Task list, notes or texts not true = the answer says what to do now. Not on the current goal = back to it, or the new wish goes to the keeper.
 - **Work or only words?** A small quick model (Haiku) sees only your newest message and says it. Only words: no questions at all. No answer in 5 seconds: the door asks. Tested on 200 real messages it had not seen: 2% of the work missed, 89% right, 0.7 seconds; half of the messages with only words (18 of 36) still got a question. Whether the open goal covers the work, the door asks Claude itself, for the small model got that wrong in 1 of 4 cases.
 - **The log:** `python ~/.claude-plus/hooks/door.py log all 24` shows every question, answer, printed skill, refusal, gate and end, for 90 days, without your words. The keeper reads it before a goal is closed.
 - Helpers and planned runs never meet the door.
