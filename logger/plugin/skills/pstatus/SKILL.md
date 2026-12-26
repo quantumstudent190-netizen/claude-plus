@@ -17,7 +17,8 @@ The same map as owner-audit. The middle answers "Are we done?". Around it: parts
     "steps": {"90/1-engine": {"state": "complete", "proof": ["test_page.py: ALL OK, 14:05"]}}}
    E
    ```
-2. Open the gate (`report=done`), then show it as a visual in the chat: show_widget with `{"title": "NAME-status", "widget_code": "page: C:/full/path/NAME-status-chat.html"}`. The add-on puts the page in place of that short note, so never read or copy the page yourself. Afterwards your call holds the whole page: that is right, nothing to explain. Its buttons and comments write into the chat box.
+2. Open the gate: `report=done` shows the last list, `report=done-checked` opens. Then show it as a visual in the chat: show_widget with `{"title": "NAME-status", "widget_code": "page: C:/full/path/NAME-status-chat.html"}`. The add-on puts the page in place of that short note, so never read or copy the page yourself. Afterwards your call holds the whole page: that is right, nothing to explain. Its buttons and comments write into the chat box.
+   The person clicks a box, writes in the field on the map and presses "Send to chat"; the wheel zooms. Tell them so in one line when they never did it.
    No such tool here, or the note itself shows up instead of the page: SendUserFile `OUT.html`, display "render".
 3. Then the final report in one to five short sentences.
 
@@ -51,6 +52,7 @@ A chat without a goal: give `name` and `parts`.
 - Real numbers only. A guess gets `~`. Never round up to done.
 - "Yes, done" comes by itself: every part complete with proof, 100 percent, `problems` is `[]`.
 - Plain words, sentences up to 12 words, no text blocks. The detail opens with a click.
+- The lower half stays short: one group is open (For you, The goal, Work, Limits, More, All parts), the others wait behind their button. A new kind of fact goes into one of these groups (`build.py`, "Group|Title"), never below them.
 - Asked for a full report: every product, promise and wait from `your notes` and the project's memory gets a line.
 - Nothing is published, never an artifact.
 

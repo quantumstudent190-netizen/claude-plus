@@ -298,17 +298,17 @@ def tree(d, most=0):
         return [[t, *(v or ['None'])] for t, v in have if v is not None] + ([['Not checked', ', '.join(unknown)]] if unknown else [])
     parts = [[p['name'], p['does'], STATES.index(p['state']), about(p), [[s['name'], s['does'], STATES.index(s['state']), facts(s)] for s in p['steps']]] for p in d['parts']]
     use = known(acc.get('use'), lambda u: [u['name'], ', '.join(x for x in (u['percent'] + '% used' if u.get('percent') else 'not checked', 'resets ' + u['resets'] if u.get('resets') else '', 'read ' + u['seen'] if u.get('seen') else '') if x)])
-    x = [['Problems right now', *known(d.get('problems'), line)], ['Waits on you', *known(acc.get('you'), line)], ['Next steps', *known(d.get('next'), line)],
-         ['The goal, in your words', g.get('words') or ('Each part holds your words.' if any(p.get('words') for p in d['parts']) else 'Not checked')], ['What it means', *one(g.get('meaning'))],
-         ['In numbers', *([f'{n} {s}', '', STATES.index(s)] for s, n in count.items() if n or s != 'not checked')],
-         ['Size and speed', ['Size', a.get('size') or 'Not set yet'], ['Speed', a.get('pace') or 'Not checked']], ['The plan', *one(d.get('frozen'))],
-         ['Work running', *known(d.get('jobs'), line)], ['Checks and robots', *known(d.get('checks'), line)], ['Code and copies', *known(d.get('copies'), line)],
-         ['Accounts', *use], ['Money spent', *one(acc.get('money'))], ['Risks', *known(d.get('risks'), line)]]
+    x = [['For you|Problems right now', *known(d.get('problems'), line)], ['For you|Waits on you', *known(acc.get('you'), line)], ['For you|Next steps', *known(d.get('next'), line)],
+         ['The goal|The goal, in your words', g.get('words') or ('Each part holds your words.' if any(p.get('words') for p in d['parts']) else 'Not checked')], ['The goal|What it means', *one(g.get('meaning'))],
+         ['The goal|In numbers', *([f'{n} {s}', '', STATES.index(s)] for s, n in count.items() if n or s != 'not checked')],
+         ['The goal|Size and speed', ['Size', a.get('size') or 'Not set yet'], ['Speed', a.get('pace') or 'Not checked']], ['The goal|The plan', *one(d.get('frozen'))],
+         ['Work|Work running', *known(d.get('jobs'), line)], ['Work|Checks and robots', *known(d.get('checks'), line)], ['Work|Code and copies', *known(d.get('copies'), line)],
+         ['Limits|Accounts', *use], ['Limits|Money spent', *one(acc.get('money'))], ['Limits|Risks', *known(d.get('risks'), line)]]
     if d.get('closed'):
-        x.append(['Closed goals', *map(line, d['closed'])])
-    x.append(['Your verdict', ['', '', None, 'I like it, proceed.', 'I like it, proceed'], ['', '', None, 'Keeper, update the plan: ', 'Change the plan']])
+        x.append(['More|Closed goals', *map(line, d['closed'])])
+    x.insert(3, ['For you|Your verdict', ['', '', None, 'I like it, proceed.', 'I like it, proceed'], ['', '', None, 'Keeper, update the plan: ', 'Change the plan']])
     if d.get('made'):
-        x.append(['Where this comes from', d['made']])
+        x.append(['More|Where this comes from', d['made']])
     say = 'Yes, done' if d['done'] else 'Not yet'
     return {'n': d['name'], 'd': a.get('why') or f'{count["complete"]} of {len(steps)} steps are complete.', 's': say + (', ' + pct(a) if pct(a) else ', percent not checked'), 'u': ['part', 'step', 'detail'], 'x': x, 'p': parts}
 
@@ -320,7 +320,7 @@ def plan(d):
     both = lambda k: [*d.get(k, []), *([s['name'], x] for g in d['goals'] for s in g['steps'] for x in s[k])]
     n = len(both('open'))
     out = {'n': d['name'], 'd': d['about'], 's': dots(n), 'w': 'The whole plan', 'o': f' It still has {dots(n)}.' if n else '', 'u': ['goal', 'step', 'detail'],
-           'x': [['Open points', *(both('open') or ['None'])], ['Chosen for you', *(both('chosen') or ['None'])], ['The goal, in your words', d['goal']['words']], ['What it means', d['goal']['meaning']]],
+           'x': [['For you|Open points', *(both('open') or ['None'])], ['For you|Chosen for you', *(both('chosen') or ['None'])], ['The goal|The goal, in your words', d['goal']['words']], ['The goal|What it means', d['goal']['meaning']]],
            'p': [[g['name'], g['does'], dots(sum(len(s['open']) for s in g['steps'])), [['Done when', g['done']]] if g.get('done') else [],
                   [[s['name'], s['does'], dots(len(s['open'])), [[t, *listed(s[k])] for k, t in FACTS]] for s in g['steps']]] for g in d['goals']]}
     return out | {'k': 'plan-' + hashlib.sha256(safe(out).encode()).hexdigest()[:12]}

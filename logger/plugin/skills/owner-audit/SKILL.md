@@ -67,7 +67,7 @@ Each writes `OUT.html` (the page) and `OUT-chat.html` (small, for show_widget). 
    {"name": "", "does": "", "files": [], "interfaces": [], "data": [], "fails": [], "test": "", "done": "", "open": [], "chosen": []}]}]}
 ```
 `fails` = what can go wrong and what happens then. `open` = open points. `chosen` = choices made for the owner. Names up to 60 letters, texts up to 300.
-Every piece has a comment field. "Put my comments in the chat box" sends all of them as one text, "I approve this plan" says yes. In the file both are copied instead, so show a plan with show_widget and `page: C:/full/path/OUT-chat.html`.
+On every map, status and plan one comment line is always in sight: click a box, write, "Send to chat" (or Enter). All comments go as one text; a plan also has "I approve this plan". In the file they are copied instead, so show a plan with show_widget and `page: C:/full/path/OUT-chat.html`.
 
 Files: `scan.py`, `build.py` (checks, data shapes, page; with bun installed the chat text is a third shorter), `map.html` (the only source of look and code), `test_page.py` (run after any change, about 4 minutes).
 
@@ -75,4 +75,5 @@ Files: `scan.py`, `build.py` (checks, data shapes, page; with bun installed the 
 Calm neumorphic: one soft grey, one quiet accent, lots of space. "Too close", "too colourful" and crossing lines were refused.
 A tree from the middle outwards: every branch has its own band, so strands cannot cross; `test_page.py` measures it on the drawn curves. Solid strand = belongs to, dashed = works with.
 A click opens one branch and never zooms closer than normal size.
-Lower half: it grows, no scroll bar ever, groups side by side on wide views. In the page the details stand below the map.
+The mouse wheel zooms; at the smallest and biggest size it moves the page again.
+Lower half: short. In status and plan one group is open, the others wait behind their button. No scroll bar ever, texts side by side on wide views. In the page the details stand below the map.

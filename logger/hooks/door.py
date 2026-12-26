@@ -4,7 +4,8 @@ It asks at fixed moments, never because of a word somewhere: a message that asks
 A question leaves the list only by an answer, a yes only by the printed skill (or the Skill tool); no message, tidy-up or gate drops one.
 no = go on. yes = this command prints the skill, so it is read at once; one that is loaded already is not printed again. on-goal=no = back to the goal, or the new wish goes to the keeper. Nothing here reads or judges words.
 The gate: a chat you wrote in is quiet. The add-on (quiet/hooks/register.ts) holds back what Claude writes there until Claude opens the gate:
-    python door.py report=done       everything is finished and nothing runs: the final report, with its visual
+    python door.py report=done       everything is finished and nothing runs: this call only shows the last list (LAST),
+    python door.py report=done-checked      this one opens for the final report, with its visual; work after the list = the list again
     python door.py report=blocked    only you can solve it, and nothing can go on before
     python door.py report=answer     you asked a plain question; once for each message of yours
 The log: every question, answer, printed skill, refusal, gate and end is written down with its time, never the words of a person:
@@ -27,6 +28,13 @@ REPORTS = SHOWN + ("Skill", "ToolSearch", "TodoWrite", "mcp__ccd_turn__update_pl
 CHANGES = ("Edit", "Write", "NotebookEdit")
 LOOK = {"Read", "Grep", "Glob", "Skill", "ToolSearch", "AskUserQuestion", "TodoWrite", "mcp__ccd_turn__update_plan"}
 AUTO = ("<task-notification", "<scheduled-task", "<cross-session-message", "<side-sessions-event", "<ci-monitor-event", "<local-command", "<command-", "[SYSTEM NOTIFICATION", "Another Claude session sent")
+LAST = ("Every wish in the newest messages is done, or you name it as not done.",
+        "Everything that tells how it works says the new way: guides, texts, help, change list, skills, memory, rules, notebook, site. Search for the old words, in this project and in every place your change reaches.",
+        "A fresh helper checked the result and said complete (skill second-check).",
+        "Tests are green for exactly this state. What was not checked, you will say.",
+        "Tidy: your own chats archived, helpers and jobs stopped, your own trial files deleted; saved and pushed where that is allowed.",
+        "Task list, goals and notebook are true. The one lesson of this job is noted (skill good-habits).",
+        "The status page is made new, with real numbers.")
 TIPS = ("Good manners: read before you change, leave other people's files alone, say plainly what failed.",
         "A second mind: ask Gemini or an advisor before a hard decision.",
         "Clean up: delete your own finished files, dead code and old versions.",
@@ -44,7 +52,7 @@ def said(prompt):
     return "" if p.startswith(AUTO + ("<system-reminder",)) else p
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "answered": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "did": False, "ended": False, "wish": False, "midway": "", "chats": {}}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "answered": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "did": False, "ended": False, "wish": False, "midway": "", "chats": {}, "last": False, "started": -99}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def text(n):
@@ -86,12 +94,12 @@ class Chat:
         finally: self.c.close()
 
 
-def goal(sid):
+def goal(sid, every=False):
     """the current goal: the oldest open one of this chat, and its first open step"""
     try:
         c = sqlite3.connect("file:" + NOTEBOOK.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=2)
         try:
-            g = c.execute("SELECT id, meaning, words FROM goals WHERE done IS NULL AND session=? ORDER BY id LIMIT 1", (sid,)).fetchone()
+            g = c.execute("SELECT id, meaning, words FROM goals WHERE done IS NULL AND session=? ORDER BY id", (sid,)).fetchall(); mine = left(sid); g = next((x for x in g if every or str(x[0]) in mine), None)      # one that only waits for the person is not the current one
             if not g: return ""
             k = f"goal {g[0]}/"; s = c.execute("SELECT key FROM state WHERE kind='todo' AND substr(key,1,?)=? ORDER BY at, key LIMIT 1", (len(k), k)).fetchone()
         finally: c.close()
@@ -140,7 +148,7 @@ PY = "python" if os.name == "nt" else "python3"
 def command(names): return f'{PY} "{ME}" ' + " ".join(f"{n}=yes|no" for n in names)
 NEED = "This message needs a goal: the logger-keeper writes it small, with a proof that can be measured."
 GATE = f'{PY} "{ME}" report=done|blocked|answer|midway'
-RULE = f"This chat is quiet: they see nothing you write until you open the gate with {GATE} (done = everything is finished and nothing runs; blocked = nothing at all can go on before they decide; answer = they asked a plain question; midway = only when they asked for a report in the middle of the work, it shows its condition first). To wait for something that runs, end your turn with the one word \"waiting\"; an empty end makes the program ask again."
+RULE = f"This chat is quiet: they see nothing you write until you open the gate with {GATE} (done = everything is finished and nothing runs, it shows the last list first; blocked = nothing at all can go on before they decide; answer = they asked a plain question; midway = only when they asked for a report in the middle of the work, it shows its condition first). To wait for something that runs, end your turn with the one word \"waiting\"; an empty end makes the program ask again."
 
 
 WAIT = "The door is waiting. Answer yes or no for each, then go on: "
@@ -149,6 +157,7 @@ def owes(v): return "You said yes to: " + ", ".join(v["owed"]) + ". It was not p
 
 def report(v, sid, kind):
     """open the gate, or say why not"""
+    kind, checked = kind.removesuffix("-checked"), kind.endswith("-checked")
     if kind.startswith("midway"):
         if v["midway"] == "used": return "deny", "You reported midway already for this message. The next report is the final one, or they ask again."
         if kind == "midway" or v["midway"] != "shown":
@@ -164,6 +173,8 @@ def report(v, sid, kind):
         v["ended"], v["ask"] = True, there(END); return "deny", f"The end of a job has its two habits. First answer the door: {command(v['ask'])} Then report=done again."
     elif kind == "done" and (g := left(sid)): return "deny", f"Goals still open: {', '.join(g)}. Do them, or have the keeper close what is proved. A step that only the person can do gets \"waits: owner\" from the keeper."
     elif kind == "done" and v["need"] and not v["nudged"] and not served(sid, v["need"]): v["nudged"] = 1; return "deny", f"{NEED} None was written. Have it written and closed with its proof. Was it too small for one: say report=done again."
+    elif kind == "done" and v["did"] and not (checked and v["last"]):
+        v["last"] = True; return "deny", "The final gate is still shut. Go through this list, one by one: " + " ".join(f"({i}) {x}" for i, x in enumerate(LAST, 1)) + f' Is all of it true now? Then open it: {PY} "{ME}" report=done-checked . If not: do what is missing, then report=done again.'
     v["gate"], v["shown"], v["told"] = kind, False, False                     # each gate has its own visual
     return "allow", {"done": "The gate is open until the next piece of work. Now the visual status: show_widget with the page note (skill pstatus; page not made yet: make it, then open the gate again). The call then holds the whole page: that is the add-on's work, nothing to explain. Then the final report, once and short.", "blocked": "The gate is open. Ask the one question, with what you recommend.", "midway-asked": "The gate is open until the next piece of work. Say short how it stands: what is done, what runs, what is left. A visual (skill pstatus) if they asked for one. Then go on.", "answer": "The gate is open. Answer the question in a few lines, no report. Then go on."}[kind]
 
@@ -185,7 +196,7 @@ def answer(cmd, names):
 
 def before(v, sid, tool, inp):
     """what happens before an action: (allow, deny or None; words)"""
-    m = re.fullmatch(r"(?:python3?|py) " + re.escape(f'"{ME}"') + r" report=(done|blocked|answer|midway-asked|midway)", str(inp.get("command", "")).strip()) if tool in ("Bash", "PowerShell") else None
+    m = re.fullmatch(r"(?:python3?|py) " + re.escape(f'"{ME}"') + r" report=(done-checked|done|blocked|answer|midway-asked|midway)", str(inp.get("command", "")).strip()) if tool in ("Bash", "PowerShell") else None
     if m: return report(v, sid, m[1])
     if tool in SHOWN and not v["gate"]: return "deny", RULE
     if tool in SHOWN: return None, ""                                         # the gate is open for it
@@ -197,7 +208,7 @@ def before(v, sid, tool, inp):
             if inp.get("run_in_background"): return "deny", "Give the answer in front, not in the background: it prints what you have to read."
             v["owed"] = [k for k in ORDER if k in v["owed"] or said.get(k) and k not in ("on-goal", "new-goal", *v["loaded"])]; v["ask"] = []
             if said.get("new-goal"):
-                v["need"], v["nudged"], v["ask"] = time.time(), 0, there([x for x in START if x not in said])
+                v["need"], v["nudged"] = time.time(), 0; v["ask"] = there([x for x in START if x not in said]) if v["n"] - v["started"] >= EVERY else []; v["started"] = v["n"]      # wishes in a row: asked once
                 return "allow", NEED + (f" Before it is planned, the door asks once more: {command(v['ask'])}" if v["ask"] else "")
             return "allow", BACK if said.get("on-goal") is False else ""
         return (None, "") if tool in LOOK else ("deny", WAIT + command(v["ask"]))
@@ -206,6 +217,7 @@ def before(v, sid, tool, inp):
     if tool in ("mcp__ccd_session_mgmt__archive_session", "mcp__ccd_session_mgmt__stop_session"): v["chats"].pop(str(inp.get("session_id")), None); v["what"].pop(str(inp.get("session_id")), None)
     if tool in STARTS or inp.get("run_in_background"): v["runs"] = True
     if v["wish"]: v["wish"], v["ended"] = False, False
+    v["last"] = False                                                         # work after the last list: the list comes again
     if tool in CHANGES: v["changed"], v["ended"] = True, False           # changed after the check: the end of the job asks again
     v["did"] = True
     if tool in CHANGES and v["need"] and not v["nudged"] and not served(sid, v["need"]): v["nudged"] = 1; return "deny", f"{NEED} First the goal (plan it, then the keeper), then this change. Too small for one: just go on."
@@ -278,7 +290,7 @@ def stop(v, sid, e):
         if v["gate"] == "done": v["did"], v["ended"] = False, False
         if v["gate"] == "done": v["loaded"] = [x for x in v["loaded"] if x != "planmode"]; v["need"] = 0
         v.update(gate="", shown=False, since=time.time(), again=0, changed=False); v["from"] = v["n"]
-        if not goal(sid) and e.get("background_tasks") == [] and e.get("session_crons") == []: import wakemark; wakemark.wake(sid, "off")      # nothing open, nothing running: no need to wake this chat later
+        if not goal(sid, True) and e.get("background_tasks") == [] and e.get("session_crons") == []: import wakemark; wakemark.wake(sid, "off")      # nothing open, nothing running: no need to wake this chat later
         return None
     if runs: return None
     v["again"] = v["again"] + 1 if v["n"] == v["at"] else 1; v["at"] = v["n"]

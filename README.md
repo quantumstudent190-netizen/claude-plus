@@ -149,7 +149,7 @@ Claude forgets good habits in long work. Older versions tried to guess from word
 | Moment | Asked |
 |---|---|
 | your message asks for work and a goal is open | one question: does it need a new goal? |
-| a new goal is needed | `planmode`, `laziness`, `ponytail`, `generalize`, `robustness`, `anti-overengineering` |
+| a new goal is needed | `planmode`, `laziness`, `ponytail`, `generalize`, `robustness`, `anti-overengineering`; wishes in a row: once for 12 actions |
 | every 12th action | two of these habits, in turn, and: still on the goal? |
 | a chat was summarized | the five habits again, for their texts are gone |
 | Claude says a job is done | `second-check`, `good-habits` |
@@ -201,11 +201,12 @@ The chat holds your messages and the true final report, nothing else. While Clau
 |---|---|
 | working, or waiting for something that runs | no words |
 | stopping although nothing runs and the job is not done | no words; it is sent back to work |
-| done, and nothing runs | the report: a visual with the state of every step, then a few sentences |
+| done, and nothing runs | the report: a visual with the state of every step, then a few sentences. This gate takes two calls too: the first shows Claude the last list (every wish done, every text up to date, checked by a helper, tidy), the second opens; work in between brings the list back |
 | stopped by something only you can solve | the one question |
 | asked a plain question by you | the short answer |
 | asked by you how it goes, in the middle of the work | a short report. This gate takes two calls: the first only shows Claude the condition, that you asked for it in your own words; the second opens it, once for each message |
 
+In a visual: turn the mouse wheel to zoom. Click a box, write in the field at the bottom of the map and press "Send to chat".
 Visuals, sent files, notices to your phone and question cards wait for the same gate; it shuts again at the next piece of work. Pages published as artifacts do not wait for it. Three empty stops in a row open it, so a chat never falls silent for good. Helpers and planned runs are never held back, and if the add-on has a fault you see everything.
 Chats that were open during the installation become quiet after a restart of Claude. You want the talk back: `claude plugin disable plus-quiet@claude-plus`.
 

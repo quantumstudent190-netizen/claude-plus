@@ -17,7 +17,7 @@ Small things, always. The person's own list is `~/.claude-plus/habits.md`: read 
 ## When a job ends
 - **Archive every chat you started**, tests too, as soon as you have read its result. Stop helpers that are done. The person's list of chats shows only what is theirs or still at work.
 - Delete your own finished files, trial code, copies and spy lines. Never what is not yours.
-- Correct every note, guide and text that still tells the old way.
+- **Everything up to date:** after every change, in any project, check all that tells how it works: guides, texts, help, change list, skills, memory, rules, notebook, site. Search for the old words. Once more, all of it, before the final report.
 
 ## Get better, a little each time
 1. `python ~/.claude-plus/improve/issues.py round` lists what went wrong or was done again and again in this chat since the last time. Exact counts, no opinion.

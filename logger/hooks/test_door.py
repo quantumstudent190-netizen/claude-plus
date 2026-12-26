@@ -49,7 +49,10 @@ r = ev("SessionStart", "b", source="compact")["text"]; assert "laziness=yes|no" 
 # the gate. Quiet from the first message on; nobody asked = never quiet
 import wakemark; marks = []; wakemark.wake = lambda sid, how: marks.append((sid, how))
 quiet = lambda sid="c": (T / "quiet" / sid).exists()
-ask_gate = lambda kind, sid="c": use(sid=sid, command=f'python "{d.ME}" report={kind}')
+one_call = lambda kind, sid="c": use(sid=sid, command=f'python "{d.ME}" report={kind}')
+def ask_gate(kind, sid="c"):
+    r = one_call(kind, sid)
+    return one_call("done-checked", sid) if kind == "done" and "final gate is still shut" in r["say"] else r
 def gate(kind, sid="c"):
     r = ask_gate(kind, sid)
     if r["say"].startswith(d.WAIT): use(sid=sid, command=reply(open_q(sid))); r = ask_gate(kind, sid)      # the 12th action came by
@@ -164,6 +167,17 @@ start("S"); use("mcp__ccd_session__start_session", "S"); new_chat("local_a-1"); 
 ends("local_a-1"); assert ev("Stop", "S", **idle) is None and "local_b-2" in ask_gate("done", "S")["say"]; ends("local_b-2"); assert "stop" in ev("Stop", "S", **idle)
 new_chat("local_d"); assert ev("Stop", "S", **idle) is None; ev("PreToolUse", "S", tool_name="mcp__ccd_session_mgmt__archive_session", tool_input={"session_id": "local_d"}); assert "stop" in ev("Stop", "S", **idle)      # archived = no longer waited for
 new_chat("local_c"); now_ = d.time.time; d.time.time = lambda: now_() + 7300; assert "stop" in ev("Stop", "S", **idle); d.time.time = now_
+# the final gate: the first call only shows the list, the second opens, work in between brings the list back; nothing done = no list
+start("L"); use(sid="L"); assert "its two habits" in one_call("done-checked", "L")["say"]; use(sid="L", command=reply(d.END))
+one_call("done", "L")["say"].startswith(d.NEED); r = one_call("done-checked", "L"); assert no(r) and quiet("L"), r; assert all(x in r["say"] for x in d.LAST), r
+use(sid="L"); assert no(one_call("done-checked", "L")) and no(one_call("done", "L")) and use("Read", "L") is None and one_call("done-checked", "L")["do"] == "allow" and not quiet("L")
+start("L0", work=False); r = one_call("done", "L0"); assert r["do"] == "allow" or d.NEED in r["say"] and one_call("done", "L0")["do"] == "allow", r
+# wishes in a row: the habits of a start are asked once
+ev("UserPromptSubmit", "W", prompt="one"); put_ = {"new-goal", "planmode"} & set(open_q("W")); use(sid="W", command=reply(open_q("W"))); assert put_
+with d.Chat("W") as c: c.v["ask"] = ["new-goal"]
+use(sid="W", command=reply(["new-goal"], {"new-goal"})); first_ = open_q("W"); use(sid="W", command=reply(first_)); 
+with d.Chat("W") as c: c.v["ask"] = ["new-goal"]
+use(sid="W", command=reply(["new-goal"], {"new-goal"})); assert "planmode" in first_ and open_q("W") == []
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid: ""; d.there = list
 for run in range(4000):

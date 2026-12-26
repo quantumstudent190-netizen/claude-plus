@@ -1,5 +1,17 @@
 # Changes
 
+## Next
+
+| What | Before | Now |
+|---|---|---|
+| Final report | one call opened the gate | two calls: the first shows the last list, the second opens; work in between brings the list back (`test_door.py`) |
+| Comments | only in plans, below the map | on every map, status and plan: one field always in sight, one button (`test_page.py`) |
+| Mouse wheel | in the chat only after a click into the map | zooms at once |
+| Lower half of status and plan | all texts below each other | one group open, the others behind their button: 524 instead of 2,013 pixels for our own report |
+| Wishes in a row | each asked the habits of a new goal again | asked once for 12 actions |
+| Current goal | could be one that only waits for you | the first one with work left |
+| `good-habits` | "correct the old texts" | after every change and before the final report, all texts, rules and notes |
+
 ## 3.0.0
 
 Much smaller and simpler: every part was judged again, and what guessed, or was more complicated than its job, is gone. An update takes the old parts away; your notes, goals and saved accounts stay.

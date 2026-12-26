@@ -49,7 +49,7 @@ html, body { margin: 0; min-height: 100%; }
 #oa .s4 > i, #oa .dot.s4 { border: 2px dotted var(--c); } /*@12*/
 #oa .dot > * { display: none; } /*@12*/
 #oa .n small { font-weight: 400; } /*@12*/
-#oa .n.c::after { content: ""; position: absolute; right: -5px; top: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--acc); } /*@2*/
+#oa .n.c::after { content: ""; position: absolute; right: -5px; top: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--acc); }
 #oa .n:hover, #oa .n.on { color: var(--acc); }
 #oa .n.dot:hover, #oa .n.dot.on { background: var(--acc); }
 #oa .n.sel { color: var(--acc); box-shadow: var(--in); }
@@ -61,7 +61,7 @@ html, body { margin: 0; min-height: 100%; }
 #oa .tip.on { opacity: 1; }
 #oa .tip b, #oa .row b { display: block; font-weight: 600; }
 #oa small { display: block; font-size: 13.5px; color: var(--soft); }
-#oa .info { flex: 1 1 100%; min-width: 0; padding: 20px 24px 26px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 20px 28px; align-items: start; overflow-wrap: anywhere; }
+#oa .info { flex: 1 1 100%; min-width: 0; padding: 14px 22px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px 26px; align-items: start; overflow-wrap: anywhere; }
 #oa .info > * { min-width: 0; }
 #oa .head, #oa .wide, #oa details { grid-column: 1 / -1; }
 #oa .list, #oa details[open] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px 18px; align-items: start; }
@@ -70,8 +70,17 @@ html, body { margin: 0; min-height: 100%; }
 #oa h3 { font-size: 14px; font-weight: 600; color: var(--soft); }
 #oa .list p { margin: 0; }
 #oa .cell b { font-weight: 600; } /*@12*/
-#oa .go { display: inline-block; margin: 6px 12px 6px 0; height: auto; min-height: 42px; } /*@12*/
-#oa .wide > textarea { display: block; width: 100%; margin: 6px 0; padding: 11px 14px; border: 0; border-radius: 13px; background: var(--bg); color: inherit; font: inherit; resize: none; overflow: hidden; } /*@12*/
+#oa .go { display: inline-block; margin: 4px 12px 4px 0; height: auto; min-height: 42px; }
+#oa .talk { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: flex-end; height: auto; padding: 10px 14px; background: var(--bg); }
+#oa .talk b { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
+#oa .talk textarea { flex: 1 1 180px; min-width: 0; user-select: text; }
+#oa .talk .go { margin: 0; font-weight: 600; color: var(--acc); }
+#oa .talk small { flex: 1 1 100%; }
+#oa .talk small:empty { display: none; }
+#oa .tabs { display: flex; flex-wrap: wrap; gap: 10px; } /*@12*/
+#oa .tabs button { padding: 7px 15px; border-radius: 13px; box-shadow: var(--up); } /*@12*/
+#oa .tabs .on { color: var(--acc); font-weight: 600; box-shadow: var(--in); } /*@12*/
+#oa .talk textarea, #oa .wide > textarea { display: block; width: 100%; margin: 6px 0; padding: 11px 14px; border: 0; border-radius: 13px; background: var(--bg); color: inherit; font: inherit; resize: none; overflow: hidden; }
 #oa .row { display: block; width: 100%; padding: 9px 14px; border-radius: 13px; text-align: left; box-shadow: 3px 3px 7px var(--lo), -3px -3px 7px var(--hi); }
 #oa .close { float: right; margin: 0 0 8px 12px; }
 #oa summary { grid-column: 1 / -1; padding: 6px 0; cursor: pointer; }
@@ -171,35 +180,37 @@ function hint(o) {
   tip.style.transform = `translate(${Math.max(8, Math.min(VW - r.width - 8, x - r.width / 2))}px,${Math.max(8, y + h + r.height > VH ? y - h - r.height : y + h)}px)`;
 }
 const row = (o, why) => { const b = mk('button', 'row'), w = MODE && !why && word(o); b.append(mk('b', '', o.n), mk('small', '', why || (w ? cap(w) + '. ' : '') + o.d)); if (MODE) deco(b.firstChild, o); b.onclick = () => pick(o); return b; };
-const flat = o => { const l = []; for (let m = o; m.up; m = m.up) l.unshift(m.n); return l.join(' > ') || D.w; };
+const KIND_ = ['map', 'status', 'plan'][MODE], flat = o => { const l = []; for (let m = o; m.up; m = m.up) l.unshift(m.n); return l.join(' > ') || D.w || 'The whole ' + KIND_; };
 const grow = a => { a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; };
 // words go into the chat box; a file has no chat box, so there they are copied and stay on screen
 function say(text, near) {
-  const old = info.querySelector('.out'), s = mk('section', 'wide out'), note = mk('p'); if (old) old.remove(); attr(s, 'role', 'status'); s.append(note); near.closest('.info > *').after(s);
-  if (typeof sendPrompt === 'function') try { sendPrompt(text); note.textContent = 'It is in the chat box now. Press send there.'; return; } catch (e) { }
-  const a = mk('textarea'); a.readOnly = true; a.value = text; attr(a, 'aria-label', 'Text for the chat'); s.append(a); grow(a); a.focus(); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
-  note.textContent = ok ? 'Copied. Paste it in the chat. Or copy it from here:' : 'Copy this text and paste it in the chat:';
+  const old = box.querySelector('.out'), s = mk('section', 'wide out'), note = mk('p'), at = near.closest('.info > *'), chat = typeof sendPrompt === 'function'; if (old) old.remove(); attr(s, 'role', 'status'); heard.textContent = '';
+  const tell2 = t => { (at ? note : heard).textContent = t; }; if (at) { s.append(note); at.after(s); }
+  if (chat) try { sendPrompt(text); tell2('It is in the chat box now. Press send there.'); return; } catch (e) { }
+  if (!at) { if (info.hidden) tell(sel || root); info.firstChild.after(s); }
+  const a = mk('textarea'); a.readOnly = true; a.value = text; attr(a, 'aria-label', 'Text for the chat'); s.append(a); grow(a); a.focus({ preventScroll: true }); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+  tell2(ok ? 'Copied. Paste it in the chat.' : 'Copy the text below and paste it in the chat.');
 }
 const go2 = (label, f) => { const b = mk('button', 'go', label); b.onclick = () => f(b); return b; };
 // one line of the lower half: a sentence, or [name, text, state, words for the chat, button]
 const cell = v => { if (typeof v === 'string') return mk('p', '', v); const [n, d, s, ask, label] = v, c = mk('div', 'cell'); if (n) c.append(mk('b', '', n)); if (d) c.append(mk('small', '', d)); if (ask) c.append(go2(label, b => say(ask, b))); return deco(c, { s }); };
 const said = () => all.filter(o => o.c && o.c.trim());
+let tab = '';
 function tell(o) {
   const head = mk('div', 'head'), x = mk('button', 'close', 'Close'), st = mk('div', '', cap(word(o)));
   const part = (t, ...l) => {
-    if (!l.length || !l[0]) return; l = l.map(v => v.nodeType ? v : cell(v)); const fold = MODE && t[0] === '+', long = MODE && !fold && l.length > 8 && l.splice(8), s = mk(fold ? 'details' : 'section', l.length > 3 ? 'wide' : ''), b = fold ? s : mk('div', 'list');
-    if (fold) s.append(mk('summary', '', t.slice(1)), ...l); else { b.append(...l); s.append(mk('h3', '', t), b); } info.append(s); if (long) part('+' + t + ': ' + long.length + ' more', ...long);
+    if (!l.length || !l[0]) return; const at = t.indexOf('|') + 1, g = t.slice(0, at); t = t.slice(at); l = l.map(v => v.nodeType ? v : cell(v)); const fold = MODE && t[0] === '+', long = MODE && !fold && l.length > 8 && l.splice(8), s = mk(fold ? 'details' : 'section', l.length > 3 ? 'wide' : ''), b = fold ? s : mk('div', 'list');
+    if (fold) s.append(mk('summary', '', t.slice(1)), ...l); else { b.append(...l); s.append(mk('h3', '', t), b); } if (g) s.dataset.g = g.slice(0, -1); info.append(s); if (long) part(g + '+' + t + ': ' + long.length + ' more', ...long);
   };
   x.onclick = shut; if (!MODE || o !== root) head.append(x); head.append(mk('h2', '', o.n)); if (MODE && o.s != null) head.append(deco(st, o)); head.append(mk('p', '', MODE && o.t === 'fn' ? '' : o.d), mk('small', '', size(o))); info.replaceChildren(head);
-  if (MODE === 2) {
-    const s = mk('section', 'wide'), a = mk('textarea'), can = typeof sendPrompt === 'function', name = () => (can ? 'Put my comments in the chat box (' : 'Copy my comments (') + said().length + ')', list = () => said().map((o, i) => `${i + 1}. ${flat(o)}: ${o.c.trim().replace(/\n/g, '\n   ')}`).join('\n');
-    const send = go2(name(), b => said().length ? say(`My comments on the plan "${D.n}":\n${list()}`, b) : (a.focus(), a.placeholder = 'Write a comment here first'));
-    a.rows = 2; a.value = o.c || ''; a.placeholder = 'What should change here?'; attr(a, 'aria-label', 'Your comment on ' + o.n);
-    a.oninput = () => { o.c = a.value; mark(o); keep(); grow(a); send.textContent = name(); };
-    s.append(mk('h3', '', 'Your comment on: ' + flat(o)), a, send, go2('I approve this plan', b => say(`I approve this plan: "${D.n}".${D.o}${said().length ? '\nMy comments:\n' + list() : ''}`, b))); info.append(s); setTimeout(() => grow(a));
-    if (o === root) part('Pieces with a comment', ...said().map(o => row(o, o.c)));
+  if (MODE) {
+    if (o.t === 'part') part(cap(U[1]) + 's', ...o.kids.map(k => row(k))); o.facts.forEach(g => part(...g)); if (o.t === 'fn') part('Belongs to', row(o.up));
+    if (o === root) { part(`All ${U[0]}s|${cap(U[0])}s`, ...o.kids.map(k => row(k))); part('Comments|Boxes with a comment', ...said().map(o => row(o, o.c))); }
+    // many texts: one group is open, the others wait behind their button
+    const L = [...info.children].filter(e => e.dataset.g), G = [...new Set(L.map(e => e.dataset.g))], bar2 = mk('div', 'tabs wide');
+    const open2 = g => { tab = g; L.forEach(e => { e.hidden = e.dataset.g !== g; }); [...bar2.children].forEach(b => { const y = b.textContent === g; b.classList.toggle('on', y); attr(b, 'aria-pressed', y); }); };
+    if (G.length > 1) { G.forEach(g => { const b = mk('button', '', g); b.onclick = () => open2(g); bar2.append(b); }); head.after(bar2); open2(G.includes(tab) ? tab : G[0]); }
   }
-  if (MODE) { if (o === root || o.t === 'part') part(cap(o === root ? U[0] : U[1]) + 's', ...o.kids.map(k => row(k))); o.facts.forEach(g => part(...g)); if (o.t === 'fn') part('Belongs to', row(o.up)); }
   else {
     ((o.t === 'fn' ? o.up : o).facts || []).forEach(g => part(...g));
     if (o.t === 'fn') part('Belongs to', row(o.up)); else part({ root: 'Parts', part: 'Features', feat: 'Functions' }[o.t], ...fns(o).map(k => row(k)));
@@ -208,13 +219,22 @@ function tell(o) {
   }
   info.hidden = false; measure();
 }
-const mark = o => o.e.classList.toggle('c', !!(o.c && o.c.trim())), keep = () => { try { localStorage[D.k] = JSON.stringify(all.map(o => o.c || 0)); } catch (e) { } };
+const mark = o => o.e.classList.toggle('c', !!(o.c && o.c.trim())), keep = () => { if (D.k) try { localStorage[D.k] = JSON.stringify(all.map(o => o.c || 0)); } catch (e) { } };
+// the comment line: always in sight on the map, for the picked box or for all of it
+const talk = mk('div', 'talk'), who = mk('b'), pen = mk('textarea'), heard = mk('small'), many = () => (typeof sendPrompt === 'function' ? 'Send to chat' : 'Copy for the chat') + (said().length ? ` (${said().length})` : '');
+const list = () => said().map((o, i) => `${i + 1}. ${flat(o)}: ${o.c.trim().replace(/\n/g, '\n   ')}`).join('\n');
+const send = go2(many(), b => { if (said().length) say(`My comments on the ${KIND_} "${D.n}":\n${list()}`, b); else { heard.textContent = 'Write something in the field first.'; pen.focus(); } });
+const aim = () => { const o = sel || root; who.textContent = 'Your comment on: ' + flat(o); pen.value = o.c || ''; attr(pen, 'aria-label', who.textContent); heard.textContent = ''; send.textContent = many(); grow(pen); };
+pen.rows = 1; pen.placeholder = 'Click a box, then write here'; attr(heard, 'role', 'status');
+pen.oninput = () => { const o = sel || root; o.c = pen.value; mark(o); keep(); heard.textContent = ''; send.textContent = many(); grow(pen); };
+pen.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send.click(); } };
+talk.append(who, pen, send); if (MODE === 2) talk.append(go2('I approve this plan', b => say(`I approve this plan: "${D.n}".${D.o}${said().length ? '\nMy comments:\n' + list() : ''}`, b))); talk.append(heard); bar.prepend(talk);
 if (MODE === 2) try { JSON.parse(localStorage[D.k]).forEach((c, i) => { if (c) { all[i].c = c; mark(all[i]); } }); } catch (e) { }
-const shut = () => { sel = null; if (MODE) tell(root); else info.hidden = true; hint(); measure(); arrange(); light(); };
+const shut = () => { sel = null; if (MODE) tell(root); else info.hidden = true; aim(); hint(); measure(); arrange(); light(); };
 // a click opens one branch and makes room for it; the picture never comes closer than normal size
 function pick(o) {
   if (o.t === 'link') o = o.to; const again = sel === o && open.has(o), F = o.t === 'feat' ? o : o.t === 'fn' ? o.up : null, P = o.t === 'part' ? o : F ? F.up : null; sel = o;
-  open = new Set(again ? (F ? [P] : []) : [P, F].filter(Boolean)); hint(); tell(o); arrange(); light(o); look();
+  open = new Set(again ? (F ? [P] : []) : [P, F].filter(Boolean)); hint(); tell(o); aim(); arrange(); light(o); look();
 }
 const grab = {}, fingers = new Map(); let pinch = 0;
 const spot = e => { const r = rect(map); return [e.clientX - r.left, e.clientY - r.top]; }, bound = s => Math.min(2.2, Math.max(.05, s)), find = e => { const n = e.target.closest && e.target.closest('.n'); return n && all.find(o => o.e === n); };
@@ -236,7 +256,8 @@ on(W, 'click', e => { const o = find(e); if (o && !grab.far) pick(o); });
 const enter = e => { if (grab.on) return; const o = find(e); hint(o); light(o || sel); };
 on(W, 'pointerover', e => { if (e.pointerType !== 'touch') enter(e); }); on(W, 'pointerout', () => { if (!grab.on) { hint(); light(sel); } });
 on(W, 'focusin', e => { if (e.target.matches(':focus-visible')) enter(e); });
-on(map, 'wheel', e => { if (!PAGE && !e.ctrlKey && !map.contains(document.activeElement)) return; e.preventDefault(); hint(); zoom(Math.exp(-Math.max(-90, Math.min(90, e.deltaY * (e.deltaMode ? 30 : 1))) * .002), ...spot(e)); }, { passive: false });
+// the wheel zooms; at the smallest or biggest size it moves the page again
+on(map, 'wheel', e => { const k = Math.exp(-Math.max(-90, Math.min(90, e.deltaY * (e.deltaMode ? 30 : 1))) * .002); if (e.target.closest('.bar') || !e.ctrlKey && bound(cam.s * k) === cam.s) return; e.preventDefault(); hint(); zoom(k, ...spot(e)); }, { passive: false });
 const but = (t, f, l) => { const b = mk('button', '', t); if (l) attr(b, 'aria-label', l); b.onclick = f; bar.append(b); }, near = k => { const c = goal || cam, s = bound(c.s * k); own = true; goal = { s, x: VW / 2 - (VW / 2 - c.x) * s / c.s, y: VH / 2 - (VH / 2 - c.y) * s / c.s }; go(); };
 but('−', () => near(1 / 1.4), 'Zoom out'); but('+', () => near(1.4), 'Zoom in');
 but('Whole map', () => { open = new Set(); shut(); look(); }); but('Open all', () => { open = new Set(all); shut(); look(); });
@@ -250,8 +271,8 @@ ask.oninput = () => {
 ask.onkeydown = e => { if (e.key === 'Enter') { const r = info.querySelector('.row'); if (r) r.click(); } };
 on(box, 'keydown', e => { if (e.key === 'Escape') shut(); });
 function measure() { if (PAGE) box.classList.toggle('open', !info.hidden); VW = map.clientWidth; VH = map.clientHeight; }
-if (MODE) tell(root);
-let was = ''; new ResizeObserver(() => { measure(); const now = VW + ' ' + VH; if (!VW || !VH || now === was) return; was = now; if (!ready) { ready = true; arrange(); look(); cam = goal; goal = null; all.forEach(o => { if (o.v && o.up) [o.x, o.y] = end(o); }); paint(); } else if (!own) look(); }).observe(map);
+if (MODE) tell(root); aim();
+let was = ''; new ResizeObserver(() => { measure(); grow(pen); const now = VW + ' ' + VH; if (!VW || !VH || now === was) return; was = now; if (!ready) { ready = true; arrange(); look(); cam = goal; goal = null; all.forEach(o => { if (o.v && o.up) [o.x, o.y] = end(o); }); paint(); } else if (!own) look(); }).observe(map);
 return { all, root, feats, big, end, paint, pick, get cam() { return cam; }, get busy() { return !!run || !ready; }, get sel() { return sel; } };
 }
 /*END*/
