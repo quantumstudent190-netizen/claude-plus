@@ -9,7 +9,14 @@ F = T / "Their Project"; (F / "sub").mkdir(parents=True); (F / "a.txt").write_te
 def denied(cmd, cwd=M, tool="Bash", me="ME"):
     out = io.StringIO(); sys.stdin = io.StringIO(json.dumps({"tool_name": tool, "tool_input": cmd if isinstance(cmd, dict) else {"command": cmd}, "session_id": me, "cwd": str(cwd)}))
     with contextlib.redirect_stdout(out): G.main()
-    return '"deny"' in out.getvalue()
+    LAST[:] = [out.getvalue()]; return '"deny"' in LAST[0]
+
+
+LAST = [""]
+def told(*cases, **kw):
+    """goes through, but with the sentence whose folder it is"""
+    for c in cases:
+        if denied(c, **kw) or "belongs to another chat" not in LAST[0]: bad.append("no word about the owner: " + str(c) + str(kw))
 
 
 def must(want, *cases, **kw):
@@ -38,8 +45,19 @@ must(True, f"Set-Content -Path '{P}/a.txt' -Value 1", f'Move-Item "{P}/a.txt" b'
 must(False, f"Get-Content '{P}/a.txt' 2>$null", f"Copy-Item '{P}/a.txt' mine.txt", f"Set-Content mine.txt '{P}/a.txt'", f"Get-ChildItem '{P}' | Select-Object Name > list.txt", f"Get-Content '{P}/a.txt' | Out-File mine.txt", tool="PowerShell")
 must(True, {"file_path": f"{P}/new.txt"}, {"file_path": "a.txt"}, tool="Write", cwd=F); must(False, {"file_path": str(M / "a")}, tool="Edit"); must(False, *IN, cwd=F, me="THEM"); must(False, *IN)
 must(False, "", "''", "'", '"', ">", "> ", "rm", "cp", "git", "git -C", "cd", "cd -", "xargs", "&&", "rm \0x", "find -exec", "bash -c", "a" * 9000)
+must(True, f"(cd '{M.as_posix()}' && ls) && rm a", "cd /; cd -; rm a", f"pushd '{M.as_posix()}'; popd; rm a", "ln -s /other/a", "ls | xargs -n 1 rm", "ls | xargs -I{} rm {}", "git commit -nam x", "wget -O x https://x", "wget -Ox https://x", "[[ 3 > 2 ]] && rm a", "tar -xzf a.tgz -C sub", "chmod +x a", "touch -r /etc/hosts a", "find . -exec sed -i s/a/b/ {} +", "unzip a.zip -d out", cwd=F)
+must(True, "$x = New-Item a", "Invoke-WebRequest https://x -OutFile:a", "Remove-Item a -Confirm:$false", cwd=F, tool="PowerShell")
+must(False, "git clean -nd", "git add -n .", "git apply --check x.diff", "git apply --stat x.diff", "git submodule status", "wget -qO- https://x", "wget -O - https://x", "unzip -p a.zip README", 'out=$(mktemp); git diff > "$out"', 'cp -r . "$(mktemp -d)"', "tar -czf - . | ssh host cat", f"find . | xargs -I{{}} cp {{}} '{M.as_posix()}/'",
+     "(( $(ls | wc -l) > 3 )) && echo many", "[[ $(ls | wc -l) > 3 ]] && echo many", "scp a.txt me@host:/x/", "rsync -an . host:/x", "rsync -an . ../copy", f"chmod 755 '{M.as_posix()}/x'", "find . -exec grep touch {} +", "perl -Mstrict -ne 'print' a.txt", "rm --help", f"tar -xf a.tar -C '{M.as_posix()}'", f"git -C '{M.as_posix()}' commit -am x", cwd=F)
+must(False, f"(cd '{P}' && git log -1); touch note.txt", f"pushd '{P}'; ls; popd; touch note.txt", f"touch -r '{P}/a.txt' mine.txt", f"cd '{P}'; cd -; rm x")
+told(f"ls '{P}'", f"cd '{P}' && python build.py", f"P='{P}'; rm $P/a.txt", f"python tool.py '{P}/a.txt'"); told("python build.py", "rm $(ls)", "git status", "npm install", cwd=F); told("gci | ForEach-Object { Remove-Item $_ }", cwd=F, tool="PowerShell"); told(f"python x.py '{F}'", tool="PowerShell")
+must(False, "ls", "python x.py"); bad += ["a word without need"] * ("belongs" in LAST[0]); denied("ls", cwd=F, me="THEM"); bad += ["the owner is told"] * ("belongs" in LAST[0])
+import time                                                               # a long line never holds the chat
+for c in ("((" * 9000, "[[ " * 9000, "$((1" * 9000, " " * 60000 + "(", "x" * 60000, "'a' \"b\" " * 8000, "cat <<E\n" * 2000, "curl " + "-" * 30000):
+    for sh in ("Bash", "PowerShell"): at = time.process_time(); G.Line(c, str(M), sh); bad += [f"slow: {c[:9]!r} {sh}"] * (time.process_time() - at > 3)
 if os.name == "nt": must(True, f"rm '/{P[0].lower()}{P[2:]}/a.txt'", f"rm \"{F / 'a.txt'}\"")
 # the way out works while nothing of theirs is finished yet; a goal is closed also when its folder is gone, and says so
-w = Path(L.duplicate(F, "ME")["work_in"]); assert (w / "a.txt").read_text() == "x" and L.folders()[0]["safe"], "a copy without a finished goal"
+w = Path(L.duplicate(F, "ME")["work_in"]); assert (w / "a.txt").read_text() == "x" and not L.folders()[0]["safe"], "a copy without a finished goal"
+(F / "a.txt").write_text("newer"); w = Path(L.duplicate(F, "ME2")["work_in"]); assert (w / "a.txt").read_text() == "newer", "unfinished work is never kept as a safe state"
 import shutil; g = L.goal_set("some words", "a meaning", session="THEM")["goal"]; D = T / "Gone"; L.acquire(D, "THEM", goal=g); shutil.rmtree(D); r = L.goal_done(g); assert r["done"] and "not saved" in str(r["safe_states"]), r
 print("\n".join(bad) if bad else "ok: nobody else writes in an acquired folder, everybody reads, and the way out works"); sys.exit(bool(bad))

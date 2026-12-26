@@ -356,13 +356,13 @@ def search(keyword, where="all", limit=30, session="", budget=20):
     schedules ...), the tool-call log and every chat transcript (user, Claude, tool inputs/results).
     Several words = all must appear; "quoted words" = that exact phrase. Newest first. `where`: all or a comma list of
     notes,folds,goals,state,calls,chats. The chat index is brought up to date first (at most `budget` seconds)."""
-    terms = [w for w in ("".join(m).casefold() for m in re.findall(r"""'(.+?)'(?!\S)|"(.+?)"(?!\S)|(\S+)""", str(keyword))) if w.strip()]      # a path keeps its backslashes, don't its apostrophe
+    terms = [w for w in ("".join(m).lower() for m in re.findall(r"""'(.+?)'(?!\S)|"(.+?)"(?!\S)|(\S+)""", str(keyword))) if w.strip()]      # a path keeps its backslashes, don't its apostrophe
     if not terms: return {"error": "give a keyword"}
     want = {x.strip() for x in where.split(",")} if where != "all" else {"notes", "folds", "goals", "state", "calls", "chats"}
     hits = []
     def like(cols):
         return " AND ".join(f"instr({'lower' if w.isascii() else 'low'}({cols}), ?) > 0" for w in terms), list(terms)      # SQLite's own lower() knows only a to z
-    low = lambda t: str(t or "").casefold()
+    low = lambda t: str(t or "").lower()
     with db() as c:
         c.create_function("low", 1, low)
         if "notes" in want:
@@ -408,6 +408,14 @@ SKIP = ("node_modules", ".codegraph", "__pycache__", ".venv", "venv")
 
 def _norm(path):
     p = str(Path(path).expanduser().resolve()).replace("\\", "/").rstrip("/"); return p.lower() if os.name == "nt" else p
+
+
+def _heal(c, k):
+    """a folder is kept as it is written; until 3.1 it was kept in small letters, also where those are another folder (Linux) or look like one (Mac)"""
+    if os.name == "nt": return
+    for r in c.execute("SELECT path FROM folders").fetchall():
+        p = r["path"]; now = k[:len(p)]
+        if now != p and now.lower() == p.lower() and k[len(p):len(p) + 1] in ("", "/") and (sys.platform == "darwin" or not Path(p).exists()): c.execute("UPDATE OR IGNORE folders SET path=? WHERE path=?", (now, p))
 
 
 def _drop_quotes(t):
@@ -493,6 +501,7 @@ def folder_owner(path):
     """Who owns the acquired folder that contains `path` (None: free)."""
     q = _norm(path)
     with db() as c:
+        _heal(c, q)
         for r in c.execute("SELECT path, owner FROM folders"):
             if q == r["path"] or q.startswith(r["path"] + "/"): return {"folder": r["path"], "owner": r["owner"]}
     return None
@@ -505,6 +514,7 @@ def acquire(path, owner, goal=None):
     k = _norm(p)
     with db() as c:
         c.execute("BEGIN IMMEDIATE")                                      # two chats at the same moment: one gets it, the other is told
+        _heal(c, k)
         for r in c.execute("SELECT path, owner FROM folders"):
             if r["path"] != k and (k.startswith(r["path"] + "/") or r["path"].startswith(k + "/")) and r["owner"] != owner:
                 raise ValueError(f"overlaps {r['path']}, owned by {r['owner']}")
@@ -520,6 +530,7 @@ def release(path):
     """KEEPER ONLY. Free a folder (its safe states stay)."""
     k = _norm(path)
     with db() as c:
+        _heal(c, k)
         if not c.execute("DELETE FROM folders WHERE path=?", (k,)).rowcount: raise ValueError(f"{k} is not acquired")
     return {"released": k}
 
@@ -555,18 +566,19 @@ def snapshot(path, why=""):
     dest = _safe(k) / time.strftime("%Y%m%d-%H%M%S")
     dest = _copy(k, dest, SKIP)
     (dest / ".safe-state.txt").write_text(f"{k}\n{iso(time.time())}\n{why}\n", encoding="utf-8")
-    with db() as c: c.execute("UPDATE folders SET safe=?, safe_at=? WHERE path=?", (str(dest), time.time(), k))
+    with db() as c: _heal(c, k); c.execute("UPDATE folders SET safe=?, safe_at=? WHERE path=?", (str(dest), time.time(), k))
     return {"folder": k, "safe": str(dest)}
 
 
 def duplicate(path, session=None):
     """Your own copy of a folder's latest SAFE state, to work in (never in the owner's folder). None yet: of the folder as it is now."""
     k = _norm(path)
-    with db() as c: r = c.execute("SELECT safe FROM folders WHERE path=?", (k,)).fetchone()
+    with db() as c: _heal(c, k); r = c.execute("SELECT safe FROM folders WHERE path=?", (k,)).fetchone()
     if not r: raise ValueError(f"{k} is not acquired: work in it normally")
-    safe = r["safe"] if r["safe"] and Path(r["safe"]).is_dir() else snapshot(k, "as it was when another chat asked for a copy; no goal was done yet")["safe"]
+    safe = r["safe"] if r["safe"] and Path(r["safe"]).is_dir() else k      # no goal was done yet: as it is now, and nothing of it is kept as safe
+    if not Path(safe).is_dir(): raise ValueError(f"no folder {safe}")
     dest = WORK / f"{Path(k).name}-{who(session)[:8]}-{time.strftime('%Y%m%d-%H%M%S')}"
-    dest = _copy(safe, dest)
+    dest = _copy(safe, dest, SKIP if safe == k else ())
     return {"from": safe, "work_in": str(dest)}
 
 

@@ -91,6 +91,12 @@ class Search(unittest.TestCase):
         L.state_set("todo", f"goal {g}/2-b", "b; skills: none"); [L.state_del("todo", f"goal {g}/{x}") for x in ("1-a", "2-b")]; self.assertRaisesRegex(ValueError, "perfect", L.goal_done, g)
         L.state_set("perfect", f"goal {g}", "clean: helper, 13:00, searched every use, nothing found"); L.goal_done(g)
 
+    @unittest.skipIf(os.name == "nt", "Windows keeps small letters")
+    def test_a_folder_kept_by_an_old_version(self):
+        d = TMP / "My App"; d.mkdir(); L.acquire(d, "OLD")
+        with L.db() as c: c.execute("UPDATE folders SET path=lower(path) WHERE owner='OLD'")
+        self.assertEqual(L.folder_owner(d / "x")["owner"], "OLD"); self.assertRaises(ValueError, L.acquire, d, "NEW"); self.assertTrue(L.duplicate(d, "ME")["work_in"]); L.release(d)
+
     def test_adopt_and_all_goals(self):
         L.TX_ROOT, was = TMP / "tx9", L.TX_ROOT; (TMP / "tx9/p").mkdir(parents=True); (TMP / "tx9/p/new9.jsonl").write_text("old9"); gs = [L.goal_set(f"w{i}", "x", session="old9")["goal"] for i in range(8)]; d = TMP / "mine9"; L.acquire(d, "old9", gs[0])
         try: self.assertEqual(L.goal_adopt(gs[0], "old9", "new9")["moved"], 1)
@@ -132,8 +138,8 @@ class Search(unittest.TestCase):
         try:
             L.log_write("zebracorn plan", "the reader takes zebracorn files", session="S1")
             L.state_set("fact", "zebracorn-format", "one record per line", "S1")
-            L.log_write("Übung in Łódź", r"look at C:\Users\x\file_1.txt, it's 100% done"); L.log_write("other", "C:/Users/x/fileA1.txt, 100 done")
-            for w in (r"C:\Users\x\file_1.txt", "übung", "ÜBUNG", "ŁÓDŹ", "it's", "100%", "file_1", "'it's 100%'", '"in Łódź"', "Übung DONE"): self.assertEqual(L.search(w, where="notes")["found"], 1, w)
+            L.log_write("Übung in Łódź", r"look at C:\Users\x\file_1.txt, it's 100% done"); L.log_write("Straße", "x"); L.log_write("other", "C:/Users/x/fileA1.txt, 100 done")
+            for w in (r"C:\Users\x\file_1.txt", "übung", "ÜBUNG", "ŁÓDŹ", "it's", "100%", "file_1", "straße", "'it's 100%'", '"in Łódź"', "Übung DONE"): self.assertEqual(L.search(w, where="notes")["found"], 1, w)
             r = L.search("zebracorn")
             where = sorted(h["in"] for h in r["hits"])
             self.assertEqual(where.count("chat"), 3, r)            # user words, Claude's text + tool call, tool result

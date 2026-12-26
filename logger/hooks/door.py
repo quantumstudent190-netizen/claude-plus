@@ -15,7 +15,7 @@ While something runs a round ends without a word. Nothing runs and the gate is s
 import glob, json, os, re, shutil, sqlite3, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); ME = os.path.abspath(__file__).replace("\\", "/")
 STORE = os.path.join(H, "door.db"); QUIET = os.path.join(ROOT, "quiet"); NOTEBOOK = os.path.join(ROOT, "logger", "logger.db")
-TURN = ("laziness", "tools", "ponytail", "generalize", "robustness", "anti-overengineering"); START = ("planmode",) + TURN; END = ("second-check", "good-habits"); HABITS = ROUND = TURN + END; CHECKS = {        # what must be true all the time: asked again and again; no = the command says what to do now
+TURN = ("laziness", "tools", "ponytail", "generalize", "robustness", "one-piece"); START = ("planmode",) + TURN; END = ("second-check", "good-habits"); HABITS = ROUND = TURN + END; CHECKS = {        # what must be true all the time: asked again and again; no = the command says what to do now
     "tasks-true": ("every task they gave you stands on your task list, those of the newest message too, and the list shows the truth right now", "Do it now, before anything else: every task they gave you onto the task list, what is done ticked, one step in work. Goals stay with the keeper."),
     "notes-true": ("every new fact and decision is saved, and nothing saved is wrong now", "Write it into the notebook or your memory now, and correct what is no longer true."),
     "skills-fit": ("every skill that fits the work in hand is loaded", "Load what fits with the Skill tool now, before you go on."),

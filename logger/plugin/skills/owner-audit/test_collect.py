@@ -68,12 +68,12 @@ with tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.versio
         asked.append(cmd)
         return json.dumps(HUB[cmd[1]])
 
-    before = {str(p): p.stat().st_mtime_ns for p in Path(tmp).rglob('*') if p.is_file() and '.git' not in p.parts}
+    before = {str(p): p.stat().st_mtime_ns for p in Path(('\\\\?\\' if os.name == 'nt' else '') + os.path.abspath(tmp)).rglob('*') if p.is_file() and '.git' not in p.parts}
     with mock.patch.object(collect, 'run', hub):
         was = os.getcwd(); os.chdir(pro)                                     # run from inside the project: a bare name in the notebook is still no folder of it
         facts = collect.collect([str(pro)], names=['Lamp Shop'], home=home)
         os.chdir(was)
-    ok('nothing is changed', before == {str(p): p.stat().st_mtime_ns for p in Path(tmp).rglob('*') if p.is_file() and '.git' not in p.parts})
+    ok('nothing is changed', before == {str(p): p.stat().st_mtime_ns for p in Path(('\\\\?\\' if os.name == 'nt' else '') + os.path.abspath(tmp)).rglob('*') if p.is_file() and '.git' not in p.parts})
     P, whole = facts['places'], json.dumps(facts, ensure_ascii=False)
     for k in collect.PLACES:
         hit = [i for i in P[k]['items'] if f'PLANT{k}'.lower() in f"{i['title']} {i['text']}".lower()]

@@ -69,7 +69,7 @@ The [PC watchdog](logger/README.md#usage-containers-and-the-pc-watchdog) sets a 
 
 ## What is inside
 
-- **Skills** (`/claude-plus:NAME`): `tools` (every tool, the two browsers too, with the moment to use it), `own-rules` (takes your own rules into Claude+), `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `anti-overengineering` (simpler, or gone), `second-check` (a fresh helper checks the result), `good-habits` (all small wishes in one place, and one lesson after every job), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `resume-jobs`, `keeper`.
+- **Skills** (`/claude-plus:NAME`): `tools` (every tool, the two browsers too, with the moment to use it), `own-rules` (takes your own rules into Claude+), `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `one-piece` (simpler, or gone), `second-check` (a fresh helper checks the result), `good-habits` (all small wishes in one place, and one lesson after every job), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `resume-jobs`, `keeper`.
 - **Agents**: `logger-keeper` (checks every claim before a goal is closed), `helper` (Haiku: work without thinking), `worker` (Sonnet: real work with a clear end), `advisor` (Opus: a second mind, only reads), `art` (Opus: films, music, pages and posts from your facts; it publishes nothing. Its skills are in the packs design, video, music and web3d). How many work side by side: Claude goes by the usage it sees with each message.
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
@@ -152,7 +152,7 @@ Claude forgets good habits in long work. Older versions tried to guess from word
 | Moment | Asked |
 |---|---|
 | your message asks for work and a goal is open | does it need a new goal? Does every task of it stand on the task list? |
-| a new goal is needed | `planmode`, `laziness`, `tools` (is there a tool for it?), `ponytail`, `generalize`, `robustness`, `anti-overengineering`, and the task list; wishes in a row: once for 12 actions |
+| a new goal is needed | `planmode`, `laziness`, `tools` (is there a tool for it?), `ponytail`, `generalize`, `robustness`, `one-piece`, and the task list; wishes in a row: once for 12 actions |
 | every 12th action | two of these habits, in turn, and: still on the goal? Is the task list true? And in turn: is all that is new saved in the notes; does every text say the new way; is every skill that fits loaded? |
 | a chat was summarized | the six habits again, for their texts are gone, and all the "is it true?" questions |
 | Claude says a job is done | `second-check`, `good-habits` |

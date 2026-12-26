@@ -2,7 +2,7 @@
 Not in it: what the door asks about anyway, skills only the person may start, and the ones that come with the Claude app itself."""
 import glob, json, os, re
 CLAUDE = os.path.join(os.path.expanduser("~"), ".claude"); MOST, LONG = 400, 170
-ASKED = {"planmode", "laziness", "tools", "ponytail", "generalize", "robustness", "anti-overengineering", "second-check", "good-habits", "pstatus", "own-rules"}
+ASKED = {"planmode", "laziness", "tools", "ponytail", "generalize", "robustness", "one-piece", "second-check", "good-habits", "pstatus", "own-rules"}
 
 
 def read(f):
