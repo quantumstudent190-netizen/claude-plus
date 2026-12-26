@@ -182,7 +182,7 @@ Everything is one of three kinds: the **goal** question, a question of the **doo
 | `prompt_memory.py` | fixed | you write a message: other account, due timer, usage; once a day the backup and the look for a new version |
 | `mind.py` | fixed | a summary is made or read, a helper starts with `LOAD:` lines, an output is over 10,000 letters or the same as before |
 | `wake.py` | fixed | a chat starts or rests, and a note for it is there; what it waits for shows no sign of life for 5 minutes |
-| `helper_end.py` | fixed | a helper ends while commands it started still run: it is sent back once, then they end with it; also when it was stopped or broke down |
+| `helper_end.py` | fixed | a helper ends while commands it started still run: it is sent back once, then they end with it; also when it was stopped or broke down (once no other helper works). `family.py` knows which programs belong to a task |
 | `after_compact.py` | fixed | a chat starts, was summarized or opened again: your standing rules; until they were taken over once, a note to do that |
 | `never.py` | fixed | a chat, a helper or a step of the task list starts, and you put orders on its list |
 | `afk_answer.py` | fixed | Claude asks a question and no key or mouse moved for 10 minutes |

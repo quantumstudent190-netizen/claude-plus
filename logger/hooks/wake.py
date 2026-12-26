@@ -1,7 +1,9 @@
 """SessionStart and Stop with asyncRewake: listens while a chat is idle, so that a note for it starts it by itself, where you can see it.
 The account switcher writes the note (switch.py wake_all) and opens the chat with claude://resume if it is closed. Exit code 2 wakes Claude with the note.
 While Claude rests because something runs, it also looks for signs of life of each running thing: new output, a new line in a helper's chat, processor time. None for 5 minutes = Claude is woken and told; still none: again after 10, 20, 40 minutes."""
-import ctypes, glob, json, os, re, sqlite3, sys, tempfile, time
+import ctypes, glob, json, os, re, sqlite3, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import family
 STILL, LOOK, WORK = float(os.environ.get("CLAUDEPLUS_STILL") or 300), float(os.environ.get("CLAUDEPLUS_LOOK") or 10), .01      # seconds without a sign; seconds between two looks; processor share that counts as work
 DIR = os.path.join(os.environ.get("CLAUDE_SWITCH_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "claude-switch"), "wake")
 
@@ -41,22 +43,6 @@ def take(note, ends=True):
     os.remove(mine); return "" if old else text
 
 
-def outputs(sid, i):
-    """the file into which Claude Code lets a task write: tasks/ID.output in its own temporary folder"""
-    return [f for d in {tempfile.gettempdir(), os.environ.get("CLAUDE_CODE_TMPDIR") or "/tmp", "/tmp"} for f in glob.glob(os.path.join(glob.escape(d), "claude*", "*", sid, "tasks", glob.escape(i) + ".output"))]
-
-
-def task(p, files):
-    """which of these tasks {its output file: id} a program works for: the first program of a task holds that file open from its start to its end. (Its command line tells nothing: since 2.1.358 the command comes in by another way)"""
-    if os.name == "nt":                                                   # there each such question costs a third of a second, so only those are asked that began together with a file
-        at = p.create_time(); files = {f: i for f, i in files.items() if abs(os.path.getctime(f) - at) < 30}
-    names = {(os.path.basename(os.path.dirname(os.path.dirname(f))), os.path.basename(f)): i for f, i in files.items()}
-    for f in p.open_files() if names else []:
-        d, n = os.path.split(f.path)
-        if os.path.basename(d) == "tasks" and (i := names.get((os.path.basename(os.path.dirname(d)), n))): return i
-    return ""
-
-
 def far(p): return "\\\\?\\" + os.path.abspath(p) if p and os.name == "nt" and not str(p).startswith("\\\\") else p      # Windows hides every file whose path is longer than 259 letters, as those of helpers often are, unless it is asked this way
 
 
@@ -69,12 +55,12 @@ class Watch:
             with open(self.said, encoding="utf-8") as f: d = json.load(f)
             self.told = {k: v for k, v in d.items() if k in {t["id"] for t in self.tasks} and isinstance(v[1], (int, float))}
         except (OSError, ValueError, AttributeError, TypeError, IndexError, KeyError): pass
-        now = time.time(); self.files, self.cpu, self.used, self.sign, self.whose = {}, {}, {}, {t["id"]: now for t in self.tasks}, {}
+        now = time.time(); self.files, self.cpu, self.used, self.sign = {}, {}, {}, {t["id"]: now for t in self.tasks}
         for t in self.tasks: self.files[t["id"]] = self.trace(t)
 
     def trace(self, t):
         """size and time of what the task writes"""
-        i = glob.escape(str(t["id"])); out = outputs(self.sid, str(t["id"]))
+        i = glob.escape(str(t["id"])); out = family.outputs(self.sid, str(t["id"]))
         out += glob.glob(os.path.join(glob.escape(far(self.chat).removesuffix(".jsonl")), "subagents", "**", f"agent-{i}.jsonl"), recursive=True); r = []
         for f in sorted(out):
             try: s = os.stat(f); r.append((s.st_size, s.st_mtime))
@@ -85,15 +71,10 @@ class Watch:
         """the processor seconds each task used, with everything it started; without psutil only the traces count"""
         try: import psutil
         except ImportError: return
-        try: kids = psutil.Process(pid).children()
+        try: home = psutil.Process(pid)
         except psutil.Error: return
-        files = {f: t["id"] for t in self.tasks for f in outputs(self.sid, str(t["id"]))}
-        for k in kids:
-            try:
-                one = (k.pid, k.create_time())
-                if one not in self.whose: self.whose[one] = task(k, files)           # asked once: it holds that file from its start
-                i = self.whose[one]; tree = [k, *k.children(recursive=True)] if i in self.sign else []
-            except (psutil.Error, OSError): continue
+        for i in self.sign:
+            p = family.first(self.sid, str(i), home); tree = family.family(p) if p else []
             for p in tree:
                 try: c = p.cpu_times(); now = c.user + c.system; key = (p.pid, p.create_time())
                 except (psutil.Error, OSError): continue

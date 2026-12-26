@@ -1,5 +1,5 @@
 """python test_helper_end.py    a helper that ends takes its running commands with it, and only those. Real programs, a temporary chat."""
-import json, os, subprocess, sys, tempfile, time
+import json, os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 H = Path(__file__).resolve().parent
 try: import psutil
@@ -34,7 +34,20 @@ try:
     psutil.wait_procs(kids, timeout=5); assert not any(k.is_running() for k in kids), "what they started ends too"
     assert call("SubagentStop", every[2:], A) == "" and call("SubagentStop", [], A) == "" and call("SubagentStop", every, T / "agent-none.jsonl") == ""      # nothing of its own left, nothing at all, no chat of it
     assert call("Stop", every[2:]) == "" and runs(other) and runs(main_)                    # that helper is still at work
-    assert call("Stop", every[2:5]) == "" and not runs(other) and runs(main_)               # it was stopped without a goodbye: the round of the chat ends what it left
+    assert call("Stop", [*every[2:4], {"id": "W", "type": "workflow", "status": "running"}]) == "" and runs(other)      # a workflow is at work: nothing is touched
+    assert call("Stop", every[2:4]) == "" and not runs(other) and runs(main_)               # it was stopped without a goodbye: the round of the chat ends what it left
+    long = {**task("long"), "command": "x" * 1500}; L = helper("L", long); said = {**long, "command": "x" * 1000 + "… [+500 chars]"}; assert long["id"] in call("SubagentStop", [said], L)      # Claude Code cuts a long command
+    assert call("SubagentStop", [{**said, "command": "y" + said["command"][1:]}], L) == ""                                # another long one
+    sub_ = {"id": "K9", "type": "subagent", "status": "running", "command": "", "description": "look"}; M = sub / "agent-M.jsonl"; M.write_text("\n".join(json.dumps(x) for x in [{"message": {"content": [{"type": "tool_use", "id": "u", "name": "Agent", "input": {"prompt": "go"}}]}}, {"message": {"content": [{"type": "tool_result", "tool_use_id": "u", "content": "agentId: K9"}]}}]))
+    assert "K9 look" in call("SubagentStop", [{k: v for k, v in sub_.items() if k != "command"}], M) and call("SubagentStop", [sub_], M, True) == ""      # a helper it started itself: told
+    bash = shutil.which("bash") if os.name != "nt" else next((x for x in (r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files\Git\usr\bin\bash.exe") if os.path.exists(x)), None)
+    zz = T / "zz.py"; zz.write_text("import time; time.sleep(120)"); py = f"'{Path(sys.executable).as_posix()}' '{zz.as_posix()}'"; mine = lambda w: [p for p in psutil.process_iter(["cmdline"]) if any(w in a for a in p.info["cmdline"] or [])]
+    for n, line in enumerate((f"{py} W | tail -3", f"sleep .1; timeout 90 {py} W; echo", f"{py} W & sleep 100; wait", f"timeout 90 {py} W 2>&1 | tail", f"({py} W &); sleep 100", f"exec {py} W", f"timeout 90 bash -c \"({py} W &) ; sleep 90\"") if bash else ()):      # every shape in which a shell lets its programs go
+        word = f"zz{n}x{os.getpid()}"; i = f"s{n}"; line = line.replace("W", word)
+        with open(OUT / f"{i}.output", "wb") as f: p = subprocess.Popen([bash, "-c", line], stdout=f, stderr=f, stdin=subprocess.DEVNULL, start_new_session=True)
+        all_.append(p); t = {"id": i, "type": "shell", "status": "running", "command": line, "p": p}; end = time.time() + 60
+        while not any("zz.py" in " ".join(q.info["cmdline"][1:2]) for q in mine(word)) and time.time() < end: time.sleep(.2)
+        assert mine(word), line; call("SubagentStop", [t, main_], helper(f"S{n}", t), True); time.sleep(.3); assert not (left := mine(word)) and runs(main_), (line, left)
 finally:
     for p in all_:
         try: [x.kill() for x in (*psutil.Process(p.pid).children(recursive=True), p)]
