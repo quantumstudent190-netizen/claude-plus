@@ -551,6 +551,7 @@ def main(argv):
     if not args or args[0] in ('-h', '--help', 'help'): print(__doc__); return 0 if args else 2
     if args[0] not in WORDS: print(f'error: unknown command {args[0]!r}. There are: {", ".join(w for w in WORDS if w[0] != "_")}', file=sys.stderr); return 1
     if len(args) > 2 and args[0] in ('switch', 'add', 'save', 'remove'): print(f'error: one name, please. A name with spaces goes in quotes: {args[0]} "{" ".join(args[1:])}"', file=sys.stderr); return 1
+    if args[0] in ('switch', 'add', 'save', 'remove') and not ''.join(args[1:]).strip(): print(f'error: which account? switch.py {args[0]} NAME' + (f'. There are: {", ".join(accounts())}' if accounts() and args[0] != 'add' else ''), file=sys.stderr); return 1
     restarts = restart and args[0] in ('switch', 'add', 'save')
     if restarts and '--here' not in argv:
         try: run_checks(args[0], args[1] if len(args) > 1 else ''); detach(args)

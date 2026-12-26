@@ -96,10 +96,26 @@ def snapshot():
         off += step
 
 
+def wrong():
+    """what is wrong with the settings file, in plain words; "" when it is right or not there yet"""
+    percent = lambda x: type(x) is int and 1 <= x <= 100; name = lambda x: isinstance(x, str)
+    good = {"on": lambda x: type(x) is bool, "claude": percent, "apps": percent, "reserve": lambda x: x == "auto" or type(x) is int and 0 <= x <= 90,
+            "limits": lambda x: isinstance(x, dict) and all(percent(v) for v in x.values()), "games": lambda x: isinstance(x, list) and all(map(name, x))}
+    try: c = json.loads(CONF.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError: return ""
+    except (OSError, ValueError) as e: return f"it cannot be read: {e}"
+    if not isinstance(c, dict): return "it is no list of settings in { }"
+    return next((f"{k!r} has a value that does not fit" for k, ok in good.items() if k in c and not ok(c[k])), "")
+
+
+RIGHT = {}                                                                # the last settings that were right: a slip of the hand in the file changes nothing
+
+
 def config():
-    try: c = json.loads(CONF.read_text(encoding="utf-8"))
-    except (OSError, ValueError): c = {}
-    return {**DEFAULT, **c}
+    if not wrong():
+        try: RIGHT.clear(); RIGHT.update(json.loads(CONF.read_text(encoding="utf-8-sig")))
+        except (OSError, ValueError): pass
+    return {**DEFAULT, **RIGHT}
 
 
 def save(c):
@@ -377,7 +393,8 @@ def show():
 
 
 def main(a):
-    c = config()
+    c, bad = config(), wrong()
+    if bad: print(f"The settings file {CONF} does not count: {bad}. Repair it, or delete it to begin anew.", file=sys.stderr)
     pct = lambda s: int(s) if s.isdigit() and 1 <= int(s) <= 100 else sys.exit("give a percent from 1 to 100")
     if not a or a == ["status"]: return show()
     if a in (["on"], ["off"]): c["on"] = a[0] == "on"
@@ -390,6 +407,7 @@ def main(a):
         c["limits"] = {k: v for k, v in c["limits"].items() if k != n}
         if a[2] != "off": c["limits"][n] = pct(a[2])
     else: sys.exit(__doc__)
+    if bad: sys.exit("Nothing was saved.")
     save(c); print("saved; the watchdog applies it within 2 seconds")
 
 

@@ -1,4 +1,4 @@
-"""SessionStart hook: a chat starts, is opened again or was summarized: your standing skills (## SKILLS in directives.md) and the mid-task rules. Its stdout is added to the context.
+"""SessionStart hook: a chat starts, is opened again or was summarized: the directives of Claude+ (claude-plus.md) and your own lines (directives.md). Its stdout is added to the context.
 A summary also gets what must never be lost: goals and live facts. As long as your own rules were never taken over (skill own-rules writes rules.md), a new chat is told so."""
 import json, os, sys
 for s in (sys.stdin, sys.stdout): getattr(s, "reconfigure", lambda **k: None)(encoding="utf-8", errors="replace")      # Windows would read and write another alphabet
@@ -19,7 +19,13 @@ try:
     rules = t.split("## MID", 1)[1].split("## END", 1)[0].strip()
     if "## SKILLS" in t: SKILLS = t.split("## SKILLS", 1)[1].split("\n## ", 1)[0].strip()
 except Exception: pass
-print(SKILLS + "\n\nMid-task rules:\n" + rules)
+ours = ""
+try:
+    with open(os.path.join(H, "claude-plus.md"), encoding="utf-8") as f: ours = f.read().strip()
+    home = ROOT.replace("\\", "/"); ours = ours.replace("~/.claude-plus/", home + "/") if " " not in home else ours      # where it really stands
+except OSError: pass
+rules = "\n".join(l for l in rules.splitlines() if not l.startswith("- ") or l[2:].strip() not in ours)      # an older version wrote four of ours into your file: said once is enough
+print("\n\n".join(x for x in (ours, SKILLS, rules and "Mid-task rules:\n" + rules) if x))
 if os.path.isfile(MINE):
     with open(MINE, encoding="utf-8", errors="replace") as f: print("\nThe person's own rules, they win over Claude+:\n" + f.read().strip())
 if new:

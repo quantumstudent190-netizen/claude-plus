@@ -4,7 +4,7 @@ It asks at fixed moments, never because of a word somewhere: a message that asks
 A question leaves the list only by an answer, a yes only by the printed skill (or the Skill tool); no message, tidy-up or gate drops one.
 no = go on. yes = this command prints the skill, so it is read at once; one that is loaded already is not printed again. on-goal=no = back to the goal, or the new wish goes to the keeper. Nothing here reads or judges words.
 The gate: a chat you wrote in is quiet. The add-on (quiet/hooks/register.ts) holds back what Claude writes there until Claude opens the gate:
-    python door.py report=done       everything is finished and nothing runs: the final report, with its visual
+    python door.py report=done       everything is finished: the final report, with its visual. Commands and jobs of this chat that still run are named once; the same command again ends them all, then the gate opens
     python door.py report=blocked    only you can solve it, and nothing can go on before
     python door.py report=answer     you asked or told it something: it answers at once, also in the middle of the work and while things run
 The log: every question, answer, printed skill, refusal, gate and end is written down with its time, never the words of a person:
@@ -12,7 +12,7 @@ The log: every question, answer, printed skill, refusal, gate and end is written
 One call opens a gate, never two (owner 2026-12-26). When the small model says that a message needs only words, the gate is open for the answer by itself.
 What each gate is for comes with every message, and the last list (LAST) with every 12th action, after a tidy-up and when the final gate opens.
 While something runs a round ends without a word. Nothing runs and the gate is shut = back to work. Helpers, planned runs and notices never meet any of it."""
-import glob, json, os, re, shutil, sqlite3, sys, time
+import glob, json, os, re, shutil, sqlite3, subprocess, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); ME = os.path.abspath(__file__).replace("\\", "/")
 STORE = os.path.join(H, "door.db"); QUIET = os.path.join(ROOT, "quiet"); NOTEBOOK = os.path.join(ROOT, "logger", "logger.db")
 TURN = ("laziness", "tools", "ponytail", "generalize", "robustness", "one-piece"); START = ("planmode",) + TURN; END = ("second-check", "good-habits"); HABITS = ROUND = TURN + END; CHECKS = {        # what must be true all the time: asked again and again; no = the command says what to do now
@@ -54,7 +54,7 @@ def said(prompt):
     return "" if p.startswith(AUTO + ("<system-reminder",)) else p
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "fit": [], "pick": [], "sent": []}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "shell": False, "what": {}, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "commands": [], "warned": [], "ended": [], "over": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "fit": [], "pick": [], "sent": []}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def text(n):
@@ -178,7 +178,7 @@ PY = "python" if os.name == "nt" else "python3"
 def command(names): return f'{PY} "{ME}" ' + " ".join(f"{n}=yes|no" for n in names)
 NEED = "This message needs a goal, or a step in an open one: the logger-keeper writes it small, with a proof that can be measured and the skills for it."
 GATE = f'{PY} "{ME}" report=done|blocked|answer'
-RULE = f"This chat is quiet: they see nothing you write until you open the gate with {GATE} (one call, alone in its command. answer = they asked or told you something: answer at once in a few lines, also in the middle of the work and while things run; how the work goes only when they asked; then go on. done = everything is finished and nothing runs. blocked = nothing at all can go on before they decide). To wait for something that runs, end your turn with the one word \"waiting\"; an empty end makes the program ask again."
+RULE = f"This chat is quiet: they see nothing you write until you open the gate with {GATE} (one call, alone in its command. answer = they asked or told you something: answer at once in a few lines, also in the middle of the work and while things run; how the work goes only when they asked; then go on. done = everything is finished; what this chat still has running is named once, then ended. blocked = nothing at all can go on before they decide). To wait for something that runs, end your turn with the one word \"waiting\"; an empty end makes the program ask again."
 LIST = "Before the final report all of this is true: " + " ".join(f"({i}) {x}" for i, x in enumerate(LAST, 1))
 
 
@@ -186,13 +186,37 @@ WAIT = "The door is waiting. Answer yes or no for each, then go on: "
 def owes(v): return "You said yes to: " + ", ".join(v["owed"]) + ". It was not printed: load it with the Skill tool, then go on."
 
 
-def report(v, sid, kind):
-    """open the gate, or say why not"""
+def jobs(sid):
+    """{name: when it began} of the running jobs that serve a goal of this chat"""
+    if not os.path.isfile(os.path.join(ROOT, "jobs", "registry.json")): return {}
+    try:
+        c = sqlite3.connect("file:" + NOTEBOOK.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=2)
+        try: mine = {g for (g,) in c.execute("SELECT id FROM goals WHERE session=?", (sid,))}
+        finally: c.close()
+        sys.path.append(os.path.join(ROOT, "jobs")); import jobs as J
+        return {n: j["started"] for n, j in J.load().items() if j.get("goal") in mine and J.state(n, j).startswith(("running", "queued"))}
+    except (sqlite3.Error, ImportError, SystemExit): return {}
+
+
+def running(sid):
+    """{key: (words, how to end it)} of all that the program can end itself for a final report; None without psutil"""
+    import family; tasks = family.alive(sid)
+    if tasks is None: return None
+    stop = lambda n: subprocess.run([sys.executable, os.path.join(ROOT, "jobs", "jobs.py"), "stop", n], capture_output=True, timeout=30).returncode
+    return {**{i: (f"command {i}", lambda p=p: family.end(p)) for i, p in tasks.items()}, **{f"{n} {at}": (f"job {n}", lambda n=n: stop(n)) for n, at in jobs(sid).items()}}
+
+
+def report(v, sid, kind, live):
+    """open the gate, or say why not. live: what the program can end itself"""
+    others = v["what"] if live is None or kind != "done" else {k: x for k, x in v["what"].items() if k not in v["commands"]}      # helpers and chats: only Claude can end them
     if kind == "answer": pass
-    elif v["runs"] or v["what"]: return "deny", "Something you started may still run" + (f" (at the last look: {'; '.join(f'{k} {x}' for k, x in v['what'].items())})" if v["what"] else "") + ". Wait for it: end your turn with the one word \"waiting\" (nobody sees it), you are called when it is back; if nothing runs, you are asked right away. Not needed any more, or hanging: stop it (TaskStop; a chat you started: archive it), then end your turn. They asked you something: report=answer opens now."
+    elif v["runs"] or v["shell"] and live is None or others or live and kind != "done": return "deny", "Something you started may still run" + (f" (at the last look: {'; '.join(f'{k} {x}' for k, x in others.items())})" if others else "") + ". Wait for it: end your turn with the one word \"waiting\" (nobody sees it), you are called when it is back; if nothing runs, you are asked right away. Not needed any more, or hanging: stop it (TaskStop; a chat you started: archive it), then end your turn. They asked you something: report=answer opens now."
     elif kind == "done" and v["ask"]: return "deny", WAIT + command(v["ask"])
     elif kind == "done" and v["owed"]: return "deny", owes(v)
     elif kind == "done" and (g := left(sid)): return "deny", f"Goals still open: {', '.join(g)}. Do them, or have the keeper close what is proved. A step that only the person can do gets \"waits: owner\" from the keeper."
+    elif kind == "done" and live and not set(live) <= set(v["warned"]):
+        v["warned"] = list(live); return "deny", "Still running: " + "; ".join(w + (f" {x}" if (x := v["what"].get(k)) else "") for k, (w, _) in live.items()) + ". There is no final report before everything is over. You need a result: end your turn with the one word \"waiting\", you are called when it is back. You need none of it: send the same command again, then the program ends all of it, with everything it started, and the gate opens."
+    v["ended"] = list(live or ()) if kind == "done" else v["ended"]
     v["gate"], v["shown"], v["told"] = kind, False, False                     # each gate has its own visual
     return "allow", {"done": f"The gate is open until the next piece of work. {LIST} One of them is not true: do it first, then open the gate again. All true: now the visual status, show_widget with the page note (skill pstatus). The call then holds the whole page: that is the add-on's work, nothing to explain. Then the final report, once and short.", "blocked": "The gate is open. Ask the one question, with what you recommend.", "answer": "The gate is open. Answer in a few lines, no report. Then go on."}[kind]
 
@@ -234,12 +258,12 @@ def answer(cmd, names):
     return {k: v == "yes" for k, v in said} if sorted(k for k, _ in said) == sorted(names) else None
 
 
-def before(v, sid, tool, inp):
+def before(v, sid, tool, inp, live=None):
     """what happens before an action: (allow, deny or None; words)"""
     cmd = str(inp.get("command", "")).strip() if tool in ("Bash", "PowerShell") else ""
     if m := re.match(r"(?:python3?|py) " + re.escape(f'"{ME}"') + r" report=", cmd):
         kind = {"midway": "answer", "midway-asked": "answer", "done-checked": "done"}.get(cmd[m.end():], cmd[m.end():])      # the names of before: a running chat may still know them
-        return report(v, sid, kind) if kind in ("done", "blocked", "answer") else ("deny", f"The gate opens only with this command alone, nothing before or behind it: {GATE} (one of the words). Send it again so.")
+        return report(v, sid, kind, live) if kind in ("done", "blocked", "answer") else ("deny", f"The gate opens only with this command alone, nothing before or behind it: {GATE} (one of the words). Send it again so.")
     if tool in SHOWN and not v["gate"]: return "deny", RULE
     if tool in LISTS: v["listed"] = True
     if tool in SHOWN: return None, ""                                         # the gate is open for it
@@ -262,7 +286,7 @@ def before(v, sid, tool, inp):
     if tool in LOOK: return None, ""
     if v["owed"]: return "deny", owes(v)
     if tool in ("mcp__ccd_session_mgmt__archive_session", "mcp__ccd_session_mgmt__stop_session"): v["chats"].pop(str(inp.get("session_id")), None); v["what"].pop(str(inp.get("session_id")), None)
-    if tool in STARTS or inp.get("run_in_background"): v["runs"] = True
+    if tool in STARTS or inp.get("run_in_background"): v["shell" if tool in ("Bash", "PowerShell") else "runs"] = True
     if tool in CHANGES: v["changed"] = True
     if tool in CHANGES and v["need"] and not v["nudged"] and not served(sid, v["need"]): v["nudged"] = 1; return "deny", f"{NEED} First the goal (plan it, then the keeper), then this change. Too small for one: just go on."
     v["n"] += 1; v["calm"] += 1
@@ -276,6 +300,19 @@ def on(e):
     """one event in; the words or the decision out"""
     what, sid = e.get("hook_event_name"), str(e.get("session_id") or "")
     if e.get("agent_id") or not sid: return None
+    last = what == "PreToolUse" and re.search(r" report=(done|blocked)", str((e.get("tool_input") or {}).get("command", ""))) and ME in str(e["tool_input"]["command"])
+    if last: e["live"] = running(sid)                                      # looked at and ended with the store closed: other chats wait for it
+    r = heard(e, sid, what)
+    if last and e["live"] and r and r["do"] == "allow":
+        bad = [w for w, end in e["live"].values() if end()]
+        if bad:
+            with Chat(sid) as c: c.v["gate"] = ""; c.note("refused", "not ended: " + ", ".join(bad))
+            return {"do": "deny", "say": f"This could not be ended: {', '.join(bad)}. Stop it yourself (TaskStop), then open the gate again."}
+        r["say"] = f"Ended for the final report: {', '.join(w for w, _ in e['live'].values())}. " + r["say"]
+    return r
+
+
+def heard(e, sid, what):
     with Chat(sid) as c:
         was = list(c.v["ask"]) if c.v else []; r = event(c, sid, what, e); v = c.v
         if v is None: return r
@@ -294,8 +331,8 @@ def event(c, sid, what, e):
     if what == "UserPromptSubmit":
         if not (p := said(e.get("prompt"))):
             for x in re.findall(r"\((local_[\w-]+)\) (?:finished|was stopped|failed|ended)", str(e.get("prompt"))) if c.v else (): c.v["chats"].pop(x, None)      # a chat it started has ended its turn
-            for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None)      # that one is back
-            return None
+            for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None); c.v["over"] = x in c.v["ended"]      # that one is back
+            return {"text": "This is only what the program ended for your final report. Nothing to do and nothing to say: end your turn."} if c.v and c.v["over"] else None
         c.v = v = c.v or new(); v.update(shown=False, gate="", again=0, told=False); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
         rule = RULE
         if need == "no": v["gate"] = "answer"; rule = "Words are enough here, so it seems: the gate is open for your answer until the next piece of work. Afterwards: " + RULE
@@ -314,7 +351,7 @@ def event(c, sid, what, e):
     if what == "PreCompact": v["gate"] = "tidy-up"; return None      # the summary is no message: it must never be held back
     tool, inp = str(e.get("tool_name") or ""), e.get("tool_input") if isinstance(e.get("tool_input"), dict) else {}
     if what == "PreToolUse":
-        do, say = before(v, sid, tool, inp); return {"do": do, "say": say} if do or say else None
+        do, say = before(v, sid, tool, inp, e.get("live")); return {"do": do, "say": say} if do or say else None
     if what == "PostToolUse":
         if tool == "Skill":
             n = skill(inp); v["fit"] = [x for x in v["fit"] if x.rsplit(":", 1)[-1] != n]
@@ -329,9 +366,10 @@ def event(c, sid, what, e):
 
 def stop(v, sid, e):
     """the round wants to end: with an open gate it may, once the visual was shown; with something running it may, in silence; else it goes on"""
-    v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["chats"] = {k: t for k, t in v["chats"].items() if t > time.time() - 7200}; v["what"].update({k: "a chat you started" for k in v["chats"]}); v["runs"], runs = False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]; v["rest"] = False
+    v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["chats"] = {k: t for k, t in v["chats"].items() if t > time.time() - 7200}; v["what"].update({k: "a chat you started" for k in v["chats"]}); v["commands"] = [str(t.get("id")) for t in e.get("background_tasks") or [] if t.get("command")]; v["runs"], v["shell"], runs = False, False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]; v["rest"] = False
     g = m[1] if (m := re.match(r"Current goal (\d+)", goal(sid))) else ""; v["of"] = {k: v["of"].get(k) or g for k in v["what"]}      # what runs belongs to the goal that was current when its round ended
-    answered = v["gate"] == "answer"
+    if v["over"] and not v["gate"] and not worked and not runs: v["over"] = False; return None      # only the notice about what was ended for the final report
+    v["over"] = False; answered = v["gate"] == "answer"
     if answered and (v["changed"] or runs or left(sid)) or v["gate"] == "tidy-up": v["gate"] = ""      # answered in the middle of the work, or a summary that never came: on with it
     if v["gate"]:
         if v["gate"] == "done" and worked and not v["shown"] and not v["told"]: v["told"] = True; return {"stop": "The final report has no visual yet. Show the status now (skill pstatus, show_widget), then one or two short sentences."}

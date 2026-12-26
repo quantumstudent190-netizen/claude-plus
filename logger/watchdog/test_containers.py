@@ -12,6 +12,14 @@ S = {1: (0, "explorer", 1, 0, 0, 1), 2: (1, "claude", 2, 0, 0, 1), 3: (2, "bash"
      5: (1, "forza_gaming.desktop.x64_release_final", 5, 0, 0, 1), 6: (1, "whatsapp.root", 6, 0, 0, 1), 7: (1, "comet", 7, 0, 0, 1),
      8: (999, "git", 8, 0, 0, 1), 9: (0, "services", 1, 0, 0, 0), 10: (2, "newgame", 9, 0, 0, 1), 11: (1, "wallpaper64", 9, 0, 0, 1),
      12: (4, "cl", 1, 0, 0, 1), 13: (2, "forza_test", 9, 0, 0, 1), 99: (1, "pythonw", 1, 0, 0, 1)}
+import json, tempfile, pathlib                                       # a settings file with a slip in it: named, never overwritten, and what was right before still counts
+real, k.CONF = k.CONF, pathlib.Path(tempfile.mkdtemp()) / "containers.json"; assert k.wrong() == "" and k.config() == k.DEFAULT
+k.CONF.write_text("\ufeff" + json.dumps({"claude": 70, "limits": {"chrome": 30}}), encoding="utf-8"); assert k.wrong() == "" and k.config()["claude"] == 70
+for slip in ('{"claude": 50,}', "[]", "5", "", '{"claude": "50"}', '{"limits": {"a": 0}}', '{"limits": []}', '{"on": 1}', '{"games": [1]}', '{"claude": true}'):
+    k.CONF.write_text(slip); assert k.wrong() and k.config()["claude"] == 70, slip
+    try: k.main(["apps", "50"]); assert False, slip
+    except SystemExit as e: assert "Nothing was saved" in str(e) and k.CONF.read_text() == slip
+k.CONF.unlink(); k.main(["apps", "50"]); assert json.loads(k.CONF.read_text())["apps"] == 50; k.CONF = real; k.RIGHT.clear()
 b = k.Containers(); b.me = 99; b.path = lambda pid, born: {10: "d:\\xboxgames\\new\\newgame.exe", 11: "c:\\steamapps\\common\\wallpaper_engine\\wallpaper64.exe"}.get(pid, "")
 k.job_pids = lambda: {3}
 box, work = b.sort(S, C)

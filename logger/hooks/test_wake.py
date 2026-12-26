@@ -78,5 +78,14 @@ def program(code):
     return f
 with ThreadPoolExecutor(5) as pool:
     for r in [pool.submit(f) for f in (hangs, works, nothing, helper, one_of_two, late_line, at_work, no_rest, odd_memory)]: r.result()
+def shell():
+    """at work inside a shell that lets it go: Windows alone does not know it as the shell's child"""
+    bash = next((x for x in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash") if os.path.exists(x)), None)
+    if not psutil or not bash: return
+    c = Case("shell")
+    with open(c.out, "ab") as out: p = subprocess.Popen([bash, "-c", f"sleep 1; timeout 60 '{sys.executable}' -c 'while True: sum(range(9999))'; echo"], stdout=out)
+    try: assert c.wait([B], secs=16) is None
+    finally: import family; [x.kill() for x in family.family(psutil.Process(p.pid))]
+shell()
 for f in (program("while True: sum(range(9999)) # bakery"), program("import time; time.sleep(600) # nothing")): f()
 print("ok: what hangs wakes Claude, what works does not; an idle chat hears its note, once; the wake mark goes on and off")

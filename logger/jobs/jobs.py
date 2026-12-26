@@ -164,7 +164,8 @@ def wrap(name):
     j = load()[name]; os.environ["CLAUDE_PLUS_JOB"] = name
     log = open(j["log"], "ab")
     flags = 0x00004000 if j.get("low") and os.name == "nt" else 0   # BELOW_NORMAL_PRIORITY_CLASS
-    p = subprocess.Popen(j["cmd"], shell=True, cwd=j["cwd"], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags | (0x08000000 if os.name == "nt" else 0))
+    env = {**os.environ, "PYTHONIOENCODING": os.environ.get("PYTHONIOENCODING") or "utf-8:replace"}      # into a file Windows would let Python write only its old alphabet: one Chinese word ended the job
+    p = subprocess.Popen(j["cmd"], shell=True, cwd=j["cwd"], env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags | (0x08000000 if os.name == "nt" else 0))
     update(name, child=p.pid)
     code = p.wait()
     ends(name, code)
@@ -317,5 +318,5 @@ def main(a):
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # progress bars in logs crashed tail on cp1252 (2026-12-18)
+    for s in (sys.stdout, sys.stderr): s.reconfigure(encoding="utf-8", errors="replace")   # progress bars in logs crashed tail on cp1252 (2026-12-18)
     sys.exit(main(sys.argv[1:]))

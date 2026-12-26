@@ -75,8 +75,11 @@ def day_range(start, end=None):
     """'2026-12-09' or '2026-12-01..2026-12-09' or (start, end) -> unix span covering whole days"""
     if end is None and start and ".." in start:
         start, end = start.split("..", 1)
-    a = datetime.strptime(start, "%Y-%m-%d") if start else datetime(2000, 1, 1)
-    b = datetime.strptime(end or start, "%Y-%m-%d") if (end or start) else datetime(2100, 1, 1)
+    def day(x):
+        try: return datetime.strptime(x.strip(), "%Y-%m-%d")
+        except ValueError: raise ValueError(f"{x!r} is no day. Write it like 2026-12-09, or several days like 2026-12-01..2026-12-09") from None
+    a = day(start) if start else datetime(2000, 1, 1)
+    b = day(end or start) if (end or start) else datetime(2100, 1, 1)
     return a.timestamp(), (b + timedelta(days=1)).timestamp()
 
 
@@ -110,7 +113,9 @@ def log_read(ids):
     out = []
     with db() as c:
         for x in (ids if isinstance(ids, (list, tuple)) else str(ids).replace(",", " ").split()):
-            f = str(x).startswith("fold:"); r = c.execute(f"SELECT * FROM {'folds' if f else 'logs'} WHERE id=?", (int(str(x).removeprefix("fold:")),)).fetchone()
+            f = str(x).startswith("fold:")
+            if not re.fullmatch(r"\d{1,15}", str(x).removeprefix("fold:")): out.append({"id": x, "error": "no number of a note"}); continue
+            r = c.execute(f"SELECT * FROM {'folds' if f else 'logs'} WHERE id=?", (int(str(x).removeprefix("fold:")),)).fetchone()
             if not r: out.append({"id": x, "error": "no such note"}); continue
             d = {k: iso(r[k]) if k in ("at", "first", "last") else r[k] for k in r.keys() if k != "folded"}
             if f: d["notes"] = [n["id"] for n in c.execute("SELECT id FROM logs WHERE folded=? ORDER BY at", (r["id"],))]
@@ -358,7 +363,8 @@ def search(keyword, where="all", limit=30, session="", budget=20):
     notes,folds,goals,state,calls,chats. The chat index is brought up to date first (at most `budget` seconds)."""
     terms = [w for w in ("".join(m).lower() for m in re.findall(r"""'(.+?)'(?!\S)|"(.+?)"(?!\S)|(\S+)""", str(keyword))) if w.strip()]      # a path keeps its backslashes, don't its apostrophe
     if not terms: return {"error": "give a keyword"}
-    want = {x.strip() for x in where.split(",")} if where != "all" else {"notes", "folds", "goals", "state", "calls", "chats"}
+    places = {"notes", "folds", "goals", "state", "calls", "chats"}; want = {x.strip() for x in where.split(",")} if where != "all" else places
+    if want - places: raise ValueError(f"no place is named {', '.join(sorted(want - places))!r}. There are: all, or some of {', '.join(sorted(places))}")
     hits = []
     def like(cols):
         return " AND ".join(f"instr({'lower' if w.isascii() else 'low'}({cols}), ?) > 0" for w in terms), list(terms)      # SQLite's own lower() knows only a to z
@@ -709,7 +715,7 @@ def cli(argv):
     hb = s.add_parser("helper-brief", help="HELPERS: head of a helper brief: the todo's done-when word for word + the proof rule"); hb.add_argument("key")
     osd = s.add_parser("owner-said", help="PROOF: copy the owner's own chat message holding WORDS into a note (OWNER WORDS) with file+line"); osd.add_argument("words"); osd.add_argument("--no-log", action="store_true")
     o = a.parse_args(argv)
-    try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # chat text holds arrows etc.; a Windows console code page must not crash a command
+    try: [s.reconfigure(encoding="utf-8", errors="replace") for s in (sys.stdout, sys.stderr)]   # chat text holds arrows etc.; a Windows console code page must not crash a command
     except (AttributeError, ValueError): pass
     sys.path.insert(0, str(Path(__file__).parent))
     import timers
