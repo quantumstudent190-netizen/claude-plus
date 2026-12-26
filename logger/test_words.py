@@ -38,14 +38,14 @@ def call(x):
 with ThreadPoolExecutor(6) as ex: list(ex.map(call, [(part, say) for part in ALL for say in SAYS]))
 sys.path.insert(0, str(HERE / "jobs")); import jobs                                      # words with signs of the shell arrive as they are
 odd = ["a&b", 'say "hi & more"', '{"a":"x&y"}', 'print("a>b")', "%PATH%", "50%", "a^b", "(z)", "c d", "x|y", "!a!", "back\\", 'q"', "é ł", "$HOME", "a'b"]; f = T / "a b.py"; f.write_text("import json, sys; print(json.dumps(sys.argv[1:]))")
-r = subprocess.run(jobs.line([sys.executable, str(f), *odd]), shell=True, capture_output=True, text=True)
+r = subprocess.run(jobs.line([sys.executable, str(f), *odd]), shell=True, cwd=T, capture_output=True, text=True)
 if not r.stdout or json.loads(r.stdout) != odd: bad.append(f"job words: {r.stdout!r} {r.stderr[-300:]!r}")
-r = subprocess.run(jobs.line([sys.executable, str(f), "a", "&&", sys.executable, str(f), "b&c"]), shell=True, capture_output=True, text=True)
+r = subprocess.run(jobs.line([sys.executable, str(f), "a", "&&", sys.executable, str(f), "b&c"]), shell=True, cwd=T, capture_output=True, text=True)
 if r.stdout.split() != ['["a"]', '["b&c"]']: bad.append(f"job signs: {r.stdout!r} {r.stderr[-300:]!r}")
 if os.name == "nt":                                                                        # a .cmd file gets them right too, or it is refused
     (T / "c d.cmd").write_text(f'@"{sys.executable}" "{f}" %*\n'); 
     for fine in (["a&b", "a b & c", "x|y", "(z)", "a>b", "50%"], ['q"', "a b", "(z)"]):
-        r = subprocess.run(jobs.line([str(T / "c d.cmd"), *fine]), shell=True, capture_output=True, text=True)
+        r = subprocess.run(jobs.line([str(T / "c d.cmd"), *fine]), shell=True, cwd=T, capture_output=True, text=True)
         if not r.stdout or json.loads(r.stdout) != fine: bad.append(f"words for a .cmd file: {r.stdout!r} {r.stderr[-300:]!r}")
     for wrong in (['say "a&b"'], ["a>b", 'q"']):
         try: bad.append("not refused: " + jobs.line(["echo", "x", "&&", str(T / "c d.cmd"), *wrong]))

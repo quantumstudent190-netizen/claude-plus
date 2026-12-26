@@ -1,7 +1,7 @@
 # Mind: how to use it
 
 Every step sends the whole chat again, so the goal is a small chat with nothing lost.
-All commands: `python ~/.claude-plus/mind/mind.py ...` (one file, only Python needed).
+All commands: `python "$HOME/.claude-plus/mind/mind.py" ...` (one file, only Python needed).
 
 ## Works by itself
 | What | When | What Claude sees |

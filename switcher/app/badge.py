@@ -91,7 +91,7 @@ def ring():
     for sid in waiting - busy:
         info = S.session_info(sid)
         if not info: continue                                             # that chat is gone: the timer stays in the list
-        for x in timers.due(sid): S.resume(info, f"TIMER {x['id']} ({x['repeat']}, due {x['due']}): {x['message']}")
+        for x in timers.due(sid): S.resume(info, f"TIMER {x['id']} ({x['repeat']}, due {x['due']}): {x['message']}", own=True)
 
 def watch_posix():
     """Linux and macOS: the live figures come from the usage feed, so there is no window to read; messages are shown by the system"""

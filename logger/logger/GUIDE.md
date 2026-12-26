@@ -2,7 +2,7 @@
 
 One program, `~/.claude-plus/logger/logger.py`, one file, `~/.claude-plus/logger/logger.db` (safe for many sessions at once). Tools and commands do the same.
 
-| What | Tool | Command (`python ~/.claude-plus/logger/logger.py ...`) |
+| What | Tool | Command (`python "$HOME/.claude-plus/logger/logger.py" ...`) |
 |---|---|---|
 | Write a note | `log_write` | `write "TITLE" "BODY"` |
 | Days with notes, titles of a day, full text | `log_list`, `log_read` | `list`, `list 2026-12-09`, `read 3 7` |

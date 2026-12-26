@@ -107,12 +107,12 @@ def save(name):
     s = state(); s['current'] = name; s['ended'] = [a for a in s.get('ended', []) if a != name]; put_state(s)
 
 @contextlib.contextmanager
-def all_or_nothing(to=None):
+def all_or_nothing():
     """the sign-in is copied to last-before-switch first and comes back when a step fails: half of one account and half of another is worse than none"""
     mend(); bak = HOME / 'last-before-switch'; shutil.rmtree(bak, ignore_errors=True); (bak / 'Network').mkdir(parents=True)
     for f in FILES + ['config.json']:
         if (DATA / f).exists(): shutil.copy2(DATA / f, bak / f)
-    open_ = HOME / 'half-changed'; open_.write_text(json.dumps([account_in(bak / 'config.json'), to]))                       # stands there only while the two are mixed
+    open_ = HOME / 'half-changed'; open_.write_text(json.dumps(account_in(bak / 'config.json')))                       # stands there only while the two are mixed
     try: yield
     except (OSError, ValueError, Fail): put_back(); raise
     open_.unlink(missing_ok=True)
@@ -123,7 +123,7 @@ def account_in(f):
 
 def put_back():
     bak = HOME / 'last-before-switch'
-    for f in FILES + ['config.json']:
+    for f in ['config.json'] + FILES:                                  # config.json first: stopped in here, mend() still sees what to do
         if (bak / f).exists(): shutil.copy2(bak / f, DATA / f)
         elif (DATA / f).exists(): os.remove(DATA / f)
     (HOME / 'half-changed').unlink(missing_ok=True)
@@ -131,10 +131,10 @@ def put_back():
 def mend():
     """the PC went off in the middle of a change: the sign-in from before it comes back, before anything saves the mixture as an account. What stood there is kept in half-changed-files"""
     if not (HOME / 'half-changed').exists() or not (HOME / 'last-before-switch/config.json').exists(): return False
-    try: two = json.loads((HOME / 'half-changed').read_text())
-    except ValueError: two = []                                        # the PC went off before the two names were written: nothing was changed yet
-    now = account_in(DATA / 'config.json')
-    if not two or now and now not in two: (HOME / 'half-changed').unlink(); return False      # somebody signed in by hand since then: that sign-in is the true one
+    try: before = json.loads((HOME / 'half-changed').read_text())
+    except ValueError: before = '?'                                    # the PC went off before the name was written: nothing was changed yet
+    if before == '?' or account_in(DATA / 'config.json') != before:    # config.json changes last: another account in it = the change was complete, or somebody signed in by hand since then
+        (HOME / 'half-changed').unlink(); return False
     aside = HOME / 'half-changed-files'; shutil.rmtree(aside, ignore_errors=True); (aside / 'Network').mkdir(parents=True)
     for f in FILES + ['config.json']:
         if (DATA / f).exists(): shutil.copy2(DATA / f, aside / f)
@@ -143,7 +143,7 @@ def mend():
 def restore(name):
     src = folder(name)
     if not (src / 'auth.json').exists(): raise Fail(f'no saved account called {name!r}')
-    with all_or_nothing(account_in(src / 'auth.json')):
+    with all_or_nothing():
         for f in FILES:
             if (src / f).exists(): (DATA / f).parent.mkdir(exist_ok=True); shutil.copy2(src / f, DATA / f)
             elif (DATA / f).exists(): os.remove(DATA / f)
@@ -251,6 +251,7 @@ def letters():
 def tell(sid, text):
     """Queue a message for a session; it is sent when Claude has usage free."""
     if not re.fullmatch(r'[\w-]+', sid) or not session_info(sid): raise Fail(f'no chat with the number {sid!r}: tell SESSION_ID TEXT')
+    if chats().get(sid): raise Fail(f'the chat {sid} is archived: bring it back first')
     import usage_store
     with usage_store.alone(OUTBOX): box = letters(); box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
     import badge
@@ -266,7 +267,7 @@ def flush_outbox(after_switch=False):
     for m in box:
         if after_switch and m['text'].startswith('Usage reset'): continue   # the switch's own resume already says continue
         info = session_info(m['session'])
-        if info: resume(info, m['text']); told.add(info[0])
+        if info: resume(info, m['text'], own=True); told.add(info[0])
     return told
 
 def live_sessions():
@@ -403,11 +404,16 @@ def opened(wait=20):
 
 GO_ON = ' You set up the account switcher yourself so that work goes on after it: carry on with the stopped work now, without asking first.'
 
-def resume(session, text):
+def resume(session, text, own=False):
     """Continue a chat in the app, where you can see it; nothing runs hidden (owner 2026-12-24). A note waits for the chat, the app opens it
     (claude://resume), and Claude+'s start hook (logger/hooks/wake.py) wakes it with that note."""
     if not session: return 'no session resumed'
-    d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); (d / f'{session[0]}.txt').write_text(text.replace('Continue the work where you left off.', '').strip() + GO_ON, encoding='utf-8')
+    d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); f, mark = d / f'{session[0]}.txt', d / f'{session[0]}.own'      # own: a message or a timer. It never gets lost; "go on" may
+    text = text.replace('Continue the work where you left off.', '').strip()
+    try: old = f.read_text(encoding='utf-8').removesuffix(GO_ON)
+    except OSError: old = ''; mark.unlink(missing_ok=True)
+    if own: mark.touch(); text = f'{old}\n\n{text}'.strip()
+    if own or not mark.exists(): tmp = f.with_suffix('.tmp'); tmp.write_text(text + GO_ON, encoding='utf-8'); os.replace(tmp, f)
     if waker(): detach(['_wake'])                                    # else the one at work takes this note too
     return f'wakes session {session[0]} in the app'
 
@@ -429,9 +435,10 @@ def wake_all(tries=3, wait=20):
     done = set()
     while notes := [f for f in sorted((HOME / 'wake').glob('*.txt')) if f.stem not in done]:
         f = notes[0]; sid = f.stem; done.add(sid); lock.touch(); live = [(s, status, pid) for s, status, pid in live_sessions() if s == sid]
-        if any(status == 'busy' for _, status, _ in live) or helpers_work(sid) and live: f.unlink(missing_ok=True); say(sid, 'is at work already'); continue
+        own = f.with_suffix('.own').exists()                          # its own listener brings these words as soon as it rests
+        if any(status == 'busy' for _, status, _ in live) or helpers_work(sid) and live: own or f.unlink(missing_ok=True); say(sid, 'is at work: it hears its message when it rests' if own else 'is at work already'); continue
         if known.get(sid): f.unlink(missing_ok=True); say(sid, 'is archived: not woken'); continue
-        if any(entry(pid) != 'claude-desktop' for _, _, pid in live): f.unlink(missing_ok=True); say(sid, 'is open in a terminal: not woken'); continue
+        if any(entry(pid) != 'claude-desktop' for _, _, pid in live): own or f.unlink(missing_ok=True); say(sid, 'is open in a terminal: not woken'); continue
         end = time.time() + 8                                        # open and idle: its own listener takes the note. Ending it from outside shows a crash in the app
         while live and f.exists() and time.time() < end: time.sleep(.5)
         if not f.exists(): say(sid, 'awake, it was open'); continue
