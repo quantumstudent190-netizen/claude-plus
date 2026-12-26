@@ -62,7 +62,7 @@ link: Other feature = why they are connected
 | Status | `build.py status DATA.json OUT.html FACTS.json` | skill pstatus; its `status.py` does it all in one go |
 | Plan | `build.py plan DATA.json OUT.html FACTS.json` | below |
 
-Each writes `OUT.html` (the page) and `OUT-chat.html` (small, for show_widget). Wrong data is refused by name. So is a page on which one found thing (`FACTS.json`, step 2) is neither shown nor left out with a reason.
+Each writes `OUT.html` (the page) and `OUT-chat.html` (small, for show_widget). Wrong data is refused by name. So is a page on which one found thing (step 2) is neither shown nor left out with a reason.
 
 **Plan data** (skill planmode). Every step needs all its keys; an empty list = none:
 ```
