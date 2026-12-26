@@ -34,6 +34,15 @@ def _column(c, what):
 
 
 def db():
+    end = time.time() + 30
+    while True:
+        try: return _open()
+        except sqlite3.OperationalError as e:                              # a new notebook opened by many at once: SQLite does not wait by itself when it sets the way of writing
+            if "locked" not in str(e) or time.time() > end: raise
+            time.sleep(.05)
+
+
+def _open():
     DB.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB, timeout=30)
     c.row_factory = sqlite3.Row
