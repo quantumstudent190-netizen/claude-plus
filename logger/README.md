@@ -8,6 +8,8 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 - **Notes and heartbeats**: who works where, on what. Sessions never edit the same files.
 - **Live state** (schedules, accounts, repos, facts) and **every tool call** every session made.
 - **Long jobs** (`jobs/jobs.py`): they keep running if Claude Code closes; Claude only watches them.
+  Heavy jobs of all chats stand in a queue: one after another, so each has the whole speed. There are two lines, one for the processor and one (`--gpu`) for the
+  graphics card. `--now` is for servers and for jobs that only wait, `--after JOB` for a chain. `jobs.py ls` shows who waits for whom.
 - **Timers** that wake the chat that set them.
 
 | Hook | What it does |
@@ -63,20 +65,26 @@ Timers only message Claude; they never run anything.
 
 ## Usage containers and the PC watchdog
 
-`watchdog/watchdog.py` (comes with the install and starts with Windows; `setup.py watchdog off` ends it; needs `psutil`) puts every program on the PC in a container that
-sizes itself every 2 seconds, and at once when you click another window, without closing anything:
+`watchdog/watchdog.py` (comes with the install and starts with Windows; `setup.py watchdog off` ends it; needs `psutil`) gives every program on the PC a place in line. It
+looks every 2 seconds, and at once when you click another window, and closes nothing:
 
 | Container | What is in it | What it gets |
 |---|---|---|
 | game | games it finds by name or folder | never limited; its reserve follows its own recent busy level, at least half the PC |
 | windows | Windows, launchers, sound, input and graphics drivers | never limited; a thread stays free for it |
-| open | programs with a window on screen, the Claude app included | always at least half the PC, up to 90%; the one you are using has normal priority, the others give way to a game. A browser, or anything you start with a click, counts from its first moment, and for half an hour after you minimize it |
-| claude | Claude, its helpers and jobs | medium priority, may only fill the PC up to 60%; long heavy jobs are also last in line for the disk and the graphics card |
-| apps | everything else in the background | low priority, what it lately needed plus room to grow |
+| open | programs with a window on screen, the Claude app included | first after a game: normal priority and a full turn on the graphics card. A browser, or anything you start with a click, counts from its first moment, and for half an hour after you minimize it |
+| claude | Claude, its helpers and jobs | medium priority; heavy jobs are last in line, also for the disk and the graphics card |
+| apps | everything else in the background | low priority |
+
+**No game runs:** everybody may use the whole PC except one thread, and the place in line decides. A heavy job gives way the moment your window needs the processor.
+**A game runs:** nobody touches the threads of the game. Claude may only fill the PC up to 60%, background programs up to 90%, counting what everyone uses.
+
+Measured four times on empty Windows PCs with 4 threads (`watchdog/measure_feel.py`: a made-up window draws 60 pictures a second beside a job that wants everything). With the place in line and one thread
+free, no picture came late, and the job got 57% to 66% more done than under the ceiling of 60% that Claude+ had before. Without a place in line, 3% to 21% of the pictures came late.
 
     python watchdog/containers.py                      show the containers
-    python watchdog/containers.py claude 40            move a ceiling while everything keeps running
-    python watchdog/containers.py limit chrome 25      give one program its own ceiling (off removes it)
+    python watchdog/containers.py claude 40            move the ceiling for the time a game runs
+    python watchdog/containers.py limit chrome 25      give one program its own ceiling, always (off removes it; claude and apps work too)
     python watchdog/containers.py game NAME            a game it did not recognise
     python watchdog/containers.py off                  give every program the whole PC back
 

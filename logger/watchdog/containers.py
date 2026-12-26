@@ -1,29 +1,36 @@
-"""Usage containers: every program lives in a container that sizes itself to what the program needs and what the PC has.
+"""Usage containers: every program has a place in line, so what you see and play stays quick while heavy work uses the rest at full speed.
+
+  No game runs: everybody may use the whole PC except one processor thread. Only the rank decides: windows on screen first,
+  then Claude's helpers, last the heavy jobs and programs in the background. A lower one steps back the moment a higher one
+  needs the processor. (Measured with measure_feel.py: as smooth as a ceiling of 60%, and half as much work again done.)
+  A game runs: rank alone does not do for a game, so the others also get ceilings.
 
   game     first in line, never limited: its reserve follows its own busy level of the last 3 minutes plus 30% headroom, at
            least half the PC, and is made by keeping jobs and background programs off those processor threads
-  open     programs with a window on screen (your browser, the Claude app): always at least half the PC, up to 90%, and a
+  open     programs with a window on screen (your browser, the Claude app): in a game at least half the PC, and always a
            full turn on the graphics card; the one you are using has normal priority, the others give way to a game.
            A program that had a window before counts from the moment it starts, before its window is there, and for half an
            hour after it was minimized. Its own ranking is kept: a browser puts its hidden tabs last by itself
-  claude   Claude's helpers and jobs: medium priority, long heavy ones also last in line for the disk, may only fill the PC up to 60%, counting what everyone uses
-  apps     every program without a window on screen: low priority, gets what it has been using plus room to grow, up to 90% of the PC
+  claude   Claude's helpers and jobs: medium priority, heavy ones last, also for the disk. In a game they may only fill the
+           PC up to 60%, counting what everyone uses. Heavy jobs of all chats wait for each other (jobs/jobs.py)
+  apps     every program without a window on screen: low priority; in a game up to 90% of the PC, counting what everyone uses
   windows  Windows itself, game launchers, sound, input and graphics drivers: never limited, with a thread kept free
 
-The ceiling is a set of processor threads, which Windows enforces and children inherit, so a program cannot pass it, and
-it moves live without closing anything. RAM is softer: over its ceiling, a container's memory is handed back to Windows.
+A ceiling is a set of processor threads, which Windows enforces and children inherit, so a program cannot pass it, and
+it moves live without closing anything. RAM is softer: when the PC is nearly full (in a game: over its ceiling), memory of
+Claude's work and of background programs is handed back to Windows.
 Graphics cards have no hard limit in Windows, so jobs and background programs only get a lower turn on the card.
 The watchdog runs tick() every 2 s.
 
 Linux and macOS: only Claude's helpers and jobs (and programs you gave a limit) are held back, everything else is left alone:
 there is no way to see every window there, and a priority once lowered cannot be raised again without the administrator.
-Linux: the same ceiling of processor threads. macOS has no such ceiling: Claude's heavy work goes to the system's own
+Linux: the same processor threads. macOS has no such ceiling: Claude's heavy work goes to the system's own
 background level while a game runs or the Mac is busy, and comes back after.
 
   python containers.py                       show the containers
-  python containers.py claude 40 | apps 80   move a ceiling (percent of the PC)
+  python containers.py claude 40 | apps 80   move a ceiling for the time a game runs (percent of the PC)
   python containers.py reserve auto | 66     processor share only the game may use (auto measures the game)
-  python containers.py limit NAME 25 | off   give one program its own ceiling
+  python containers.py limit NAME 25 | off   give one program its own ceiling, always; claude and apps can be named too
   python containers.py game NAME             also treat NAME as a game
   python containers.py on | off              off gives every program the whole PC back"""
 import ctypes, json, math, os, struct, subprocess, sys, time
@@ -148,17 +155,18 @@ def ceilings(c, gaming, used, game_peak=0):
         kept = max(N // 2, math.ceil((game_peak * 1.3 + used.get("windows", 0)) / 100 * N) + 1)
         kept = max(0, min(N - 2, kept))
     elif gaming: kept = min(N - 1, round(N * c["reserve"] / 100))
-    else: kept = 1 if N > 2 else 0                                   # a thread stays free for Windows
+    else:                                                            # the rank does it; one thread stays free for Windows
+        free = set(range(1 if N > 2 else 0, N))
+        return {"claude": free, "apps": free, "open": free, **{n: set(range(N - min(len(free), threads(p)), N)) for n, p in c["limits"].items()}}
     free, total = N - kept, sum(used.values())
     claude = min(free, max(min(2, free), threads(c["claude"] - (total - used.get("claude", 0)))))
     others = total - used.get("apps", 0) - used.get("claude", 0)
-    most = min(free, max(min(2, free), threads(c["apps"] - others)))
-    apps = min(most, max(min(2, free), threads(used.get("apps", 0) * 1.5) + 1))   # what they needed lately, plus room to grow
+    apps = min(free, max(min(2, free), threads(c["apps"] - others)))
     # half the PC is always there for the windows on screen: the game has the other half to itself, and wins ties by priority
-    seen = N - (N // 2 if c["reserve"] == "auto" else kept) if gaming else free
+    seen = N - (N // 2 if c["reserve"] == "auto" else kept)
     front = min(seen, max(min(N - N // 2, seen), threads(c["apps"] - others + used.get("open", 0))))
     out = {"claude": set(range(N - claude, N)), "apps": set(range(N - apps, N)),
-           "open": set(range(N - front, N)) if gaming else set(range(front))}
+           "open": set(range(N - front, N))}
     for name, pct in c["limits"].items(): out[name] = set(range(N - min(free, threads(pct)), N))
     return out
 
@@ -213,7 +221,7 @@ class Containers:
             if pid in jobs or (ppid in work and parent and parent[2] <= born): work.add(pid)
             if session != mine or pid == self.me: b = "windows"
             elif any(name.startswith(g) for g in c["games"]): b = "game"
-            elif name in c["limits"]: b = name
+            elif name in c["limits"] and name not in ("claude", "apps"): b = name
             elif name.startswith(WINDOWS): b = "windows"
             elif mine_too: b = "open"
             elif name == "claude" and self.path(pid, born) in apps: b = "open"
@@ -332,7 +340,7 @@ class Containers:
                 self.apply(pid, snap[pid][2], set(range(N)), NORMAL, 2)   # started from inside a container: let it out
         mem = psutil.virtual_memory()
         for b in ("claude", "apps"):
-            over = (mem.percent - c[b]) / 100 * mem.total
+            over = (mem.percent - (c[b] if gaming else 85)) / 100 * mem.total
             if over > 0: self.trim(snap, box, b, over)
         live = {(p, v[2]) for p, v in snap.items()}
         self.refused &= live; self.own &= live; self.paths = {k: v for k, v in self.paths.items() if k in live}; self.plays = {k: v for k, v in self.plays.items() if k in live}
@@ -360,7 +368,7 @@ def show():
     except (OSError, ValueError): now = {}
     print(f"containers {'on' if c['on'] else 'OFF'}   PC now {psutil.cpu_percent(1):.0f}% processor, {psutil.virtual_memory().percent:.0f}% RAM")
     print(f"{'container':<12}{'programs':>9}{'uses now':>10}{'can use':>9}{'RAM GB':>8}")
-    for n in ["game", "open", "claude", "apps", *c["limits"], "windows"]:
+    for n in ["game", "open", "claude", "apps", *(n for n in c["limits"] if n not in ("claude", "apps")), "windows"]:
         pids = [p for p, x in box.items() if x == n]
         t = now.get("threads", {}).get(n)
         print(f"{n:<12}{len(pids):>9}{used.get(n, 0):>9.0f}%{(f'{t / N * 100:.0f}%' if t and c['on'] else 'no limit'):>9}{sum(b[p][4] for p in pids) / 1e9:>8.1f}")
@@ -378,7 +386,7 @@ def main(a):
     elif len(a) == 2 and a[0] == "game": c["games"] = sorted({*c["games"], a[1].lower().removesuffix(".exe")})
     elif len(a) == 3 and a[0] == "limit":
         n = a[1].lower().removesuffix(".exe")
-        if n in ("game", "open", "claude", "apps", "windows") or n.startswith(WINDOWS): sys.exit(f"{n} cannot have its own limit")
+        if n in ("game", "open", "windows") or n.startswith(WINDOWS): sys.exit(f"{n} cannot have its own limit")
         c["limits"] = {k: v for k, v in c["limits"].items() if k != n}
         if a[2] != "off": c["limits"][n] = pct(a[2])
     else: sys.exit(__doc__)

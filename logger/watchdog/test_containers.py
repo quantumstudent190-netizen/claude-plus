@@ -1,5 +1,5 @@
 """python test_containers.py          rules only, touches nothing
-python test_containers.py live     also starts a short full-speed load and checks the running watchdog holds it down"""
+python test_containers.py live     also starts a short full-speed load and checks that the running watchdog keeps a thread free"""
 import os, sys
 if os.name != "nt": print("ok: Windows only; Linux and macOS: test_posix.py"); sys.exit()
 import subprocess, sys, time
@@ -31,12 +31,11 @@ e = k.Containers(); e.me = 99; e.path = old; e.sort({1: S[1], 99: S[99], 20: (1,
 box, _ = e.sort({1: S[1], 99: S[99], 21: (20, "child", 6, 0, 0, 1)}, C); assert box[21] in ("apps", "open")      # its Windows parent has just ended: this stopped the whole round (41 times on one PC)
 
 t = lambda **u: {n: len(x) for n, x in k.ceilings(C, u.pop("gaming", False), u, u.get("game", 0)).items()}
-assert t()["claude"] == 7 and t()["open"] == 10 and t()["apps"] == 2          # background apps start small ...
-assert t(apps=17)["apps"] == 4 and t(apps=33)["apps"] == 6                     # ... and grow with what they need
-assert t(claude=58)["claude"] == 7                            # its own use never shrinks it
-assert t(apps=30)["claude"] == 3 and t(apps=100)["claude"] == 2
-for u in range(0, 101, 5):                                    # the 60 and 90 rules hold at every load (2 threads, and half the PC for open windows, always stay)
-    r = t(windows=u); assert r["claude"] == 2 or u + r["claude"] / 12 * 100 <= 60.01; assert r["open"] == 6 or u + r["open"] / 12 * 100 <= 90.01
+for u in range(0, 101, 5): assert t(windows=u, claude=u, apps=u) == {"claude": 11, "apps": 11, "open": 11, "comet": 3}      # no game: rank decides, one thread stays free
+C["limits"]["claude"] = 40; assert t()["claude"] == 4 and t()["open"] == 11; del C["limits"]["claude"]
+for u in range(0, 101, 5):                                    # in a game the 60 and 90 rules hold at every load (2 threads always stay)
+    r = t(gaming=True, game=u, windows=5); assert r["claude"] == 2 or 5 + u + r["claude"] / 12 * 100 <= 60.01; assert r["apps"] == 2 or 5 + u + r["apps"] / 12 * 100 <= 90.01
+    assert r["open"] == 6 or 5 + u + r["open"] / 12 * 100 <= 90.01
 last = 0
 for g in range(0, 101):                                       # the hungrier the game, the bigger its reserve; two threads stay for the rest, half the PC for open windows
     r = k.ceilings(C, True, {"game": g}, g); assert len(r.pop("open")) == 6; free = 12 - len(set().union(*r.values()))
@@ -89,7 +88,7 @@ if sys.argv[1:] == ["live"]:
     finally:
         for p in kids: p.kill()
     print(f"full-speed load on {k.N} threads was held to {use:.0f}% of the PC (threads allowed: {allowed})")
-    assert use <= k.config()["claude"] + 2 and max(allowed) < k.N
+    assert max(allowed) < k.N and use < 100 * max(allowed) / k.N + 2
 
 # inside Claude's container a long-running heavy program is marked, a small or finished one is not
 x = k.Containers(); cpu = {1: 0, 2: 0, 3: 90}; ticks = [(2, 0), (2, .4)] * 6 + [(0, 0)] * 14   # a build that never pauses, a helper in bursts, one that is done

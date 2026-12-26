@@ -28,12 +28,12 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | Something at a day and time, once or every day, also after the PC was off | `timer_set`, `timer_list` |
 | Two files or more to read | `P/mind/mind.py load A B:10-80`; a set with a name: `pack NAME A B` |
 | Something from before a summary | `P/mind/mind.py window N WORD` |
-| A command over 2 minutes | `P/jobs/jobs.py run NAME --goal N -- COMMAND`; it survives a restart |
+| A command over 2 minutes | `P/jobs/jobs.py run NAME --goal N -- COMMAND`; it survives a restart and waits its turn behind the heavy jobs of other chats. `--gpu` = needs the graphics card, `--now` = a server or a job that only waits, `--after JOB` = a chain |
 | Heavy work that needs no Windows and not this PC | `P/kaggle/kaggle_run.py push NAME REPO "COMMAND"`: a free computer of Kaggle |
 | Read a web page | browser **Obscura**: `browser_navigate`, `browser_markdown`; light and hidden |
 | Click, type, fill a form, a page behind a sign-in | browser **hands**: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type` |
 | Sign-ins from their own browser are needed | they load the add-on in `~/.claude-plus/browser/obscura-sync` themselves; never ask for a password |
-| The PC is slow, or a game must stay smooth | `P/watchdog/containers.py` |
+| The PC is slow, or a game must stay smooth | `P/watchdog/containers.py`; `P/watchdog/measure_feel.py` measures whether a window stays smooth beside a heavy job |
 | They forbid something for good | `P/hooks/never.py add "THEIR WORDS"` |
 | A limit is near, another account | the account switcher does it at 100% by itself; by hand: right-click in a chat, **Accounts…** |
 | This chat must, or must not, go on after a limit resets | `P/hooks/wakemark.py on` or `off` |

@@ -9,8 +9,8 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free an
   before it goes on, a no lets it go on. It checks only facts (was the skill loaded?), it never judges words. [How it works](#the-door)
 - **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds (longer while the PC is very busy). At 100% it goes by itself to a saved account that has room, never while a chat is still answering; a tick box turns that off.
   When the limit of the account in use resets, every chat that was not finished goes on 2 minutes later, in the app where you can see it; after a switch too. [How it works](switcher/README.md)
-- **PC watchdog** (`logger/watchdog/`), with usage containers: every program on the PC gets a ceiling that sizes itself, so Claude's builds slow down
-  instead of your game. Games and Windows come first, Claude is medium, background programs are low. [How it works](logger/README.md#usage-containers-and-the-pc-watchdog)
+- **PC watchdog** (`logger/watchdog/`), with usage containers: every program on the PC has a place in line, so what you see and play stays quick
+  while Claude's builds use the rest. Games and Windows come first, then your windows, then Claude, then the background. Heavy jobs of all chats wait for each other in a queue. [How it works](logger/README.md#usage-containers-and-the-pc-watchdog)
 - **Keeper**: a helper that is the only writer of goals and plans, and checks every claim with its own commands first.
 - **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 267,000 tokens, repeated and very long command output is
   cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)

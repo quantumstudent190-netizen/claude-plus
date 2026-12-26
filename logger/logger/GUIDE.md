@@ -23,7 +23,7 @@ One program, `~/.claude-plus/logger/logger.py`, one file, `~/.claude-plus/logger
 - Small and clear, one is the current one: the oldest open goal of the chat. Its steps are state rows `todo`, key `goal N/step`.
 - Only the keeper writes goals, steps and plans, after the plan is approved, and closes them only with proof. Asked for "perfect": `goal-done` refuses until a row `state perfect "goal N" "clean: WHO, WHEN, what was searched, nothing found"` stands there. Everybody may read them.
 - For another chat: `goal "WORDS" "MEANING" --for SESSION_ID`.
-- A long command: `jobs.py run NAME --goal N -- COMMAND`.
+- A long command: `jobs.py run NAME --goal N -- COMMAND`. It waits its turn; `--now` for a server or a job that only waits.
 
 ## Folders
 One project folder, one writer. The keeper runs `acquire PATH OWNER --goal N` and `release PATH`. A finished goal saves its folders as a safe state (under `logger/safe`); `snapshot PATH` does it by hand.

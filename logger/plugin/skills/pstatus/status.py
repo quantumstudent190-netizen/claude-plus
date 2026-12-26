@@ -107,7 +107,7 @@ def step(key, text, running):
     if done.strip():
         s['done'] = build.cut(done, 200)
     if waits and waits != 'none':
-        s['waits'] = {'owner': 'You'}.get(waits, f'The job {waits}, it is running' if waits in running else waits)
+        s['waits'] = {'owner': 'You'}.get(waits, f'The job {waits}, ' + ('it stands in the queue' if running[waits].startswith('queued') else 'it is running') if waits in running else waits)
     return s
 
 
@@ -129,7 +129,7 @@ def gather(session, old, now, named=(), home=HOME):
     book = hidden(book)
     goals, state, shut = book or ([], {'todo': {}, 'plan': {}, 'final': {}}, {})
     before = {p['key']: p for p in old.get('parts', []) if p.get('key')} if old.get('session') == session else {}
-    running, mine = {j[0] for j in listed or []}, {str(g[0]) for g in goals}
+    running, mine = {j[0]: j[1] for j in listed or []}, {str(g[0]) for g in goals}
     fresh = [g for g in goals if g[4] is None or str(g[0]) in named] or goals[-1:]
     for no, project, words, meaning, closed in fresh:
         no = str(no)
