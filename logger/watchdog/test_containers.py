@@ -19,6 +19,7 @@ for slip in ('{"claude": 50,}', "[]", "5", "", '{"claude": "50"}', '{"limits": {
     k.CONF.write_text(slip); assert k.wrong() and k.config()["claude"] == 70, slip
     try: k.main(["apps", "50"]); assert False, slip
     except SystemExit as e: assert "Nothing was saved" in str(e) and k.CONF.read_text() == slip
+k.RIGHT.clear(); assert k.config() == {**k.DEFAULT, "on": False}, "nothing right is known: no limits"
 k.CONF.unlink(); k.main(["apps", "50"]); assert json.loads(k.CONF.read_text())["apps"] == 50; k.CONF = real; k.RIGHT.clear()
 b = k.Containers(); b.me = 99; b.path = lambda pid, born: {10: "d:\\xboxgames\\new\\newgame.exe", 11: "c:\\steamapps\\common\\wallpaper_engine\\wallpaper64.exe"}.get(pid, "")
 k.job_pids = lambda: {3}

@@ -34,7 +34,7 @@ CHANGES = ("Edit", "Write", "NotebookEdit")
 LISTS = ("mcp__ccd_turn__update_plan", "TodoWrite", "TaskCreate", "TaskUpdate")      # the task list, by the names it has in the app and in the terminal
 LOOK = {"Read", "Grep", "Glob", "Skill", "ToolSearch", "AskUserQuestion", "TodoWrite", "mcp__ccd_turn__update_plan"}
 AUTO = ("<task-notification", "<scheduled-task", "<cross-session-message", "<side-sessions-event", "<ci-monitor-event", "<local-command", "<command-", "[SYSTEM NOTIFICATION", "Another Claude session sent")
-LAST = ("Every wish in the newest messages is done, or you name it as not done. They asked for perfect: never come back with a list of what is weak; cure it first, and again, until a fresh helper finds nothing. Only what is proved impossible, or what only they can do, is told.",
+LAST = ("Every wish in the newest messages is done, or you name it as not done. They asked for perfect: never come back with a list of what is weak; cure it first, and again, until a fresh helper finds nothing, or only small, not very significant points. Only what is proved impossible, or what only they can do, is told.",
         "Everything that tells how it works says the new way: guides, texts, help, change list, skills, memory, rules, notebook, site. Search for the old words, in this project and in every place your change reaches.",
         "A fresh helper checked the result and said complete (skill second-check).",
         "Tests are green for exactly this state. What was not checked, you will say.",
@@ -333,7 +333,7 @@ def event(c, sid, what, e):
             for x in re.findall(r"\((local_[\w-]+)\) (?:finished|was stopped|failed|ended)", str(e.get("prompt"))) if c.v else (): c.v["chats"].pop(x, None)      # a chat it started has ended its turn
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None); c.v["over"] = x in c.v["ended"]      # that one is back
             return {"text": "This is only what the program ended for your final report. Nothing to do and nothing to say: end your turn."} if c.v and c.v["over"] else None
-        c.v = v = c.v or new(); v.update(shown=False, gate="", again=0, told=False); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
+        c.v = v = c.v or new(); v.update(shown=False, gate="", again=0, told=False, warned=[]); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
         rule = RULE
         if need == "no": v["gate"] = "answer"; rule = "Words are enough here, so it seems: the gate is open for your answer until the next piece of work. Afterwards: " + RULE
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
@@ -366,7 +366,7 @@ def event(c, sid, what, e):
 
 def stop(v, sid, e):
     """the round wants to end: with an open gate it may, once the visual was shown; with something running it may, in silence; else it goes on"""
-    v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["chats"] = {k: t for k, t in v["chats"].items() if t > time.time() - 7200}; v["what"].update({k: "a chat you started" for k in v["chats"]}); v["commands"] = [str(t.get("id")) for t in e.get("background_tasks") or [] if t.get("command")]; v["runs"], v["shell"], runs = False, False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]; v["rest"] = False
+    v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["chats"] = {k: t for k, t in v["chats"].items() if t > time.time() - 7200}; v["what"].update({k: "a chat you started" for k in v["chats"]}); v["commands"] = [str(t.get("id")) for t in e.get("background_tasks") or [] if t.get("command")]; v["warned"] = []; v["runs"], v["shell"], runs = False, False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]; v["rest"] = False
     g = m[1] if (m := re.match(r"Current goal (\d+)", goal(sid))) else ""; v["of"] = {k: v["of"].get(k) or g for k in v["what"]}      # what runs belongs to the goal that was current when its round ended
     if v["over"] and not v["gate"] and not worked and not runs: v["over"] = False; return None      # only the notice about what was ended for the final report
     v["over"] = False; answered = v["gate"] == "answer"

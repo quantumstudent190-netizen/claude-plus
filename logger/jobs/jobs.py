@@ -18,7 +18,7 @@
   jobs.py stop NAME                                     end a job and everything it started, or take it out of the queue
   jobs.py forget NAME                                   drop a finished job from the registry
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
-import json, os, re, shlex, shutil, sqlite3, subprocess, sys, time
+import json, locale, os, re, shlex, shutil, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent / "jobs"
@@ -158,13 +158,19 @@ def group(name, make=False):
     return k, h                                                                   # stays open as long as the runner lives
 
 
+def plain(line):
+    """a line of a log: the programs of a job write in UTF-8 or in the alphabet of this PC"""
+    try: return line.decode("utf-8")
+    except UnicodeDecodeError: return line.decode(locale.getpreferredencoding(False), "replace")
+
+
 def wrap(name):
     update(name, pid=os.getpid()); held = group(name, make=True)
     if load().get(name, {}).get("queued") and not wait_turn(name): return
     j = load()[name]; os.environ["CLAUDE_PLUS_JOB"] = name
     log = open(j["log"], "ab")
     flags = 0x00004000 if j.get("low") and os.name == "nt" else 0   # BELOW_NORMAL_PRIORITY_CLASS
-    env = {**os.environ, "PYTHONIOENCODING": os.environ.get("PYTHONIOENCODING") or "utf-8:replace"}      # into a file Windows would let Python write only its old alphabet: one Chinese word ended the job
+    env = {**os.environ, "PYTHONIOENCODING": os.environ.get("PYTHONIOENCODING") or ":backslashreplace"}      # a letter that Windows' old alphabet does not know ended a Python job; now it is written as \\u4e2d. The alphabet itself stays, for the job's own programs talk in it
     p = subprocess.Popen(j["cmd"], shell=True, cwd=j["cwd"], env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags | (0x08000000 if os.name == "nt" else 0))
     update(name, child=p.pid)
     code = p.wait()
@@ -281,19 +287,19 @@ def main(a):
     if c == "tail":
         if len(a) > 2 and not a[2].isdigit(): raise SystemExit("how many lines? a number, please")
         k = int(a[2]) if len(a) > 2 else 20
-        print("\n".join(Path(j["log"]).read_text(encoding="utf-8", errors="replace").splitlines()[-k:]) if Path(j["log"]).exists() else "(no log yet)"); return 0
+        print("\n".join(plain(x) for x in Path(j["log"]).read_bytes().splitlines()[-k:]) if Path(j["log"]).exists() else "(no log yet)"); return 0
     if c == "status":
         print(json.dumps(j | {"state": state(n, j)}, indent=1)); print("--- log tail ---")
         main(["tail", n, "15"]); return 0
     if c == "stop":
         if state(n, j) not in ACTIVE: print(f"{n} is not running: {state(n, j)}"); return 0
-        import psutil
+        import psutil; sys.path.append(str(HOME.parent / "hooks")); import family
         for x, q in r.items():                                                                    # the jobs it started are a part of it
             if q.get("father") == n and x != n and state(x, q) in ACTIVE: main(["stop", x])
         if not alive(j.get("pid"), began(j)) and not alive(j.get("child"), began(j)): raise SystemExit(f"{n} is starting this moment: try again in a second")
         tree = []
         for pid in (j.get("pid"), j.get("child")):                                                # the runner may be gone while its command goes on
-            try: p = psutil.Process(pid) if alive(pid, began(j)) else None; tree += [p, *p.children(recursive=True)] if p else []
+            try: p = psutil.Process(pid) if alive(pid, began(j)) else None; tree += family.family(p) if p else []      # also what a shell let go
             except psutil.Error: pass
         if os.name != "nt" and j.get("pid"):                                                      # a program whose shell has ended: the session still names it
             for x in psutil.process_iter():

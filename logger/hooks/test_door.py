@@ -109,6 +109,7 @@ assert no(gate("blocked")) and not gone; r = gate("done"); assert r["do"] == "al
 here = {}; status(); assert ev("Stop", "c", **idle) is None and "nothing to say" in back("b1")["text"] and ev("Stop", "c", **idle) is None and quiet()      # the late notice about it starts no new round
 assert back("b77") is None and "stop" in ev("Stop", "c", **idle)                                                   # any other one does
 here = {"b3": 1}; start(); assert no(gate("done")); here["b4"] = 1; assert no(gate("done")) and "b4" in d.json.dumps(here) and gate("done")["do"] == "allow"      # something new since: named first
+here = {"b5": 1}; start(); assert no(gate("done")); ev("Stop", "c", **cmds("b5")); assert no(gate("done")); ev("UserPromptSubmit", "c", prompt="y"); use(sid="c", command=reply(open_q("c"))); assert no(gate("done")) and "b5" not in gone and gate("done")["do"] == "allow" and "b5" in gone      # it waited, or they wrote: named again first
 here = {"stuck": 1}; start(); gate("done"); r = gate("done"); assert no(r) and "could not be ended" in r["say"] and quiet()
 here = {}; start(); ev("Stop", "c", **busy); assert no(gate("done")) and no(gate("done"))                             # a helper: only Claude can stop it
 here = None; start(); use("Bash", "c", run_in_background=True); assert no(gate("done")); ev("Stop", "c", **cmds("b1")); assert no(gate("done")); d.running = real      # without psutil: as before, Claude does it

@@ -115,7 +115,8 @@ def config():
     if not wrong():
         try: RIGHT.clear(); RIGHT.update(json.loads(CONF.read_text(encoding="utf-8-sig")))
         except (OSError, ValueError): pass
-    return {**DEFAULT, **RIGHT}
+        return {**DEFAULT, **RIGHT}
+    return {**DEFAULT, **(RIGHT or {"on": False})}                        # it began with a file nobody can trust: no limits at all until it is repaired
 
 
 def save(c):

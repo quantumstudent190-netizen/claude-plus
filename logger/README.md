@@ -28,7 +28,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `skill_list.py` | the list of your skills, from which the small model proposes |
 | `log_calls.py` | writes down every tool call |
 
-Your own rules live in `~/.claude/claude-plus`: `rules.md` (Claude gets it in every new chat and after every summary), `habits.md` and `tools.md` (printed with the skills `good-habits` and `tools`). Ours stand in `hooks/claude-plus.md`: when, what to do, and why, the daily getting better too; every chat gets them at its start, yours win. `hooks/directives.md` (`## SKILLS`, `## MID`) still takes your lines.
+Your own rules live in `~/.claude/claude-plus`: `rules.md` (Claude gets it in every new chat and after every summary), `habits.md` (the same), and `tools.md` (printed with the skill `tools`). Ours stand in `hooks/claude-plus.md`: when, what to do, and why, the daily getting better too; every chat gets them at its start, yours win. `hooks/directives.md` (`## SKILLS`, `## MID`) still takes your lines.
 
 ## Install
 
@@ -40,7 +40,7 @@ Same functions, two ways in: the `logger` MCP server and the command line.
 
 ```
 python "$HOME/.claude-plus/logger/logger.py" goal "the user's exact words" "what done looks like"
-python "$HOME/.claude-plus/logger/logger.py" state todo "goal 3/tests" "run the suite"
+python "$HOME/.claude-plus/logger/logger.py" state todo "goal 3/tests" "run the suite; skills: none"
 python "$HOME/.claude-plus/logger/logger.py" search "invoice"
 python "$HOME/.claude-plus/logger/logger.py" -h
 ```

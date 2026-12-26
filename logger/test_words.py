@@ -56,5 +56,22 @@ sys.path.insert(0, str(HERE / "hooks")); import datetime; from prompt_memory imp
 for h, m in ((0, 0), (1, 0), (22, 0), (23, 59)):
     near = {k for k in range(1440) if shutting(datetime.datetime(2026, 1, 1, k // 60, k % 60), h, m)}
     if near != {(h * 60 + m + k) % 1440 for k in range(-30, 180)}: bad.append(f"shutdown time {h}:{m}")
+# a job prints letters of every language, and what its own programs say to each other arrives unharmed; a stopped job takes along what its shell let go
+import time
+(T / "w.py").write_text("import subprocess, sys\nprint(chr(0x4e2d))\nr = subprocess.run([sys.executable, '-c', 'print(chr(0xc1) + chr(0xfc))'], capture_output=True, text=True); print(ascii(r.stdout))", encoding="utf-8")
+(H / "jobs/registry.json").unlink(missing_ok=True); env = {k: v for k, v in ENV.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+job = lambda n, cmd: "import sys; sys.path.insert(0, sys.argv[1]); import jobs, time; " + f"jobs.save({{{n!r}: {{'cmd': {cmd!r}, 'cwd': {str(T)!r}, 'low': False, 'goal': 1, 'pid': jobs.os.getpid(), 'started': time.strftime('%Y-%m-%d %H:%M:%S'), 'log': str(jobs.HOME / {n + '.log'!r})}}}}); jobs.wrap({n!r})"
+r = subprocess.run([sys.executable, "-c", job("cn", f'"{sys.executable}" w.py'), str(H / "jobs")], env=env, cwd=T, capture_output=True, text=True, timeout=60); said = (H / "jobs/cn.log").read_text(encoding="utf-8", errors="replace")
+if (H / "jobs/cn.exit").read_text().strip() != "0" or "\\xc1\\xfc" not in said: bad.append("letters in a job: " + ascii(said) + r.stderr)
+bash = shutil.which("bash") if os.name != "nt" else next((x for x in (r"C:\Program Files\Git\bin\bash.exe",) if os.path.exists(x)), None)
+try: import psutil
+except ImportError: psutil = None
+if bash and psutil:
+    (T / "s.sh").write_text(f"('{Path(sys.executable).as_posix()}' -c 'import time; time.sleep(77.5)' > s2.log 2>&1 &)\nsleep 60\n"); p = subprocess.Popen([sys.executable, "-c", job("sh", f'"{bash}" s.sh'), str(H / "jobs")], env=env, cwd=T); there = lambda: [q.pid for q in psutil.process_iter(["cmdline"]) if any("sleep(77.5)" in c for c in (q.info["cmdline"] or [])[1:3])]
+    end = time.time() + 60
+    while not there() and time.time() < end: time.sleep(.2)
+    began = there(); r = subprocess.run([sys.executable, str(J), "stop", "sh"], env=ENV, capture_output=True, text=True, timeout=60); time.sleep(.5)
+    if not began or there(): bad.append(f"a stopped job left something: {began} {there()} {r.stdout} {r.stderr}")
+    p.wait(20)
 shutil.rmtree(T, ignore_errors=True)
 print(*bad or ["ok: 33 wrong words, missing files and damaged data are answered in plain words; 80 odd calls end quietly; 16 odd words of a job arrive as they are"], sep="\n"); sys.exit(bool(bad))
