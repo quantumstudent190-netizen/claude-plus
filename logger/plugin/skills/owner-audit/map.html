@@ -290,7 +290,7 @@ const OA = ownerAudit(/*DATA*/null, (o, info, part, mk) => {
   const F = o.t === 'fn' ? o.up : o, f = X.parts[F.up.up.kids.indexOf(F.up)][F.up.kids.indexOf(F)];
   if (o.t === 'fn') { const v = f.fn[F.kids.indexOf(o)]; part('In the project', ...v.proof.map(([k, name, file, line, text]) => two(name, (KIND[k] || k) + ', ' + file + ', line ' + line + (text ? '. ' + text : '')))); part('What you can add', ...v.extra.map(([a, b]) => two(a, b))); }
   else part('Starts by itself', ...f.hooks.map(([m, on]) => (MOMENT[m] || m) + (on && on !== '*' ? ' (only for: ' + on + ')' : '')));
-  fold('Proof', f.files);
+  fold('Proof', f.files); fold('Saves that changed it', f.saves);
 });
 /*PAGE*/
 </script>

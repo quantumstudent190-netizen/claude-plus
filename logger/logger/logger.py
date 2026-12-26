@@ -377,6 +377,8 @@ def _norm(path):
 def _drop_quotes(t):
     """the owner's own lines only: a quoted Claude reply (a '<!-- reply N -->' marker, then '> ' lines) is Claude's text"""
     import re as _re
+    if _re.match(r"\s*(?:My comments on the (?:map|status|plan) \"|I approve this plan: \")", t):   # sent from a map: there the quotes are the owner's own comments, the marker names the box
+        return _re.sub(r"(?m)^> ?", "", _re.sub(r"<!-- attach: (.*?) -->", r"\1:", t))
     t = _re.sub(r"<!-- reply[^>]*-->", "", t)
     return "\n".join(l for l in t.splitlines() if not l.lstrip().startswith(">"))
 

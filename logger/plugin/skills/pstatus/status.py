@@ -8,7 +8,7 @@ from pathlib import Path
 
 HOME = next((p for p in Path(__file__).resolve().parents if (p / 'logger/logger.py').exists()), Path.home() / '.claude-plus')      # the folder that holds the notebook
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'owner-audit'))
-import build
+import build, collect
 
 KEY = r'\d+/[\w.-]+'
 CLOSED = re.compile(rf'keeper closed (?:goal )?({KEY}(?:(?:, | and )(?:goal )?{KEY})*)(?![\w/.-])', re.I)      # the title the keeper gives its closing notes
@@ -263,7 +263,12 @@ def main(args):
     if not d['parts']:
         sys.exit('REFUSED: the notebook has no goal for this chat. Give the parts in MORE: {"parts": [{"name", "does", "steps": [{"name", "does", "state", "proof"}]}]}')
     d = {k: v for k, v in d.items() if v is not None}
-    print(build.make('status', d, out))
+    shown, book = {p.get('key') for p in d['parts']}, notebook(session, HOME / 'logger/logger.db')
+    called = re.sub(r'[\s,]+v?\d[\d.]*$', '', d['name'].split(', ')[0])
+    facts = collect.collect([g[1] for g in book[0] if str(g[0]) in shown] if book else [], {session}, [called] if called != 'This chat' else [])      # everything known about the project; the page shows all of it
+    print(build.make('status', d, out, facts))
+    n, _, dark = collect.count(facts)
+    print(f'Shown below the map: {n} things from {len(facts["places"]) - len(dark)} places.' + ''.join(f' NOT READ: {k}, {facts["places"][k]["why"]}.' for k in dark))
     with open(kept, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(d, f, ensure_ascii=False, indent=1)
     for p in d['parts']:

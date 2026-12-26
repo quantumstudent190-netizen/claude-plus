@@ -21,6 +21,7 @@ A new project starts only when the owner said so.
 Say in one sentence what the person gets when it is perfect. Then what else they may have meant. An example they gave shows the idea; it is not the whole order.
 
 ## 2. Everything it must do
+First everything that is already known: `python ~/.claude-plus/plugin/skills/owner-audit/collect.py PROJECT FACTS.json --name NAME` lists it from 23 places (files, git, notes, goals, chats, the person's words, memory, jobs, robots ...). Medium and big: read goals, steps, words, memory, rules and standing (`collect.py show FACTS.json PLACE`), search the rest for each part you will touch. An old wish, promise, limit or failed try that touches the plan stands in the plan.
 List every use, input, output, edge (empty, zero, huge, strange letters, twice at once, no net, stopped half way), system, person and text. One line each, no "and so on". Then four questions:
 - **Who solved this already?** (laziness) **What is the least that does all of it?** (ponytail, anti-overengineering)
 - **Which cases does it leave out?** (generalize) **How can it fail, and what happens then?** (robustness)
@@ -45,7 +46,8 @@ Read the sheet once as a stranger: could they write it without one question? No 
 
 ## 7. The plan page
 Medium and big: write the build sheet as `NAME-plan.json` (shape: skill owner-audit, "Plan data") and run
-`python ~/.claude-plus/plugin/skills/owner-audit/build.py plan NAME-plan.json NAME-plan.html`. It refuses by name what is missing.
+`python ~/.claude-plus/plugin/skills/owner-audit/build.py plan NAME-plan.json NAME-plan.html FACTS.json`. It refuses by name what is missing, a known thing too; all of it stands below the plan.
+Fill every field with all the detail there is: real paths, names, numbers, examples. The page folds long lists by itself.
 Show it in the chat: show_widget with `{"title": "NAME-plan", "widget_code": "page: C:/full/path/NAME-plan-chat.html"}` (first `report=blocked`, for your plan waits for them): there the comments go into the chat box with one click. No such tool: send the page `NAME-plan.html`; its button copies the comments.
 They click a piece, write in the field on the map and press "Send to chat"; all comments go at once. Change the plan, show it again, until they approve it. They said "do it alone": go on, and leave the page for them.
 

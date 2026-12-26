@@ -1,12 +1,15 @@
 """One page engine (map.html), three uses. Wrong data is refused, by name. Each use writes OUT.html and the small OUT-chat.html (for show_widget).
-python build.py INVENTORY.json MAP.md OUT.html      the audit map, checked against the scan
+FACTS.json = everything known about the project (collect.py). The page shows all of it below the map, and is refused while one thing is missing.
+python build.py INVENTORY.json MAP.md OUT.html FACTS.json      the audit map, checked against the scan
 python build.py INVENTORY.json MAP.md --report      the start of the status data, made from the same map
-python build.py status DATA.json OUT.html           how far a project is (skill pstatus; data shape: STATUS below)
-python build.py plan DATA.json OUT.html             a plan to comment on and approve (skill planmode; data shape: PLAN below)"""
+python build.py status DATA.json OUT.html FACTS.json           how far a project is (skill pstatus; data shape: STATUS below)
+python build.py plan DATA.json OUT.html FACTS.json             a plan to comment on and approve (skill planmode; data shape: PLAN below)"""
 import hashlib, html, json, os, re, shutil, subprocess, sys, tempfile
 from fnmatch import fnmatchcase
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import collect
 NAMED = re.compile(r'(?:Commands?|Options?|Skills?|Names?|Buttons?|Tools?|Pages?|Kind|Answers|Hooks?)\s*:\s*(.+?)(?:\.\s|\.?$|\))', re.I)
 MUST = {'command', 'option', 'skill', 'agent', 'tool', 'page', 'robot', 'button'}
 FIELDS = ('use', 'when', 'limit', 'state')
@@ -153,7 +156,9 @@ def check(inv, m):
     return bad, ignored, count
 
 
-def data(inv, m, ignored, count):
+def data(inv, m, ignored, count, facts):
+    top = os.path.basename(inv['root']) + '/'
+    saves = [([*(x.get('files') or [])], x['when'], x['title']) for x in facts['places']['saves']['items']]
     files, out = {f['path']: f for f in inv['files']}, []
     index = {f['n'].lower(): (i, j) for i, p in enumerate(m['parts']) for j, f in enumerate(p['f'])}
     for p in m['parts']:
@@ -168,6 +173,7 @@ def data(inv, m, ignored, count):
                 fns.append({'n': x['n'], 'd': x['d'], 'proof': proof[:12], 'extra': extra})
             seen = sorted({(a, b) for a, b in f.get('hooks', [])})
             fs.append({k: f[k] for k in ('n', 'd', *FIELDS)} | {'fn': fns, 'hooks': seen, 'files': [[h, files[h]['about'], files[h]['status']] for h in f['files']],
+                      'saves': [[t, w] for fl, w, t in saves if {x.removeprefix(top) for x in fl} & set(f['files'])],
                       'link': [[*index[t.lower()], why] for t, why in f['link']]})
         out.append({'n': p['n'], 'd': p['d'], 'f': fs})
     return {'project': m['project'], 'about': m['about'], 'version': m['version'], 'parts': out, 'files': len(files), 'signs': count,
@@ -276,7 +282,7 @@ def line(x, button='Do this'):
     return [x['name'], text, None, x['ask'], x.get('button', button)] if x.get('ask') else [x['name'], text] if text else x['name']
 
 
-def tree(d, most=0):
+def tree(d, every, most=0):
     """Status data as the engine wants it. most = longest text (for the chat: shorter texts, no long notes; it says so)."""
     full = not most
     if most:
@@ -291,10 +297,12 @@ def tree(d, most=0):
     count = {s: sum(x['state'] == s for x in steps) for s in STATES}
     facts = lambda s: [[t, *v] for t, v in (('Proof', s.get('proof')), ('Done when', [s['done']] if s.get('done') else None), ('Left to do', s.get('left')), ('Waits on', [s['waits']] if s.get('waits') else None),
                                             ('+Full note', [s['note']] if full and s.get('note') else None)) if v]
+    told = [[i['title'], '. '.join(x for x in (collect.PLACES[k], i['when'], cut(i['text'], TEXT)) if x), i.get('goals', ())] for k, v in every['places'].items() if k not in ('goals', 'steps') for i in v['items']] if full else []
     def about(p):
         have = [(t, v) for t, v in (('How far', [pct(p)] if pct(p) else None), ('Perfect means', [p['perfect']] if p.get('perfect') else None), ('Proof', p.get('proof')), ('Left to do', p.get('left')),
-                                    ('Waits on', [p['waits']] if p.get('waits') else None), ('Your words', [p['words']] if full and p.get('words') else None))]
-        unknown = [t for t, v in have if v is None and t != 'Your words' and not (p['steps'] and t in ('Proof', 'Left to do'))]      # proof and work left are told by its steps
+                                    ('Waits on', [p['waits']] if p.get('waits') else None), ('Your words', [p['words']] if full and p.get('words') else None),
+                                    ('+Everything that names this goal', [x[:2] for x in told if p.get('key', '').isdigit() and int(p['key']) in x[2]] or None))]
+        unknown = [t for t, v in have if v is None and t != 'Your words' and t[0] != '+' and not (p['steps'] and t in ('Proof', 'Left to do'))]      # proof and work left are told by its steps
         return [[t, *(v or ['None'])] for t, v in have if v is not None] + ([['Not checked', ', '.join(unknown)]] if unknown else [])
     parts = [[p['name'], p['does'], STATES.index(p['state']), about(p), [[s['name'], s['does'], STATES.index(s['state']), facts(s)] for s in p['steps']]] for p in d['parts']]
     use = known(acc.get('use'), lambda u: [u['name'], ', '.join(x for x in (u['percent'] + '% used' if u.get('percent') else 'not checked', 'resets ' + u['resets'] if u.get('resets') else '', 'read ' + u['seen'] if u.get('seen') else '') if x)])
@@ -307,20 +315,21 @@ def tree(d, most=0):
     if d.get('closed'):
         x.append(['More|Closed goals', *map(line, d['closed'])])
     x.insert(3, ['For you|Your verdict', ['', '', None, 'I like it, proceed.', 'I like it, proceed'], ['', '', None, 'Keeper, update the plan: ', 'Change the plan']])
+    x.append(['Everything|Found and shown', *collect.lines(every)])
     if d.get('made'):
         x.append(['More|Where this comes from', d['made']])
     say = 'Yes, done' if d['done'] else 'Not yet'
     return {'n': d['name'], 'd': a.get('why') or f'{count["complete"]} of {len(steps)} steps are complete.', 's': say + (', ' + pct(a) if pct(a) else ', percent not checked'), 'u': ['part', 'step', 'detail'], 'x': x, 'p': parts}
 
 
-def plan(d):
+def plan(d, facts):
     """Plan data as the engine wants it."""
     listed = lambda v: [v] if isinstance(v, str) else v or ['None']
     dots = lambda n: f'{n} open point' + ('' if n == 1 else 's') if n else 'ready'
     both = lambda k: [*d.get(k, []), *([s['name'], x] for g in d['goals'] for s in g['steps'] for x in s[k])]
     n = len(both('open'))
     out = {'n': d['name'], 'd': d['about'], 's': dots(n), 'w': 'The whole plan', 'o': f' It still has {dots(n)}.' if n else '', 'u': ['goal', 'step', 'detail'],
-           'x': [['For you|Open points', *(both('open') or ['None'])], ['For you|Chosen for you', *(both('chosen') or ['None'])], ['The goal|The goal, in your words', d['goal']['words']], ['The goal|What it means', d['goal']['meaning']]],
+           'x': [['For you|Open points', *(both('open') or ['None'])], ['For you|Chosen for you', *(both('chosen') or ['None'])], ['The goal|The goal, in your words', d['goal']['words']], ['The goal|What it means', d['goal']['meaning']], ['Everything|What the plan knows of', *collect.lines(facts)]],
            'p': [[g['name'], g['does'], dots(sum(len(s['open']) for s in g['steps'])), [['Done when', g['done']]] if g.get('done') else [],
                   [[s['name'], s['does'], dots(len(s['open'])), [[t, *listed(s[k])] for k, t in FACTS]] for s in g['steps']]] for g in d['goals']]}
     return out | {'k': 'plan-' + hashlib.sha256(safe(out).encode()).hexdigest()[:12]}
@@ -337,7 +346,7 @@ def split(d):
     small = [[p['n'], p['d'], ['|'.join(map(t, [f['n'], f['d'], f['use'], f['when'], f['limit'], f['state'], ';'.join(f"{i}.{j} {why.replace(';', ',')}" for i, j, why in f['link']),
               *(f"{x['n']}: {x['d']}" for x in f['fn'])])) for f in p['f']]] for p in d['parts']]
     more = {'name': d['project'], **{k: d[k] for k in ('version', 'files', 'signs', 'ignored', 'closed', 'skipped')},
-            'parts': [[{'hooks': f['hooks'], 'files': [x[:2] for x in f['files']], 'fn': [{'proof': x['proof'], 'extra': x['extra']} for x in f['fn']]} for f in p['f']] for p in d['parts']]}
+            'parts': [[{'hooks': f['hooks'], 'files': [x[:2] for x in f['files']], 'saves': f['saves'], 'fn': [{'proof': x['proof'], 'extra': x['extra']} for x in f['fn']]} for f in p['f']] for p in d['parts']]}
     return {'n': d['project'], 'd': d['about'], 'p': small}, more
 
 
@@ -366,7 +375,7 @@ def engine(mode, page):
     return css, js.removeprefix('globalThis.ENGINE=')
 
 
-def write(mode, title, big, smalls, out, more=None):
+def write(mode, title, big, smalls, out, facts, more=None):
     """OUT.html = the whole page; OUT-chat.html = the first of the small ones that is short enough for the chat, else the last."""
     with open(os.path.join(HERE, 'map.html'), encoding='utf-8') as f:
         page = f.read()
@@ -376,6 +385,8 @@ def write(mode, title, big, smalls, out, more=None):
         page = re.sub(r'/\*AUDIT\*/.*?/\*PAGE\*/', lambda m: 'const OA = ownerAudit(/*DATA*/null);', page, flags=re.S)
     fill = {'/*TITLE*/': html.escape(title), '/*MORE*/null': safe(more), '/*DATA*/null': safe(big)}
     page = re.sub('|'.join(map(re.escape, fill)), lambda m: fill[m[0]], page)      # in one go: data that looks like a mark stays data
+    head, _, tail = page.rpartition('</body>')
+    page = head + collect.page(facts) + '</body>' + tail
     css, js = engine(mode, False)
     for small in smalls:
         chat = f'<style>{css}</style><div id="oa"></div><script>/*{["audit", "pstatus", "plan"][mode]}*/({js})({safe(small)})</script>\n'
@@ -388,8 +399,17 @@ def write(mode, title, big, smalls, out, more=None):
     return f'Page: {out} ({len(page)} letters). Chat text: {name} ({len(chat)} letters' + (f', over {CHAT}: better show the page' if mode and len(chat) > CHAT else '') + ').'
 
 
-def make(use, d, out):
+def whole(facts):
+    """No page while one known thing would be missing on it."""
+    bad = collect.check(facts)
+    if bad:
+        print('\n'.join(bad))
+        sys.exit(f'REFUSED: {len(bad)} things about the project are missing on the page. No page was made.')
+
+
+def make(use, d, out, facts):
     """Checks status or plan data and writes both files. Gives back the line to print."""
+    whole(facts)
     bad = []
     if not isinstance(d, dict):
         sys.exit('REFUSED: the data must be a group with names')
@@ -402,13 +422,15 @@ def make(use, d, out):
         print('\n'.join(bad))
         sys.exit(f'REFUSED: {len(bad)} things to repair in the {use} data. No page was made.')
     if use == 'plan':
-        p = plan(d)
-        return f'OK: {len(d["goals"])} goals, {sum(len(g["steps"]) for g in d["goals"])} steps, {p["s"]}. ' + write(2, d['name'] + ', plan', p, [p], out)
-    t = tree(d)
-    return f'OK: {t["s"]}. {t["d"]} ' + write(1, d['name'] + ', status', t, (tree(d, n) for n in (TEXT, 160, 90)), out)
+        p = plan(d, facts)
+        return f'OK: {len(d["goals"])} goals, {sum(len(g["steps"]) for g in d["goals"])} steps, {p["s"]}. ' + write(2, d['name'] + ', plan', p, [p], out, facts)
+    t = tree(d, facts)
+    return f'OK: {t["s"]}. {t["d"]} ' + write(1, d['name'] + ', status', t, (tree(d, facts, n) for n in (TEXT, 160, 90)), out, facts)
 
 
-def main(inv_path, map_path, out):
+def main(inv_path, map_path, out, facts=None):
+    if facts:
+        whole(facts)
     with open(inv_path, encoding='utf-8') as f:
         inv = json.load(f)
     with open(map_path, encoding='utf-8') as f:
@@ -418,12 +440,12 @@ def main(inv_path, map_path, out):
     if bad:
         print('\n'.join(bad))
         sys.exit(f'REFUSED: {len(bad)} things to repair in the map. No page was made.')
-    d = data(inv, m, ignored, count)
+    d = data(inv, m, ignored, count, facts or {'places': {'saves': {'items': []}}})
     if out == '--report':
         print(json.dumps(report(d), ensure_ascii=False))
         return
     small, more = split(d)
-    said = write(0, d['project'] + ' map', small, [small], out, more)
+    said = write(0, d['project'] + ' map', small, [small], out, facts, more)
     feats = [f for p in d['parts'] for f in p['f']]
     print(f"OK: {len(d['parts'])} parts, {len(feats)} features, {sum(len(f['fn']) for f in feats)} functions, {sum(len(f['link']) for f in feats)} strands. "
           f"All {d['files']} files have a place, all {count} signs are named. {said}")
@@ -431,7 +453,7 @@ def main(inv_path, map_path, out):
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
-    if len(sys.argv) != 4:
+    if len(sys.argv) != (4 if sys.argv[-1] == '--report' else 5):
         sys.exit(__doc__)
     if sys.argv[1] in ('status', 'plan'):
         with open(sys.argv[2], encoding='utf-8-sig') as f:
@@ -439,6 +461,6 @@ if __name__ == '__main__':
                 data = json.load(f)
             except ValueError as e:
                 sys.exit(f'REFUSED: {sys.argv[2]} is no JSON: {e}')
-        print(make(sys.argv[1], data, sys.argv[3]))
+        print(make(sys.argv[1], data, sys.argv[3], collect.load(sys.argv[4])))
     else:
-        main(*sys.argv[1:])
+        main(*sys.argv[1:4], *(collect.load(x) for x in sys.argv[4:]))

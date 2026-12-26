@@ -18,11 +18,14 @@ The same map as owner-audit. The middle answers "Are we done?". Around it: parts
    E
    ```
 2. Open the gate: `report=done` (one call; it shows the last list once more). Then show it as a visual in the chat: show_widget with `{"title": "NAME-status", "widget_code": "page: C:/full/path/NAME-status-chat.html"}`. The add-on puts the page in place of that short note, so never read or copy the page yourself. Afterwards your call holds the whole page: that is right, nothing to explain. Its buttons and comments write into the chat box.
+   Then SendUserFile `OUT.html`: below the map it holds **everything that is known** about the project, searchable. The chat has no room for all of it.
    The person clicks a box, writes in the field on the map and presses "Send to chat"; the wheel zooms. Tell them so in one line when they never did it.
    No such tool here, or the note itself shows up instead of the page: SendUserFile `OUT.html`, display "render".
 3. Then the final report in one to five short sentences.
 
 A program finds by itself: goals, steps, running jobs, usage, code copies, plan. You add only what it cannot know.
+It also collects everything known about the project from 23 places (`collect.py`: files, git, notebook, chats, the owner's words, door, memory, rules, jobs, schedules, robots, releases ...), puts it below the map and to the goal it names. It prints the count and `NOT READ` for a place that did not answer: mend that place, or say it in the report.
+Before you write `problems`, `risks` and `left`: collect and search it (skill owner-audit, step 2) for open promises, faults and wishes. A thing that is known and not said is a wrong report.
 It prints every step with its key and state. Wrong data is refused by name: repair the data, never the check.
 
 ## The four states
@@ -56,4 +59,4 @@ A chat without a goal: give `name` and `parts`.
 - Asked for a full report: every product, promise and wait from `your notes` and the project's memory gets a line.
 - Nothing is published, never an artifact.
 
-Files: `status.py` (gathers). Look, checks and tests are in `~/.claude-plus/plugin/skills/owner-audit` (`map.html`, `build.py`, `test_page.py`).
+Files: `status.py` (gathers the goals). Look, checks and tests are in `~/.claude-plus/plugin/skills/owner-audit` (`map.html`, `build.py`, `collect.py`, `test_page.py`).

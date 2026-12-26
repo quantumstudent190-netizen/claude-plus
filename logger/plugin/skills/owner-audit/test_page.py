@@ -10,8 +10,11 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.stdout.reconfigure(encoding='utf-8')
-import build, scan
+import build, collect, scan
 fails = []
+FACTS = {'names': ['P'], 'folders': [], 'made': 'now', 'left': {'notes/2': 'told <b>twice</b>'}, 'places': {k: {'about': v, 'state': 'none', 'why': 'nothing', 'found': [], 'items': []} for k, v in collect.PLACES.items()}}
+FACTS['places']['notes'] = {'about': 'Notes', 'state': 'read', 'why': '', 'found': ['1', '2', '3'], 'items': [{'id': '1', 'title': 'A </script><img src=x onerror="BOOM=1">', 'text': '</section></body><img src=x onerror="BOOM=1"> pineapple', 'when': 'now', 'goals': [1]}, {'id': '3', 'title': 'Three', 'text': 'w' * 900, 'when': ''}]}
+FACTS['places']['robots'] |= {'state': 'not read', 'why': 'no net'}
 
 
 def ok(name, good, more=''):
@@ -85,7 +88,7 @@ with tempfile.TemporaryDirectory() as d:
         json.dump(inv, f)
     with open(os.path.join(d, 'm.md'), 'w', encoding='utf-8') as f:
         f.write(MAP)
-    build.main(os.path.join(d, 'i.json'), os.path.join(d, 'm.md'), small)
+    build.main(os.path.join(d, 'i.json'), os.path.join(d, 'm.md'), small, FACTS)
 
 
 # strands may not cross, pieces may not touch, and no strand may run through a piece: measured on the drawn curves
@@ -211,6 +214,9 @@ def use_test(job):
         rest = lambda: (pg.wait_for_function('!OA.busy', timeout=20000), pg.wait_for_timeout(120))
         rest()
         say('no text ran as code', J('window.BOOM === undefined') and not J('document.querySelector("#oa img, #oa script")'))
+        if not chat:
+            say('everything known stands below the map', J('document.querySelectorAll("#every details").length') == len(collect.PLACES) and J('document.querySelectorAll("#every article").length') == 3 and 'NOT READ: Robots' in pg.inner_text('#every-count') and '3 things' in pg.inner_text('#every-count'), pg.inner_text('#every-count'))
+            pg.fill('#every input', 'PINEapple'); pg.wait_for_timeout(350); say('and can be searched', pg.inner_text('#every [role=status]') == '1 found' and J('[...document.querySelectorAll("#every article")].filter(a => a.checkVisibility()).length') == 1); pg.fill('#every input', ''); pg.wait_for_timeout(350)
         say('answer is there from the start', J('document.querySelector(".info h2").textContent === OA.root.n && !document.querySelector(".info").hidden'))
         say('the comment line is in sight and names the whole', J('(() => { const t = document.querySelector(".talk").getBoundingClientRect(), m = document.querySelector(".map").getBoundingClientRect(); return t.top >= m.top && t.bottom <= m.bottom; })()') and pg.inner_text('.talk b').startswith('Your comment on: The whole '), pg.inner_text('.talk b'))
         J('OA.root.e.click()'); rest()
@@ -297,7 +303,7 @@ tmp = tempfile.mkdtemp(prefix='oa-')
 
 def answers(use, d, name='x.html'):
     try:
-        return build.make(use, copy.deepcopy(d), os.path.join(tmp, name))
+        return build.make(use, copy.deepcopy(d), os.path.join(tmp, name), FACTS)
     except SystemExit as e:
         return e
 
