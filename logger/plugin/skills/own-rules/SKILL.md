@@ -35,4 +35,4 @@ Write `tools.md` with one line for every connected app of theirs and every scrip
 
 ## 4. Check, then close
 Count the rules you read (each order is one; a line that only leads to a file counts with what stands in that file) and the rules you placed: the numbers are the same, or you name the rest. `rules.md` must exist, also when there was nothing to copy (one line: "None yet, DATE"): it is the sign that this was done.
-Tell them in a short table: how many rules went where, which ones Claude+ did already, where theirs win. They can change every line in those files; no update replaces them.
+Tell them in a short table: how many rules went where, which ones Claude+ did already, where theirs win. Name each timer and each never-rule you made: they do not stand in those files, and the way back is to delete them too. They can change every line in those files; no update replaces them.

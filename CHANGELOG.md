@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- The words after an install tell the whole way back for copied rules: the lines in all three files, and the timers and never-rules. 3.1.0 names only `rules.md`.
+
 ## 3.1.0
 
 | What | Before | Now |
