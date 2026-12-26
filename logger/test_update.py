@@ -1,12 +1,12 @@
 """python test_update.py    Claude+ updates itself: only to a newer released version, never quietly half. The installer and the net are played here; a real one runs on the robots."""
-import contextlib, io, json, os, sys, tarfile, tempfile, time, types
+import contextlib, io, json, os, sys, zipfile, tempfile, time, types
 from pathlib import Path
 T = Path(tempfile.mkdtemp()); os.environ["CLAUDEPLUS_HOME"] = str(T); sys.path.insert(0, str(Path(__file__).parent)); import setup as s
 P = s.PLUS; P.mkdir(); net, ran = {}, []
 def pack(version, name="claude-plus-x"):
     b = io.BytesIO()
-    with tarfile.open(fileobj=b, mode="w:gz") as t:
-        for n, x in ((f"{name}/logger/setup.py", f'VERSION = "{version}"\n'), (f"{name}/install.ps1", ""), (f"{name}/install.sh", "")): i = tarfile.TarInfo(n); i.size = len(x); t.addfile(i, io.BytesIO(x.encode()))
+    with zipfile.ZipFile(b, "w") as z:
+        for n, x in ((f"{name}/logger/setup.py", f'VERSION = "{version}"\n'), (f"{name}/install.ps1", ""), (f"{name}/install.sh", "")): z.writestr(n, x)
     return b.getvalue()
 def urlopen(u, timeout=0):
     u = getattr(u, "full_url", u); x = net.get(u)

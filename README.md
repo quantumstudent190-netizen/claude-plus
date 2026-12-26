@@ -218,7 +218,7 @@ Chats that were open during the installation become quiet after a restart of Cla
 ### Resting on something that hangs
 
 While Claude waits for something in the background, `wake.py` looks for signs of life of each piece: new output, a new line of a helper, processor time. None for 5 minutes: Claude is woken and told which one, and to which goal it belongs; still nothing: again after 10, 20, 40 minutes. So nothing hangs unseen, and waiting on a program that does nothing is no rest.
-What runs belongs to the goal that was current when it was started. When all of it belongs to another goal than the current one, Claude is sent back to the current one, once.
+What runs belongs to the goal that was current when Claude began to wait for it. When all of it belongs to another goal than the current one, Claude is sent back to the current one, once.
 
 What it cannot do: other chats that Claude started are not watched this way. A program that prints a line now and then without getting anywhere looks alive. For PowerShell commands, and where `psutil` is missing, only the output counts, so a silent one that works hard can be named too: then Claude looks and goes on waiting.
 

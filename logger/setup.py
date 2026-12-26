@@ -195,7 +195,7 @@ def install():
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
         attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
     if not (PLUS / "strict").exists(): print(f"It only gives hints (a change to Claude+ itself asks you). Strict mode:  {Path(sys.executable).as_posix() if not WINDOWS else 'python'} {(PLUS / 'setup.py').as_posix()} strict on")
-    print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: delete that folder. All of Claude+ away: setup.py uninstall --all")
+    print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: empty rules.md there, but keep the file. All of Claude+ away: setup.py uninstall --all")
 
 
 def fetch_browsers():
@@ -299,7 +299,7 @@ def watchdog(on):
 
 
 NEWEST = "https://github.com/quantumstudent190-netizen/claude-plus/releases/latest"      # leads to .../tag/vX; GitHub's own question address allows only 60 an hour for one address
-CODE_AT = "https://github.com/quantumstudent190-netizen/claude-plus/archive/refs/tags/v{}.tar.gz"
+CODE_AT = "https://github.com/quantumstudent190-netizen/claude-plus/archive/refs/tags/v{}.zip"      # zip: unpacked safely by every Python
 
 
 def number(v):
@@ -324,14 +324,14 @@ def update(itself=False):
     if number(new) <= number(have): print(f"Claude+ {have} is the newest version."); return
     tmp = Path(tempfile.mkdtemp(prefix="claudeplus-")); began = False
     try:
-        with urllib.request.urlopen(CODE_AT.format(new), timeout=120) as r, tarfile.open(fileobj=io.BytesIO(r.read())) as t: t.extractall(tmp, filter="data")
+        with urllib.request.urlopen(CODE_AT.format(new), timeout=120) as r, zipfile.ZipFile(io.BytesIO(r.read())) as z: z.extractall(tmp)
         src = next((d for d in tmp.iterdir() if (d / "logger/setup.py").is_file()), None)
         if not src or f'VERSION = "{new}"' not in (src / "logger/setup.py").read_text(encoding="utf-8"): sys.exit(f"The download is not Claude+ {new}. Nothing was changed.")
         began = True; r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(src / "install.ps1")] if WINDOWS else ["sh", str(src / "install.sh")], cwd=src, stdin=subprocess.DEVNULL)
         now = read(PLUS / "installed.json").get("version")
         if r.returncode or now != new: raise OSError(f"code {r.returncode}")
         (PLUS / "updated.txt").write_text(f"Claude+ updated itself from {have} to {new}. What is new: https://github.com/quantumstudent190-netizen/claude-plus/releases/tag/v{new}", encoding="utf-8"); print(f"Claude+ {have} is now {new}. Restart Claude Code once.")
-    except (OSError, tarfile.TarError, http.client.HTTPException) as e: 
+    except (OSError, zipfile.BadZipFile, http.client.HTTPException) as e:
         if not began: sys.exit(f"The update could not be fetched ({e}). Nothing was changed.")
         t = f"The update of Claude+ from {have} to {new} did not finish ({e}). Run the install line again."; (PLUS / "updated.txt").write_text(t, encoding="utf-8"); sys.exit(t)
     finally: shutil.rmtree(tmp, ignore_errors=True)

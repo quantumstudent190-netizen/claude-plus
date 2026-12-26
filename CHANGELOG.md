@@ -24,6 +24,7 @@
 | Something hangs in the background | the chat stayed silent | after 5 minutes without a sign of life Claude is woken (`test_wake.py`) |
 | Background work | belonged to nothing | belongs to a goal; work for another goal is no reason to rest |
 | Questions of the door | could come twice in a row | counted from the last answer |
+| Your `habits.md` | in `~/.claude-plus` | in `~/.claude/claude-plus`, beside `rules.md` and `tools.md`; the old one stays and is still read |
 | `good-habits` | "correct the old texts" | after every change and before the final report, all texts, rules and notes |
 
 ## 3.0.0
