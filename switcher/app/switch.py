@@ -76,7 +76,8 @@ def accounts():
 def check_name(n, new=False):
     if not n or n.strip() != n or any(c in n for c in '\\/:*?"<>|') or n in ('.', '..'):
         raise Fail(f'bad account name: {n!r}')
-    if new and (any(c in n for c in '&^%!') or n.endswith(('.old', '.tmp'))): raise Fail(f'bad account name: {n!r}. Not in a name: & ^ % ! and .old or .tmp at its end')
+    if new and (any(c in n for c in '&^%!') or n.endswith(('.', '.old', '.tmp'))): raise Fail(f'bad account name: {n!r}. Not in a name: & ^ % ! and a dot, .old or .tmp at its end')
+    if new and (twin := next((a for a in accounts() if a.lower() == n.lower()), None)): raise Fail(f'there is an account {twin!r} already: write it the same way, or take another name')      # Windows and macOS keep both in one folder
 
 def read_config():
     p = DATA / 'config.json'

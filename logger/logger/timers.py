@@ -39,7 +39,7 @@ def _span(text):
 def _clock(text, now):
     """'09:00' / '7PM' / '2026-12-24 08:00' / 'friday 7:30 pm' -> that moment (local PC time), or None"""
     t = text.strip().lower()
-    try: return datetime.fromisoformat(t)
+    try: at = datetime.fromisoformat(t); return at.astimezone().replace(tzinfo=None) if at.tzinfo else at      # with an offset, "+01:00": the same moment on this PC's clock
     except ValueError: pass
     m = re.fullmatch(r"(?:([a-z]+|\d{4}-\d\d-\d\d)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", t)
     if not m or (m[3] is None and m[4] is None): return None
@@ -49,7 +49,8 @@ def _clock(text, now):
         h = h % 12 + (12 if m[4] == "pm" else 0)
     if h > 23 or mi > 59: raise ValueError(f"bad time {text!r}")
     at = now.replace(hour=h, minute=mi, second=0, microsecond=0)
-    if m[1]: return datetime.combine(_day(m[1], now), at.time())
+    if m[1]:
+        at = datetime.combine(_day(m[1], now), at.time()); return at + timedelta(days=7) if at <= now and m[1][:3] in DAYS else at      # "friday 19:30" on a Friday morning is this evening
     return at if at > now else at + timedelta(days=1)
 
 
@@ -89,7 +90,7 @@ def _day(text, now):
     """'2026-12-24' / 'today' / 'tomorrow' / 'friday' -> that date"""
     t = text.strip().lower()
     if t in ("today", "tomorrow"): return (now + timedelta(days=t == "tomorrow")).date()
-    if t in DAYS or t in [d.lower() for d in calendar.day_name]: return (now + timedelta(days=(DAYS.index(t[:3]) - now.weekday()) % 7 or 7)).date()
+    if t in DAYS or t in [d.lower() for d in calendar.day_name]: return (now + timedelta(days=(DAYS.index(t[:3]) - now.weekday()) % 7)).date()
     try: return datetime.strptime(t, "%Y-%m-%d").date()
     except ValueError: raise ValueError(f"cannot read the day {text!r}: use 2026-12-24, today, tomorrow or a weekday") from None
 
@@ -169,6 +170,9 @@ def list_timers():
     return [{k: t[k] for k in ("id", "at", "repeat", "message", "session")} for t in all_timers()]
 
 
+def unowned(session): return session in (None, "", "?") or session.startswith("pid-")      # set by hand in a terminal: it belongs to no chat
+
+
 def del_timer(timer):
     """remove a timer by id"""
     import logger
@@ -181,7 +185,7 @@ def due(session=None):
     import logger
     now, out = datetime.now(), []
     for t in all_timers():
-        if datetime.fromisoformat(t["at"]) > now or (session and t["session"] not in (session, None, "", "?")):
+        if datetime.fromisoformat(t["at"]) > now or (session and t["session"] != session and not unowned(t["session"])):
             continue
         was, late = t["at"], now - datetime.fromisoformat(t["at"])
         old, nxt = json.dumps(t), _next(t, now)

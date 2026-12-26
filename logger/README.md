@@ -50,12 +50,12 @@ Chats are kept in a separate full-text index (`transcripts.db`) that reads only 
 
 A message for Claude at a time, after a while, or again and again:
 
-    python logger/logger.py timer 35m "look at the build"
-    python logger/logger.py timer 09:00 "check the overnight jobs" --repeat weekdays
-    python logger/logger.py timer "friday 19:00" "weekly report" --repeat weekly
-    python logger/logger.py timer "2027-03-01 09:00" "renew the domain"
-    python logger/logger.py timer "0 9 * * mon" "plan the week"        # minute hour day month weekday, as in cron
-    python logger/logger.py timers        # and: timer-del ID
+    python "$HOME/.claude-plus/logger/logger.py" timer 35m "look at the build"
+    python "$HOME/.claude-plus/logger/logger.py" timer 09:00 "check the overnight jobs" --repeat weekdays
+    python "$HOME/.claude-plus/logger/logger.py" timer "friday 19:00" "weekly report" --repeat weekly
+    python "$HOME/.claude-plus/logger/logger.py" timer "2027-03-01 09:00" "renew the domain"
+    python "$HOME/.claude-plus/logger/logger.py" timer "0 9 * * mon" "plan the week"        # minute hour day month weekday, as in cron
+    python "$HOME/.claude-plus/logger/logger.py" timers        # and: timer-del ID
 
 `--repeat`: daily, weekly, monthly, yearly, weekdays, weekends, day names (`mon,fri`), `every 3 days`, `every 45m`, or a formula.
 A timer never gets lost: if the PC was off or Claude was closed, it comes as soon as they are back, once. The Claude+ tray program wakes the chat; without it the message comes with your next one.

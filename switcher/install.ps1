@@ -40,7 +40,9 @@ $acc = Join-Path $env:USERPROFILE '.claude\commands\account.md'
 if ((Test-Path $acc) -and (Select-String -Path $acc -Pattern 'claude-account-switcher|claude-switch' -Quiet)) { Remove-Item $acc -Force }
 $ErrorActionPreference = 'Continue'   # from here on a warning of the claude command is no reason to stop
 if (Get-Command claude -EA SilentlyContinue) {
-  $mk = $src   # the switcher's marketplace is its own folder (Claude+ keeps it under switcher/)
+  $mk = Join-Path $dest 'menu'; Remove-Item $mk -Recurse -Force -EA SilentlyContinue; New-Item -ItemType Directory -Force $mk | Out-Null   # a copy that stays: the download folder goes away, and Claude Code reads the plugin from here
+  foreach ($x in '.claude-plugin', 'plugin') { Copy-Item (Join-Path $src $x) $mk -Recurse }
+  claude plugin marketplace remove claude-account-switcher 2>&1 | Out-Null   # an older version had named the download folder
   claude plugin marketplace add $mk 2>&1 | Out-Null
   claude plugin install account-switcher@claude-account-switcher 2>&1 | Out-Null
   claude plugin update account-switcher@claude-account-switcher 2>&1 | Out-Null

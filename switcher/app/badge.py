@@ -86,9 +86,12 @@ def ring():
     if not root: return
     if str(root) not in sys.path: sys.path.append(str(root))
     import timers, switch as S
-    now = time.strftime('%Y-%m-%dT%H:%M:%S'); waiting = {x['session'] for x in timers.list_timers() if x['at'] <= now}
+    now = time.strftime('%Y-%m-%dT%H:%M:%S'); waiting = {'' if timers.unowned(x['session']) else x['session'] for x in timers.list_timers() if x['at'] <= now}
     if not waiting: return
     busy, shut = {sid for sid, status, _ in S.live_sessions() if status == 'busy'}, S.chats()
+    if '' in waiting:                                                         # set by hand in a terminal: the chat used last gets it
+        at = lambda sid: max((f.stat().st_mtime for f in S.projects().glob(f'*/{sid}.jsonl')), default=0)
+        waiting = waiting - {''} | set(sorted((sid for sid, away in shut.items() if not away and at(sid)), key=at)[-1:])
     for sid in waiting - busy:
         info = S.session_info(sid)
         if not info or shut.get(sid): continue                            # that chat is gone or archived: the timer stays in the list, and rings when it is back

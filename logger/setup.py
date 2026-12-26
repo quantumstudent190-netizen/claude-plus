@@ -208,8 +208,8 @@ def pack(name, on):
 
 
 def for_this_pc(t):
-    """a guide with the paths of this PC. A user name may hold a space: then each path stands in quotes"""
-    here, q = PLUS.as_posix(), lambda p: f'"{p}"' if " " in p else p
+    """a guide with the paths of this PC. A user name may hold a space or an apostrophe: then each path stands in quotes"""
+    here, q = PLUS.as_posix(), lambda p: f'"{p}"' if re.search(r"[^\w./:-]", p) else p
     t = re.sub(r'(?<!["\w])(?:~|\$HOME)/\.claude-plus((?:/[\w.-]*\w)*/?)', lambda m: q(here + m[1]), t).replace("~/.claude-plus", here).replace("$HOME/.claude-plus", here)
     return t if WINDOWS else re.sub(rf'\bpython (?="?{re.escape(here)})', lambda m: q(Path(sys.executable).as_posix()) + " ", t)
 
@@ -226,7 +226,7 @@ def plugin_():
     out, quiet = PLUS / "plugin.new", PLUS / "quiet-addon.new"                # made ready here, then put in place file by file: running chats read the old ones until then
     shutil.rmtree(out, ignore_errors=True); shutil.rmtree(quiet, ignore_errors=True)
     shutil.copytree(SRC / "plugin", out); shutil.copytree(SRC / "quiet" if SRC != PLUS.resolve() else PLUS / "quiet-addon", quiet, ignore=shutil.ignore_patterns("*.test.ts"))      # run from the installed copy, the source is this folder
-    f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
+    f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("'~/.claude-plus/quiet/'", json.dumps(PLUS.as_posix() + "/quiet/")), encoding="utf-8")
     for f in out.rglob("*.md"): f.write_text(for_this_pc(f.read_text(encoding="utf-8")), encoding="utf-8")
     p = packs()
     for n in sorted(p.switched() & set(p.packs())): attempt(f"the newer skills of the pack {n} (the ones you have stay)", lambda n=n: p.on(n))      # fetches only what changed
@@ -379,7 +379,7 @@ def watchdog(on):
     (d / "no").unlink(missing_ok=True)
     if not WINDOWS: at_sign_in("watchdog", f)
     else:
-        shortcut().parent.mkdir(parents=True, exist_ok=True); shortcut().write_text(f'CreateObject("WScript.Shell").Run """{exe}"" ""{f}""", 0, False\n', encoding="mbcs")
+        shortcut().parent.mkdir(parents=True, exist_ok=True); shortcut().write_text(f'CreateObject("WScript.Shell").Run """{exe}"" ""{f}""", 0, False\n', encoding="utf-16")
         for flags in (0x09000208, 0x08000208):               # first out of the group of programs that Claude holds; where Windows refuses that, inside (hooks/prompt_memory.py starts it again when it ends)
             try: subprocess.Popen([str(exe), str(f)], cwd=d, creationflags=flags, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); break
             except PermissionError: pass

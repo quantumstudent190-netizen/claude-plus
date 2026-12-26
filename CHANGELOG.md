@@ -26,7 +26,11 @@
 - Skill proposals measured anew on 200 real messages: the small model alone 89% right, with Claude's decision 95%; numbers in the README. The door now says that a proposal is a guess.
 - Messages to other chats (`tell`) and timers never get lost, built anew: each one is a file of its own that only its chat takes away. Many at the same moment, a chat at work, one in a terminal, one that stays closed for days: all of them wait. An archived chat is refused, and its timer rings when it is back. A message goes at once unless the account is known to be full (`test_switch.py`, `test_wake.py`, `test_alarm.py`).
 - A PC watchdog that has ended, whatever ended it, is started again with your next message (`test_guardian.py`).
-- A Windows user name with a space: the commands Claude+ prints and writes into its guides stand in quotes (`test_hints.py`).
+- A Windows user name with a space, an apostrophe or letters of another language: the commands Claude+ prints and writes into its guides stand in quotes, and the watchdog starts (`test_hints.py`).
+- The right-click menu of the switcher is read from a folder that stays. Until now it was the download folder, so the menu was gone after an update.
+- Timers: "friday 19:30" said on a Friday morning is this evening, not next week. A time with an offset (`+01:00`) works. One that you set by hand in a terminal goes to the chat you used last; it never came before (`test_timers.py`, `test_alarm.py`).
+- Two account names that differ only in capital letters are refused; Windows and macOS keep both in one folder.
+- Python 3.9 really is enough: all tests also run on it.
 - The switcher names its commands when it does not know one.
 - Wrong words, missing files, a damaged notebook: every command answers in plain words, and names the newest checked copy of the notebook (`test_words.py`).
 - `photoreal-threejs`: the ten new techniques were each tried in a scene and measured; five texts were corrected.
