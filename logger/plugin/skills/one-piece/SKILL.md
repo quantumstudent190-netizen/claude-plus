@@ -13,7 +13,7 @@ Good work is one piece: few joints, one rule, right by construction. The best pi
 2. **Is the answer there already?** A log, the history, a finished tool, the original. Read before you guess, reuse before you make.
 3. **What is the one rule that covers every case?** Many special cases mean the rule is not found yet.
 4. **Can it be wrong?** Look for one real input that breaks it. Found one: do not patch. Build that piece again so that this fault, and its relatives, cannot happen.
-5. **What can go?** Take out one part, one step, one option. Still does all of it: it stays out.
+5. **What is the dumbest thing that would do?** A question, a short reminder that comes back, a list, a file, one number. Take that. Then take out one part, one step, one option more: still does all of it, it stays out.
 
 One line back: what the one piece is, and what you left out.
 
