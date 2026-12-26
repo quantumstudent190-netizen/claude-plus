@@ -50,5 +50,10 @@ if os.name == "nt":                                                             
     for wrong in (['say "a&b"'], ["a>b", 'q"']):
         try: bad.append("not refused: " + jobs.line(["echo", "x", "&&", str(T / "c d.cmd"), *wrong]))
         except SystemExit as e: bad += [] if "cannot hand" in str(e) else [str(e)]
+    tell("a command of two lines", [J, "run", "two", "--goal", "7", "--", "echo a\necho b"], "only the first line", 1)
+sys.path.insert(0, str(HERE / "hooks")); import datetime; from prompt_memory import shutting      # near the shutdown time, over midnight too
+for h, m in ((0, 0), (1, 0), (22, 0), (23, 59)):
+    near = {k for k in range(1440) if shutting(datetime.datetime(2026, 1, 1, k // 60, k % 60), h, m)}
+    if near != {(h * 60 + m + k) % 1440 for k in range(-30, 180)}: bad.append(f"shutdown time {h}:{m}")
 shutil.rmtree(T, ignore_errors=True)
 print(*bad or ["ok: 33 wrong words, missing files and damaged data are answered in plain words; 80 odd calls end quietly; 16 odd words of a job arrive as they are"], sep="\n"); sys.exit(bool(bad))

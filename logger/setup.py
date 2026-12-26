@@ -281,6 +281,7 @@ def install():
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
         attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
     if not (PLUS / "strict").exists(): py, me = "python" if WINDOWS else f'"{Path(sys.executable).as_posix()}"', (PLUS / "setup.py").as_posix(); print(f'It only gives hints (a change to Claude+ itself asks you). Strict mode:  {py} "{me}" strict on')
+    if switched_off(): print(f"Still off, as you left it: {switched_off()}. On again: setup.py on NAME")
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: delete the lines you do not want in its rules.md, habits.md and tools.md (keep the file rules.md, even empty); Claude also names the timers and never-rules it made, ask it to take them out. All of Claude+ away: setup.py uninstall --all")
 
 
@@ -457,6 +458,9 @@ def stop_watchdog():
 
 
 def uninstall(everything):
+    if (PLUS / "jobs/jobs.py").is_file():
+        said = subprocess.run([sys.executable, str(PLUS / "jobs/jobs.py"), "ls"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout
+        if names := re.findall(r"(?m)^(\S+) +running ", said): sys.exit(f"Nothing was changed: these jobs still run: {', '.join(names)}. Wait for them, or stop each one (python \"{(PLUS / 'jobs/jobs.py').as_posix()}\" stop NAME). Then uninstall again.")
     was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog(); shortcut().unlink(missing_ok=True)
     if not WINDOWS: switcher(False)
     for i in OURS: claude("uninstall", i, need=False)
@@ -489,11 +493,15 @@ def uninstall(everything):
         if not WINDOWS: shutil.rmtree(PLUS / "node", ignore_errors=True); shutil.rmtree(PLUS / "python", ignore_errors=True)      # fetched by install.sh; the program that runs now goes on without its files
         (PLUS / "installed.json").unlink(missing_ok=True); (PLUS / "strict").unlink(missing_ok=True)
     print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; delete that folder when you do not want them any more."))
+    if everything and PLUS.exists(): print(f"Some files in {PLUS} are still in use and stayed. Close Claude Code, then delete that folder.")
 
 
 def strict(on):
     f = PLUS / "strict"; f.write_text("", encoding="utf-8") if on else f.unlink(missing_ok=True)
     print("Strict: Claude answers the door first, and the guards really stop it." if on else "Friendly: Claude only reads the hints; a change to Claude+ itself still asks you.")
+
+
+def switched_off(): return ", ".join((PLUS / "off.txt").read_text(encoding="utf-8").split()) if (PLUS / "off.txt").exists() else ""
 
 
 def switch(name, on):
@@ -519,5 +527,5 @@ if __name__ == "__main__":
     elif a == ["pack", "list"]: packs().show()
     elif a[:2] in (["pack", "on"], ["pack", "off"]) and len(a) == 3: pack(a[2], a[1] == "on")
     elif a in (["watchdog", "on"], ["watchdog", "off"]): watchdog(a[1] == "on")
-    elif a == ["parts"]: print("off: " + ((PLUS / "off.txt").read_text(encoding="utf-8").replace("\n", ", ") if (PLUS / "off.txt").exists() else "nothing"))
+    elif a == ["parts"]: print("off: " + (switched_off() or "nothing"))
     else: print(__doc__)

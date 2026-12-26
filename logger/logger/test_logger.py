@@ -76,6 +76,28 @@ class Folders(unittest.TestCase):
 
 
 class Search(unittest.TestCase):
+    def test_what_was_safe_stays_safe(self):
+        d = TMP / "it's Ł safe"; d.mkdir(); f = d / "a.txt"; f.write_text("good"); g = L.goal_set("build it", "x", session="S1")["goal"]; L.acquire(d, "S1", g); L.acquire(d, "S1")
+        self.assertEqual(L.folders()[-1]["goal"], g); L.goal_done(g); f.write_text("BROKEN"); L.goal_done(g); copy = lambda: (Path(L.duplicate(d, "ME")["work_in"]) / "a.txt").read_text()
+        self.assertEqual(copy(), "good"); (L._safe(L._norm(d)) / "99999999-000000").mkdir()      # half a copy, left by a crash
+        L.release(d); L.acquire(d, "S1"); self.assertEqual(copy(), "good")
+        h = L.goal_set("and more", "x", session="S1")["goal"]; L.acquire(d, "S1", h); L.goal_done(h, aside=True); self.assertEqual(copy(), "good")
+        deep = d
+        while len(str(deep)) < 240: deep = deep / "deeper"
+        L.far(deep).mkdir(parents=True); L.far(deep / "end.txt").write_text("deep"); L.snapshot(d); w = Path(L.duplicate(d, "ME")["work_in"]); self.assertEqual(L.far(w / deep.relative_to(d) / "end.txt").read_text(), "deep"); L.release(d)
+
+    def test_a_clean_search_counts_only_for_what_it_saw(self):
+        g = L.goal_set("make it perfect", "x", session="S2")["goal"]; L.state_set("todo", f"goal {g}/1-a", "a; skills: none"); L.state_set("perfect", f"goal {g}", "clean: helper, 12:00, searched every use, nothing found"); L.state_set("todo", f"goal {g}/1-a", "a; skills: none")
+        L.state_set("todo", f"goal {g}/2-b", "b; skills: none"); [L.state_del("todo", f"goal {g}/{x}") for x in ("1-a", "2-b")]; self.assertRaisesRegex(ValueError, "perfect", L.goal_done, g)
+        L.state_set("perfect", f"goal {g}", "clean: helper, 13:00, searched every use, nothing found"); L.goal_done(g)
+
+    def test_adopt_and_all_goals(self):
+        L.TX_ROOT, was = TMP / "tx9", L.TX_ROOT; (TMP / "tx9/p").mkdir(parents=True); (TMP / "tx9/p/new9.jsonl").write_text("old9"); gs = [L.goal_set(f"w{i}", "x", session="old9")["goal"] for i in range(8)]; d = TMP / "mine9"; L.acquire(d, "old9", gs[0])
+        try: self.assertEqual(L.goal_adopt(gs[0], "old9", "new9")["moved"], 1)
+        finally: L.TX_ROOT = was
+        L.acquire(d, "new9"); L.release(d); self.assertEqual(len(L.goal_get(session="old9")), 7); self.assertGreaterEqual(len(L.goal_get(everyone=True)), 8); self.assertEqual(len(L.goal_get(session="old9", n=2)), 2)
+        for i in gs: L.goal_done(i, aside=True)
+
     def test_many_at_the_same_moment(self):
         """a new notebook opened by many chats at once loses nothing; copies at the same moment each stand alone; half a copy never stays"""
         import subprocess; from concurrent.futures import ThreadPoolExecutor
@@ -86,8 +108,12 @@ class Search(unittest.TestCase):
         d = TMP / "many"; d.mkdir(); (d / "a.txt").write_text("v"); L.acquire(d, "OWNER")
         with ThreadPoolExecutor(6) as ex: got = [*ex.map(lambda i: L.snapshot(d)["safe"], range(6)), *ex.map(lambda i: L.duplicate(d, "ME")["work_in"], range(6))]
         self.assertEqual(len(set(got)), 12); self.assertTrue(all((Path(g) / "a.txt").read_text() == "v" for g in got))
+        code = "import sys, time; sys.path.insert(0, sys.argv[1]); import logger as L; L.db(); time.sleep(max(0, float(sys.argv[3]) - time.time())); L.acquire(sys.argv[2], sys.argv[4])"
+        for k in range(3):
+            at = time.time() + 1.5; ps = [subprocess.Popen([sys.executable, "-c", code, str(Path(L.__file__).parent), str(TMP / f"one{k}"), str(at), f"chat{i}"], env={**os.environ, "LOGGER_DB": str(TMP / f"new{k}" / "logger.db")}, stderr=subprocess.DEVNULL) for i in range(5)]
+            self.assertEqual(sorted(p.wait() for p in ps), [0, 1, 1, 1, 1])
         before = set(TMP.rglob("*")); import shutil; old = shutil.copytree
-        def broken(src, to, **k): (Path(to) / "half").write_text("x"); raise shutil.Error([("a", "b", "is in use")])
+        def broken(src, to, **k): (Path(to) / "half").write_text("x"); (Path(to) / "half").chmod(0o400); raise shutil.Error([("a", "b", "is in use")])
         shutil.copytree = broken
         try: self.assertRaisesRegex(ValueError, "is in use", L.snapshot, d)
         finally: shutil.copytree = old

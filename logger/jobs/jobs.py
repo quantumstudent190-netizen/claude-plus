@@ -144,6 +144,7 @@ def main(a):
             else: raise SystemExit(f"unknown option {rest[0]}")
         cmd = line(rest[1:])   # keeps quotes: " ".join turned bash -c "a; b" into a hung python prompt (2026-12-18)
         if not cmd: raise SystemExit("give the command after --")
+        if os.name == "nt" and re.search(r"[\r\n]", cmd := cmd.strip()): raise SystemExit("Windows would run only the first line of this command: put the lines into a file and run that file")
         if not os.path.isdir(cwd): raise SystemExit(f"there is no folder {cwd}")
         if goal is None or goal not in open_goals():
             raise SystemExit(f"every job serves an open goal: --goal N (open goals: {sorted(open_goals())}; the logger-keeper agent sets one)")
@@ -171,7 +172,7 @@ def main(a):
         for n, j in r.items():
             s = state(n, j)
             if "--all" in a or s.startswith(("running", "lost")):
-                print(f"{n:24} {s:34} goal {j.get('goal', '-')!s:4} started {j['started']}  {j['cmd'][:70]}")
+                print(f"{n:24} {s:34} goal {j.get('goal', '-')!s:4} started {j['started']}  {' '.join(j['cmd'].split())[:70]}")
         return 0
     if c == "rearm":
         for n, j in r.items():
