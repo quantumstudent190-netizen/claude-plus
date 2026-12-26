@@ -1,5 +1,5 @@
 ## SKILLS
-- (Your own rules stand in ~/.claude/claude-plus/rules.md; the skill own-rules fills it from your files.)
+- (Your own rules stand in ~/.claude/claude-plus/rules.md.)
 ## MID
 - One current goal at a time; its steps stand in the notebook. Save new facts and decisions at once.
 - Waiting is not idling: start the next independent step. Long commands run through jobs/jobs.py and are watched.

@@ -22,6 +22,6 @@ T = (ROOT / "logger/plugin/skills/tools/SKILL.md").read_text(encoding="utf-8"); 
 programs = {Path(f).name for f in F if re.fullmatch(r"logger/[\w-]+/[\w-]+\.py", f) and "/test_" not in f} - {x for x, k in table.items() if k == "fixed" and x not in ("mind.py", "never.py", "containers.py")} - INSIDE
 servers = set(re.findall(r'server = \{"(\w+)"|server\["(\w+)"\]', (ROOT / "logger/setup.py").read_text(encoding="utf-8"))); servers = {a or b for a, b in servers} - {"logger"}
 agents = {Path(f).stem for f in F if f.startswith("logger/plugin/agents/")}; skills = {f.split("/")[3] for f in F if re.fullmatch(r"logger/plugin/skills/[^/]+/SKILL\.md", f)} - {"tools"}
-bad |= {f"skill tools does not name {x}" for x in programs | servers | agents | skills if x.lower() not in T.lower()}; assert servers == {"hands", "obscura"} and "jobs.py" in programs and "helper" in agents, (servers, programs, agents)      # every tool is on the list
+bad |= {f"skill tools does not name {x}" for x in programs if f"/{x}" not in T} | {f"skill tools does not name {x}" for x in agents | skills if f"`{x}`" not in T} | {f"skill tools does not name {x}" for x in servers if f"**{x}**" not in T.lower()}; assert servers == {"hands", "obscura"} and "jobs.py" in programs and "helper" in agents, (servers, programs, agents)      # every tool is on the list
 if bad: sys.exit("\n".join(sorted(bad)))
 assert n > 50, n; print(f"ok: {n} programs, words and files named in the guides are there")

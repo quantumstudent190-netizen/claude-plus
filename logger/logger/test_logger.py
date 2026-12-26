@@ -20,8 +20,24 @@ class Notes(unittest.TestCase):
         r = L.log_read([f"fold:{f}"])[0]; self.assertEqual((r["summary"], r["notes"]), ("all of it", ids[:2])); self.assertEqual(len(L.log_list(day, project="P1")), 6)
 
     def test_goals_show_their_steps(self):
-        g = L.goal_set("a shed", "build it", session="G")["goal"]; L.state_set("todo", f"goal {g}/2-paint", "paint it"); L.state_set("todo", f"goal {g}/1-wood", "buy wood"); L.state_set("todo", f"goal {g}0/1-other", "x")
-        self.assertEqual(list(L.goal_get(session="G")[0]["steps"].items()), [("1-wood", "buy wood"), ("2-paint", "paint it")])
+        g = L.goal_set("a shed", "build it", session="G")["goal"]; L.state_set("todo", f"goal {g}/2-paint", "paint it; skills: none"); L.state_set("todo", f"goal {g}/1-wood", "buy wood; skills: saw, plug:nail; waits: x"); L.state_set("todo", f"goal {g}0/1-other", "x; skills: none")
+        self.assertEqual(list(L.goal_get(session="G")[0]["steps"].items()), [("1-wood", "buy wood; skills: saw, plug:nail; waits: x"), ("2-paint", "paint it; skills: none")])
+        for bad in ("x", "x; skills:", "x; skills: ;", "good skills: a", ""):      # a step without them is refused, nothing is written
+            with self.assertRaises(ValueError): L.state_set("todo", f"goal {g}/3-no", bad)
+        L.state_set("todo", "a loose note", "x"); self.assertEqual(len(L.goal_get(session="G")[0]["steps"]), 2)
+
+    def test_goals_close_one_after_the_other(self):
+        new = lambda n: L.goal_set(n, n, session="O")["goal"]; step = lambda g, n, more="": L.state_set("todo", f"goal {g}/{n}", f"x; skills: none{more}"); gone = lambda g, n: L.state_del("todo", f"goal {g}/{n}")
+        def no(g, word):
+            with self.assertRaisesRegex(ValueError, word): L.goal_done(g)
+        a, b, c = new("a"), new("b"), new("c"); other = L.goal_set("z", "z", session="P")["goal"]; no(99999, "no goal")
+        step(b, "1-x"); no(b, "open steps: 1-x"); gone(b, "1-x"); no(b, f"older goal {a}:"); step(a, "1-x"); no(b, f"older goal {a}:")
+        for w in ("; waits: a job", "; waits: goal 99999", f"; waits: goal {other}"): step(a, "1-x", w); no(b, f"older goal {a}:")      # not the person, not an open goal of this chat
+        step(a, "1-x", f"; waits: goal {c}"); step(a, "2-y"); no(b, f"older goal {a}:"); gone(a, "2-y"); L.goal_done(b); L.goal_done(b)      # everything of the older one waits for a later one
+        L.goal_done(c); no(a, "open steps"); gone(a, "1-x"); L.goal_done(a); L.goal_done(other)
+        d, e = new("d"), new("e"); step(d, "1-x"); step(d, "2-y", "; waits: owner"); no(e, f"older goal {d}:"); step(d, "1-x", "; waits: owner"); L.goal_done(e); L.goal_done(d, aside=True)
+        f = new("f"); [step(f, f"{i}-s") for i in range(6)]; step(f, "3-s", "; again")                  # small goals: the seventh open step is refused
+        with self.assertRaisesRegex(ValueError, "two goals"): step(f, "7-s")
 
     def test_every_command_runs(self):
         import re, subprocess; run = lambda *a: subprocess.run([sys.executable, L.__file__, "--session", "S", *a], capture_output=True, text=True, encoding="utf-8")

@@ -13,6 +13,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | `helper` | Haiku | no real thinking: run, fetch, sort, copy, count, search, run tests |
 | `worker` | Sonnet | real work with a clear end: code, texts, repairs, judging a result |
 | `advisor` | Opus | a second mind before a hard decision; only reads |
+| `art` | Opus | what people see and hear: films, music, pages, posts; gives you files and texts, publishes nothing |
 | `logger-keeper` | Sonnet | the only one who writes goals and plans |
 | you | | plan, brief, check, decide; what is seen (design, pictures) goes to the strongest model |
 

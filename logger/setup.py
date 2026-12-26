@@ -298,7 +298,7 @@ def watchdog(on):
     print("The PC watchdog is on: " + ("games and Windows come first, Claude's heavy work waits." if WINDOWS else "Claude's heavy work gives way to you.") + "  Off: setup.py watchdog off")
 
 
-NEWEST = "https://api.github.com/repos/quantumstudent190-netizen/claude-plus/releases/latest"
+NEWEST = "https://github.com/quantumstudent190-netizen/claude-plus/releases/latest"      # leads to .../tag/vX; GitHub's own question address allows only 60 an hour for one address
 CODE_AT = "https://github.com/quantumstudent190-netizen/claude-plus/archive/refs/tags/v{}.tar.gz"
 
 
@@ -318,20 +318,22 @@ def update(itself=False):
     have = read(PLUS / "installed.json").get("version")
     if not number(have): sys.exit("Claude+ is not installed here.")
     try:
-        with urllib.request.urlopen(urllib.request.Request(NEWEST, headers={"User-Agent": "claude-plus"}), timeout=30) as r: new = str(json.load(r).get("tag_name", "")).removeprefix("v")
+        with urllib.request.urlopen(urllib.request.Request(NEWEST, headers={"User-Agent": "claude-plus"}), timeout=30) as r: new = r.geturl().rpartition("/tag/v")[2]
     except (OSError, ValueError, http.client.HTTPException) as e: sys.exit(f"The newest version could not be read ({e}). Nothing was changed.")
     if not number(new): sys.exit("The newest version could not be read. Nothing was changed.")
     if number(new) <= number(have): print(f"Claude+ {have} is the newest version."); return
-    tmp = Path(tempfile.mkdtemp(prefix="claudeplus-"))
+    tmp = Path(tempfile.mkdtemp(prefix="claudeplus-")); began = False
     try:
         with urllib.request.urlopen(CODE_AT.format(new), timeout=120) as r, tarfile.open(fileobj=io.BytesIO(r.read())) as t: t.extractall(tmp, filter="data")
         src = next((d for d in tmp.iterdir() if (d / "logger/setup.py").is_file()), None)
         if not src or f'VERSION = "{new}"' not in (src / "logger/setup.py").read_text(encoding="utf-8"): sys.exit(f"The download is not Claude+ {new}. Nothing was changed.")
-        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(src / "install.ps1")] if WINDOWS else ["sh", str(src / "install.sh")], cwd=src, stdin=subprocess.DEVNULL)
+        began = True; r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(src / "install.ps1")] if WINDOWS else ["sh", str(src / "install.sh")], cwd=src, stdin=subprocess.DEVNULL)
         now = read(PLUS / "installed.json").get("version")
-        if r.returncode or now != new: sys.exit(f"The update to {new} did not finish (code {r.returncode}). Run the install line again.")
+        if r.returncode or now != new: raise OSError(f"code {r.returncode}")
         (PLUS / "updated.txt").write_text(f"Claude+ updated itself from {have} to {new}. What is new: https://github.com/quantumstudent190-netizen/claude-plus/releases/tag/v{new}", encoding="utf-8"); print(f"Claude+ {have} is now {new}. Restart Claude Code once.")
-    except (OSError, tarfile.TarError, http.client.HTTPException) as e: sys.exit(f"The update could not be fetched ({e}). Nothing was changed.")
+    except (OSError, tarfile.TarError, http.client.HTTPException) as e: 
+        if not began: sys.exit(f"The update could not be fetched ({e}). Nothing was changed.")
+        t = f"The update of Claude+ from {have} to {new} did not finish ({e}). Run the install line again."; (PLUS / "updated.txt").write_text(t, encoding="utf-8"); sys.exit(t)
     finally: shutil.rmtree(tmp, ignore_errors=True)
 
 

@@ -26,4 +26,26 @@ t = say("bake\ntailor:sew"); assert "skills-fit=yes|no" in t and "proposed for t
 d.on({"hook_event_name": "PostToolUse", "session_id": "c", "tool_name": "Skill", "tool_input": {"skill": "tailor:sew"}})
 with d.Chat("c") as c: assert c.v["fit"] == ["bake"]
 assert "skills-fit" not in say("bake", 90); reply(); assert "skills-fit" not in say("")
-print("ok: the list holds what this person installed, the proposal is asked once")
+# the keeper's skills of the current step: named with it, asked while they are not loaded, a wrong yes is sent back once
+import sqlite3
+assert [d.chosen(x) for x in ("", None, "a; skills: none", "a; done when: b; skills: bake, tailor:sew; waits: c", "SKILLS: x", "soft skills: no", "a; skills:")] == [[], [], [], ["bake", "tailor:sew"], ["x"], [], []]
+d.NOTEBOOK = str(T / "n.db"); n = sqlite3.connect(d.NOTEBOOK); n.executescript("CREATE TABLE goals(id INTEGER, meaning TEXT, words TEXT, session TEXT, at REAL, done REAL); CREATE TABLE state(kind TEXT, key TEXT, value TEXT, at REAL)")
+n.execute("INSERT INTO goals VALUES (1,'a cake','w','c',1,NULL)"); step = lambda key, value: (n.execute("DELETE FROM state"), n.execute("INSERT INTO state VALUES ('todo',?,?,1)", (key, value)), n.commit())
+load = lambda name: d.on({"hook_event_name": "PostToolUse", "session_id": "c", "tool_name": "Skill", "tool_input": {"skill": name}})
+def everything_yes():
+    d.on({"hook_event_name": "PreToolUse", "session_id": "c", "tool_name": "TodoWrite", "tool_input": {}}); return reply(*ask())
+step("goal 1/1-dough", "mix; done when: soft; skills: fold, tailor:knit"); t = say("")
+assert "Step: 1-dough. Skills for it: fold, tailor:knit." in t and "the keeper chose for this step: fold, tailor:knit" in t and "skills-fit" in ask(), t
+r = everything_yes(); assert r["do"] == "deny" and "fold, tailor:knit" in r["say"]; load("fold"); r = everything_yes(); assert r["do"] == "deny" and "this step: tailor:knit." in r["say"]; assert everything_yes()["do"] == "allow"      # one that is not there never locks
+load("tailor:knit"); t = say(""); assert "skills-fit" not in ask() and "Skills for it: fold, tailor:knit." in t; reply()
+step("goal 1/2-bake", "bake; skills: bake"); say(""); assert "skills-fit" in ask(); assert reply()["do"] == "allow"      # an honest no is taken
+step("goal 1/3-eat", "eat; skills: none"); t = say(""); assert "Skills for it" not in t and "skills-fit" not in ask()
+# the current goal is the oldest one with work left: one that waits for the person or for another open goal is passed over; rest ends with the next action
+n.execute("INSERT INTO goals VALUES (2,'a tea','w','c',2,NULL)"); n.commit()
+for value, first in (("x; waits: owner", 2), ("x; waits: goal 2", 2), ("x; waits: goal 9", 1), ("x; waits: a job", 1), ("x", 1)): step("goal 1/1-x", value); assert d.goal("c").startswith(f"Current goal {first}:"), value
+n.close()
+with d.Chat("c") as c: c.v["rest"] = True
+d.on({"hook_event_name": "PreToolUse", "session_id": "c", "tool_name": "Read", "tool_input": {}})
+with d.Chat("c") as c: assert c.v["rest"] is False
+import skill_list; old, skill_list.save = skill_list.save, lambda *a: 1 / 0; assert say("") ; skill_list.save = old      # the list cannot be written: the door still speaks
+print("ok: the list holds what this person installed, the proposal is asked once, the skills of a step until they are loaded")

@@ -1,6 +1,6 @@
 """SessionStart and Stop with asyncRewake: listens while a chat is idle, so that a note for it starts it by itself, where you can see it.
 The account switcher writes the note (switch.py wake_all) and opens the chat with claude://resume if it is closed. Exit code 2 wakes Claude with the note.
-While Claude rests because something runs, it also looks for signs of life of each running thing: new output, a new line in a helper's chat, processor time. None for 5 minutes = Claude is woken and told."""
+While Claude rests because something runs, it also looks for signs of life of each running thing: new output, a new line in a helper's chat, processor time. None for 5 minutes = Claude is woken and told; still none: again after 10, 20, 40 minutes."""
 import ctypes, glob, json, os, re, sqlite3, sys, tempfile, time
 STILL, LOOK, WORK = float(os.environ.get("CLAUDEPLUS_STILL") or 300), float(os.environ.get("CLAUDEPLUS_LOOK") or 10), .01      # seconds without a sign; seconds between two looks; processor share that counts as work
 DIR = os.path.join(os.environ.get("CLAUDE_SWITCH_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "claude-switch"), "wake")
@@ -42,7 +42,11 @@ class Watch:
     """the signs of life of what runs while Claude rests"""
     def __init__(self, sid, e):
         self.sid, self.chat, self.tasks = sid, str(e.get("transcript_path") or ""), [t for t in e.get("background_tasks") or [] if t.get("id")] if e.get("hook_event_name") == "Stop" else []
-        self.at = os.path.getsize(self.chat) if os.path.isfile(self.chat) else 0
+        self.said = os.path.join(DIR, sid + ".still"); self.told = {}                # {task: [its traces at the last alarm, seconds until the next]}
+        try:
+            with open(self.said, encoding="utf-8") as f: d = json.load(f)
+            self.told = {k: v for k, v in d.items() if k in {t["id"] for t in self.tasks} and isinstance(v[1], (int, float))}
+        except (OSError, ValueError, AttributeError, TypeError, IndexError, KeyError): pass
         now = time.time(); self.files, self.cpu, self.used, self.sign = {}, {}, {}, {t["id"]: now for t in self.tasks}
         for t in self.tasks: self.files[t["id"]] = self.trace(t)
 
@@ -71,12 +75,6 @@ class Watch:
                 for i in mine: self.used[i] = self.used.get(i, 0) + now - self.cpu.get(key, now)
                 self.cpu[key] = now
 
-    def woke(self):
-        """Claude works again: new words of its own in the chat"""
-        try:
-            with open(self.chat, "rb") as f: f.seek(self.at); return bool(re.search(rb'"type": ?"(?:assistant|user)"', f.read()))
-        except OSError: return False
-
     def rests(self):
         """the door let the round end because something runs"""
         f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "door.db")
@@ -87,6 +85,10 @@ class Watch:
         except (sqlite3.Error, TypeError, ValueError): return None
         return v if v.get("rest") else None
 
+    def pause(self, i):
+        """5 minutes; the same thing, still without a sign since the last alarm: twice as long each time"""
+        was = self.told.get(i); return was[1] if was and [list(x) for x in was[0]] == [list(x) for x in self.files[i]] else STILL
+
     def look(self, pid):
         """the words for Claude when something shows no sign of life, else nothing"""
         if not self.tasks: return ""
@@ -94,12 +96,14 @@ class Watch:
         now = time.time(); still = []
         for t in self.tasks:
             i = t["id"]; new = self.trace(t)
-            if new != self.files[i] or self.used.get(i, 0) >= STILL * WORK: self.files[i], self.used[i], self.sign[i] = new, 0, now
-            elif now - self.sign[i] >= STILL: still.append(t)
+            if new != self.files[i] or self.used.get(i, 0) >= STILL * WORK: self.files[i], self.used[i], self.sign[i] = new, 0, now; self.told.pop(i, None)
+            elif now - self.sign[i] >= self.pause(i): still.append(t)
         if not still: return ""
         v = self.rests()
-        if self.woke() or not v: self.tasks = []; return ""                 # at work again, or not resting: nothing to say
-        return "Something you wait for shows no sign of life for %d minutes (no output, no new line, hardly any processor time): " % (STILL // 60) + "; ".join(f"{t['id']} {str(t.get('description') or '')[:80]}" + (f" (goal {g})" if (g := v.get("of", {}).get(t["id"])) else "") for t in still) + ". Look at it now. Hanging, or started only to wait: stop it (TaskStop) and go on with the goal. Really at work somewhere else: do the next piece of the current goal meanwhile; nothing left to do: end your turn with the one word \"waiting\"."
+        if not v: self.tasks = []; return ""                                 # at work again, or not resting: nothing to say
+        for t in still: self.told[t["id"]] = [self.files[t["id"]], 2 * self.pause(t["id"])]
+        with open(self.said, "w", encoding="utf-8") as f: json.dump(self.told, f)
+        return "Something you wait for shows no sign of life for %d minutes or more (no output, no new line, hardly any processor time): " % (STILL // 60) + "; ".join(f"{t['id']} {str(t.get('description') or '')[:80]}" + (f" (goal {g})" if (g := v.get("of", {}).get(t["id"])) else "") for t in still) + ". Look at it now. Hanging, or started only to wait: stop it (TaskStop) and go on with the goal. Really at work somewhere else: do the next piece of the current goal meanwhile; nothing left to do: end your turn with the one word \"waiting\"."
 
 
 def main():

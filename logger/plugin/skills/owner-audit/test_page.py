@@ -177,6 +177,8 @@ def page_test(job):
         say('the wheel zooms, in the chat too', J('OA.cam.s') > s, (s, J('OA.cam.s')))
         s = J('OA.cam.s'); pg.click('[aria-label="Zoom in"]'); rest(); say('so does the button', J('OA.cam.s') > s or s >= 2.2)
         pg.fill('.talk textarea', 'a map comment'); say('a comment line is on every map', J('OA.all.filter(o => o.c).length === 1 && document.querySelectorAll(".n.c").length === 1'))
+        J('window.SENT = []; window.sendPrompt = t => SENT.push(t); 0'); pg.press('.talk textarea', 'Enter'); got = J('SENT.at(-1)') or (pg.input_value('.out textarea') if pg.query_selector('.out textarea') else '')
+        say('a comment on a map goes out', 'a map comment' in got, got[:300])
         for scheme in ('light', 'dark'):
             pg.emulate_media(color_scheme=scheme)
             low = J(CONTRAST, ['--ink', '--soft', '--acc'])
@@ -238,6 +240,8 @@ def use_test(job):
             say('nothing of the old report is missing', all(w in text for w in ('Problems right now', 'Waits on you', 'Next steps', 'The goal, in your words', 'What it means', 'In numbers', 'Size and speed', 'The plan', 'Work running', 'Checks and robots', 'Code and copies', 'Accounts', 'Money spent', 'Risks', 'Your verdict')))
             pg.click('.go:text-is("I like it, proceed")')
             say('a button puts its words in the chat box' if chat else 'a file shows the words to copy', J('SENT.at(-1)') == 'I like it, proceed.' if chat else J('document.querySelector(".out textarea").value') == 'I like it, proceed.')
+            J('OA.pick(OA.root)'); pg.fill('.talk textarea', 'make the sky darker'); pg.press('.talk textarea', 'Enter'); got = J('SENT.at(-1)') if chat else pg.input_value('.out textarea')
+            say('a comment on a status goes out with the name of its box', 'make the sky darker' in got and J('OA.root.n') in got, got[:300])
         else:
             shut, word = J('document.querySelectorAll(".talk .go").length'), 'Send to chat' if chat else 'Copy for the chat'
             say('two buttons, no comment yet', shut == 2 and pg.inner_text('.go >> nth=0') == word, pg.inner_text('.go >> nth=0'))

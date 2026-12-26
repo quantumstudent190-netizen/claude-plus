@@ -15,6 +15,7 @@ import glob
 import argparse
 import json
 import os
+import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import sqlite3
 import sys
@@ -172,9 +173,22 @@ def goal_adopt(goal, old, session=None):
     return {"goal": goal, "moved": n, "to": new} if n else {"refused": f"goal {goal} is not owned by {old}"}
 
 
-def goal_done(goal):
-    """mark a goal finished (only when the user's goal is completely done)"""
+def waits(value, ids):
+    """a step that cannot go on: it waits for the person, or for another goal that is still open (hooks/door.py reads it the same way)"""
+    m = re.search(r"waits: (?:(owner)|goal (\d+))", str(value)); return bool(m and (m[1] or int(m[2]) in ids))
+
+
+def goal_done(goal, aside=False):
+    """mark a goal finished (only when the user's goal is completely done). One after the other: refused while it has open steps, or while an older goal of the same chat still has work.
+    aside: the person set it aside; then nothing is asked"""
     with db() as c:
+        g = c.execute("SELECT session, done FROM goals WHERE id=?", (int(goal),)).fetchone()
+        if not g: raise ValueError(f"there is no goal {goal}")
+        if not aside and not g["done"]:
+            ids = [r["id"] for r in c.execute("SELECT id FROM goals WHERE done IS NULL AND session IS ? ORDER BY id", (g["session"],))]; steps = {i: c.execute("SELECT key, value FROM state WHERE kind='todo' AND key LIKE ?", (f"goal {i}/%",)).fetchall() for i in ids if i <= int(goal)}
+            if steps[int(goal)]: raise ValueError(f"goal {goal} still has open steps: " + ", ".join(s["key"].split("/", 1)[1] for s in steps[int(goal)]))
+            older = [str(i) for i in ids if i < int(goal) and not (steps[i] and all(waits(s["value"], ids) for s in steps[i]))]
+            if older: raise ValueError(f"first the older goal {older[0]}: close it, or write into its open steps what they wait for ('waits: owner', 'waits: goal N')")
         c.execute("UPDATE goals SET done=? WHERE id=?", (time.time(), int(goal)))
         paths = [r["path"] for r in c.execute("SELECT path FROM folders WHERE goal=?", (int(goal),))]
     safe = [snapshot(x, f"goal {goal} done")["safe"] for x in paths]      # a finished goal = the latest SAFE state
@@ -199,7 +213,9 @@ def account_name(email=None):
 def state_set(kind, key, value, session=None):
     """save one live thing in the supreme memory: kind is the container (schedule, account, job, repo, fact, ...),
     key its name, value any text or JSON (e.g. a schedule's id, cron, where it runs, enabled, last run). Replaces the old value"""
+    if kind == "todo" and re.match(r"goal \d+/", key) and not re.search(r"(?:^|;)\s*skills:\s*[\w]", value, re.I): raise ValueError("a step names the skills it needs: '...; skills: NAME, NAME' or '...; skills: none' (the list: hooks/skill_list.py)")
     c = db()
+    if kind == "todo" and (g := re.match(r"goal \d+/", key)) and len({r["key"] for r in c.execute("SELECT key FROM state WHERE kind='todo' AND key LIKE ?", (g[0] + "%",))} | {key}) > 6: raise ValueError("a goal has at most 6 open steps: make it two goals")
     c.execute("INSERT OR REPLACE INTO state VALUES (?,?,?,?,?,?)", (kind, key, value, time.time(), who(session), account()))
     c.commit()
     return {"saved": f"{kind}/{key}"}
@@ -600,7 +616,7 @@ def cli(argv):
     gs = s.add_parser("goal", help="save the user's goal: their words + your meaning"); gs.add_argument("words"); gs.add_argument("meaning"); gs.add_argument("--project"); gs.add_argument("--for", dest="for_session", help="another session's id, or 'main'")
     gg = s.add_parser("goals", help="open user goals (words + meaning)"); gg.add_argument("--project", default=""); gg.add_argument("--all", action="store_true")
     ga = s.add_parser("goal-adopt", help="take back a goal set under an earlier id of this conversation"); ga.add_argument("goal", type=int); ga.add_argument("old")
-    gd = s.add_parser("goal-done", help="mark a goal finished"); gd.add_argument("goal", type=int)
+    gd = s.add_parser("goal-done", help="mark a goal finished"); gd.add_argument("goal", type=int); gd.add_argument("--aside", action="store_true", help="the person set it aside: no questions")
     ss = s.add_parser("state", help="save a live thing: KIND KEY VALUE"); ss.add_argument("kind"); ss.add_argument("key"); ss.add_argument("value")
     sg = s.add_parser("states", help="read live things"); sg.add_argument("kind", nargs="?", default=""); sg.add_argument("key", nargs="?", default=""); sg.add_argument("--query", default="")
     sd = s.add_parser("state-del", help="remove a live thing"); sd.add_argument("kind"); sd.add_argument("key")
@@ -636,7 +652,7 @@ def cli(argv):
            "heartbeat": lambda: heartbeat(o.doing, o.project, o.files, S), "sessions": lambda: sessions(o.hours),
            "time": time_context,
            "goal": lambda: goal_set(o.words, o.meaning, o.project, S, o.for_session), "goals": lambda: goal_get(o.project, S, o.all),
-           "goal-done": lambda: goal_done(o.goal), "goal-adopt": lambda: goal_adopt(o.goal, o.old, S),
+           "goal-done": lambda: goal_done(o.goal, o.aside), "goal-adopt": lambda: goal_adopt(o.goal, o.old, S),
            "state": lambda: state_set(o.kind, o.key, o.value, S), "states": lambda: state_get(o.kind, o.key, o.query),
            "state-del": lambda: state_del(o.kind, o.key), "call": lambda: call_log(o.tool, o.summary, not o.fail, None, S),
            "calls": lambda: calls_recent(o.n, o.tool, o.query),

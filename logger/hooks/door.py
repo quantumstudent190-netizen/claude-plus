@@ -26,7 +26,7 @@ EVERY = 12
 OWN = os.path.join(os.path.dirname(ROOT), ".claude", "claude-plus"); THEIRS = {"good-habits": "habits.md", "tools": "tools.md"}      # the person's own files; what they wrote to a skill is printed with it
 ROOM = 28000      # letters one command may print before Claude Code cuts it
 NONE = "No goal yet: for more than a small job the keeper sets small goals after the plan, before you build."
-BACK = "Not on the current goal: go back to it, or give the new wish to the keeper first."
+BACK = "Not on the current goal: go back to it, or give the new wish to the keeper first. The next goal starts when the keeper has checked and closed this one: done already? Then send it to the keeper now."
 SHOWN = ("SendUserFile", "AskUserQuestion", "PushNotification", "mcp__visualize__show_widget", "mcp__ccd_turn__wrap_up")      # what a person sees, besides words
 STARTS = ("Agent", "Task", "SendMessage", "Monitor", "Workflow", "mcp__ccd_session__start_session")          # goes on after the action
 TRIES = 3
@@ -55,7 +55,7 @@ def said(prompt):
     return "" if p.startswith(AUTO + ("<system-reminder",)) else p
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "answered": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "did": False, "ended": False, "wish": False, "midway": "", "chats": {}, "last": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "fit": []}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "what": {}, "answered": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "did": False, "ended": False, "wish": False, "midway": "", "chats": {}, "last": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "fit": [], "pick": [], "sent": []}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def text(n):
@@ -112,10 +112,22 @@ def goal(sid, every=False):
         try:
             g = c.execute("SELECT id, meaning, words FROM goals WHERE done IS NULL AND session=? ORDER BY id", (sid,)).fetchall(); mine = left(sid); g = next((x for x in g if every or str(x[0]) in mine), None)      # one that only waits for the person is not the current one
             if not g: return ""
-            k = f"goal {g[0]}/"; s = c.execute("SELECT key FROM state WHERE kind='todo' AND substr(key,1,?)=? ORDER BY at, key LIMIT 1", (len(k), k)).fetchone()
+            k = f"goal {g[0]}/"; s = c.execute("SELECT key, value FROM state WHERE kind='todo' AND substr(key,1,?)=? ORDER BY at, key LIMIT 1", (len(k), k)).fetchone()
         finally: c.close()
     except sqlite3.Error: return ""
-    return f"Current goal {g[0]}: {' '.join((g[1] or g[2]).split())[:160]}" + (f" Step: {s[0].split('/', 1)[1]}." if s else "")
+    return f"Current goal {g[0]}: {' '.join((g[1] or g[2]).split())[:160]}" + (f" Step: {s[0].split('/', 1)[1]}." + f" Skills for it: {', '.join(chosen(s[1]))}." * bool(chosen(s[1])) if s else "")
+
+
+def chosen(value):
+    """the skills the keeper wrote into a step: "skills: a, b", up to the next semicolon; "none" is none"""
+    m = re.search(r"(?:^|;)\s*skills:([^;]*)", str(value or ""), re.I)
+    return [x for x in re.findall(r"[\w:-]+", m[1]) if x.lower() != "none"][:6] if m else []
+
+
+def pick(v, now):
+    """those of the current step that are not loaded yet"""
+    m = re.search(r" Skills for it: ([\w:, -]+)\.$", now); v["pick"] = [x for x in m[1].split(", ") if x.rsplit(":", 1)[-1] not in v["loaded"]] if m else []
+    return v["pick"]
 
 
 def needs(sid):
@@ -141,15 +153,21 @@ def served(sid, since):
     except sqlite3.Error: return True
 
 
+def waits(value, ids):
+    """a step that cannot go on: it waits for the person, or for another goal that is still open. The keeper writes it; logger.py reads it the same way"""
+    m = re.search(r"waits: (?:(owner)|goal (\d+))", str(value)); return bool(m and (m[1] or int(m[2]) in ids))
+
+
 def left(sid):
-    """the open goals of this chat, without those whose open steps all wait for the person ("waits: owner" in the step, written by the keeper)"""
+    """the open goals of this chat, without those whose open steps all wait for the person or for another open goal"""
     try:
         c = sqlite3.connect("file:" + NOTEBOOK.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=2)
         try:
             out = []
-            for (g,) in c.execute("SELECT id FROM goals WHERE done IS NULL AND session=? ORDER BY id", (sid,)).fetchall():
+            ids = [g for (g,) in c.execute("SELECT id FROM goals WHERE done IS NULL AND session=? ORDER BY id", (sid,)).fetchall()]
+            for g in ids:
                 k = f"goal {g}/"; steps = [x[0] for x in c.execute("SELECT value FROM state WHERE kind='todo' AND substr(key,1,?)=?", (len(k), k)).fetchall()]
-                if not steps or any("waits: owner" not in str(x) for x in steps): out.append(str(g))
+                if not steps or any(not waits(x, ids) for x in steps): out.append(str(g))
             return out
         finally: c.close()
     except sqlite3.Error: return []
@@ -157,7 +175,7 @@ def left(sid):
 
 PY = "python" if os.name == "nt" else "python3"
 def command(names): return f'{PY} "{ME}" ' + " ".join(f"{n}=yes|no" for n in names)
-NEED = "This message needs a goal: the logger-keeper writes it small, with a proof that can be measured."
+NEED = "This message needs a goal, or a step in an open one: the logger-keeper writes it small, with a proof that can be measured and the skills for it."
 GATE = f'{PY} "{ME}" report=done|blocked|answer|midway'
 RULE = f"This chat is quiet: they see nothing you write until you open the gate with {GATE} (done = everything is finished and nothing runs, it shows the last list first; blocked = nothing at all can go on before they decide; answer = they asked a plain question; midway = only when they asked for a report in the middle of the work, it shows its condition first). To wait for something that runs, end your turn with the one word \"waiting\"; an empty end makes the program ask again."
 
@@ -192,14 +210,14 @@ def report(v, sid, kind):
 
 def ask(v, names, first, now, more=("on-goal",)):
     """open the door for the skills that are installed, and for the goal when there is one; the tip comes first"""
-    all_ = {*v["ask"], *there(names), *(x for x in more if now or x != "on-goal")}; v["ask"] = [x for x in ORDER if x in all_]; first = " ".join(f"{first} {TIPS[v['tip'] % len(TIPS)]} {now or NONE}".split()); v["tip"] += 1
+    all_ = {*v["ask"], *there(names), *(x for x in more if now or x != "on-goal"), *["skills-fit"] * bool(pick(v, now) and more)}; v["ask"] = [x for x in ORDER if x in all_]; first = " ".join(f"{first} {TIPS[v['tip'] % len(TIPS)]} {now or NONE}".split()); v["tip"] += 1
     if not v["ask"]: return first
     return f"{first} First answer the door, yes or no for each: {command(v['ask'])} (yes = the command prints that skill: read it, then follow it; no = it does not fit here)." + "".join(f" {k}=yes: {CHECKS[k][0]}{proposed(v) * (k == 'skills-fit')}." for k in v["ask"] if k in CHECKS)
 
 
 def proposed(v):
-    """what the small model picked for the newest message and is not loaded yet"""
-    return "; proposed for the newest message: " + ", ".join(v["fit"]) if v["fit"] else ""
+    """what the keeper chose for the current step, and what the small model picked for the newest message; only what is not loaded yet"""
+    return ("; the keeper chose for this step: " + ", ".join(v["pick"]) if v["pick"] else "") + ("; proposed for the newest message: " + ", ".join(v["fit"]) if v["fit"] else "")
 
 
 def fits(sid):
@@ -211,6 +229,12 @@ def fits(sid):
         os.remove(f + ".fit")
     except OSError: pass
     return got
+
+
+def listed(sid, e):
+    """the list of skills for the next message; without it the small model proposes nothing, and nothing else changes"""
+    try: import skill_list; skill_list.save(os.path.join(QUIET, re.sub(r"[^\w-]", "", sid) + ".skills"), str(e.get("cwd") or ""))
+    except Exception: pass
 
 
 def answer(cmd, names):
@@ -235,6 +259,7 @@ def before(v, sid, tool, inp):
         if said is not None:
             if inp.get("run_in_background"): return "deny", "Give the answer in front, not in the background: it prints what you have to read."
             if said.get("tasks-true") and not v["listed"]: v["listed"] = True; return "deny", "You say the task list is true, but it was not touched since you were last asked. Update it now (new tasks on it, done ones ticked), then answer again. No task list in this chat, or really nothing new: answer again."      # a fact; said once, never a lock
+            if said.get("skills-fit") and pick(v, goal(sid)) and v["pick"] != v["sent"]: v["sent"] = v["pick"]; return "deny", "Not loaded yet, and the keeper chose it for this step: " + ", ".join(v["pick"]) + ". Load it with the Skill tool now, then answer again. It is not there or does not fit: answer again, and tell the keeper."      # a fact; said once, never a lock
             v["listed"] = v["listed"] and "tasks-true" not in said
             v["owed"] = [k for k in ORDER if k in v["owed"] or said.get(k) and k not in (*WORDS, *v["loaded"])]; v["ask"] = []; v["calm"] = 0
             now = " ".join([BACK] * (said.get("on-goal") is False) + [CHECKS[k][1] for k in CHECKS if said.get(k) is False])
@@ -277,24 +302,25 @@ def on(e):
 
 def event(c, sid, what, e):
     """what the door says to one event; on() writes it into the log"""
+    if c.v and what in ("UserPromptSubmit", "PreToolUse"): c.v["rest"] = False      # at work again: wake.py has nothing to say
     if what == "UserPromptSubmit":
         if not (p := said(e.get("prompt"))):
             for x in re.findall(r"\((local_[\w-]+)\) (?:finished|was stopped|failed|ended)", str(e.get("prompt"))) if c.v else (): c.v["chats"].pop(x, None)      # a chat it started has ended its turn
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None)      # that one is back
             return None
-        c.v = v = c.v or new(); v.update(shown=False, gate="", answered=False, again=0, told=False); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; import skill_list; skill_list.save(os.path.join(QUIET, re.sub(r"[^\w-]", "", sid) + ".skills"), str(e.get("cwd") or "")); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
+        c.v = v = c.v or new(); v.update(shown=False, gate="", answered=False, again=0, told=False); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
         v["wish"], v["midway"], v["last"] = v["wish"] or need != "no", "", False
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
         if m and m[1] in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], m[1]})
         if need == "no" and not v["ask"]: return {"text": f"Plain words, so it seems: no goal, no habit questions. {now} {RULE}".replace("  ", " ")}
         if need == "yes" and not now: v["need"], v["nudged"] = time.time(), 0; return {"text": ask(v, START, "Something new starts with planmode.", "", ("tasks-true", *["skills-fit"] * bool(v["fit"]))) + " " + NEED + " " + RULE}
         say = ask(v, (), "", now, ("new-goal", "tasks-true", *["skills-fit"] * bool(v["fit"])) * (need != "no"))
-        return {"text": say + " new-goal=yes: at least one wish in the message is not covered by an open goal." * ("new-goal" in v["ask"]) + " " + RULE}
+        return {"text": say + " new-goal=yes: at least one wish in the message does not stand in an open goal or its steps yet; every new wish goes through the keeper, who also picks its skills." * ("new-goal" in v["ask"]) + " " + RULE}
     v = c.v
     if v is None: return None                                        # no message of yours yet: a planned run
     if what == "SessionStart":
         if e.get("source") != "compact": return None
-        v["loaded"], v["gate"], v["last"] = [], "", False; c.note("tidy-up", "the printed skills are gone from the chat")
+        v["loaded"], v["sent"], v["gate"], v["last"] = [], [], "", False; c.note("tidy-up", "the printed skills are gone from the chat")
         return {"text": ask(v, TURN, "The chat was tidied up.", goal(sid), ("on-goal", *CHECKS)) + " " + RULE}
     if what == "PreCompact": v["gate"] = "tidy-up"; return None      # the summary is no message: it must never be held back
     tool, inp = str(e.get("tool_name") or ""), e.get("tool_input") if isinstance(e.get("tool_input"), dict) else {}
@@ -303,7 +329,7 @@ def event(c, sid, what, e):
     if what == "PostToolUse":
         if tool == "Skill":
             n = skill(inp); v["fit"] = [x for x in v["fit"] if x.rsplit(":", 1)[-1] != n]
-            if n in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], n}); v["owed"] = [x for x in v["owed"] if x != n]
+            v["loaded"] = sorted({*v["loaded"], n}); v["owed"] = [x for x in v["owed"] if x != n]
         elif tool == "mcp__ccd_session__start_session": v["chats"].update({x: time.time() for x in re.findall(r"session_id: (local_[\w-]+)", json.dumps(e.get("tool_response")))})      # Claude Code does not count a started chat as running
         elif tool == "AskUserQuestion": v["gate"] = ""                # they answered on the card: on with it
         elif tool == "SendUserFile": v["shown"] = v["shown"] or any(fresh(f, v.get("since", 0)) for f in inp.get("files") or [])

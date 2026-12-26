@@ -68,7 +68,7 @@ The [PC watchdog](logger/README.md#usage-containers-and-the-pc-watchdog) sets a 
 ## What is inside
 
 - **Skills** (`/claude-plus:NAME`): `tools` (every tool, the two browsers too, with the moment to use it), `own-rules` (takes your own rules into Claude+), `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `anti-overengineering` (simpler, or gone), `second-check` (a fresh helper checks the result), `good-habits` (all small wishes in one place, and one lesson after every job), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `resume-jobs`, `keeper`.
-- **Agents**: `logger-keeper` (checks every claim before a goal is closed), `helper` (Haiku: work without thinking), `worker` (Sonnet: real work with a clear end), `advisor` (Opus: a second mind, only reads). How many work side by side: Claude goes by the usage it sees with each message.
+- **Agents**: `logger-keeper` (checks every claim before a goal is closed), `helper` (Haiku: work without thinking), `worker` (Sonnet: real work with a clear end), `advisor` (Opus: a second mind, only reads), `art` (Opus: films, music, pages and posts from your facts; it publishes nothing. Its skills are in the packs design, video, music and web3d). How many work side by side: Claude goes by the usage it sees with each message.
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
 Not inside, on purpose: our own rules, notes and accounts.
@@ -158,7 +158,9 @@ Claude forgets good habits in long work. Older versions tried to guess from word
 - A question stays until it is answered: no new message, summary or report drops it.
 - **yes** = the answer itself prints the skill, so Claude has read it before the next action. One that was read already is not printed twice. **no** = go on. Task list, notes or texts not true = the answer says what to do now. Not on the current goal = back to it, or the new wish goes to the keeper.
 - **Work or only words?** A small quick model (Haiku) sees only your newest message and says it. Only words: no questions at all. No answer in 5 seconds: the door asks. Tested on 200 real messages it had not seen: 2% of the work missed, 89% right, 0.7 seconds; half of the messages with only words (18 of 36) still got a question. Whether the open goal covers the work, the door asks Claude itself, for the small model got that wrong in 1 of 4 cases.
-- **The right skill** out of all of yours, however many: the same small model reads your newest message and the list of the skills on your PC (your own, your project's, your plugins'), and proposes up to 3. The door asks Claude whether what fits is loaded, with a proposal and again while it works; Claude decides. Tested with 136 skills and 48 messages we wrote for it: 47 right. Not in the list: skills that come with the Claude app itself; Claude sees those anyway.
+- **The right skills with the plan.** The keeper writes each step together with the skills it needs, one or several, picked from the list of what is on your PC. A step that names none is refused. The door shows them with the step, and Claude is sent back once when it says they are loaded and they are not.
+- **One goal after the other.** Goals are small, at most 6 open steps. The keeper closes one when its steps are proved, and looks into the door log whether its skills were loaded; before that no later goal can be closed. A goal that waits for you, or for another open goal, holds nothing up.
+- **The right skill for a message** that has no step yet: the same small model reads your newest message and the list of the skills on your PC (your own, your project's, your plugins'), and proposes one skill or several, up to 3. The door asks Claude whether what fits is loaded, with a proposal and again while it works; Claude decides. Tested with Haiku, 136 skills and 48 messages we wrote for it, each asked alone: 43 right, 5 missed or second best, and never a proposal where none fits. Not in the list: skills that come with the Claude app itself; Claude sees those anyway.
 - **The task list** is asked about with every message that brings work and every 12th action. Claude says "true" although nobody touched the list since the last question: it is sent back, once.
 - **The log:** `python ~/.claude-plus/hooks/door.py log all 24` shows every question, answer, printed skill, refusal, gate and end, for 90 days, without your words. The keeper reads it before a goal is closed.
 - Helpers and planned runs never meet the door.
@@ -215,10 +217,10 @@ Chats that were open during the installation become quiet after a restart of Cla
 
 ### Resting on something that hangs
 
-While Claude waits for something in the background, `wake.py` looks for signs of life of each piece: new output, a new line of a helper, processor time. None for 5 minutes: Claude is woken and told which one, and to which goal it belongs. So nothing hangs unseen, and waiting on a program that does nothing is no rest.
+While Claude waits for something in the background, `wake.py` looks for signs of life of each piece: new output, a new line of a helper, processor time. None for 5 minutes: Claude is woken and told which one, and to which goal it belongs; still nothing: again after 10, 20, 40 minutes. So nothing hangs unseen, and waiting on a program that does nothing is no rest.
 What runs belongs to the goal that was current when it was started. When all of it belongs to another goal than the current one, Claude is sent back to the current one, once.
 
-What it cannot do: a program that prints a line now and then without getting anywhere looks alive. For PowerShell commands, and where `psutil` is missing, only the output counts, so a silent one that works hard can be named too: then Claude looks and goes on waiting.
+What it cannot do: other chats that Claude started are not watched this way. A program that prints a line now and then without getting anywhere looks alive. For PowerShell commands, and where `psutil` is missing, only the output counts, so a silent one that works hard can be named too: then Claude looks and goes on waiting.
 
 ## Signs of trouble
 

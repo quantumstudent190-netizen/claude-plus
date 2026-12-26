@@ -45,3 +45,8 @@ def save(to, cwd=""):
     L = [f"{n}: {a[:LONG]}" for n, a in sorted(skills(cwd).items())][:MOST]; os.makedirs(os.path.dirname(to), exist_ok=True); t = f"{to}.{os.getpid()}"
     with open(t, "w", encoding="utf-8") as f: f.write("\n".join(L))
     os.replace(t, to)
+
+
+if __name__ == "__main__":      # python skill_list.py [FOLDER]    the list, for the keeper who picks the skills of a step
+    import sys; sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    for n, a in sorted(skills(" ".join(sys.argv[1:])).items()): print(f"{n}: {a[:LONG]}")

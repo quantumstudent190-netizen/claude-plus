@@ -50,7 +50,7 @@ Show it in the chat: show_widget with `{"title": "NAME-plan", "widget_code": "pa
 They click a piece, write in the field on the map and press "Send to chat"; all comments go at once. Change the plan, show it again, until they approve it. They said "do it alone": go on, and leave the page for them.
 
 ## 8. Goals
-After the yes the keeper writes the goals and steps: small, in order, one is current. Then build. Only a new wish of the person changes the plan (through the keeper), never your own change of mind.
+After the yes the keeper writes the goals and steps: small, in order, one is current, and it picks the skills for each step. Load those of the current step before you build it. Every later wish goes through the keeper too. The next goal starts when the keeper has checked and closed the current one, its skills included. Then build. Only a new wish of the person changes the plan (through the keeper), never your own change of mind.
 
 ## 9. After the build
 Second check (skill second-check), clean up, status report.

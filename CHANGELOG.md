@@ -16,7 +16,10 @@
 | Your rules in Claude+ | shown after a summary | in every new chat too |
 | Tools | spread over many guides | skill `tools`: every tool with its moment, the browsers Obscura and hands too, and your own list `tools.md`; the door asks for it at every new job and again while working |
 | Updates | by hand | by itself, once a day, released versions only; `setup.py autoupdate off` (`test_update.py`) |
-| Skills | Claude had to think of them | a router: the small model proposes from your own list, the door asks (`test_skill_list.py`) |
+| Skills of a step | Claude had to think of them | the keeper picks them with the plan, one or several; the door names them and checks that they were loaded (`test_door.py`, `test_logger.py`) |
+| Next goal | began when Claude thought so | the keeper must close the current one first: steps proved, skills used; at most 6 open steps (`test_logger.py`) |
+| Films, pages, posts | nothing | agent `art` (Opus): makes them from your facts, publishes nothing |
+| Skills for a message | nothing | a router: Haiku proposes up to 3 from your own list, the door asks (`test_skill_list.py`) |
 | Something hangs in the background | the chat stayed silent | after 5 minutes without a sign of life Claude is woken (`test_wake.py`) |
 | Background work | belonged to nothing | belongs to a goal; work for another goal is no reason to rest |
 | Questions of the door | could come twice in a row | counted from the last answer |
