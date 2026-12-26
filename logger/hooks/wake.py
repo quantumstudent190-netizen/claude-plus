@@ -55,7 +55,7 @@ class Watch:
             with open(self.said, encoding="utf-8") as f: d = json.load(f)
             self.told = {k: v for k, v in d.items() if k in {t["id"] for t in self.tasks} and isinstance(v[1], (int, float))}
         except (OSError, ValueError, AttributeError, TypeError, IndexError, KeyError): pass
-        now = time.time(); self.files, self.cpu, self.used, self.sign = {}, {}, {}, {t["id"]: now for t in self.tasks}
+        now = time.time(); self.files, self.cpu, self.used, self.sign = {}, {}, {}, {t["id"]: now for t in self.tasks}; self.first = {}
         for t in self.tasks: self.files[t["id"]] = self.trace(t)
 
     def trace(self, t):
@@ -74,7 +74,9 @@ class Watch:
         try: home = psutil.Process(pid)
         except psutil.Error: return
         for i in self.sign:
-            p = family.first(self.sid, str(i), home); tree = family.family(p) if p else []
+            p = self.first.get(i)
+            if not p or not p.is_running(): p = self.first[i] = family.first(self.sid, str(i), home)      # asked once, it stays the same to the end
+            tree = family.family(p) if p else []
             for p in tree:
                 try: c = p.cpu_times(); now = c.user + c.system; key = (p.pid, p.create_time())
                 except (psutil.Error, OSError): continue

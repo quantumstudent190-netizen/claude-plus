@@ -1,7 +1,9 @@
 # Changes
 
-## Not released yet
+## 3.2.0
 
+- Claude+ ships its own directives (`hooks/claude-plus.md`): when, what to do, and why. Getting better after each job is one of them. Every chat gets them at its start; your own rules win, and an update never touches your files (`test_directives.py`).
+- No final report before everything is over. `report=done` names once which commands and jobs of the chat still run; sent again, the program ends them all, with everything they started, and only then the gate opens. Helpers and chats Claude stops itself first (`test_door.py`).
 - New skill `one-piece`: the simplest and most efficient way for any work, like a car chassis cast in one piece instead of welded from many parts. With examples for finding a fault, repairing, planning, 3D models, texts, data, checks and daily work. It takes in the skill `anti-overengineering`, so there is one skill for simplicity, not two; the door asks for it at a new goal and while you work.
 - A helper leaves nothing running behind (`helper_end.py`). It wants to end while commands it started still run: it is told once to wait for them or to do without; what still runs when it ends again is ended, with everything it started. A helper that was stopped or broke down: the same, when the chat's round ends and no other helper works. Whose command it is and which programs belong to it is read exactly, never guessed.
 - A silent task that computes is seen as working again. Claude Code 2.1.358 no longer writes the command into the command line, so its processor time was not found, and Claude was woken for nothing; now a task is known by its own output file, and everything a shell started for it counts, also what Git Bash lets go (`family.py`).

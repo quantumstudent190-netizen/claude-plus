@@ -4,9 +4,9 @@ Its command line tells nothing: since Claude Code 2.1.358 the command comes in b
 import ctypes, glob, os, re, subprocess, tempfile
 
 
-def outputs(sid, i):
-    """the file into which Claude Code lets a task write: tasks/ID.output in its own temporary folder"""
-    return [f for d in {tempfile.gettempdir(), os.environ.get("CLAUDE_CODE_TMPDIR") or "/tmp", "/tmp"} for f in glob.glob(os.path.join(glob.escape(d), "claude*", "*", sid, "tasks", glob.escape(i) + ".output"))]
+def outputs(sid, i=""):
+    """the file (all of them without a task) into which Claude Code lets a task write: tasks/ID.output in its own temporary folder"""
+    return [f for d in {tempfile.gettempdir(), os.environ.get("CLAUDE_CODE_TMPDIR") or "/tmp", "/tmp"} for f in glob.glob(os.path.join(glob.escape(d), "claude*", "*", sid, "tasks", (glob.escape(i) or "*") + ".output"))]
 
 
 def holders(f, kids):
@@ -24,6 +24,20 @@ def holders(f, kids):
     try: bad = n.NtQueryInformationFile(h, io, ids, ctypes.sizeof(ids), 47)      # FileProcessIdsUsingFileInformation: how many, then their numbers
     finally: k.CloseHandle(h)
     have = set() if bad else set(ids[1:1 + (ids[0] & 0xFFFFFFFF)]); return [p for p in kids if p.pid in have]
+
+
+def alive(sid):
+    """{task: its first program} of all commands that run in the background of this chat, asked from a hook of the same Claude Code; None without psutil"""
+    try: import psutil
+    except ImportError: return None
+    out, up = {}, psutil.Process().parents(); files = [(os.path.getctime(f), f) for f in outputs(sid)]
+    for home in up:
+        try: kids = [(p.create_time(), p) for p in home.children() if p not in up]
+        except psutil.Error: continue
+        for at, f in files:
+            near = [p for t, p in kids if os.name != "nt" or abs(t - at) < 60]      # program and file begin together: spares Windows hundreds of slow questions about old files
+            if near and (had := holders(f, near)): out[os.path.basename(f)[:-7]] = min(had, key=lambda p: p.create_time())
+    return out
 
 
 def first(sid, i, home):
@@ -68,3 +82,13 @@ def family(p):
                 try: new.append(psutil.Process(pid))
                 except psutil.Error: pass
     return list(fam.values())
+
+
+def end(p, spare=()):
+    """ends this program and its whole family, never the one that asks nor those above it; the programs that are still there afterwards"""
+    import psutil
+    me = psutil.Process(); keep = {me.pid, *(x.pid for x in me.parents()), *spare}; all_ = [x for x in family(p) if x.pid not in keep]
+    for x in all_:
+        try: x.kill()
+        except psutil.Error: pass
+    return psutil.wait_procs(all_, timeout=5)[1]

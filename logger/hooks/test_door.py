@@ -90,7 +90,7 @@ start(); ev("PreCompact", "c"); assert "stop" in ev("Stop", "c", **idle) and qui
 start(); gate("blocked"); assert not quiet() and use("AskUserQuestion", "c") is None and ev("Stop", "c", **idle) is None and quiet()
 start("w"); gate("blocked", "w"); ev("PostToolUse", "w", tool_name="AskUserQuestion", tool_input={}); assert quiet("w") and "stop" in ev("Stop", "w", **idle)      # they answered on the card: on with it
 start(work=False); assert "stop" in ev("Stop", "c", **idle) and gate("done")["do"] == "allow" and ev("Stop", "c", **idle) is None      # nothing was done: no picture needed
-for t, i in [(t, {}) for t in d.STARTS] + [("Bash", {"run_in_background": True})]:
+for t, i in [(t, {}) for t in d.STARTS]:
     start(); ev("PreToolUse", "c", tool_name=t, tool_input=i); assert no(gate("done")) and no(gate("blocked")) and gate("answer")["do"] == "allow", t
     assert ev("Stop", "c", **busy) is None and "stop" in ev("Stop", "c", **idle) and gate("done")["do"] == "allow"; status(); assert ev("Stop", "c", **idle) is None
 two = {"background_tasks": [{"id": "b7", "description": "bake"}, {"id": "b8"}]}; back = lambda x: ev("UserPromptSubmit", "c", prompt=note + f"<task-notification>\n<task-id>{x}</task-id>")
@@ -100,6 +100,18 @@ start(); assert ev("Stop", "c", background_tasks=[], session_crons=[{"id": 1}]) 
 start(); said = [ev("Stop", "c", **idle)["stop"] for _ in range(d.TRIES)]; assert "two short lines" in said[-1] and not quiet() and ev("Stop", "c", **idle) is None and quiet()      # never a circle
 start(); [(ev("Stop", "c", **idle), use(sid="c")) for _ in range(9)]; assert quiet()                              # but as long as it works it is sent on
 start(); ev("PreCompact", "c"); assert not quiet(); ev("SessionStart", "c", source="compact"); assert quiet()     # the summary of a tidy-up is never held back
+# what the program can end itself: named once, then ended, and only then the gate opens
+real, gone = d.running, []; here = {}; d.running = lambda sid: None if here is None else {k: (f"command {k}", lambda k=k: gone.append(k) or k == "stuck") for k in here}
+cmds = lambda *ids: {"background_tasks": [{"id": i, "description": "bake", "command": "x"} for i in ids], "session_crons": []}
+start(); use("Bash", "c", run_in_background=True); assert gate("done")["do"] == "allow"                            # it is over already
+here = {"b1": 1, "b2": 1}; start(); ev("Stop", "c", **cmds("b1")); r = gate("done"); assert no(r) and "b1 bake" in r["say"] and "b2" in r["say"] and quiet() and not gone, r
+assert no(gate("blocked")) and not gone; r = gate("done"); assert r["do"] == "allow" and sorted(gone) == ["b1", "b2"] and "Ended for the final report" in r["say"] and not quiet()
+here = {}; status(); assert ev("Stop", "c", **idle) is None and "nothing to say" in back("b1")["text"] and ev("Stop", "c", **idle) is None and quiet()      # the late notice about it starts no new round
+assert back("b77") is None and "stop" in ev("Stop", "c", **idle)                                                   # any other one does
+here = {"b3": 1}; start(); assert no(gate("done")); here["b4"] = 1; assert no(gate("done")) and "b4" in d.json.dumps(here) and gate("done")["do"] == "allow"      # something new since: named first
+here = {"stuck": 1}; start(); gate("done"); r = gate("done"); assert no(r) and "could not be ended" in r["say"] and quiet()
+here = {}; start(); ev("Stop", "c", **busy); assert no(gate("done")) and no(gate("done"))                             # a helper: only Claude can stop it
+here = None; start(); use("Bash", "c", run_in_background=True); assert no(gate("done")); ev("Stop", "c", **cmds("b1")); assert no(gate("done")); d.running = real      # without psutil: as before, Claude does it
 F = T / "shop-status.html"
 def shows(f): start(); gate("done"); F.exists() and os.utime(F, (when(),) * 2); ev("PostToolUse", "c", tool_name="SendUserFile", tool_input={"files": [f]}); return ev("Stop", "c", **idle) is None
 F.write_text("x"); when = lambda: d.time.time() + 2; assert shows(str(F)); when = lambda: d.time.time() - 60; assert not any(map(shows, ("notes.html", str(F), "C:/nothing/fake-status.html")))      # another file, an old one, none

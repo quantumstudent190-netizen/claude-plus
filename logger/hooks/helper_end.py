@@ -38,15 +38,9 @@ def started(chat, tasks):
 
 def end(sid, tasks):
     """ends the programs of these tasks"""
-    if not psutil: return
-    up = psutil.Process().parents(); keep = {os.getpid(), *(p.pid for p in up)}
-    for t in tasks:
-        p = next((p for home in up if (p := family.first(sid, t["id"], home)) and p.pid not in keep), None)
-        all_ = [x for x in family.family(p) if x.pid not in keep] if p else []
-        for x in all_:
-            try: x.kill()
-            except psutil.Error: pass
-        psutil.wait_procs(all_, timeout=5)
+    for home in psutil.Process().parents() if psutil else ():
+        for t in tasks:
+            if p := family.first(sid, t["id"], home): family.end(p)
 
 
 def main():

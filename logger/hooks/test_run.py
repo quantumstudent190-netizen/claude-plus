@@ -72,7 +72,7 @@ class T(unittest.TestCase):
         p = s.home / "Own/.claude-plus"; p.mkdir(parents=True); shutil.copytree(s.home / "hooks", p / "hooks"); mine = s.home / "Own/.claude/claude-plus/rules.md"
         says = lambda x: subprocess.run([sys.executable, str(p / "hooks/after_compact.py")], input=x, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"}).stdout
         for x in ("startup", "clear"): s.assertIn("own-rules", says(json.dumps({"source": x})))
-        for x in ('{"source":"compact"}', '{"source":"resume"}', "", "[1]"): t = says(x); s.assertNotIn("own-rules", t); s.assertIn("Mid-task rules", t)
+        for x in ('{"source":"compact"}', '{"source":"resume"}', "", "[1]"): t = says(x); s.assertNotIn("own-rules", t); s.assertIn("get better", t)
         r = subprocess.run([sys.executable, str(p / "hooks/own_guard.py")], input=json.dumps({"session_id": "x", "hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": str(mine), "content": "x"}}), capture_output=True, text=True, env={**os.environ, "HOME": str(s.home / "Own"), "USERPROFILE": str(s.home / "Own")}); s.assertEqual((r.stdout.strip(), r.returncode), ("", 0), r.stderr)
         mine.parent.mkdir(parents=True); mine.write_text("always wear a h\u00e4t", encoding="utf-8")
         for x in ("startup", "compact"): t = says(json.dumps({"source": x})); s.assertIn("h\u00e4t", t); s.assertNotIn("does not know", t)

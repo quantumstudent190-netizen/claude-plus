@@ -60,7 +60,7 @@ The commands work in PowerShell and in every shell of Linux and macOS. In the ol
 | Remove the hidden browsers, or the PC watchdog | `python "$HOME/.claude-plus/setup.py" browser off`, `... watchdog off` (updates leave them off) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Take your own rules into Claude+ | nothing: in your first new chat Claude does it (skill `own-rules`). It copies them and changes none of your files. Again later: `/claude-plus:own-rules` |
-| Write your own rules by hand | in `~/.claude/claude-plus`: `rules.md` (in every chat), `habits.md` (small wishes), `tools.md` (your tools). No update and no uninstall touches them; `~/.claude-plus/hooks/directives.md` still works |
+| Write your own rules by hand | in `~/.claude/claude-plus`: `rules.md` (in every chat), `habits.md` (small wishes), `tools.md` (your tools). No update and no uninstall touches them; `~/.claude-plus/hooks/directives.md` still works. The directives of Claude+ itself (when, what, why) stand in `~/.claude-plus/hooks/claude-plus.md` |
 | Update | nothing: once a day it looks for a new release and installs it with the same installer; then Claude tells you, and you restart Claude Code once. Chats at work go on meanwhile: every file changes in one go (`test_update_live.py`). At once: `python "$HOME/.claude-plus/setup.py" update`. Never by itself: `... autoupdate off` |
 | Uninstall | `python "$HOME/.claude-plus/setup.py" uninstall` (your notes and saved accounts stay; add `--all` to delete the notes too) |
 
@@ -183,7 +183,7 @@ Everything is one of three kinds: the **goal** question, a question of the **doo
 | `mind.py` | fixed | a summary is made or read, a helper starts with `LOAD:` lines, an output is over 10,000 letters or the same as before |
 | `wake.py` | fixed | a chat starts or rests, and a note for it is there; what it waits for shows no sign of life for 5 minutes |
 | `helper_end.py` | fixed | a helper ends while commands it started still run: it is sent back once, then they end with it; also when it was stopped or broke down (once no other helper works). `family.py` knows which programs belong to a task |
-| `after_compact.py` | fixed | a chat starts, was summarized or opened again: your standing rules; until they were taken over once, a note to do that |
+| `after_compact.py` | fixed | a chat starts, was summarized or opened again: the directives of Claude+ (`claude-plus.md`) and your own rules; until yours were taken over once, a note to do that |
 | `never.py` | fixed | a chat, a helper or a step of the task list starts, and you put orders on its list |
 | `afk_answer.py` | fixed | Claude asks a question and no key or mouse moved for 10 minutes |
 | `log_calls.py` | fixed | after every action |
@@ -211,7 +211,7 @@ The chat holds your messages and the true final report, nothing else. While Clau
 |---|---|
 | working, or waiting for something that runs | no words |
 | stopping although nothing runs and the job is not done | no words; it is sent back to work |
-| done, and nothing runs | the report: a visual with the state of every step, then a few sentences. One call opens the gate and shows Claude the last list (every wish done, every text up to date, checked by a helper, tidy); the same list comes back with every 12th action |
+| done | the report. Commands and jobs of the chat that still run are named to Claude once, then the program ends them, so nothing stays behind. What you see: a visual with the state of every step, then a few sentences. One call opens the gate and shows Claude the last list (every wish done, every text up to date, checked by a helper, tidy); the same list comes back with every 12th action |
 | stopped by something only you can solve | the one question |
 | asked or told something by you, also in the middle of the work | the short answer, at once: when a small model says that words are enough, the gate is open by itself; else one call opens it, as often as needed |
 | asked by you how it goes, in the middle of the work | a short report, through the same gate as an answer |
