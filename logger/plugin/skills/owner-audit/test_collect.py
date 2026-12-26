@@ -20,6 +20,8 @@ def write(p, text):
 
 
 KEY = 'ghp_' + 'a1' * 20
+KEPT = [KEY, 'nvapi-' + 'b2' * 20, 'gsk_' + 'c3' * 15, 'hooks.slack.com/services/T1/B2/d4d4', 'e5' * 12, 'hunter2hunter2', 'f6' * 9]
+TOLD = f'{KEPT[0]} {KEPT[1]} {KEPT[2]} https://{KEPT[3]} Authorization: Bearer {KEPT[4]} password={KEPT[5]} "api_key": "{KEPT[6]}" token: short'
 SID, OTHER = 'aaaaaaaa-1', 'bbbbbbbb-2'
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     home, pro = Path(tmp) / 'u/.claude', Path(tmp) / 'Lamp Shop'
@@ -29,21 +31,27 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     git = lambda *a: subprocess.run(['git', '-C', str(pro), '-c', 'user.name=x', '-c', 'user.email=x@example.com', *a], capture_output=True, text=True, check=True)
     subprocess.run(['git', 'init', '-q', '-b', 'main', str(pro)], check=True)
     git('add', 'app.py'); git('commit', '-qm', 'PLANTsaves for goal 7'); git('branch', 'PLANTbranches'); git('remote', 'add', 'origin', 'https://github.com/me/lampshop.git')
-    write(pro / 'PLANTunsaved \u4f60.txt', 'x')
+    write(pro / 'old name.txt', 'moved ' * 40); git('add', 'old name.txt'); git('commit', '-qm', 'old'); git('mv', 'old name.txt', 'new \u00f6.txt'); git('commit', '-qm', 'renamed')
+    for n in (1, 2):
+        write(pro / 'app.py', f'"""PLANTfiles"""\nif cmd == "PLANTabilities": pass\n# {n}\n'); git('stash', 'push', '-qm', f'ASIDE{n}')
+    write(pro / f'{KEY}.txt', 'x'); write(pro / 'PLANTunsaved \u4f60.txt', 'x')
     (home / 'logger').mkdir(parents=True); (home / 'hooks').mkdir(); (home / 'jobs').mkdir()
     db = sqlite3.connect(home / 'logger/logger.db')
     db.executescript('CREATE TABLE goals (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, words TEXT, meaning TEXT, done REAL, by TEXT); CREATE TABLE logs (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, body TEXT, tags TEXT, folded INTEGER);'
-                     'CREATE TABLE state (kind TEXT, key TEXT, value TEXT, at REAL, session TEXT, account TEXT); CREATE TABLE calls (id INTEGER PRIMARY KEY, at REAL, session TEXT, account TEXT, project TEXT, tool TEXT, summary TEXT, ok INTEGER); CREATE TABLE folds (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, summary TEXT, first REAL, last REAL, n INTEGER, active INTEGER)')
+                     'CREATE TABLE state (kind TEXT, key TEXT, value TEXT, at REAL, session TEXT, account TEXT); CREATE TABLE calls (id INTEGER PRIMARY KEY, at REAL, session TEXT, account TEXT, project TEXT, tool TEXT, summary TEXT, ok INTEGER); CREATE TABLE folders (path TEXT PRIMARY KEY, owner TEXT, goal INTEGER, at REAL, safe TEXT, safe_at REAL); CREATE TABLE sessions (session TEXT PRIMARY KEY, first REAL, last REAL, project TEXT, cwd TEXT, doing TEXT, files TEXT); CREATE TABLE tasks (id INTEGER PRIMARY KEY, session TEXT, project TEXT, title TEXT, started REAL, ended REAL, outcome TEXT); CREATE TABLE folds (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, summary TEXT, first REAL, last REAL, n INTEGER, active INTEGER)')
     db.executemany('INSERT INTO goals VALUES (?,9,?,?,?,?,NULL,NULL)', [(7, SID, str(pro).upper() if os.name == 'nt' else str(pro), 'PLANTgoals', 'm'), (8, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'm')])
-    db.executemany('INSERT INTO logs VALUES (?,9,?,?,?,?,NULL,0)', [(1, SID, 'elsewhere', 'PLANTnotes', f'the key is {KEY}'), (2, OTHER, 'elsewhere', 'by name', 'NAMED the lamp shop is fine'), (3, OTHER, 'elsewhere', 'STRANGER', 'the lamp shopping list'), (4, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'x')])
+    db.executemany('INSERT INTO logs VALUES (?,9,?,?,?,?,NULL,0)', [(1, SID, 'elsewhere', 'PLANTnotes', f'the key is {TOLD}'), (2, OTHER, 'elsewhere', 'by name', 'NAMED the lamp shop is fine'), (3, OTHER, 'elsewhere', 'STRANGER', 'the lamp shopping list'), (4, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'x')])
     db.executemany('INSERT INTO state VALUES (?,?,?,9,NULL,NULL)', [('todo', 'goal 7/1-a', 'PLANTsteps'), ('todo', 'goal 8/1-a', 'STRANGER'), ('fact', 'x', 'PLANTstanding of lampshop'), ('timer', 't1', f'PLANTtimers {SID}'), ('schedule', 's1', 'NAMED2 lampshop'), ('fact', 'y', 'STRANGER')])
     db.executemany('INSERT INTO calls VALUES (NULL,9,?,NULL,NULL,?,NULL,?)', [(SID, 'PLANTactions', 1), (SID, 'PLANTactions', 0), (OTHER, 'STRANGER', 1)])
-    db.execute('INSERT INTO folds VALUES (1,9,NULL,?,?,?,1,2,3,1)', (str(pro), 'day', 'PLANTsummaries')); db.commit(); db.close()
+    db.execute('INSERT INTO folds VALUES (1,9,NULL,?,?,?,1,2,3,1)', (str(pro), 'day', 'PLANTsummaries')); db.execute('INSERT INTO folders VALUES (?,?,7,9,NULL,NULL)', (str(pro), 'KEEPERCHAT')); db.execute('INSERT INTO sessions VALUES (?,1,2,NULL,NULL,?,NULL)', (SID, 'ISDOING')); db.execute('INSERT INTO tasks VALUES (1,?,NULL,?,1,2,NULL)', (SID, 'OLDTASK')); db.execute('INSERT INTO tasks VALUES (2,?,NULL,?,1,2,NULL)', (OTHER, 'STRANGER')); db.commit(); db.close()
     door = sqlite3.connect(home / 'hooks/door.db'); door.execute('CREATE TABLE log (at REAL, sid TEXT, what TEXT, said TEXT)'); door.executemany('INSERT INTO log VALUES (9,?,?,?)', [(SID, 'PLANTdoor', 'yes'), (SID, 'PLANTdoor', 'yes'), (OTHER, 'STRANGER', 'yes')]); door.commit(); door.close()
     talk = home / 'projects/p1'
     user = lambda t: json.dumps({'type': 'user', 'timestamp': '2026-05-01T10:00:00Z', 'message': {'role': 'user', 'content': t}}, separators=(',', ':'))
     mapped = 'My comments on the status "Lamp":\n\n<!-- attach: Door > Bell -->\n> PLANTcomment\n> second'
-    write(talk / f'{SID}.jsonl', '\n'.join([json.dumps({'type': 'ai-title', 'aiTitle': 'PLANTchats'}, separators=(',', ':')), user('PLANTwords'), user('<!-- reply 1 -->\n> CLAUDESAID\n\nyes'), user(mapped), user('<task-notification>MACHINE'), '{"type":"user", broken']) + '\n')
+    write(talk / f'{SID}.jsonl', '\n'.join([json.dumps({'type': 'ai-title', 'aiTitle': 'PLANTchats'}, separators=(',', ':')), user('PLANTwords'), user('<!-- reply 1 -->\n> CLAUDESAID\n\nyes'), user(mapped), user('<task-notification>MACHINE'), '{"type":"user", broken', '{"half', '{"type":"user","message":"text"}', json.dumps({'type': 'assistant', 'timestamp': '2026-05-01T10:01:00Z', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'PLANTreplies'}]}}, separators=(',', ':'))]) + '\n')
+    spot = home / 'projects' / re.sub('[^A-Za-z0-9]', '-', os.path.realpath(pro))
+    write(spot / 'cccccccc-3.jsonl', json.dumps({'type': 'user', 'cwd': os.path.realpath(pro), 'timestamp': '2026-05-02T10:00:00Z', 'message': {'role': 'user', 'content': 'NONOTEBOOK'}}, separators=(',', ':')) + '\n')
+    write(Path(str(spot) + '-2') / 'dddddddd-4.jsonl', json.dumps({'type': 'user', 'cwd': os.path.realpath(pro) + ' 2', 'message': {'role': 'user', 'content': 'STRANGER'}}, separators=(',', ':')) + '\n')
     write(talk / f'{OTHER}.jsonl', user('STRANGER') + '\n')
     write(talk / SID / 'subagents/agent-1.jsonl', '{}'); write(talk / SID / 'subagents/agent-1.meta.json', '{"agentType": "worker", "description": "PLANThelpers"}')
     write(home / 'projects/p2/memory/lamp.md', 'PLANTmemory about the Lamp Shop'); write(home / 'projects/p2/memory/other.md', 'STRANGER'); write(home / 'projects/p2/memory/PERMANENT.md', f'lampshop KEYSECRET {KEY}')
@@ -51,7 +59,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     write(home / 'jobs/registry.json', json.dumps({'PLANTjobs': {'cmd': 'x', 'cwd': '/', 'goal': 7, 'started': 'now'}, 'STRANGER': {'cmd': 'x', 'cwd': '/', 'goal': 8}}))
     write(home / 'scheduled-tasks/PLANTschedules/SKILL.md', 'look after the lamp shop'); write(home / 'scheduled-tasks/STRANGER/SKILL.md', 'other')
     HUB = {'run': [{'databaseId': 1, 'name': 'PLANTrobots', 'conclusion': 'success', 'status': 'completed', 'headSha': 'abcdefabc', 'headBranch': 'main', 'createdAt': '2026-05-01T10:00:00Z'}], 'release': [{'tagName': 'v1', 'name': 'PLANTreleases', 'publishedAt': None, 'isDraft': True}],
-           'issue': [{'number': 1, 'title': 'PLANTissues', 'state': 'OPEN', 'body': None, 'createdAt': None}], 'pr': []}
+           'issue': [{'number': 1, 'title': 'PLANTissues', 'state': 'OPEN', 'body': None, 'createdAt': None, 'comments': [{'body': 'ANSWERED'}]}], 'pr': []}
     real, asked = collect.run, []
 
     def hub(*cmd, **k):
@@ -70,11 +78,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         ok(f'found: {k}', P[k]['state'] == 'read' and hit, P[k])
     ok('nothing of other projects', 'STRANGER' not in whole, re.findall(r'.{60}STRANGER.{40}', whole))
     ok('found by its name too', 'NAMED ' in whole and 'NAMED2' in whole)
-    ok('no key and no key file', KEY not in whole and 'KEYSECRET' not in whole and any(i['id'] == '.env' for i in P['files']['items']))
+    ok('no key and no key file', not [k for k in KEPT if k in whole] and 'token: short' in whole and 'KEYSECRET' not in whole and any(i['id'] == '.env' for i in P['files']['items']))
     ok('two equal things stay two', len(P['door']['items']) == 2 and len({i['id'] for i in P['door']['items']}) == 2 and P['actions']['items'][0]['text'] == '2 times, 1 of them failed')
-    ok('your words: typed ones and comments from a map, not quotes, not machines', [i['text'] for i in P['words']['items']] == ['PLANTwords', 'yes', 'My comments on the status "Lamp":\n\nDoor > Bell:\nPLANTcomment\nsecond'], P['words'])
-    ok('a line that cannot be read is named', 'line 6' in P['chats']['why'], P['chats']['why'])
-    ok('things know their goal', P['saves']['items'][0]['goals'] == [7] and P['jobs']['items'][0]['goals'] == [7])
+    ok('your words: typed ones and comments from a map, not quotes, not machines', [i['text'] for i in P['words']['items']] == ['PLANTwords', 'yes', 'My comments on the status "Lamp":\n\nDoor > Bell:\nPLANTcomment\nsecond', 'NONOTEBOOK'], P['words'])
+    ok('what stands beside the notes', all(w in whole for w in ('KEEPERCHAT', 'ISDOING', 'OLDTASK', 'ANSWERED', 'ASIDE1', 'ASIDE2')))
+    ok('both names of a renamed file, with their real letters', 'old name.txt' in whole and 'new \u00f6.txt' in whole and any('Changed: new \u00f6.txt, old name.txt' in i['text'] for i in P['saves']['items']), [i['text'] for i in P['saves']['items']])
+    ok('every line that cannot be read is named', '3 lines' in P['chats']['why'] and all(f'line {n}' in P['chats']['why'] for n in (6, 7, 8)), P['chats']['why'])
+    ok('things know their goal', any(i.get('goals') == [7] for i in P['saves']['items']) and P['jobs']['items'][0]['goals'] == [7])
     ok('the right house is asked', {c[c.index('-R') + 1] for c in asked} == {'me/lampshop'})
     ok('all of it is whole', collect.check(facts) == [], collect.check(facts))
 
@@ -108,7 +118,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ok('show reads one place', 'PLANTwords' in call('show', kept, 'words').stdout and 'PLANTsaves' not in call('show', kept, 'words').stdout and call('show', kept, 'nope').returncode == 1)
 
     # places that fail are named, the rest is still found
-    (home / 'logger/logger.db').write_bytes(b'broken' * 200); write(home / 'jobs/registry.json', '{')
+    (home / 'logger/logger.db').write_bytes(b'broken' * 200); write(home / 'jobs/registry.json', '[]')
 
     def silent(*cmd, **k):
         if cmd[0] == 'gh':
@@ -118,6 +128,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         dark = collect.collect([str(pro)], [SID], home=home)
     ok('what cannot be read is named', {k for k, p in dark['places'].items() if p['state'] == 'not read'} == {'goals', 'steps', 'notes', 'summaries', 'standing', 'timers', 'actions', 'jobs', 'schedules', 'robots', 'releases', 'issues'}, {k: p['why'] for k, p in dark['places'].items() if p['state'] == 'not read'})
     ok('and all with a reason, the rest is there', collect.check(dark) == [] and dark['places']['words']['items'] and dark['places']['saves']['items'])
+    lost = collect.collect([], home=home); ok('a torn notebook is never "no such place"', all(lost['places'][k]['state'] == 'not read' and lost['places'][k]['why'] for k in ('goals', 'notes', 'chats', 'words', 'replies', 'helpers', 'door')), {k: p['state'] for k, p in lost['places'].items()})
+    write(pro / 'part/x.txt', 'x'); git('add', 'part'); git('commit', '-qm', 'INPART')
+    with mock.patch.object(collect, 'run', silent):
+        part = collect.collect([str(pro / 'part')], home=Path(tmp) / 'nobody')
+    ok('a folder inside a bigger house: its own saves only', [i['title'] for i in part['places']['saves']['items']] == ['INPART'], part['places']['saves'])
     empty = collect.collect([], home=Path(tmp) / 'nobody'); ok('nothing at all: no place, no invention', all(p['state'] == 'none' and p['why'] for p in empty['places'].values()) and collect.check(empty) == [], empty)
     ok('the home folder is no project', collect.collect([Path.home()], home=Path(tmp) / 'nobody')['places']['files']['state'] == 'not read')
 print('ALL OK' if not fails else f'{len(fails)} FAILED')

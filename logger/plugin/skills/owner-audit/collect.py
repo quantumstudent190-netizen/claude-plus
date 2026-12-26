@@ -13,10 +13,13 @@ import scan
 HOME = next((p for p in HERE.parents if (p / 'logger/logger.py').exists()), Path.home() / '.claude-plus')      # the folder that holds the notebook
 PLACES = {'files': 'Files', 'abilities': 'Commands, buttons and other signs', 'saves': 'Saves (git)', 'branches': 'Branches and versions', 'unsaved': 'Changes not saved',
           'goals': 'Goals', 'steps': 'Open steps', 'notes': 'Notes in the notebook', 'summaries': 'Day summaries', 'standing': 'Standing facts, plans and accounts', 'timers': 'Timers',
-          'chats': 'Chats', 'words': 'Your words', 'helpers': 'Helpers', 'actions': 'Actions, by tool', 'door': 'Answers at the door', 'memory': 'Memory notes', 'rules': 'Rules that name it',
+          'chats': 'Chats', 'words': 'Your words', 'replies': 'What Claude wrote to you', 'helpers': 'Helpers', 'actions': 'Actions, by tool', 'door': 'Answers at the door', 'memory': 'Memory notes', 'rules': 'Rules that name it',
           'jobs': 'Jobs', 'schedules': 'Schedules', 'robots': 'Robots (test machines)', 'releases': 'Releases', 'issues': 'Issues and change requests'}
-KEYS = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----[^-]*|\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|xox[abprs]-[\w-]{12,}|AKIA[0-9A-Z]{16}|AIza[\w-]{35}|ya29\.[\w-]{20,}|KGAT_\w{16,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36}|[sr]k_live_\w{16,}|eyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{10,})")
+KEYS = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----[^-]*|\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|xox[abprs]-[\w-]{12,}|AKIA[0-9A-Z]{16}|AIza[\w-]{35}|ya29\.[\w-]{20,}|KGAT_\w{16,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36}|[sr]k_live_\w{16,}|eyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{10,}|nvapi-[\w-]{20,}|gsk_\w{20,}|xai-\w{20,})"
+                  r"|https://(?:hooks\.slack\.com/services|discord(?:app)?\.com/api/webhooks)/\S+|(?i:\bbearer\s+)(?=\S*\d)[\w.~+/=-]{16,}"
+                  r"|(?i:\b(?:password|passwd|passphrase|client_secret|secret|api_?key|access_?token|auth_?token|token|cookie)\b[\"']?\s*[:=]\s*)(?:[\"'][^\"'\s]{8,}[\"']|(?=[^\s\"']*\d)(?=[^\s\"']*[A-Za-z])[^\s\"'(){}<>$,;]{8,})")
 CLOSED = re.compile(r'(^|[/\\])PERMANENT\.md$', re.I)                       # names where keys lie: never opened, like scan.SECRET
+hide = lambda x: KEYS.sub('(a key stood here)', str(x or ''))
 norm = lambda p: os.path.normcase(os.path.realpath(os.path.expanduser(str(p)))).replace('\\', '/').rstrip('/')
 day = lambda t: datetime.datetime.fromtimestamp(t).strftime('%Y-%m-%d %H:%M') if t else ''
 
@@ -47,12 +50,12 @@ def collect(folders, sessions=(), names=(), home=HOME):
     roots = list(dict.fromkeys(norm(f) for f in folders if f))
     live = [r for r in roots if os.path.isdir(r)]
     inside = lambda p: bool(p) and any(norm(p) == r or norm(p).startswith(r + '/') for r in roots)
-    git = lambda r, *a: run('git', '--no-optional-locks', '-C', r, *a)
-    own = []                                                                 # folders that are the top of their own git
+    git = lambda r, *a: run('git', '--no-optional-locks', '-c', 'core.quotepath=off', '-C', r, *a)
+    own, only = [], {}                                                       # folders that git keeps; one inside a bigger house: only what touches it
     for r in live:
         try:
-            if norm(git(r, 'rev-parse', '--show-toplevel').strip()) == r:
-                own.append(r)
+            only[r] = () if norm(git(r, 'rev-parse', '--show-toplevel').strip()) == r else ('--', '.')
+            own.append(r)
         except Unread:
             pass
     repos = {}
@@ -84,14 +87,13 @@ def collect(folders, sessions=(), names=(), home=HOME):
         """Every row gets its own id; two of the same name are told apart by a number, never dropped."""
         items, seen = [], collections.Counter()
         for id_, title, text, when, *more in rows:
-            seen[id_ := str(id_)] += 1
-            clean = lambda x: KEYS.sub('(a key stood here)', str(x or ''))
-            one = {'id': id_ if seen[id_] == 1 else f'{id_} ({seen[id_]})', 'title': ' '.join(clean(title).split())[:300] or id_, 'text': clean(text).strip(), 'when': when or ''}
+            seen[id_ := hide(id_)] += 1
+            one = {'id': id_ if seen[id_] == 1 else f'{id_} ({seen[id_]})', 'title': ' '.join(hide(title).split())[:300] or id_, 'text': hide(text).strip(), 'when': when or ''}
             goals = sorted({*map(int, more[0] if more else ()), *map(int, re.findall(r'\bgoals? #?(\d{1,6})\b', f'{title}\n{text}', re.I))})
             if goals:
                 one['goals'] = goals
             if len(more) > 1 and more[1]:
-                one['files'] = more[1]
+                one['files'] = [hide(x) for x in more[1]]
             items.append(one)
         out[place] = {'about': PLACES[place], 'state': 'read' if items else 'none', 'why': '' if items else 'looked, there is nothing', 'found': [i['id'] for i in items], 'items': items}
 
@@ -100,8 +102,8 @@ def collect(folders, sessions=(), names=(), home=HOME):
             put(name, f())
         except FileNotFoundError:
             out[name] = {'about': PLACES[name], 'state': 'none', 'why': 'there is no such place here', 'found': [], 'items': []}
-        except (Unread, OSError, ValueError, KeyError, TypeError) as e:
-            out[name] = {'about': PLACES[name], 'state': 'not read', 'why': KEYS.sub('(a key stood here)', str(e) if isinstance(e, Unread) else f'{type(e).__name__}: {e}'), 'found': [], 'items': []}
+        except Exception as e:                                               # whatever it is: this place is named as not read, the others go on
+            out[name] = {'about': PLACES[name], 'state': 'not read', 'why': hide(e if isinstance(e, Unread) else f'{type(e).__name__}: {e}'), 'found': [], 'items': []}
 
     many = len(live) > 1
     at = lambda r, p: (os.path.basename(r) + '/' if many else '') + p
@@ -120,7 +122,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
             raise FileNotFoundError
         rows = []
         for r in own:
-            for x in git(r, 'log', '--all', '--date=format:%Y-%m-%d %H:%M', '--name-only', '--format=%x1e%h%x1f%cd%x1f%s%x1f%b%x1f').split('\x1e')[1:]:
+            for x in git(r, 'log', '--all', '--no-renames', '--date=format:%Y-%m-%d %H:%M', '--name-only', '--format=%x1e%h%x1f%cd%x1f%s%x1f%b%x1f', *only[r]).split('\x1e')[1:]:
                 h, when, title, body, names_ = x.split('\x1f')
                 changed = [n for n in names_.strip().splitlines() if n]
                 rows.append((h, title, body.strip() + ('\n' if body.strip() else '') + 'Changed: ' + (', '.join(changed) or 'nothing (a joining of two lines of work)'), when, (), changed))
@@ -137,38 +139,62 @@ def collect(folders, sessions=(), names=(), home=HOME):
     place('abilities', lambda: not scans and files() or [(f"{at(r, f['path'])}#{s['name']}", f"{s['kind']}: {s['name']}", f"{at(r, f['path'])}, line {s['line']}. {s['text']}", '') for r in live for f in scans[r]['files'] for s in f['signs']])
     place('saves', saves)
     place('branches', every(lambda r: [(a, a, c, b) for a, b, c in (x.split('\x1f') for x in git(r, 'for-each-ref', '--format=%(refname:short)%1f%(creatordate:format:%Y-%m-%d %H:%M)%1f%(subject)').splitlines())]))
-    place('unsaved', every(lambda r: [(x[3:], x[3:], {'??': 'new, never saved'}.get(x[:2], 'changed since the last save'), '') for x in git(r, 'status', '--porcelain').splitlines()]))
+
+    def unsaved(r):
+        rows, parts = [], iter(git(r, 'status', '--porcelain', '-z', *only[r]).split('\0'))
+        for x in parts:
+            if x:
+                was = f', it was called {next(parts)}' if x[0] in 'RC' else ''
+                rows.append((x[3:], x[3:], ('new, never saved' if x[:2] == '??' else 'changed since the last save') + was, ''))
+        return rows + [(a, 'Put aside: ' + c, git(r, 'stash', 'show', '--name-only', a).strip(), b[:16]) for a, b, c in (x.split('\x1f') for x in git(r, 'stash', 'list', '--format=%gd%x1f%ci%x1f%s').splitlines())]
+
+    place('unsaved', every(unsaved))
 
     # the notebook: what was done in this project, by the chats that worked on it, or what names it
-    goals = notes = []
+    goals, notes, torn = [], [], ''
     try:
         goals = [g for g in ask('SELECT id, at, session, project, words, meaning, done, by FROM goals ORDER BY id') if inside(g[3]) or g[2] in said]
         said |= {g[2] for g in goals if g[2]}
         notes = [n for n in ask('SELECT id, at, session, project, title, body, tags FROM logs ORDER BY id') if inside(n[3]) or n[2] in said or called.search(f'{n[4]}\n{n[5]}')]
         said |= {n[2] for n in notes if n[2] and inside(n[3])}
-    except (FileNotFoundError, Unread):
-        pass                                                                 # said again, by name, at each place below
+    except FileNotFoundError:
+        pass
+    except Unread as e:
+        torn = str(e)                                                        # so nobody knows which chats belong to it
     mine = {str(g[0]) for g in goals}
     place('goals', lambda: ask('SELECT 1') and [(g[0], g[4] or '?', f"Means: {g[5] or '?'}\n" + (f'Closed {day(g[6])}' if g[6] else 'Open'), day(g[1]), (g[0],)) for g in goals])
     state = lambda: ask('SELECT kind, key, value, at FROM state ORDER BY kind, key')
+    table = lambda name, cols: ask(f'SELECT {cols} FROM {name}') if ask('SELECT 1 FROM sqlite_master WHERE type=? AND name=?', 'table', name) else []
     place('steps', lambda: [(k, k, v, day(t), (m[1],)) for kind, k, v, t in state() if kind == 'todo' and (m := re.match(r'goal (\d+)/', k)) and m[1] in mine])
     place('notes', lambda: ask('SELECT 1') and [(n[0], n[4], n[5], day(n[1])) for n in notes])
     place('summaries', lambda: [(i, t, s, day(a)) for i, a, p, t, s in ask('SELECT id, at, project, title, summary FROM folds ORDER BY id') if inside(p) or called.search(f'{t}\n{s}')])
     place('standing', lambda: [(f'{kind} {k}', f'{kind}: {k}', v, day(t)) for kind, k, v, t in state()
-                               if kind not in ('todo', 'timer', 'schedule') and (called.search(f'{k}\n{v}') or (m := re.match(r'goal (\d+)\b', k)) and m[1] in mine)])
+                               if kind not in ('todo', 'timer', 'schedule') and (called.search(f'{k}\n{v}') or (m := re.match(r'goal (\d+)\b', k)) and m[1] in mine)]
+          + [(f'folder {p}', f'Folder {p}', f'Kept by chat {o}, for goal {g}. Last safe copy: {s} {day(t)}', day(a)) for p, o, g, a, s, t in table('folders', 'path, owner, goal, at, safe, safe_at') if inside(p)]
+          + [(f'chat {s[:8]} is doing', f'What chat {s[:8]} said it does', f'{d}\n{f}', day(t)) for s, d, f, t, p in table('sessions', 'session, doing, files, last, project') if s in said or inside(p)]
+          + [(f'task {i}', t, f'Ended {day(e)}: {o}' if e else 'Not ended', day(a)) for i, s, p, t, a, e, o in table('tasks', 'id, session, project, title, started, ended, outcome') if s in said or inside(p)])
     place('timers', lambda: [(k, k, v, day(t)) for kind, k, v, t in state() if kind == 'timer' and (called.search(f'{k}\n{v}') or any(s in v for s in said))])
 
     # the chats themselves
+    def home_of(p):
+        """The folder a chat was opened in, as its own lines say."""
+        with open(p, encoding='utf-8', errors='replace') as f:
+            for _, x in zip(range(200), f):
+                if m := re.search(r'"cwd": ?("(?:[^"\\]|\\.)*")', x):
+                    return json.loads(m[1])
+
     talk = {}
     if (claude / 'projects').is_dir():
+        starts = tuple(re.sub(r'[^a-z0-9]', '-', r.lower()) for r in roots)
         for p in (claude / 'projects').glob('*/*.jsonl'):
-            if p.stem in said:
+            if p.stem in said or starts and p.parent.name.lower().startswith(starts) and inside(home_of(p)):
                 talk[p.stem] = p
-    typed, unread = [], []
+        said |= set(talk)
+    typed, wrote, unread = [], [], []
 
     def chats():
         if not talk:
-            raise FileNotFoundError
+            raise Unread(f'{torn}; so nobody can say which chats belong here') if torn else FileNotFoundError
         sys.path.insert(0, str(HOME / 'logger'))
         import logger
         rows = []
@@ -177,35 +203,42 @@ def collect(folders, sessions=(), names=(), home=HOME):
             with open(p, 'rb') as f:
                 for raw in f:
                     n += 1
-                    if b'"type":"user"' not in raw and b'"queued_command"' not in raw and b'-title"' not in raw and n > 1:
+                    if raw.rstrip().endswith(b'}') and b'"type":"user"' not in raw and b'"queued_command"' not in raw and b'-title"' not in raw and not (b'"type":"assistant"' in raw and b'"type":"text"' in raw) and n > 1:
                         continue
                     try:
                         m = json.loads(raw)
-                    except ValueError:
-                        unread.append(f'{sid[:8]} line {n}')
-                        continue
-                    if not isinstance(m, dict):
+                        words = logger._owner_text(m)
+                        own_ = '\n'.join(b['text'] for b in m['message']['content'] if b.get('type') == 'text').strip() if m.get('type') == 'assistant' else ''
+                    except (ValueError, AttributeError, KeyError, TypeError):
+                        if raw.strip():
+                            unread.append(f'{sid[:8]} line {n}')
                         continue
                     title = m.get('customTitle') or m.get('aiTitle') or title
                     last = str(m.get('timestamp') or last)
                     first = first or last
-                    if words := logger._owner_text(m):
+                    if own_:
+                        wrote.append((f'{sid[:8]}:{n}', own_.splitlines()[0], own_, last[:16].replace('T', ' ')))
+                    if words:
                         typed.append((f'{sid[:8]}:{n}', words.splitlines()[0], words, last[:16].replace('T', ' ')))
             rows.append((sid, title or 'A chat without a title', f'{n} lines, from {first[:16]} to {last[:16]} (world time)', last[:16].replace('T', ' ')))
         return rows
 
     place('chats', chats)
-    if out['chats']['state'] == 'read' and (lost := said - set(talk)):
+    if torn and talk:
+        out['chats']['why'] = f'Perhaps not all: {torn}'
+    elif out['chats']['state'] == 'read' and (lost := said - set(talk)):
         out['chats']['why'] = f'{len(lost)} more chats are in the notebook, but their text is no longer on this PC'
     if unread:
         out['chats']['why'] = (out['chats']['why'] + '. ' if out['chats']['why'] else '') + f'{len(unread)} lines could not be read: ' + ', '.join(unread[:9])
 
-    def words():
+    def after_chats():
         if out['chats']['state'] == 'not read':
             raise Unread(out['chats']['why'])
-        return typed
+        if not talk:
+            raise FileNotFoundError
 
     def helpers():
+        after_chats()
         rows = []
         for sid, p in sorted(talk.items()):
             for f in sorted((p.parent / sid / 'subagents').glob('**/*.jsonl')):
@@ -214,10 +247,11 @@ def collect(folders, sessions=(), names=(), home=HOME):
                 rows.append((f.stem, m.get('description') or m.get('name') or f.stem, f"Kind: {m.get('agentType', 'not noted')}. Chat {sid[:8]}", day(f.stat().st_mtime)))
         return rows
 
-    place('words', words)
+    place('words', lambda: after_chats() or typed)
+    place('replies', lambda: after_chats() or wrote)
     place('helpers', helpers)
     place('actions', lambda: [(t, t, f'{n} times, {bad} of them failed', day(last)) for t, n, bad, last in ask('SELECT tool, COUNT(*), SUM(ok=0), MAX(at) FROM calls WHERE session IN (SELECT value FROM json_each(?)) GROUP BY tool ORDER BY 2 DESC', json.dumps(sorted(said)))])
-    place('door', lambda: [(f'{sid[:8]}:{i}', w, s, day(t)) for i, t, sid, w, s in ask('SELECT rowid, at, sid, what, said FROM log ORDER BY rowid', db=home / 'hooks/door.db') if sid in said])
+    place('door', lambda: after_chats() or [(f'{sid[:8]}:{i}', w, s, day(t)) for i, t, sid, w, s in ask('SELECT rowid, at, sid, what, said FROM log ORDER BY rowid', db=home / 'hooks/door.db') if sid in said])
 
     # texts kept for Claude
     def memory():
@@ -263,8 +297,8 @@ def collect(folders, sessions=(), names=(), home=HOME):
     place('schedules', schedules)
     place('robots', every(hub('run', 'databaseId,name,conclusion,status,headSha,headBranch,createdAt', lambda x: (x['databaseId'], f"{x['name']}: {x['conclusion'] or x['status']}", f"On {x['headBranch']}, save {x['headSha'][:7]}", stamp(x['createdAt']))), repos))
     place('releases', every(hub('release', 'tagName,name,publishedAt,isDraft', lambda x: (x['tagName'], x['name'] or x['tagName'], 'A draft, not public' if x['isDraft'] else 'Public', stamp(x['publishedAt']))), repos))
-    line = lambda what: lambda x: (f"{what} {x['number']}", x['title'], f"{x['state']}\n{x['body']}", stamp(x['createdAt']))
-    place('issues', every(lambda r: hub('issue', 'number,title,state,body,createdAt', line('issue'))(r) + hub('pr', 'number,title,state,body,createdAt', line('change request'))(r), repos))
+    line = lambda what: lambda x: (f"{what} {x['number']}", x['title'], '\n'.join([x['state'], x['body'] or '', *('Answer: ' + c['body'] for c in x.get('comments') or [])]), stamp(x['createdAt']))
+    place('issues', every(lambda r: hub('issue', 'number,title,state,body,createdAt,comments', line('issue'))(r) + hub('pr', 'number,title,state,body,createdAt,comments', line('change request'))(r), repos))
     return {'folders': live, 'names': names, 'made': datetime.datetime.now().strftime('%Y-%m-%d %H:%M'), 'places': {k: out[k] for k in PLACES}, 'left': {}}
 
 

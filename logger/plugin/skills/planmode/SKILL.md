@@ -21,7 +21,7 @@ A new project starts only when the owner said so.
 Say in one sentence what the person gets when it is perfect. Then what else they may have meant. An example they gave shows the idea; it is not the whole order.
 
 ## 2. Everything it must do
-First everything that is already known: `python ~/.claude-plus/plugin/skills/owner-audit/collect.py PROJECT FACTS.json --name NAME` lists it from 23 places (files, git, notes, goals, chats, the person's words, memory, jobs, robots ...). Medium and big: read goals, steps, words, memory, rules and standing (`collect.py show FACTS.json PLACE`), search the rest for each part you will touch. An old wish, promise, limit or failed try that touches the plan stands in the plan.
+First everything that is already known: `python ~/.claude-plus/plugin/skills/owner-audit/collect.py PROJECT FACTS.json --name NAME` lists it from 24 places (files, git, notes, goals, chats, the person's words, memory, jobs, robots ...). Medium and big: read goals, steps, words, memory, rules and standing (`collect.py show FACTS.json PLACE`), search the rest for each part you will touch. An old wish, promise, limit or failed try that touches the plan stands in the plan.
 List every use, input, output, edge (empty, zero, huge, strange letters, twice at once, no net, stopped half way), system, person and text. One line each, no "and so on". Then four questions:
 - **Who solved this already?** (laziness) **What is the least that does all of it?** (ponytail, anti-overengineering)
 - **Which cases does it leave out?** (generalize) **How can it fail, and what happens then?** (robustness)

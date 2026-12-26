@@ -24,7 +24,7 @@ The same map as owner-audit. The middle answers "Are we done?". Around it: parts
 3. Then the final report in one to five short sentences.
 
 A program finds by itself: goals, steps, running jobs, usage, code copies, plan. You add only what it cannot know.
-It also collects everything known about the project from 23 places (`collect.py`: files, git, notebook, chats, the owner's words, door, memory, rules, jobs, schedules, robots, releases ...), puts it below the map and to the goal it names. It prints the count and `NOT READ` for a place that did not answer: mend that place, or say it in the report.
+It also collects everything known about the project from 24 places (`collect.py`: files, git, notebook, chats, the owner's words, door, memory, rules, jobs, schedules, robots, releases ...), puts it below the map and to the goal it names. It prints the count and `NOT READ` for a place that did not answer: mend that place, or say it in the report.
 Before you write `problems`, `risks` and `left`: collect and search it (skill owner-audit, step 2) for open promises, faults and wishes. A thing that is known and not said is a wrong report.
 It prints every step with its key and state. Wrong data is refused by name: repair the data, never the check.
 

@@ -14,7 +14,7 @@ Three levels: **part** (6 to 15) > **feature** (1 to 12 in a part) > **function*
 ## Steps
 1. **Which folder:** the one the owner names, else the project of this chat. Owned by another chat and refused: work in a copy (`logger.py duplicate`, or a fresh clone when it is on the owner's GitHub) and say which copy it was.
 2. **Collect everything that is known** (only reads): `python $A/collect.py PROJECT SCRATCH/facts.json --name "Name it goes by"` (`--name` once for each other name).
-   23 places: files, signs, git saves, branches, unsaved changes, goals, steps, notes, day summaries, facts, timers, chats, the owner's words, helpers, actions, door answers, memory, rules, jobs, schedules, robots, releases, issues.
+   24 places: files, signs, git saves, branches, unsaved changes, goals, steps, notes, day summaries, facts, timers, chats, the owner's words, Claude's answers, helpers, actions, door answers, memory, rules, jobs, schedules, robots, releases, issues.
    `NOT READ` = a place that did not answer: mend it (sign in, net) and collect again, else it stands on the page with its reason.
    Then read it, place by place: `python $A/collect.py show SCRATCH/facts.json PLACE [WORD] #full`. Always in full: goals, steps, words, memory, rules, standing, releases, saves. The others by searching for every part you write about.
 3. **Scan** (only reads): `python $A/scan.py PROJECT SCRATCH/inv.json`, then `python $A/scan.py show SCRATCH/inv.json [WORD] #full`.
