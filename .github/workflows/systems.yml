@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, macos-15-intel]
         python: ['3.13']
-        include: [{ os: ubuntu-latest, python: '3.9' }]      # the oldest one that the installers take
+        include: [{ os: ubuntu-24.04, python: '3.9' }]      # the oldest one that the installers take
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -55,7 +55,7 @@ jobs:
           sh ./install.sh
           P=~/.claude-plus; PY=$P/python/bin/python3
           claude plugin list | grep -A3 claude-plus
-          claude plugin list | grep plus-quiet; claude plugin test logger/quiet; grep -q "'$P/quiet/'" $P/quiet-addon/hooks/register.ts
+          claude plugin list | grep plus-quiet; claude plugin test logger/quiet; grep -q "\"$P/quiet/\"" $P/quiet-addon/hooks/register.ts
           test -f $P/browser/on && find $P/browser/obscura $P/browser/moli -maxdepth 3 -type f -perm -u+x
           $PY $P/logger/logger.py write "hello" "from $(uname -s)" && $PY $P/logger/logger.py list "$(date +%F)" | grep hello
           echo '{"session_id":"t","prompt":"hello","hook_event_name":"UserPromptSubmit"}' | $PY $P/run.py hooks/prompt_memory.py hooks/door.py | tee /tmp/said; grep -q "new-goal=" /tmp/said

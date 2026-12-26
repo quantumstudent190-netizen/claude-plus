@@ -2,7 +2,7 @@
 files that hold the sign-in while Claude is closed. Values are moved, never read.
 Usage: switch.py list | current | save NAME | switch NAME | add NAME | remove NAME
        [--no-restart]  (skip closing/reopening Claude; for tests and manual use)"""
-import contextlib, ctypes, json, os, re, shutil, subprocess, sys, time
+import contextlib, ctypes, itertools, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 POSIX, MAC = os.name != 'nt', sys.platform == 'darwin'
 
@@ -410,12 +410,13 @@ def opened(wait=20):
 
 GO_ON = ' You set up the account switcher yourself so that work goes on after it: carry on with the stopped work now, without asking first.'
 
+COUNT = itertools.count()
 def resume(session, text, own=False):
     """Continue a chat in the app, where you can see it; nothing runs hidden (owner 2026-12-24). A note waits for the chat, the app opens it
     (claude://resume), and Claude+'s start hook (logger/hooks/wake.py) wakes it with that note.
     SID.txt = go on; it may be dropped when the chat is at work anyway. own: SID.*.own = a message or a timer, each a file of its own; only the chat itself takes it away."""
     if not session: return 'no session resumed'
-    d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); one = f'{time.time_ns()}-{os.getpid()}-{os.urandom(3).hex()}'
+    d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); one = f'{time.time_ns()}-{next(COUNT):06}-{os.getpid()}-{os.urandom(3).hex()}'      # in the order they were written; two in one tick of the clock too
     if not own: text = text.replace('Continue the work where you left off.', '').strip() + GO_ON
     tmp = d / f'{one}.tmp'; tmp.write_text(text, encoding='utf-8'); os.replace(tmp, d / (f'{session[0]}.{one}.own' if own else f'{session[0]}.txt'))
     if waker(): detach(['_wake'])                                    # else the one at work takes this note too
