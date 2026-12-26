@@ -272,10 +272,11 @@ def install():
                 for n, x in v.items():
                     if n not in s.get("env", {}): s.setdefault("env", {})[n] = x; mine[f"env.{n}"] = x
             elif k != "hooks" and k not in s: s[k] = v; mine[k] = v
-        put({PLUS / "installed.json": json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1).encode()})
+        state = {"version": VERSION, "files": files, "settings": mine}
+        put({PLUS / "installed.json": json.dumps({**state, "unfinished": True}, indent=1).encode()})      # until Claude Code has taken the plugin: the next update then does it again
         if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
-    for i in OURS: claude("uninstall", i, need=False); claude("install", i)
+    renew(); put({PLUS / "installed.json": json.dumps(state, indent=1).encode()})
     if real:
         if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
@@ -320,7 +321,17 @@ The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off
 def refresh():
     """Claude Code reads the plugin again"""
     plugin(); claude("marketplace", "update", "claude-plus", need=False)
-    for i in OURS: claude("uninstall", i, need=False); claude("install", i)
+    renew()
+
+
+def renew():
+    for i in OURS:
+        for wait in (2, 5, None):                                            # one failed moment (no memory, a held file) never leaves Claude+ taken out
+            claude("uninstall", i, need=False)
+            try: claude("install", i); break
+            except SystemExit:
+                if wait is None: raise
+                time.sleep(wait)
 
 
 def shortcut(what="watchdog"):
@@ -410,7 +421,7 @@ def update(itself=False):
         with urllib.request.urlopen(urllib.request.Request(NEWEST, headers={"User-Agent": "claude-plus"}), timeout=30) as r: new = r.geturl().rpartition("/tag/v")[2]
     except (OSError, ValueError, http.client.HTTPException) as e: sys.exit(f"The newest version could not be read ({e}). Nothing was changed.")
     if not number(new): sys.exit("The newest version could not be read. Nothing was changed.")
-    if number(new) <= number(have): print(f"Claude+ {have} is the newest version."); return
+    if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"): print(f"Claude+ {have} is the newest version."); return
     tmp = Path(tempfile.mkdtemp(prefix="claudeplus-")); began = False
     try:
         with urllib.request.urlopen(CODE_AT.format(new), timeout=120) as r, zipfile.ZipFile(io.BytesIO(r.read())) as z: z.extractall(tmp)

@@ -1,6 +1,6 @@
 """Tests for notes, goals, folders and search, on a throwaway notebook (the real one is never touched).
 Run: python -u test_logger.py"""
-import json
+import concurrent.futures, sqlite3, json
 import os, sys, tempfile, time, unittest
 from pathlib import Path
 TMP = Path(tempfile.mkdtemp()); os.environ["LOGGER_DB"] = str(TMP / "t.db")
@@ -151,6 +151,10 @@ class Search(unittest.TestCase):
             with open(f, "a", encoding="utf-8") as h: h.write('"}}\n')   # the half line is finished: read once
             self.assertEqual(L.tx_index()["lines_added"], 1)
             self.assertIn("error", L.search("  "))
+            for i in range(60): (root / "proj" / f"T{i}.jsonl").write_text("".join(json.dumps({"type": "user", "sessionId": f"T{i}", "timestamp": f"2026-01-01T00:00:{n:02}Z", "message": {"content": f"twinword {n}"}}) + "\n" for n in range(20)), encoding="utf-8")      # three at once: every line once
+            with concurrent.futures.ThreadPoolExecutor(3) as p: self.assertEqual(sum(r["lines_added"] for r in p.map(lambda _: L.tx_index(), range(3))), 1200)
+            k = sqlite3.connect(L.TX_DB); self.assertEqual(k.execute("SELECT count(*), count(DISTINCT session||at) FROM tx WHERE text LIKE 'twinword%'").fetchone(), (1200, 1200)); k.execute("INSERT INTO tx SELECT * FROM tx WHERE session='T7'"); k.commit(); k.close()
+            self.assertEqual(L.search("twinword 13", where="chats", session="T7")["found"], 1)      # doubled by an older version: shown once
             deep = L.far(root) / ("a" * 90) / ("b" * 90) / "subagents"; deep.mkdir(parents=True); g = deep / ("agent-" + "c" * 60 + ".jsonl")      # over 259 letters: Windows hides it from a plain look
             g.write_text(json.dumps({"type": "user", "sessionId": "s9", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": "deepwalrus found"}}) + "\n", encoding="utf-8")
             self.assertEqual((L.tx_index()["lines_added"], L.tx_index()["lines_added"]), (1, 0)); self.assertEqual(L.search("deepwalrus", where="chats")["found"], 1)

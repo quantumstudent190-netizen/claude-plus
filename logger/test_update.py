@@ -38,6 +38,16 @@ t, n = go("3.2.0", code=1, does=lambda: None); assert n == 1 and "did not finish
 t, n = go("3.2.0", does=lambda: None); assert "did not finish" in t                                                                      # it says yes and did nothing
 t, n = go("3.10.0"); assert n == 1 and "is now 3.10.0" in t and "from 3.1.0 to 3.10.0" in (P / "updated.txt").read_text()                     # 3.10 is newer than 3.9
 s.autoupdate(False); assert go("3.11.0", itself=True) == ("", 0) and go("3.11.0")[1] == 1; s.autoupdate(True); assert go("3.12.0", itself=True)[1] == 1
+# the last step failed: the same version is taken once more; and one failed moment is tried again
+(P / "installed.json").write_text(json.dumps({"version": "3.12.0", "unfinished": True})); t, n = go("3.12.0"); assert n == 1 and "is now 3.12.0" in t; assert go("3.12.0")[1] == 0
+s.time.sleep = lambda n: None; said = []; fails = [1]
+def shop(*a, need=True):
+    said.append(a[0])
+    if need and fails[0]: fails[0] -= 1; sys.exit("refused")
+s.claude = shop; s.renew(); assert said == ["uninstall", "install"] * (len(s.OURS) + 1)
+fails[0] = 99
+try: s.renew(); raise AssertionError("a failed install went through")
+except SystemExit: pass
 assert set(Path(tempfile.gettempdir()).glob("claudeplus-*")) == before                                                                 # nothing left behind
 # once a day, beside the work
 sys.path.insert(0, str(Path(__file__).parent / "hooks")); import prompt_memory as m

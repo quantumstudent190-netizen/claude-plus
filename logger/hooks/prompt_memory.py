@@ -65,7 +65,7 @@ def update(sid):
     """once a day, on its own beside your work: is there a new version? (setup.py update; off: setup.py autoupdate off)"""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); f, at = os.path.join(root, "setup.py"), os.path.join(root, "update.log")
     if not os.path.isfile(os.path.join(root, "installed.json")) or os.path.exists(os.path.join(root, "autoupdate-off")) or os.path.exists(at) and time.time() - os.path.getmtime(at) < 86400: return
-    with open(at, "w") as log: subprocess.Popen([sys.executable, f, "update", "itself"], cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=0x08000208 if os.name == "nt" else 0, start_new_session=os.name != "nt")
+    with open(at, "w") as log: subprocess.Popen([sys.executable, f, "update", "itself"], cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=0x08000200 if os.name == "nt" else 0, start_new_session=os.name != "nt")      # a console of its own that nobody sees: without any, its PowerShell would open a window
 
 
 def watchdog(sid):

@@ -3,6 +3,7 @@ import json, os, random, shutil, sqlite3, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import door as d
 T = Path(tempfile.mkdtemp()); d.STORE, d.NOTEBOOK, d.FOLDERS, d.QUIET = str(T / "door.db"), str(T / "no.db"), (str(T / "skills"),), str(T / "quiet")
+d.GRACE = 0      # the rules without their grace; the grace has its own lines
 ALL = d.START + ("tasks-true",); MORE = ("new-goal", "tasks-true")
 for n in ALL + d.END: (T / "skills" / n).mkdir(parents=True); (T / "skills" / n / "SKILL.md").write_text("x")
 def ev(what, sid="a", word="yes", **k):
@@ -21,7 +22,7 @@ note = "<system-reminder>\nLinked chats <b>\n</system-reminder>\n"
 assert d.said(note * 2 + " hi <system-reminder>x</system-reminder>") == "hi <system-reminder>x</system-reminder>" and d.said("hi") == "hi" and not any(map(d.said, ("", None, note, note * 2, "<system-reminder> cut off", note + "<task-notification>x")))
 assert "laziness=" in ev("UserPromptSubmit", "first", prompt=note * 2 + "build it")["text"]      # the first message of a new chat
 for p in [x + " x" for x in d.AUTO] + [note, note + d.AUTO[0]]: assert ev("UserPromptSubmit", prompt=p) is None and use() is None
-r = ev("UserPromptSubmit", prompt="build it"); assert all(n + "=yes|no" in r["text"] for n in ALL) and len(r["text"]) < 2100 and d.TIPS[0] in r["text"], r
+r = ev("UserPromptSubmit", prompt="build it"); assert all(n + "=yes|no" in r["text"] for n in ALL) and len(r["text"]) < 2200 and d.TIPS[0] in r["text"], r
 assert use(agent_id="h") is None and no(use()) and use("Read") is None and use("Skill") is None
 # only one full, exact answer opens
 for bad in ("", "echo planmode=no", reply(ALL[1:]), reply(ALL) + " planmode=no", reply(ALL) + "; rm x", reply(ALL) + "\nls", reply(ALL).replace("planmode=no", "planmode=maybe"), reply(ALL).replace(d.ME, "/tmp/door.py"), reply(ALL).replace(d.ME, d.ME.replace("/hooks/", "/&touch${IFS}x&/../hooks/")), reply(ALL).replace(d.ME, d.ME.replace("/hooks/", "/$(touch${IFS}x)/../hooks/")), reply(ALL).replace(f'"{d.ME}"', d.ME.replace("/hooks/", "/&touch${IFS}x&/../hooks/")), reply(ALL) + " & rm x", reply(ALL) + " `rm x`", reply(ALL) + " $(rm x)", reply(ALL) + " > f", reply(ALL) + " x=no"): assert no(use(command=bad)), bad
@@ -51,8 +52,8 @@ old_, d.OWN = d.OWN, str(T / "their"); assert d.theirs("tools") == d.theirs("laz
 (T / "their/tools.md").write_text("x" * 13000); assert "read the rest" in d.text("tools") and len(d.text("tools")) < 12600; d.OWN = old_
 # counted from the last answer: nothing is asked twice in a row
 ev("UserPromptSubmit", "k", prompt="x"); use(sid="k", command=reply(ALL)); [use(sid="k") for _ in range(d.EVERY - 2)]; ev("UserPromptSubmit", "k", "odd", prompt="y"); use(sid="k", command=reply(open_q("k"))); assert not any(use(sid="k") for _ in range(d.EVERY - 1)) and use(sid="k")
-# "the task list is true" is believed when the list was touched since the last question; else it is sent back, once
-ev("UserPromptSubmit", "t", "odd", prompt="x"); yes_ = reply(open_q("t"), ("tasks-true",)); assert not no(use(sid="t", command=yes_)); [use(sid="t") for _ in range(d.EVERY)]; yes_ = reply(open_q("t"), ("tasks-true",)); assert "not touched" in use(sid="t", command=yes_)["say"] and open_q("t") and not no(use(sid="t", command=yes_))
+# "the task list is true" is believed when the list was touched since the last question; else it is said, in the same step
+ev("UserPromptSubmit", "t", "odd", prompt="x"); yes_ = reply(open_q("t"), ("tasks-true",)); assert not no(use(sid="t", command=yes_)); [use(sid="t") for _ in range(d.EVERY)]; yes_ = reply(open_q("t"), ("tasks-true",)); r = use(sid="t", command=yes_); assert "not touched" in r["say"] and not no(r) and not open_q("t") and use(sid="t") is None
 for x in d.LISTS: [use(sid="t") for _ in range(d.EVERY)]; use(x, "t"); assert not no(use(sid="t", command=reply(open_q("t"), ("tasks-true",)))), x
 # the gate. Quiet from the first message on; nobody asked = never quiet
 import wakemark; marks = []; wakemark.wake = lambda sid, how: marks.append((sid, how))
@@ -184,6 +185,21 @@ with d.Chat("W") as c: c.v["ask"] = ["new-goal"]
 use(sid="W", command=reply(["new-goal"], {"new-goal"})); first_ = open_q("W"); use(sid="W", command=reply(first_)); 
 with d.Chat("W") as c: c.v["ask"] = ["new-goal"]
 use(sid="W", command=reply(["new-goal"], {"new-goal"})); assert "planmode" in first_ and open_q("W") == []
+# in the middle of the work the answer goes along with the next actions: some pass, then the door waits
+d.GRACE = 4; ev("UserPromptSubmit", "Y", prompt="x"); assert no(use(sid="Y")); use(sid="Y", command=reply(open_q("Y"))); r = [use(sid="Y") for _ in range(d.EVERY)][-1]; assert "First answer the door" in r["say"]
+assert [no(use("Agent", "Y")) for _ in range(6)] == [False] * 4 + [True] * 2 and use(sid="Y", command=reply(open_q("Y")))["do"] == "allow" and use(sid="Y") is None
+with d.Chat("Y") as c: c.v["ask"], c.v["started"] = ["new-goal"], -99
+use(sid="Y", command=reply(["new-goal"], {"new-goal"})); assert open_q("Y") and not no(use(sid="Y")); ev("UserPromptSubmit", "Y", prompt="y"); assert no(use(sid="Y")); d.GRACE = 0
+# what the keeper chose is printed by the answer itself
+real_, d.goal = d.goal, lambda sid, every=False: "Current goal 5: x Step: 1. Skills for it: robustness, my:far."
+ev("UserPromptSubmit", "V", "odd", prompt="x"); q = open_q("V"); assert "skills-fit" in q; use("TodoWrite", "V"); r = use(sid="V", command=reply(q, {"skills-fit"})); assert r["do"] == "allow" and "printed here: robustness" in r["say"] and "my:far" in r["say"], r
+with d.Chat("V") as c: assert c.v["owed"] == ["robustness"]
+d.goal = real_
+# rounds of a search for perfect: 5, then Claude decides, 10 at most; a new /perfect begins again
+def round_(n, sid="Z"): return ev("PreToolUse", sid, tool_name="Agent", tool_input={"description": f"Round {n}: all of it"})
+start("Z"); assert not any(no(round_(n)) for n in range(1, 6)); r = round_(6); assert no(r) and "rounds=yes" in r["say"] and "good enough" in r["say"] and no(round_(6))
+assert use(sid="Z", command=f'python "{d.ME}" rounds=yes')["do"] == "allow" and not any(no(round_(n)) for n in range(6, 11)) and "the end" in round_(11)["say"] and not no(ev("PreToolUse", "Z", tool_name="Agent", tool_input={"description": "Look at round 12"}))
+ev("UserPromptSubmit", "Z", prompt="/claude-plus:perfect my site"); use(sid="Z", command=reply(open_q("Z"))); assert not no(round_(1)) and no(round_(6))
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid, every=False: ""; d.there = list
 for run in range(4000):

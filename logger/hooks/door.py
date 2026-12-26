@@ -6,6 +6,7 @@ no = go on. yes = this command prints the skill, so it is read at once; one that
 The gate: a chat you wrote in is quiet. The add-on (quiet/hooks/register.ts) holds back what Claude writes there until Claude opens the gate:
     python door.py report=done       everything is finished: the final report, with its visual. Commands and jobs of this chat that still run are named once; the same command again ends them all, then the gate opens
     python door.py report=blocked    only you can solve it, and nothing can go on before
+    python door.py rounds=yes        a search for perfect may have more than 5 rounds, 10 at most (asked for when round 6 is refused)
     python door.py report=answer     you asked or told it something: it answers at once, also in the middle of the work and while things run
 The log: every question, answer, printed skill, refusal, gate and end is written down with its time, never the words of a person:
     python door.py log [SESSION or all] [HOURS]
@@ -21,7 +22,8 @@ TURN = ("laziness", "tools", "ponytail", "generalize", "robustness", "one-piece"
     "skills-fit": ("every skill that fits the work in hand is loaded", "Load what fits with the Skill tool now, before you go on."),
     "texts-true": ("every guide, text, help and rule your changes touch says the new way", "Search for the old words now and correct every place.")}
 WORDS = ("on-goal", "new-goal", *CHECKS); ORDER = START + END + WORDS
-EVERY = 12
+CAP = (5, 10)      # rounds of a search for perfect: then Claude decides; and the end
+EVERY, GRACE = 12, 4      # actions from one question to the next; actions that a question in the middle of the work lets pass, so that the answer goes along with the next action: a step of its own makes Claude read the whole chat again, and that is what usage is made of
 OWN = os.path.join(os.path.dirname(ROOT), ".claude", "claude-plus"); THEIRS = {"good-habits": "habits.md", "tools": "tools.md"}      # the person's own files; what they wrote to a skill is printed with it
 ROOM = 28000      # letters one command may print before Claude Code cuts it
 NONE = "No goal yet: for more than a small job the keeper sets small goals after the plan, before you build."
@@ -34,7 +36,7 @@ CHANGES = ("Edit", "Write", "NotebookEdit")
 LISTS = ("mcp__ccd_turn__update_plan", "TodoWrite", "TaskCreate", "TaskUpdate")      # the task list, by the names it has in the app and in the terminal
 LOOK = {"Read", "Grep", "Glob", "Skill", "ToolSearch", "AskUserQuestion", "TodoWrite", "mcp__ccd_turn__update_plan"}
 AUTO = ("<task-notification", "<scheduled-task", "<cross-session-message", "<side-sessions-event", "<ci-monitor-event", "<local-command", "<command-", "[SYSTEM NOTIFICATION", "Another Claude session sent")
-LAST = ("Every wish in the newest messages is done, or you name it as not done. They asked for perfect: never come back with a list of what is weak; cure it first, and again, until a fresh helper finds nothing, or only small, not very significant points. Only what is proved impossible, or what only they can do, is told.",
+LAST = ("Every wish in the newest messages is done, or you name it as not done. They asked for perfect: never come back with a list of what is weak; cure it first, and again, until a fresh helper finds nothing, or only small, not very significant points (name those in one line). Only what is proved impossible, or what only they can do, is told.",
         "Everything that tells how it works says the new way: guides, texts, help, change list, skills, memory, rules, notebook, site. Search for the old words, in this project and in every place your change reaches.",
         "A fresh helper checked the result and said complete (skill second-check).",
         "Tests are green for exactly this state. What was not checked, you will say.",
@@ -54,7 +56,7 @@ def said(prompt):
     return "" if p.startswith(AUTO + ("<system-reminder",)) else p
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "shell": False, "what": {}, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "commands": [], "warned": [], "ended": [], "over": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "fit": [], "pick": [], "sent": []}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "shell": False, "what": {}, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "commands": [], "warned": [], "ended": [], "over": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "grace": 0, "more": "", "fit": [], "pick": [], "sent": []}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def text(n):
@@ -91,7 +93,7 @@ class Chat:
         try:
             self.c.execute("CREATE TABLE IF NOT EXISTS chat (sid TEXT PRIMARY KEY, at REAL, v TEXT)"); self.c.execute("CREATE TABLE IF NOT EXISTS log (at REAL, sid TEXT, what TEXT, said TEXT)"); self.c.execute("BEGIN IMMEDIATE")
             row = self.c.execute("SELECT v FROM chat WHERE sid=?", (self.sid,)).fetchone(); self.v = {**new(), **json.loads(row[0])} if row else None
-            if self.v: self.v["owed"] = [x for x in self.v["owed"] if x in ORDER]      # a skill that an update took away or renamed is owed by nobody
+            if self.v: self.v["owed"] = [x for x in self.v["owed"] if x in ORDER or there([x])]      # a skill that an update took away or renamed is owed by nobody
         except BaseException: self.c.close(); raise                       # an open file could not be put aside on Windows
         return self
     def __exit__(self, kind, *_):
@@ -176,7 +178,7 @@ def left(sid):
 
 PY = "python" if os.name == "nt" else "python3"
 def command(names): return f'{PY} "{ME}" ' + " ".join(f"{n}=yes|no" for n in names)
-NEED = "This message needs a goal, or a step in an open one: the logger-keeper writes it small, with a proof that can be measured and the skills for it."
+NEED = "This message needs a goal, or a step in an open one: the logger-keeper writes it small, with a proof that can be measured and the skills for it. While the rounds of a search for perfect run: a goal of its own, at the end of the queue."
 GATE = f'{PY} "{ME}" report=done|blocked|answer'
 RULE = f"This chat is quiet: they see nothing you write until you open the gate with {GATE} (one call, alone in its command. answer = they asked or told you something: answer at once in a few lines, also in the middle of the work and while things run; how the work goes only when they asked; then go on. done = everything is finished; what this chat still has running is named once, then ended. blocked = nothing at all can go on before they decide). To wait for something that runs, end your turn with the one word \"waiting\"; an empty end makes the program ask again."
 LIST = "Before the final report all of this is true: " + " ".join(f"({i}) {x}" for i, x in enumerate(LAST, 1))
@@ -210,12 +212,12 @@ def report(v, sid, kind, live):
     """open the gate, or say why not. live: what the program can end itself"""
     others = v["what"] if live is None or kind != "done" else {k: x for k, x in v["what"].items() if k not in v["commands"]}      # helpers and chats: only Claude can end them
     if kind == "answer": pass
-    elif v["runs"] or v["shell"] and live is None or others or live and kind != "done": return "deny", "Something you started may still run" + (f" (at the last look: {'; '.join(f'{k} {x}' for k, x in others.items())})" if others else "") + ". Wait for it: end your turn with the one word \"waiting\" (nobody sees it), you are called when it is back; if nothing runs, you are asked right away. Not needed any more, or hanging: stop it (TaskStop; a chat you started: archive it), then end your turn. They asked you something: report=answer opens now."
+    elif v["runs"] or v["shell"] and live is None or others or kind != "done" and any(w.startswith("command") for w, _ in (live or {}).values()): return "deny", "Something you started may still run" + (f" (at the last look: {'; '.join(f'{k} {x}' for k, x in others.items())})" if others else "") + ". Wait for it: end your turn with the one word \"waiting\" (nobody sees it), you are called when it is back; if nothing runs, you are asked right away. Not needed any more, or hanging: stop it (TaskStop; a chat you started: archive it), then end your turn. They asked you something: report=answer opens now."
     elif kind == "done" and v["ask"]: return "deny", WAIT + command(v["ask"])
     elif kind == "done" and v["owed"]: return "deny", owes(v)
     elif kind == "done" and (g := left(sid)): return "deny", f"Goals still open: {', '.join(g)}. Do them, or have the keeper close what is proved. A step that only the person can do gets \"waits: owner\" from the keeper."
     elif kind == "done" and live and not set(live) <= set(v["warned"]):
-        v["warned"] = list(live); return "deny", "Still running: " + "; ".join(w + (f" {x}" if (x := v["what"].get(k)) else "") for k, (w, _) in live.items()) + ". There is no final report before everything is over. You need a result: end your turn with the one word \"waiting\", you are called when it is back. You need none of it: send the same command again, then the program ends all of it, with everything it started, and the gate opens."
+        v["warned"] = list(live); return "deny", "Still running: " + "; ".join(w + (f" {x}" if (x := v["what"].get(k)) else "") for k, (w, _) in live.items()) + ". There is no final report before everything is over. You need a result: end your turn with the one word \"waiting\", you are called when it is back. You need none of it: send the same command again, then the program ends all of it, with everything it started, and the gate opens. They asked for something that stays, a server for example: report=answer tells them, and it runs on."
     v["ended"] = list(live or ()) if kind == "done" else v["ended"]
     v["gate"], v["shown"], v["told"] = kind, False, False                     # each gate has its own visual
     return "allow", {"done": f"The gate is open until the next piece of work. {LIST} One of them is not true: do it first, then open the gate again. All true: now the visual status, show_widget with the page note (skill pstatus). The call then holds the whole page: that is the add-on's work, nothing to explain. Then the final report, once and short.", "blocked": "The gate is open. Ask the one question, with what you recommend.", "answer": "The gate is open. Answer in a few lines, no report. Then go on."}[kind]
@@ -225,7 +227,7 @@ def ask(v, names, first, now, more=("on-goal",)):
     """open the door for the skills that are installed, and for the goal when there is one; the tip comes first"""
     all_ = {*v["ask"], *there(names), *(x for x in more if now or x != "on-goal"), *["skills-fit"] * bool(pick(v, now) and more)}; v["ask"] = [x for x in ORDER if x in all_]; first = " ".join(f"{first} {TIPS[v['tip'] % len(TIPS)]} {now or NONE}".split()); v["tip"] += 1
     if not v["ask"]: return first
-    return f"{first} First answer the door, yes or no for each: {command(v['ask'])} (yes = the command prints that skill: read it, then follow it; no = it does not fit here)." + "".join(f" {k}=yes: {CHECKS[k][0]}{proposed(v) * (k == 'skills-fit')}." for k in v["ask"] if k in CHECKS)
+    return f"{first} First answer the door, yes or no for each, in one message together with your next actions: {command(v['ask'])} (yes = the command prints that skill: read it, then follow it; no = it does not fit here)." + "".join(f" {k}=yes: {CHECKS[k][0]}{proposed(v) * (k == 'skills-fit')}." for k in v["ask"] if k in CHECKS)
 
 
 def proposed(v):
@@ -264,6 +266,9 @@ def before(v, sid, tool, inp, live=None):
     if m := re.match(r"(?:python3?|py) " + re.escape(f'"{ME}"') + r" report=", cmd):
         kind = {"midway": "answer", "midway-asked": "answer", "done-checked": "done"}.get(cmd[m.end():], cmd[m.end():])      # the names of before: a running chat may still know them
         return report(v, sid, kind, live) if kind in ("done", "blocked", "answer") else ("deny", f"The gate opens only with this command alone, nothing before or behind it: {GATE} (one of the words). Send it again so.")
+    if re.fullmatch(r"(?:python3?|py) " + re.escape(f'"{ME}"') + r" rounds=yes", cmd): v["more"] = goal(sid)[:20] or "-"; return "allow", f"Up to round {CAP[1]}, for this goal."
+    if tool in ("Agent", "Task") and (m := re.match(r"(?i)round (\d+)\b", str(inp.get("description", "")))) and int(m[1]) > CAP[bool(v["more"]) and v["more"] == (goal(sid)[:20] or "-")]:
+        return "deny", f"{CAP[int(m[1]) > CAP[1]]} rounds of searching are over. " + ("That is the end: cure what is important, name the rest in the report." if int(m[1]) > CAP[1] else f"Decide now, honestly. Only small, not very significant points were left in the last round: it is good enough, stop here. Something important still turned up: go on, at most to round {CAP[1]}: python \"{ME}\" rounds=yes, then start this helper again.")
     if tool in SHOWN and not v["gate"]: return "deny", RULE
     if tool in LISTS: v["listed"] = True
     if tool in SHOWN: return None, ""                                         # the gate is open for it
@@ -273,16 +278,21 @@ def before(v, sid, tool, inp, live=None):
         said = answer(str(inp.get("command", "")), v["ask"]) if tool in ("Bash", "PowerShell") else None
         if said is not None:
             if inp.get("run_in_background"): return "deny", "Give the answer in front, not in the background: it prints what you have to read."
-            if said.get("tasks-true") and not v["listed"]: v["listed"] = True; return "deny", "You say the task list is true, but it was not touched since you were last asked. Update it now (new tasks on it, done ones ticked), then answer again. No task list in this chat, or really nothing new: answer again."      # a fact; said once, never a lock
-            if said.get("skills-fit") and pick(v, goal(sid)) and v["pick"] != v["sent"]: v["sent"] = v["pick"]; return "deny", "Not loaded yet, and the keeper chose it for this step: " + ", ".join(v["pick"]) + ". Load it with the Skill tool now, then answer again. It is not there or does not fit: answer again, and tell the keeper."      # a fact; said once, never a lock
+            facts, get = [], []                                           # what is not so is said, in the same step: nobody has to answer twice
+            if said.get("tasks-true") and not v["listed"]: facts.append("You say the task list is true, but it was not touched since you were last asked: update it with your next action (new tasks on it, done ones ticked), unless there is really nothing new.")
+            if said.get("skills-fit") and pick(v, goal(sid)) and v["pick"] != v["sent"]:
+                v["sent"] = v["pick"]; get = there([x for x in v["pick"] if ":" not in x]); far = [x for x in v["pick"] if x not in get]
+                facts += ["The keeper chose for this step and it was not loaded yet, so it is printed here: " + ", ".join(get) + "."] * bool(get) + ["The keeper chose for this step: " + ", ".join(far) + ". Load it with the Skill tool; it is not there or does not fit: tell the keeper."] * bool(far)
             v["listed"] = v["listed"] and "tasks-true" not in said
-            v["owed"] = [k for k in ORDER if k in v["owed"] or said.get(k) and k not in (*WORDS, *v["loaded"])]; v["ask"] = []; v["calm"] = 0
-            now = " ".join([BACK] * (said.get("on-goal") is False) + [CHECKS[k][1] for k in CHECKS if said.get(k) is False])
+            v["owed"] = [k for k in ORDER if k in v["owed"] or said.get(k) and k not in (*WORDS, *v["loaded"])]; v["owed"] += [x for x in get if x not in v["owed"]]; v["ask"] = []; v["calm"] = v["grace"] = 0
+            now = " ".join(facts + [BACK] * (said.get("on-goal") is False) + [CHECKS[k][1] for k in CHECKS if said.get(k) is False])
             if said.get("new-goal"):
-                v["need"], v["nudged"] = time.time(), 0; v["ask"] = there([x for x in START if x not in said]) if v["n"] - v["started"] >= EVERY else []; v["started"] = v["n"]      # wishes in a row: asked once
+                v["need"], v["nudged"] = time.time(), 0; v["ask"] = there([x for x in START if x not in said]) if v["n"] - v["started"] >= EVERY else []; v["started"], v["grace"] = v["n"], GRACE      # wishes in a row: asked once
                 return "allow", f"{now} {NEED}".strip() + (f" Before it is planned, the door asks once more: {command(v['ask'])}" if v["ask"] else "")
             return "allow", now
-        return (None, "") if tool in LOOK else ("deny", WAIT + command(v["ask"]))
+        if tool in LOOK: return None, ""
+        if v["grace"] < 1: return "deny", WAIT + command(v["ask"])
+        v["grace"] -= 1
     if tool in LOOK: return None, ""
     if v["owed"]: return "deny", owes(v)
     if tool in ("mcp__ccd_session_mgmt__archive_session", "mcp__ccd_session_mgmt__stop_session"): v["chats"].pop(str(inp.get("session_id")), None); v["what"].pop(str(inp.get("session_id")), None)
@@ -291,7 +301,7 @@ def before(v, sid, tool, inp, live=None):
     if tool in CHANGES and v["need"] and not v["nudged"] and not served(sid, v["need"]): v["nudged"] = 1; return "deny", f"{NEED} First the goal (plan it, then the keeper), then this change. Too small for one: just go on."
     v["n"] += 1; v["calm"] += 1
     if v["calm"] < EVERY: return None, ""                                     # counted from the last answer, so nothing is asked twice in a row
-    v["calm"] = 0
+    v["calm"], v["grace"] = 0, GRACE
     k = v["turn"] // 2; v["turn"] += 2; more = ("on-goal", "tasks-true", ("notes-true", "texts-true", "skills-fit")[k % 3])
     return None, ask(v, [ROUND[2 * k % len(ROUND)], ROUND[(2 * k + 1) % len(ROUND)]], "", goal(sid), more) + (" " + NEED if v["need"] and not served(sid, v["need"]) else "") + f" {RULE} {LIST}"
 
@@ -333,7 +343,7 @@ def event(c, sid, what, e):
             for x in re.findall(r"\((local_[\w-]+)\) (?:finished|was stopped|failed|ended)", str(e.get("prompt"))) if c.v else (): c.v["chats"].pop(x, None)      # a chat it started has ended its turn
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None); c.v["over"] = x in c.v["ended"]      # that one is back
             return {"text": "This is only what the program ended for your final report. Nothing to do and nothing to say: end your turn."} if c.v and c.v["over"] else None
-        c.v = v = c.v or new(); v.update(shown=False, gate="", again=0, told=False, warned=[]); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
+        c.v = v = c.v or new(); v.update(grace=0, shown=False, **{"more": ""} if re.match(r"/(?:[\w-]+:)?perfect\b", p) else {}, gate="", again=0, told=False, warned=[]); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
         rule = RULE
         if need == "no": v["gate"] = "answer"; rule = "Words are enough here, so it seems: the gate is open for your answer until the next piece of work. Afterwards: " + RULE
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
@@ -403,7 +413,7 @@ def show(sid="", hours="24"):
 
 def main():
     if sys.argv[1:2] == ["log"]: return show(*sys.argv[2:4])
-    if sys.argv[1:] and not all(re.fullmatch(r"[\w-]+=(yes|no)|report=\w+", x) for x in sys.argv[1:]): print(__doc__); return
+    if sys.argv[1:] and not all(re.fullmatch(r"[\w-]+=(yes|no)|report=\w+|rounds=yes", x) for x in sys.argv[1:]): print(__doc__); return
     if sys.argv[1:]:
         with Chat(os.environ.get("CLAUDE_CODE_SESSION_ID", "")) as c:
             v, room = c.v or new(), ROOM
