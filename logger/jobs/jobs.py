@@ -16,7 +16,7 @@
   jobs.py stop NAME                                     end a job and everything it started, or take it out of the queue
   jobs.py forget NAME                                   drop a finished job from the registry
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
-import json, os, re, shlex, sqlite3, subprocess, sys, time
+import json, os, re, shlex, shutil, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent / "jobs"
@@ -165,6 +165,14 @@ def line(words):
     """the command for the shell. One word: a whole command line, as it is. Several: each stays one word, only && || | > < stay signs of the shell"""
     if len(words) < 2: return "".join(words)
     signs = ("&&", "||", "|", "&", ">", ">>", "<", "2>&1", ";")
+    if os.name == "nt":                                                                       # Windows reads the words for a .cmd file twice, and no way of writing survives both
+        part = []
+        for w in [*words, "&&"]:
+            if w not in signs: part.append(w); continue
+            if w in (">", ">>", "<", "2>&1"): continue
+            if part and str(shutil.which(part[0]) or part[0]).lower().endswith((".cmd", ".bat")) and any('"' in x for x in part[1:]) and (sign := next((x for x in part[1:] if re.search(r"[&|<>^%]", x)), None)):
+                raise SystemExit(f"{sign}: Windows cannot hand this to a .cmd file beside a word with a quote in it. Put the text into a file, or give the whole command as one word in quotes")
+            part = []
     def quoted(w):
         if os.name != "nt": return shlex.quote(w)
         q = subprocess.list2cmdline([w])

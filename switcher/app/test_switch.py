@@ -191,6 +191,8 @@ class WaitTests(unittest.TestCase):
             S.app_pids = lambda: [1]; os.utime(cut, (1, 1)); S.heal(); self.assertTrue(cut.exists())            # Claude is open: nothing under its feet
             S.app_pids = lambda: []; S.heal(); self.assertFalse(cut.exists()); self.assertEqual(who()[:3], ('COOKIE-A', 'T2-A', 'U-A'))
         finally: S.app_pids = real
+        self.assertEqual(subprocess.run([sys.executable, '-c', code, str(Path(S.__file__).parent)], env=dict(os.environ)).returncode, 7); signin('C')      # after the power cut somebody signs in by hand: that one stays
+        self.assertEqual(R('save', 'Gamma'), 0); self.assertEqual(who()[:3], ('COOKIE-C', 'T2-C', 'U-C')); self.assertFalse(cut.exists()); self.assertEqual(R('switch', 'Zeta'), 0); self.assertEqual(who()[:3], ('COOKIE-A', 'T2-A', 'U-A'))
         c = S.DATA / 'config.json'; good = c.read_text(); c.write_text('{half'); self.assertEqual((R('json'), R('switch', 'Alfa')), (0, 1)); c.write_text(good)
     def test_many_letters(self):
         import shutil; from concurrent.futures import ThreadPoolExecutor

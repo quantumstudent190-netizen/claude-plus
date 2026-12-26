@@ -356,7 +356,7 @@ def page(facts):
 
 def far(p):
     """the same folder, also for long paths: Windows hides every file with more than 259 letters in its path unless it is asked this way"""
-    return Path('\\\\?\\' + os.path.abspath(p)) if os.name == 'nt' else Path(p)
+    return Path('\\\\?\\' + os.path.abspath(p)) if os.name == 'nt' and not str(p).startswith('\\\\') else Path(p)
 
 
 def load(path):

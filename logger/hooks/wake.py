@@ -38,7 +38,7 @@ def take(note):
 def bare(t): return re.sub(r"\W", "", t)
 
 
-def far(p): return "\\\\?\\" + os.path.abspath(p) if p and os.name == "nt" else p      # Windows hides every file whose path is longer than 259 letters, as those of helpers often are, unless it is asked this way
+def far(p): return "\\\\?\\" + os.path.abspath(p) if p and os.name == "nt" and not str(p).startswith("\\\\") else p      # Windows hides every file whose path is longer than 259 letters, as those of helpers often are, unless it is asked this way
 
 
 class Watch:

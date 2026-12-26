@@ -1,6 +1,6 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
 setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | strict on|off | watchdog on|off | update | autoupdate on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
-import hashlib, http.client, io, json, os, platform, re, secrets, shutil, sqlite3, subprocess, sys, tarfile, tempfile, time, urllib.request, zipfile
+import contextlib, hashlib, http.client, io, json, os, platform, re, secrets, shutil, sqlite3, subprocess, sys, tarfile, tempfile, time, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
@@ -44,24 +44,42 @@ def save(p, d):
     t = Path(f"{p}.tmp-claudeplus"); t.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8"); os.replace(t, p)
 
 
+CHANGED = None      # while a big change is at work: {path: what stood there before}, and what is to be cleared away at its end
+
+
+@contextlib.contextmanager
+def whole():
+    """everything written with put() in here comes, or nothing: when one step fails, all files go back to how they were"""
+    global CHANGED
+    if CHANGED is not None: yield; return                         # part of a bigger change
+    CHANGED = was, after = {}, []
+    try:
+        yield
+        for f in after:
+            with contextlib.suppress(OSError): f()                # an old file somebody holds may stay
+    except BaseException:
+        for p, old in was.items():
+            try:
+                if old is None: p.unlink(missing_ok=True)
+                elif p.read_bytes() != old: t = Path(f"{p}.tmp-claudeplus"); t.write_bytes(old); swap(t, p)
+            except OSError: print(f"{p} could not be put back. Run the install line again.")
+        raise
+    finally: CHANGED = None
+
+
 def put(files):
     """{path: bytes}, while chats are at work: every reader finds a file whole, the old or the new one, never a half. First all are written beside their places, then they change places in one go"""
-    ready = []
-    for p, new in files.items():
-        if p.is_file() and p.read_bytes() == new: continue
-        p.parent.mkdir(parents=True, exist_ok=True); t = Path(f"{p}.tmp-claudeplus"); t.write_bytes(new); ready.append((t, p))
-        if p.exists() and not WINDOWS: shutil.copymode(p, t)
-    was = {p: p.read_bytes() if p.is_file() else None for _, p in ready}; done = []
-    try:
-        for t, p in ready: done.append(p); swap(t, p)
-    except OSError as e:                                       # one file is held or the disk is full: back to how it was, so never half of one version and half of another
-        for p in done:
-            try:
-                if was[p] is None: p.unlink(missing_ok=True)
-                elif p.read_bytes() != was[p]: t = Path(f"{p}.tmp-claudeplus"); t.write_bytes(was[p]); swap(t, p)
-            except OSError: print(f"{p} could not be put back. Run the install line again.")
-        for t, _ in ready: t.unlink(missing_ok=True)
-        sys.exit(f"{done[-1]} cannot be written ({e.strerror or e}). Another program holds it, or the disk is full. Nothing was changed; close that program and run this again.")
+    ready, p = [], None
+    with whole():
+        try:
+            for p, new in files.items():
+                if p.is_file() and p.read_bytes() == new: continue
+                p.parent.mkdir(parents=True, exist_ok=True); t = Path(f"{p}.tmp-claudeplus"); ready.append((t, p)); t.write_bytes(new)
+                if p.exists() and not WINDOWS: shutil.copymode(p, t)
+            for t, p in ready: CHANGED[0].setdefault(p, p.read_bytes() if p.is_file() else None); swap(t, p)
+        except OSError as e:                                       # one file is held or the disk is full: never half of one version and half of another
+            for t, _ in ready: t.unlink(missing_ok=True)
+            sys.exit(f"{p} cannot be written ({e.strerror or e}). Another program holds it, or the disk is full. Nothing was changed; close that program and run this again.")
 
 
 def swap(t, p):
@@ -82,12 +100,13 @@ def gone(f):
 
 def mirror(new, old):
     """the folder old becomes like the folder new, file by file, never empty in between"""
-    want = {f.relative_to(new) for f in new.rglob("*") if f.is_file()}
-    put({old / f: (new / f).read_bytes() for f in sorted(want)})
-    for f in [f for f in old.rglob("*") if f.is_file() and f.relative_to(old) not in want and "__pycache__" not in f.parts]: gone(f)
-    for d in sorted((d for d in old.rglob("*") if d.is_dir()), reverse=True):
-        if d.name == "__pycache__" and not (new / d.relative_to(old).parent).is_dir(): shutil.rmtree(d, ignore_errors=True)
-        elif not any(d.iterdir()): d.rmdir()
+    want = {f.relative_to(new) for f in new.rglob("*") if f.is_file()}; dirs = {f.parent for f in want} | {d for f in want for d in f.parents}
+    def clear():
+        for f in [f for f in old.rglob("*") if f.is_file() and f.relative_to(old) not in want and "__pycache__" not in f.parts]: gone(f)
+        for d in sorted((d for d in old.rglob("*") if d.is_dir()), reverse=True):
+            if d.name == "__pycache__" and d.relative_to(old).parent not in dirs: shutil.rmtree(d, ignore_errors=True)
+            elif d.is_dir() and not any(d.iterdir()): d.rmdir()
+    with whole(): put({old / f: (new / f).read_bytes() for f in sorted(want)}); CHANGED[1].append(clear)
 
 
 def app_claude():
@@ -126,7 +145,7 @@ def copy_code():
             f = PLUS / name
             if f.is_file():
                 if hash_(f.read_bytes()) != was[name]: keep(f)
-                gone(f)
+                with whole(): CHANGED[1].append(lambda f=f: gone(f))
     remover = SRC.parent / "switcher/uninstall.ps1"       # so that uninstalling needs no download
     if remover.is_file(): put({PLUS / "switcher-uninstall.ps1": remover.read_bytes()}); now["switcher-uninstall.ps1"] = hash_(remover.read_bytes())
     return now
@@ -189,6 +208,13 @@ def pack(name, on):
 
 
 def plugin():
+    try:
+        with whole(): return plugin_()
+    finally:
+        for d in ("plugin.new", "quiet-addon.new"): shutil.rmtree(PLUS / d, ignore_errors=True)
+
+
+def plugin_():
     """the plugin that switches everything on, written for this PC"""
     out, quiet = PLUS / "plugin.new", PLUS / "quiet-addon.new"                # made ready here, then put in place file by file: running chats read the old ones until then
     shutil.rmtree(out, ignore_errors=True); shutil.rmtree(quiet, ignore_errors=True)
@@ -210,7 +236,7 @@ def plugin():
         server["obscura"] = {"command": next((f for f in sorted((b / "obscura").rglob("obscura" + EXE)) if f.is_file()), b / "obscura/obscura").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
     (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "MIT", "mcpServers": server}, indent=1), encoding="utf-8")
-    mirror(out, PLUS / "plugin"); mirror(quiet, PLUS / "quiet-addon"); shutil.rmtree(out, ignore_errors=True); shutil.rmtree(quiet, ignore_errors=True)
+    mirror(out, PLUS / "plugin"); mirror(quiet, PLUS / "quiet-addon")
     put({PLUS / ".claude-plugin/marketplace.json": json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}, {"name": "plus-quiet", "source": "./quiet-addon", "description": "Claude+: only the final report shows"}]}, indent=1).encode()})
     return want
 
@@ -228,17 +254,19 @@ def install():
     PLUS.mkdir(parents=True, exist_ok=True)
     had = read(PLUS / "installed.json").get("version")
     if had and tuple(map(int, had.split("."))) < (2, 7): (PLUS / "strict").write_text("", encoding="utf-8")      # it was strict until now: an update never loosens it
-    move_old(); remember(); tidy_old(); files = copy_code(); real = not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")
-    if real and not (PLUS / "browser/no").exists(): print("Fetching the two hidden browsers..."); attempt("the hidden browsers", fetch_browsers)
-    want = plugin()
-    s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
-    for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
-        if k == "env":
-            for n, x in v.items():
-                if n not in s.get("env", {}): s.setdefault("env", {})[n] = x; mine[f"env.{n}"] = x
-        elif k != "hooks" and k not in s: s[k] = v; mine[k] = v
-    if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
-    put({PLUS / "installed.json": json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1).encode()})
+    move_old(); remember(); tidy_old(); real = not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")
+    with whole():                                                        # the new version comes whole, or the old one stays
+        files = copy_code()
+        if real and not (PLUS / "browser/no").exists(): print("Fetching the two hidden browsers..."); attempt("the hidden browsers", fetch_browsers)
+        want = plugin()
+        s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
+        for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
+            if k == "env":
+                for n, x in v.items():
+                    if n not in s.get("env", {}): s.setdefault("env", {})[n] = x; mine[f"env.{n}"] = x
+            elif k != "hooks" and k not in s: s[k] = v; mine[k] = v
+        put({PLUS / "installed.json": json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1).encode()})
+        if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
     for i in OURS: claude("uninstall", i, need=False); claude("install", i)
     if real:

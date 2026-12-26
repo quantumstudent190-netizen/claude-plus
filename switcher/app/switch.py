@@ -107,15 +107,19 @@ def save(name):
     s = state(); s['current'] = name; s['ended'] = [a for a in s.get('ended', []) if a != name]; put_state(s)
 
 @contextlib.contextmanager
-def all_or_nothing():
+def all_or_nothing(to=None):
     """the sign-in is copied to last-before-switch first and comes back when a step fails: half of one account and half of another is worse than none"""
     mend(); bak = HOME / 'last-before-switch'; shutil.rmtree(bak, ignore_errors=True); (bak / 'Network').mkdir(parents=True)
     for f in FILES + ['config.json']:
         if (DATA / f).exists(): shutil.copy2(DATA / f, bak / f)
-    open_ = HOME / 'half-changed'; open_.touch()                       # stands there only while the two are mixed
+    open_ = HOME / 'half-changed'; open_.write_text(json.dumps([account_in(bak / 'config.json'), to]))                       # stands there only while the two are mixed
     try: yield
     except (OSError, ValueError, Fail): put_back(); raise
     open_.unlink(missing_ok=True)
+
+def account_in(f):
+    try: return json.loads(f.read_text(encoding='utf-8')).get('lastKnownAccountUuid')
+    except (OSError, ValueError, AttributeError): return None
 
 def put_back():
     bak = HOME / 'last-before-switch'
@@ -127,6 +131,10 @@ def put_back():
 def mend():
     """the PC went off in the middle of a change: the sign-in from before it comes back, before anything saves the mixture as an account. What stood there is kept in half-changed-files"""
     if not (HOME / 'half-changed').exists() or not (HOME / 'last-before-switch/config.json').exists(): return False
+    try: two = json.loads((HOME / 'half-changed').read_text())
+    except ValueError: two = []                                        # the PC went off before the two names were written: nothing was changed yet
+    now = account_in(DATA / 'config.json')
+    if not two or now and now not in two: (HOME / 'half-changed').unlink(); return False      # somebody signed in by hand since then: that sign-in is the true one
     aside = HOME / 'half-changed-files'; shutil.rmtree(aside, ignore_errors=True); (aside / 'Network').mkdir(parents=True)
     for f in FILES + ['config.json']:
         if (DATA / f).exists(): shutil.copy2(DATA / f, aside / f)
@@ -135,7 +143,7 @@ def mend():
 def restore(name):
     src = folder(name)
     if not (src / 'auth.json').exists(): raise Fail(f'no saved account called {name!r}')
-    with all_or_nothing():
+    with all_or_nothing(account_in(src / 'auth.json')):
         for f in FILES:
             if (src / f).exists(): (DATA / f).parent.mkdir(exist_ok=True); shutil.copy2(src / f, DATA / f)
             elif (DATA / f).exists(): os.remove(DATA / f)

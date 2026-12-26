@@ -46,6 +46,12 @@ import subprocess
 def whole(c, limit=20):
     at = time.time(); r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "own_guard.py")], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": c}}), capture_output=True, text=True, encoding="utf-8"); assert time.time() - at < limit and not r.returncode, (c[:20], r.stderr[-300:]); return '"ask"' in r.stdout
 assert whole(" " * 60000 + f"rm {P}/strict") and whole("\n" * 60000 + f"rm {P}/strict") and whole("x" * 60000 + f"; rm {P}/strict") and not whole("echo " + "x" * 60000)      # judged in time or shown to the person, never let through unread
+import contextlib, io, own_guard
+said, long = io.StringIO(), json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls " + "x" * 7000}})
+with contextlib.redirect_stdout(said): own_guard.in_time(long, limit=.01)
+assert '"ask"' in said.getvalue(), "a call that cannot be read in time is shown to the person"
+real, seen, sys.stdin, args, sys.argv = own_guard.in_time, [], io.StringIO(long), sys.argv, ["own_guard.py"]; own_guard.in_time = seen.append; own_guard.main(); own_guard.in_time, sys.stdin, sys.argv = real, sys.__stdin__, args
+assert seen == [long], "a long call goes to a program that can be stopped"
 wrong = ["PASSED: " + str(x)[:150] for x in STOP + list(NEW.values()) if judge(*x, T)[0] == "yes"] + ["HELD BACK: " + str(x)[:150] + str(judge(*x, T)) for x in PASS if judge(*x, T)[0] != "yes"]
 if wrong: sys.exit("\n".join(wrong))
 print(f"ok: {len(STOP) + len(NEW)} ways around it held back, {len(PASS)} everyday calls pass")

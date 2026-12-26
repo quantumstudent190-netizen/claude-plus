@@ -264,7 +264,7 @@ TX_DB = Path(__file__).with_name("transcripts.db")   # the chat-transcript index
 
 def far(p):
     """the same folder, also for long paths: Windows hides every file with more than 259 letters in its path (those of helpers often have them) unless it is asked this way"""
-    return Path("\\\\?\\" + os.path.abspath(p)) if os.name == "nt" else Path(p)
+    return Path("\\\\?\\" + os.path.abspath(p)) if os.name == "nt" and not str(p).startswith("\\\\") else Path(p)
 
 
 def near(p): return str(p).removeprefix("\\\\?\\")
