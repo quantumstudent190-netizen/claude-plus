@@ -32,7 +32,7 @@ def alive(sid):
     except ImportError: return None
     out, up = {}, psutil.Process().parents(); files = [(os.path.getctime(f), f) for f in outputs(sid)]
     for home in up:
-        try: kids = [(p.create_time(), p) for p in home.children() if p not in up]
+        try: kids = [(p.create_time(), p) for p in home.children() if p not in up and p.pid != os.getpid()]
         except psutil.Error: continue
         for at, f in files:
             near = [p for t, p in kids if os.name != "nt" or abs(t - at) < 60]      # program and file begin together: spares Windows hundreds of slow questions about old files

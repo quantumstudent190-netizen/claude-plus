@@ -27,6 +27,7 @@ Small things, always. The person's own list is `~/.claude/claude-plus/habits.md`
 1. `python ~/.claude-plus/improve/issues.py round` lists what went wrong or was done again and again in this chat since the last time. Exact counts, no opinion.
 2. Take the **one** that cost most. Find its cause. No list, or nothing worth it: say "nothing" and go on.
 3. Cure it in the cheapest form: leave it out, one line in `habits.md`, a small script, a skill for work that comes back, a repaired tool. One at a time, never a rule marked PERMANENT.
+   A whole kind of job took many rounds: skill `normalize` makes a recipe of it.
 4. Prove it on the case that went wrong. No better: take it out again.
 5. Note it: `python ~/.claude-plus/improve/issues.py learned "what went wrong => what you changed => how to take it back"`. The next list shows whether it came back.
 
