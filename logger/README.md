@@ -21,6 +21,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `after_compact.py` | after a summary: your rules and what the notebook holds |
 | `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. A new install only gives Claude this as a hint; `setup.py strict on` makes it act |
 | `wake.py` | goes on with a chat after a reset or a switch; wakes Claude when what it waits for shows no sign of life for 5 minutes |
+| `helper_end.py` | a helper that ends takes the commands it started with it: told once, then ended; jobs, the chat's own commands and those of other helpers stay |
 | `skill_list.py` | the list of your skills, from which the small model proposes |
 | `log_calls.py` | writes down every tool call |
 

@@ -91,6 +91,7 @@ class Chat:
         try:
             self.c.execute("CREATE TABLE IF NOT EXISTS chat (sid TEXT PRIMARY KEY, at REAL, v TEXT)"); self.c.execute("CREATE TABLE IF NOT EXISTS log (at REAL, sid TEXT, what TEXT, said TEXT)"); self.c.execute("BEGIN IMMEDIATE")
             row = self.c.execute("SELECT v FROM chat WHERE sid=?", (self.sid,)).fetchone(); self.v = {**new(), **json.loads(row[0])} if row else None
+            if self.v: self.v["owed"] = [x for x in self.v["owed"] if x in ORDER]      # a skill that an update took away or renamed is owed by nobody
         except BaseException: self.c.close(); raise                       # an open file could not be put aside on Windows
         return self
     def __exit__(self, kind, *_):

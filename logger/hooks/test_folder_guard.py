@@ -52,7 +52,7 @@ must(False, "git clean -nd", "git add -n .", "git apply --check x.diff", "git ap
      "(( $(ls | wc -l) > 3 )) && echo many", "[[ $(ls | wc -l) > 3 ]] && echo many", "scp a.txt me@host:/x/", "rsync -an . host:/x", "rsync -an . ../copy", f"chmod 755 '{M.as_posix()}/x'", "find . -exec grep touch {} +", "perl -Mstrict -ne 'print' a.txt", "rm --help", f"tar -xf a.tar -C '{M.as_posix()}'", f"git -C '{M.as_posix()}' commit -am x", cwd=F)
 must(False, f"(cd '{P}' && git log -1); touch note.txt", f"pushd '{P}'; ls; popd; touch note.txt", f"touch -r '{P}/a.txt' mine.txt", f"cd '{P}'; cd -; rm x")
 told(f"ls '{P}'", f"cd '{P}' && python build.py", f"P='{P}'; rm $P/a.txt", f"python tool.py '{P}/a.txt'"); told("python build.py", "rm $(ls)", "git status", "npm install", cwd=F); told("gci | ForEach-Object { Remove-Item $_ }", cwd=F, tool="PowerShell"); told(f"python x.py '{F}'", tool="PowerShell")
-told(*TOOLS, cwd=F); told("Invoke-WebRequest https://x -OutFile x.zip", "Expand-Archive ../a.zip", cwd=F, tool="PowerShell")
+told(*TOOLS, cwd=F); told("sc.exe query x", "Invoke-WebRequest https://x -OutFile x.zip", "Expand-Archive ../a.zip", cwd=F, tool="PowerShell")
 told("python -c \"open('Their Project/a','w')\"", "npm --prefix='Their Project' install", "rm {'Their Project',mine}/a", "python -c \"open('Their Project\\\\a','w')\"", cwd=T); told("$p='Their Project'; Remove-Item $p\\a", cwd=T, tool="PowerShell"); must(False, f"cp -T '{P}/a.txt' mine/a")
 if os.name == "nt": U = f"/{P[0].lower()}{P[2:]}"; told(f"D='{U}'; rm -rf \"$D/a\"", f"python -c \"open('{U}/a','w')\"", "python -c \"open('" + str(F).replace("\\", "\\\\") + "\\\\a','w')\"")
 denied("cat 'Their Projects/a' Their.md", cwd=T); bad += ["another folder with a longer name"] * ("belongs" in LAST[0])

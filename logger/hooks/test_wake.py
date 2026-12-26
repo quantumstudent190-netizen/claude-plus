@@ -71,10 +71,12 @@ def odd_memory():
 def program(code):
     def f():
         if not psutil: return
-        p = subprocess.Popen([sys.executable, "-c", code]); c = Case("busy" if "sum" in code else "idle")
-        try: r = c.wait([{**B, "command": code}], secs=16 if "sum" in code else 60); assert (r is None) == ("sum" in code), (code, r)      # silent but at work; silent and idle
+        c = Case("busy" if "sum" in code else "idle")
+        with open(c.out, "ab") as out: p = subprocess.Popen([sys.executable, "-c", code], stdout=out)      # as Claude Code starts it: its command line may say anything
+        try: r = c.wait([{**B, "command": "bake it"}], secs=16 if "sum" in code else 60); assert (r is None) == ("sum" in code), (code, r)      # silent but at work; silent and idle
         finally: p.kill()
     return f
-with ThreadPoolExecutor(12) as pool:
-    for r in [pool.submit(f) for f in (hangs, works, nothing, helper, one_of_two, late_line, at_work, no_rest, odd_memory, program("while True: sum(range(9999)) # bakery"), program("import time; time.sleep(600) # nothing"))]: r.result()
+with ThreadPoolExecutor(5) as pool:
+    for r in [pool.submit(f) for f in (hangs, works, nothing, helper, one_of_two, late_line, at_work, no_rest, odd_memory)]: r.result()
+for f in (program("while True: sum(range(9999)) # bakery"), program("import time; time.sleep(600) # nothing")): f()
 print("ok: what hangs wakes Claude, what works does not; an idle chat hears its note, once; the wake mark goes on and off")

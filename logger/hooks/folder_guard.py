@@ -83,7 +83,7 @@ class Line:
             names = list(piped) or ["."]; v = [x for w in v[i:] for x in (names if w == mark else [w])] + (names if mark is None else [])
         if not v: return []
         s.seen += [os.path.normpath(p) for w in v if len(w) < 400 and (p := s.at(w))]
-        name, rest = os.path.basename(v[0].replace("\\", "/")).lower(), v[1:]; name = name[:-4] if name.endswith(".exe") else name
+        name, rest = os.path.basename(v[0].replace("\\", "/")).lower(), v[1:]; name = name[:-4] if name.endswith(".exe") and name[:-4] not in ONLY_PS else name
         plain, named, skip = [], [], False
         for k, w in enumerate(rest):
             if skip: skip = False; continue

@@ -60,6 +60,15 @@
             "timeout": 604800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/run.py hooks/helper_end.py",
+            "timeout": 60
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -236,6 +245,17 @@
           {
             "type": "command",
             "command": "python ~/.claude-plus/hooks/log_calls.py"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/run.py hooks/helper_end.py",
+            "timeout": 60
           }
         ]
       }
