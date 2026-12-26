@@ -10,6 +10,10 @@ engine/
 logger/improve/issues.json*
 # what the programs write down while they run: never in the repo
 logger/mind/*.json
+logger/jobs/registry.*
+logger/jobs/*.log
+logger/jobs/*.exit
+logger/watchdog/containers.json
 logger/mind/*.log
 logger/mind/pack-*
 *.db

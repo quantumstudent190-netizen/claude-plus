@@ -21,6 +21,9 @@ WINDOW = {'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0)}
 day = lambda t: datetime.datetime.fromtimestamp(t).strftime('%d %b, %H:%M').lstrip('0')
 
 
+def count(n, word): return f'{n} {word}' + 's' * (n != 1)
+
+
 def run(*cmd):
     """The words a command says, or None when it failed."""
     try:
@@ -91,14 +94,15 @@ def copies(folders):
         dirty, ahead, last = git('status', '--porcelain'), git('rev-list', '--count', '@{u}..'), git('log', '-1', '--format=%cd', '--date=format:%d %b, %H:%M')
         branch = (git('branch', '--show-current') or '').strip() or 'no branch'
         out.append({'name': build.cut(f'{os.path.basename(p)}, {branch}', 60), 'about': '. '.join([
-            'Changes not saved: ' + ('not checked' if dirty is None else str(len(dirty.splitlines())) + ' files' if dirty else 'none'),
-            'Not uploaded: ' + ('not checked, no online copy is linked' if ahead is None else ahead.strip() + ' saves' if ahead.strip() != '0' else 'nothing'),
+            'Changes not saved: ' + ('not checked' if dirty is None else count(len(dirty.splitlines()), 'file') if dirty else 'none'),
+            'Not uploaded: ' + ('not checked, no online copy is linked' if ahead is None else count(int(ahead), 'save') if ahead.strip() != '0' else 'nothing'),
             'Last save: ' + (last.strip() if last else 'none')])})
     return out
 
 
 def step(key, text, running):
     """One open step: "what; done when: proof; waits: name" as the keeper writes it."""
+    text = re.sub(r'(?i)(?:^|\s*[;|])\s*skills:[^;|]*', '', text).lstrip('; ')      # which skills Claude loads for it says nothing to the person
     what, _, rest = re.split(r'(?i)([;.|(]\s*done when:?\s)', text, maxsplit=1) if re.search(r'(?i)[;.|(]\s*done when:?\s', text) else (text, '', '')
     done = re.split(r'(?i)[;.|]\s*waits:|\s\|\s', rest)[0]
     waits = re.match(r'[\w.-]*', text.rsplit('waits:', 1)[1].strip())[0].strip('.') if 'waits:' in text else ''
