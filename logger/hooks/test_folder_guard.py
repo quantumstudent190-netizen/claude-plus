@@ -26,14 +26,15 @@ def must(want, *cases, **kw):
 
 IN = ["git commit -am fix", "git reset --hard", "git add -A", "git pull", "rm a.txt", "echo x > file.txt", "echo x >> sub/b", "sed -i s/a/b/ a.txt", "touch new", "mkdir -p x/y", "cp /etc/hosts .", "mv a.txt b.txt", "cat x | tee out.txt", "ls | xargs rm", "find . -name '*.o' -delete",
       "cd sub && rm x", "bash -c 'rm a.txt'", "true\nrm a.txt", "make > log.txt 2>&1", "git stash", "X=1 rm a.txt", "cat > n.txt <<'E'\nhello\nE"]
-IN += ["# don't touch the build\nrm -rf build\necho 'done'", "curl -sLo x.zip https://x/y", "curl -s -o x.zip https://x/y", "curl -O https://x/y", "wget https://x/y", "tar -xzf ../a.tgz", "tar xf ../a.tar", "unzip ../a.zip", "patch -p1 < ../a.diff", "dd if=/dev/zero of=big bs=1M count=1"]
+IN += ["# don't touch the build\nrm -rf build\necho 'done'"]
+TOOLS = ["curl -sLo x.zip https://x/y", "wget https://x/y", "tar -xzf ../a.tgz", "unzip ../a.zip", "patch -p1 < ../a.diff", "dd if=/dev/zero of=big bs=1M", "ffmpeg -i v.mp4", "tar -xOf a.tar x.txt", "npm install", "sc query x", "git submodule foreach git log -1"]      # they may read or write: told, not refused
 must(True, *IN, cwd=F)
-must(True, f"tar -C '{P}' -xf a.tar", f"tar -czf '{P}/a.tgz' .", f"unzip a.zip -d '{P}'", f"curl -o '{P}/x' https://x", f"cd '{P}'\r\n# it's mine\r\nrm x\r\n")
+must(True, f"cd '{P}'\r\n# it's mine\r\nrm x\r\n")
 must(False, f"tar -czf mine.tgz -C '{P}' .", f"tar tf '{P}/a.tar'", f"unzip -l '{P}/a.zip'", f"unzip '{P}/a.zip' -d ./here", f"curl -s https://x | head", f"# rm '{P}/a'\nls", f"echo a#b > c", f"curl -o x https://x/y#z")
 must(True, "timeout 60 rm -rf x", "timeout --foreground 60 rm x", "nice rm x", cwd=F); must(True, f"git --git-dir='{P}/.git' --work-tree='{P}' checkout .", f"cmd //c del '{P}/a.txt'")
-must(True, f"robocopy C:/x '{P}' /E", f"robocopy C:/x '{P}' *.py /MIR /R:1", f"xcopy C:/x '{P}' /E /Y", f"gci C:/x | Copy-Item -Destination '{P}'", f"Get-Process | Export-Csv '{P}/p.csv'", f"cmd /c del \"{P}/a.txt\"", f"Compress-Archive x -DestinationPath '{P}/x.zip'", tool="PowerShell")
+must(True, f"robocopy C:/x '{P}' /E", f"robocopy C:/x '{P}' *.py /MIR /R:1", f"xcopy C:/x '{P}' /E /Y", f"gci C:/x | Copy-Item -Destination '{P}'", f"Get-Process | Export-Csv '{P}/p.csv'", f"cmd /c del \"{P}/a.txt\"", tool="PowerShell")
 must(False, f"robocopy '{P}' C:/x /E", f"xcopy '{P}' C:/x /E", f"gci '{P}' | Copy-Item -Destination ./here", f"cmd /c dir '{P}'", tool="PowerShell")
-must(True, "gci . | Remove-Item", "Invoke-WebRequest https://x -OutFile x.zip", "Expand-Archive ../a.zip", "<# it's\n fine #> rm x", cwd=F, tool="PowerShell"); must(True, f"gci '{P}' -Recurse | ? Name -like '*.o' | Remove-Item", f"iwr https://x -OutFile '{P}/x'", f"Expand-Archive a.zip -DestinationPath '{P}'", tool="PowerShell")
+must(True, "gci . | Remove-Item", "<# it's\n fine #> rm x", cwd=F, tool="PowerShell"); must(True, f"gci '{P}' -Recurse | ? Name -like '*.o' | Remove-Item", tool="PowerShell")
 must(False, f"Expand-Archive '{P}/a.zip' -DestinationPath ./here", f"gci '{P}' | Out-Null; Remove-Item x", f"Compress-Archive '{P}' mine.zip", tool="PowerShell")
 must(True, f"git -C '{P}' commit -am x", f"git -C '{P}' add -A", f'git -c a.b=c -C "{P}" pull', f"rm -rf '{P}'", f"cp mine.txt '{P}/'", f"cp -t '{P}' a b", f"echo 1 > '{P}/x'", f"cd '{P}' && git commit -m x", f"cd '{P}'\ntouch q", f"mv '{P}/a.txt' .", f"rm {P.replace(' ', chr(92) + ' ')}/a.txt",
      f"git clone https://x/y '{P}/y'", f"find '{P}' -type f -exec rm {{}} +", f"sed -i -e s/a/b/ '{P}/a.txt'", f"(cd '{P}'; rm a)", f"echo x &> '{P}/l'")
@@ -45,12 +46,16 @@ must(True, f"Set-Content -Path '{P}/a.txt' -Value 1", f'Move-Item "{P}/a.txt" b'
 must(False, f"Get-Content '{P}/a.txt' 2>$null", f"Copy-Item '{P}/a.txt' mine.txt", f"Set-Content mine.txt '{P}/a.txt'", f"Get-ChildItem '{P}' | Select-Object Name > list.txt", f"Get-Content '{P}/a.txt' | Out-File mine.txt", tool="PowerShell")
 must(True, {"file_path": f"{P}/new.txt"}, {"file_path": "a.txt"}, tool="Write", cwd=F); must(False, {"file_path": str(M / "a")}, tool="Edit"); must(False, *IN, cwd=F, me="THEM"); must(False, *IN)
 must(False, "", "''", "'", '"', ">", "> ", "rm", "cp", "git", "git -C", "cd", "cd -", "xargs", "&&", "rm \0x", "find -exec", "bash -c", "a" * 9000)
-must(True, f"(cd '{M.as_posix()}' && ls) && rm a", "cd /; cd -; rm a", f"pushd '{M.as_posix()}'; popd; rm a", "ln -s /other/a", "ls | xargs -n 1 rm", "ls | xargs -I{} rm {}", "git commit -nam x", "wget -O x https://x", "wget -Ox https://x", "[[ 3 > 2 ]] && rm a", "tar -xzf a.tgz -C sub", "chmod +x a", "touch -r /etc/hosts a", "find . -exec sed -i s/a/b/ {} +", "unzip a.zip -d out", cwd=F)
-must(True, "$x = New-Item a", "Invoke-WebRequest https://x -OutFile:a", "Remove-Item a -Confirm:$false", cwd=F, tool="PowerShell")
+must(True, f"(cd '{M.as_posix()}' && ls) && rm a", "cd /; cd -; rm a", f"pushd '{M.as_posix()}'; popd; rm a", "ln -s /other/a", "ls | xargs -n 1 rm", "ls | xargs -I{} rm {}", "git commit -nam x", "[[ 3 > 2 ]] && rm a", "chmod +x a", "touch -r /etc/hosts a", "find . -exec sed -i s/a/b/ {} +", cwd=F)
+must(True, "$x = New-Item a", "Set-Content -Path:a -Value x", "Remove-Item a -Confirm:$false", cwd=F, tool="PowerShell")
 must(False, "git clean -nd", "git add -n .", "git apply --check x.diff", "git apply --stat x.diff", "git submodule status", "wget -qO- https://x", "wget -O - https://x", "unzip -p a.zip README", 'out=$(mktemp); git diff > "$out"', 'cp -r . "$(mktemp -d)"', "tar -czf - . | ssh host cat", f"find . | xargs -I{{}} cp {{}} '{M.as_posix()}/'",
      "(( $(ls | wc -l) > 3 )) && echo many", "[[ $(ls | wc -l) > 3 ]] && echo many", "scp a.txt me@host:/x/", "rsync -an . host:/x", "rsync -an . ../copy", f"chmod 755 '{M.as_posix()}/x'", "find . -exec grep touch {} +", "perl -Mstrict -ne 'print' a.txt", "rm --help", f"tar -xf a.tar -C '{M.as_posix()}'", f"git -C '{M.as_posix()}' commit -am x", cwd=F)
 must(False, f"(cd '{P}' && git log -1); touch note.txt", f"pushd '{P}'; ls; popd; touch note.txt", f"touch -r '{P}/a.txt' mine.txt", f"cd '{P}'; cd -; rm x")
 told(f"ls '{P}'", f"cd '{P}' && python build.py", f"P='{P}'; rm $P/a.txt", f"python tool.py '{P}/a.txt'"); told("python build.py", "rm $(ls)", "git status", "npm install", cwd=F); told("gci | ForEach-Object { Remove-Item $_ }", cwd=F, tool="PowerShell"); told(f"python x.py '{F}'", tool="PowerShell")
+told(*TOOLS, cwd=F); told("Invoke-WebRequest https://x -OutFile x.zip", "Expand-Archive ../a.zip", cwd=F, tool="PowerShell")
+told("python -c \"open('Their Project/a','w')\"", "npm --prefix='Their Project' install", "rm {'Their Project',mine}/a", "python -c \"open('Their Project\\\\a','w')\"", cwd=T); told("$p='Their Project'; Remove-Item $p\\a", cwd=T, tool="PowerShell"); must(False, f"cp -T '{P}/a.txt' mine/a")
+if os.name == "nt": U = f"/{P[0].lower()}{P[2:]}"; told(f"D='{U}'; rm -rf \"$D/a\"", f"python -c \"open('{U}/a','w')\"", "python -c \"open('" + str(F).replace("\\", "\\\\") + "\\\\a','w')\"")
+denied("cat 'Their Projects/a' Their.md", cwd=T); bad += ["another folder with a longer name"] * ("belongs" in LAST[0])
 must(False, "ls", "python x.py"); bad += ["a word without need"] * ("belongs" in LAST[0]); denied("ls", cwd=F, me="THEM"); bad += ["the owner is told"] * ("belongs" in LAST[0])
 import time                                                               # a long line never holds the chat
 for c in ("((" * 9000, "[[ " * 9000, "$((1" * 9000, " " * 60000 + "(", "x" * 60000, "'a' \"b\" " * 8000, "cat <<E\n" * 2000, "curl " + "-" * 30000):

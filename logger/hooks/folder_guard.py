@@ -1,21 +1,21 @@
 """PreToolUse: a folder acquired by one session (logger acquire, keeper only) may be written only by that session. Reading is free for everybody.
-Two answers. A write that is certain is refused, with the way out: `logger.py duplicate PATH` (a copy of their own). Certain: a file tool with a path there, or a
-shell command that is known to write, with a place that can be read from the line. Every other shell line that stands in the folder or names it goes through
-with one sentence beside it: whose folder it is. So nothing is guessed: no reading is refused, and what cannot be judged (a program's own writing, a
-name that is worked out only when it runs) is never passed over in silence."""
+Two answers. A write that is certain is refused, with the way out: `logger.py duplicate PATH` (a copy of their own). Certain: a file tool with a path there, a
+redirect, and the commands that change files and nothing else (copy, move, delete, make, git, sed -i), when the place can be read from the line.
+Every other shell line that stands in the folder or names it goes through with one sentence beside it: whose folder it is. A program with a hundred
+options of its own (tar, curl, npm, python) is not judged: a guess would refuse a reading or miss a writing."""
 import json, os, re, sys
 
 WORD = {"Bash": r"(?:'[^']*'|\"(?:[^\"\\]|\\[\s\S])*\"|\\[\s\S]|[^\s'\"\\;|&<>()])+", "PowerShell": r"(?:'[^']*'|\"[^\"]*\"|[^\s'\";|&<>()])+"}
 OVER = r"\d*>>?&\d|&>>?|\d*>>?\|?|<<-?|<"
 GIT = {"add", "am", "apply", "bisect", "checkout", "cherry-pick", "clean", "clone", "commit", "init", "merge", "mv", "pull", "rebase", "reset", "restore", "revert", "rm", "stash", "submodule", "switch"}
-GIT_LOOKS = {"stash": {"list", "show"}, "bisect": {"log", "view", "visualize"}, "submodule": {"status", "summary"}, "apply": {"--check", "--stat", "--numstat", "--summary"}, "am": {"--show-current-patch"}}
+GIT_LOOKS = {"stash": {"list", "show"}, "bisect": {"log", "view", "visualize"}, "submodule": {"status", "summary", "foreach"}, "apply": {"--check", "--stat", "--numstat", "--summary"}, "am": {"--show-current-patch"}}
 GIT_TRY = {"add", "clean", "mv", "rm"}                                                                          # there -n means: only try (for commit it does not)
 ALL_ = {"rm", "rmdir", "unlink", "mkdir", "touch", "tee", "truncate", "mv", "chmod", "chown", "shred", "del", "erase", "rd", "ri", "md", "remove-item", "new-item", "ni", "move-item", "mi", "move", "ren", "rni", "rename-item", "clear-content", "clc"}      # every place they name is written
 LAST = {"cp", "ln", "rsync", "install", "scp", "copy", "xcopy", "robocopy", "copy-item", "cpi"}                  # they read the first places and write the last one
 FIRST = {"set-content", "sc", "add-content", "ac", "out-file", "tee-object", "export-csv", "epcsv", "export-clixml"}      # the place first, then the text
-OUT = {"invoke-webrequest": "-outfile", "iwr": "-outfile", "invoke-restmethod": "-outfile", "irm": "-outfile", "expand-archive": "-destinationpath", "compress-archive": "-destinationpath"}      # PowerShell: they write to the place behind this word
 NO_PLACE = {"-value", "-encoding", "-itemtype", "-type", "-filter", "-include", "-exclude", "-inputobject", "-m", "--mode", "--reference", "-erroraction", "-ea"}      # the word behind these is no place
 OWN = {"touch": {"-r", "-d", "-t"}, "truncate": {"-s", "-r"}, "shred": {"-n", "-s"}}                             # nor behind these of one command
+ONLY_PS = {"sc", "ac", "ni", "mi", "ri", "rni", "ren", "del", "erase", "rd", "md", "move", "copy", "clc", "cpi", "epcsv"}      # short names that are other programs, or none, in Bash
 BEFORE = {"{", "}", "!", "if", "then", "else", "do", "while", "until", "sudo", "command", "nohup", "time", "env", "nice"}
 
 
@@ -32,23 +32,6 @@ def place(w, cwd):
         if re.match(r"/[a-zA-Z](?:/|$)", w): w = w[1] + ":/" + w[3:]
         elif re.match(r"/tmp(?:/|$)", w): w = os.environ.get("TEMP", "/tmp").replace("\\", "/") + w[4:]
     return os.path.join(cwd, os.path.expanduser(w))
-
-
-def behind(rest, letters, names):
-    """the values of options such as -o FILE, -sLoFILE, --output FILE, --output=FILE; letters: the one-letter options of that program that take a value"""
-    got, i = [], 0
-    while i < len(rest):
-        w = rest[i]; i += 1
-        if w.startswith("--"):
-            n, eq, v = w.partition("=")
-            if n in names:
-                if not eq: v = rest[i] if i < len(rest) else ""; i += 1
-                got.append((n, v))
-        elif w.startswith("-") and (k := next((k for k, x in enumerate(w) if k and x in letters), 0)):
-            v = w[k + 1:]
-            if not v: v = rest[i] if i < len(rest) else ""; i += 1
-            got.append((w[k], v))
-    return got
 
 
 class Line:
@@ -106,10 +89,10 @@ class Line:
             if skip: skip = False; continue
             if w.startswith("-") and len(w) > 1:
                 low = w.lower(); skip = low in NO_PLACE or w in OWN.get(name, ())
-                if not skip and low in ("-destination", "-t", "--target-directory", "-path", "-literalpath", "-filepath") and k + 1 < len(rest): named.append((low, rest[k + 1])); skip = True
+                if not skip and (low in ("-destination", "--target-directory", "-path", "-literalpath", "-filepath") or w == "-t") and k + 1 < len(rest): named.append((low, rest[k + 1])); skip = True
                 elif low.startswith("--target-directory="): named.append(("-t", w.split("=", 1)[1]))
             else: plain.append(w)
-        if "--help" in rest or "--version" in rest: return plain
+        if "--help" in rest or "--version" in rest or name in ONLY_PS and s.shell == "Bash": return plain
         if name in ("cd", "pushd", "set-location", "sl", "chdir", "push-location"):
             if "push" in name: s.stack.append(s.cwd)
             to = (plain or [n for _, n in named] or ["-" if "-" in rest else "~"])[0]; s.go(s.was if to == "-" else to)
@@ -117,25 +100,6 @@ class Line:
             if s.stack: s.go(s.stack.pop())
         elif name == "git": s.git(rest)
         elif name in ALL_: s.write((plain[1:] if name in ("chmod", "chown") else plain) + [n for _, n in named] or (list(piped) or ["."]) * (s.shell == "PowerShell"))      # there its places may come through the pipe
-        elif name in OUT or name in ("curl", "wget") and s.shell == "PowerShell" and any(w.lower() == "-outfile" for w in rest):
-            to = [rest[k + 1] for k, w in enumerate(rest[:-1]) if w.lower() == OUT.get(name, "-outfile")]; s.write(to or ["."] * (name == "expand-archive"))
-        elif name == "curl":
-            got = behind(rest, "oAbcCdDeEFHKmPQrTuUwxXyYz", ("--output", "--output-dir")); s.write([v for n, v in got if n in ("o", "--output", "--output-dir")])
-            if any(re.fullmatch(r"-[a-zA-Z]*O[a-zA-Z]*|--remote-name(-all)?", w) for w in rest) and not any(n == "--output-dir" for n, _ in got): s.write(["."])
-        elif name == "wget":
-            got = behind(rest, "OoPaieUtTwQlARDIXB", ("--output-document", "--output-file", "--directory-prefix")); to = [v for n, v in got if n in ("O", "P", "--output-document", "--directory-prefix")]
-            s.write([v for n, v in got if n in ("o", "a", "--output-file")]); s.write(to or ["."] * ("--spider" not in rest))
-        elif name == "unzip":
-            if not any(re.match(r"-[a-zA-Z]*[lptvZcz]", w) for w in rest if not w.startswith("-d")): s.write([v for _, v in behind(rest, "d", ())] or ["."])
-        elif name == "patch": s.write([v for n, v in behind(rest, "dpioFrBYzVD", ("--directory",)) if n in ("d", "--directory")] or plain[:1] or ["."]) if "--dry-run" not in rest else None
-        elif name in ("tar", "bsdtar") and rest:
-            rest = rest if rest[0].startswith("-") else ["-" + rest[0], *rest[1:]]      # tar xf and tar -xf are the same
-            got = behind(rest, "fCTXIbHV", ("--file", "--directory")); how = "".join(re.sub(r"C.*", "", w) for w in rest if re.fullmatch(r"-[a-zA-Z]+", w))
-            if "x" in how or "--extract" in rest or "--get" in rest: s.write([v for n, v in got if n in ("C", "--directory")] or ["."])
-            elif re.search(r"[cru]", how) or "--create" in rest: s.write([v for n, v in got if n in ("f", "--file")])
-        elif name == "gcc": s.write([v for _, v in behind(rest, "o", ())])
-        elif name == "ffmpeg": s.write(plain[-1:])
-        elif name == "dd": s.write([w[3:] for w in rest if w.startswith("of=")])
         elif name in ("robocopy", "xcopy"): s.write([w for w in rest if not re.fullmatch(r"/[-\w]+(:\S*)?", w)][1:2]) if not {"/l", "/L"} & set(rest) else None      # /E and the like are options there
         elif name == "cmd" and rest[:1] and rest[0].lower() in ("/c", "//c", "/k", "//k"): s.inner(rest[1] if len(rest) == 2 else " ".join(f"'{w}'" if " " in w else w for w in rest[1:]), "PowerShell")
         elif name in LAST:
@@ -186,10 +150,13 @@ def main():
         except (OSError, ValueError, RuntimeError): continue             # no path that could exist
         if f and f["owner"] != me: return say(permissionDecision="deny", permissionDecisionReason=f"{f['folder']} is acquired by another session (logger folders). Do not write there: run {way.format(f['folder'])} and work in the copy it gives you.")
     if x:
-        flat = lambda p: re.sub(r"['\"]", "", str(p)).replace("\\", "/").rstrip("/").lower() + "/"
-        near = {flat(p) for p in x.seen}; all_ = flat(ti.get("command"))
+        flat = lambda p: re.sub(r"/+", "/", re.sub(r"(?<![\w/.])/([a-z])/", r"\1:/", re.sub(r"['\"]", " ", str(p)).replace("\\", "/").lower())).rstrip("/")
+        near = {flat(p) + "/" for p in x.seen}; all_ = flat(ti.get("command"))
         for f in theirs:
-            if re.search(re.escape(flat(f)[:-1]) + r"(?![\w-])", all_) or any(n.startswith(flat(f)) for n in near): return say(additionalContext=f"{f} belongs to another chat: read there and copy out of it, but write nothing in it. To change something: {way.format(f)} gives you a copy.")
+            try: short = flat(os.path.relpath(f, cwd))
+            except ValueError: short = ""                                # another drive
+            named = any(n and re.search(r"(?<![\w.-])" + re.escape(n) + r"(?![\w-]|\.\w)", all_) for n in (flat(f), short.strip(".") and short))
+            if named or any(n.startswith(flat(f) + "/") for n in near): return say(additionalContext=f"{f} belongs to another chat: read there and copy out of it, but write nothing in it. To change something: {way.format(f)} gives you a copy.")
 
 
 def say(**what): print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **what}}))

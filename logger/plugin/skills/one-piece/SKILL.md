@@ -1,6 +1,6 @@
 ---
 name: one-piece
-description: The simplest and most efficient way for any work - one solid piece instead of many parts patched together. For finding a fault, repairing, planning, code, 3D models, texts, data and checks, with examples of each. Use before you plan, build or repair anything, when something needs a second repair, and for "simplify", "efficient", "overengineered", "too complex", "is this needed", "patches", "why does it keep breaking".
+description: The simplest and most efficient way for any work - one solid piece instead of many parts patched together. For finding a fault, repairing, planning, code, 3D models, texts, data and checks, with examples of each. Use before you plan, build or repair anything, when something needs a second repair, and for "simplify", "efficient", "overengineered", "too complex", "is this needed", "is this worth it", "patches", "why does it keep breaking".
 ---
 
 # One piece
@@ -12,7 +12,7 @@ Good work is one piece: few joints, one rule, right by construction. The best pi
 1. **What is it for?** One sentence, seen by a person. No sentence: leave it out.
 2. **Is the answer there already?** A log, the history, a finished tool, the original. Read before you guess, reuse before you make.
 3. **What is the one rule that covers every case?** Many special cases mean the rule is not found yet.
-4. **Can it be wrong?** Look for one real input that breaks it. Found one: do not patch. Build that piece again so that this fault, and its relatives, cannot happen.
+4. **Can it be wrong?** Look for one real input that breaks it. Found one: no exception for it. Build that piece again so that this fault, and its relatives, cannot happen.
 5. **What is the dumbest thing that would do?** A question, a short reminder that comes back, a list, a file, one number. Take that. Then take out one part, one step, one option more: still does all of it, it stays out.
 
 One line back: what the one piece is, and what you left out.
@@ -26,7 +26,7 @@ One line back: what the one piece is, and what you left out.
 | It fails only sometimes | Wait a bit longer, try again | Two things race for one place. Give each its own place, or let one go after the other |
 | **Repairing code** | One more `if` for the case that failed | Rewrite the part that fails with a way that has no such case: safer, better, faster. The old fault becomes a test |
 | Lost messages in one shared file | Lock, wait, check, repair | Every message is a file of its own, taken by one reader. Nothing is shared, so nothing gets lost |
-| Files damaged by a crash | Find and mend damaged files | Write beside it, then rename. A half file never exists |
+| Files damaged by a crash | Find and mend damaged files | Write beside it, push it onto the disk, then rename. Nobody ever meets a half file |
 | Text breaks with odd letters | Replace the letters that made trouble | One alphabet (UTF-8) at every door in and out |
 | **A plan** | Ten steps, and a plan B for each | One line from start to end. Each step takes what the step before it gives. A step that only repairs another one: change that other one |
 | Many parts that talk to each other | A part between every two | One place that holds the truth, all others read it |
@@ -40,7 +40,7 @@ One line back: what the one piece is, and what you left out.
 
 ## Rules
 - **Exact for anything you throw at it, or something simpler takes its place.** When it fails, look down (simpler) before you look up (cleverer).
-- **The second repair in the same place is the sign:** stop, write down its rules, build that piece again from them.
+- **A second repair in the same place is the last warning:** stop, write down its rules, build that piece again from them.
 - **A joint must earn its place.** Two parts only where they really move apart: other owner, other speed, other lifetime.
 - **Efficient = work left out**, not work done in a hurry. First fewer steps, then smaller, then side by side, then faster.
 - **One big piece that nobody understands is no chassis.** One piece means one rule, not one heap.
