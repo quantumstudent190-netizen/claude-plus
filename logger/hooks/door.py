@@ -263,7 +263,7 @@ def event(c, sid, what, e):
     if v is None: return None                                        # no message of yours yet: a planned run
     if what == "SessionStart":
         if e.get("source") != "compact": return None
-        v["loaded"], v["gate"] = [], ""; c.note("tidy-up", "the printed skills are gone from the chat")
+        v["loaded"], v["gate"], v["last"] = [], "", False; c.note("tidy-up", "the printed skills are gone from the chat")
         return {"text": ask(v, TURN, "The chat was tidied up.", goal(sid), ("on-goal", *CHECKS)) + " " + RULE}
     if what == "PreCompact": v["gate"] = "tidy-up"; return None      # the summary is no message: it must never be held back
     tool, inp = str(e.get("tool_name") or ""), e.get("tool_input") if isinstance(e.get("tool_input"), dict) else {}

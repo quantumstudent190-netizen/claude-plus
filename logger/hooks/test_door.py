@@ -173,6 +173,7 @@ start("L"); use(sid="L"); assert "its two habits" in one_call("done-checked", "L
 one_call("done", "L")["say"].startswith(d.NEED); r = one_call("done-checked", "L"); assert no(r) and quiet("L"), r; assert all(x in r["say"] for x in d.LAST), r
 use(sid="L"); assert no(one_call("done-checked", "L")) and no(one_call("done", "L")) and use("Read", "L") is None and one_call("done-checked", "L")["do"] == "allow" and not quiet("L")
 use(sid="L"); one_call("done", "L"); ev("UserPromptSubmit", "L", "no", prompt="also this"); assert no(one_call("done-checked", "L")) and one_call("done-checked", "L")["do"] == "allow"      # a new message after the list: the list again
+use(sid="L"); one_call("done", "L"); ev("SessionStart", "L", source="compact"); use(sid="L", command=reply(open_q("L"))); assert no(one_call("done-checked", "L")) and one_call("done-checked", "L")["do"] == "allow"      # so does a tidy-up
 start("L0", work=False); r = one_call("done", "L0"); assert r["do"] == "allow" or d.NEED in r["say"] and one_call("done", "L0")["do"] == "allow", r
 # wishes in a row: the habits of a start are asked once
 ev("UserPromptSubmit", "W", prompt="one"); put_ = {"new-goal", "planmode"} & set(open_q("W")); use(sid="W", command=reply(open_q("W"))); assert put_
