@@ -17,7 +17,7 @@ import glob, json, os, re, shutil, sqlite3, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); ME = os.path.abspath(__file__).replace("\\", "/")
 STORE = os.path.join(H, "door.db"); QUIET = os.path.join(ROOT, "quiet"); NOTEBOOK = os.path.join(ROOT, "logger", "logger.db")
 TURN = ("laziness", "ponytail", "generalize", "robustness", "anti-overengineering"); START = ("planmode",) + TURN; END = ("second-check", "good-habits"); HABITS = TURN + END; CHECKS = {        # what must be true all the time: asked again and again; no = the command says what to do now
-    "tasks-true": ("the task list shows the truth right now", "Make the task list true now: tick what is done, one step in work, new wishes added."),
+    "tasks-true": ("every task they gave you stands on your task list, those of the newest message too, and the list shows the truth right now", "Do it now, before anything else: every task they gave you onto the task list, what is done ticked, one step in work. Goals stay with the keeper."),
     "notes-true": ("every new fact and decision is saved, and nothing saved is wrong now", "Write it into the notebook or your memory now, and correct what is no longer true."),
     "texts-true": ("every guide, text, help and rule your changes touch says the new way", "Search for the old words now and correct every place.")}
 WORDS = ("on-goal", "new-goal", *CHECKS); ORDER = START + END + WORDS
@@ -256,8 +256,8 @@ def event(c, sid, what, e):
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
         if m and m[1] in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], m[1]})
         if need == "no" and not v["ask"]: return {"text": f"Plain words, so it seems: no goal, no habit questions. {now} {RULE}".replace("  ", " ")}
-        if need == "yes" and not now: v["need"], v["nudged"] = time.time(), 0; return {"text": ask(v, START, "Something new starts with planmode.", "", ()) + " " + NEED + " " + RULE}
-        say = ask(v, (), "", now, ("new-goal",) * (need != "no"))
+        if need == "yes" and not now: v["need"], v["nudged"] = time.time(), 0; return {"text": ask(v, START, "Something new starts with planmode.", "", ("tasks-true",)) + " " + NEED + " " + RULE}
+        say = ask(v, (), "", now, ("new-goal", "tasks-true") * (need != "no"))
         return {"text": say + " new-goal=yes: at least one wish in the message is not covered by an open goal." * ("new-goal" in v["ask"]) + " " + RULE}
     v = c.v
     if v is None: return None                                        # no message of yours yet: a planned run

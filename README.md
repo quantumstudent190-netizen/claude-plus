@@ -148,8 +148,8 @@ Claude forgets good habits in long work. Older versions tried to guess from word
 
 | Moment | Asked |
 |---|---|
-| your message asks for work and a goal is open | one question: does it need a new goal? |
-| a new goal is needed | `planmode`, `laziness`, `ponytail`, `generalize`, `robustness`, `anti-overengineering`; wishes in a row: once for 12 actions |
+| your message asks for work and a goal is open | does it need a new goal? Does every task of it stand on the task list? |
+| a new goal is needed | `planmode`, `laziness`, `ponytail`, `generalize`, `robustness`, `anti-overengineering`, and the task list; wishes in a row: once for 12 actions |
 | every 12th action | two of these habits, in turn, and: still on the goal? Is the task list true? And in turn: is all that is new saved in the notes, or: does every text say the new way? |
 | a chat was summarized | the five habits again, for their texts are gone, and all four "is it true?" questions |
 | Claude says a job is done | `second-check`, `good-habits` |

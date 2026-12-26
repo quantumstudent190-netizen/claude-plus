@@ -3,7 +3,7 @@ import json, os, random, shutil, sqlite3, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import door as d
 T = Path(tempfile.mkdtemp()); d.STORE, d.NOTEBOOK, d.FOLDERS, d.QUIET = str(T / "door.db"), str(T / "no.db"), (str(T / "skills"),), str(T / "quiet")
-ALL = d.START
+ALL = d.START + ("tasks-true",); MORE = ("new-goal", "tasks-true")
 for n in ALL + d.END: (T / "skills" / n).mkdir(parents=True); (T / "skills" / n / "SKILL.md").write_text("x")
 def ev(what, sid="a", word="yes", **k):
     if what == "UserPromptSubmit" and word: os.makedirs(d.QUIET, exist_ok=True); (T / "quiet" / (sid.replace("/", "") + ".goal")).write_text(word)      # what the small model said: work, if nothing else is written here
@@ -110,10 +110,10 @@ c.executemany("INSERT INTO goals VALUES (?,?,?,?,?)", [(1, "w", "old", "c", 5), 
 c.executemany("INSERT INTO state VALUES ('todo',?,'',1)", [("goal 20/no",), ("goal 2/brush",)]); c.commit(); c.close()
 use(sid="c", command=reply(open_q("c")))
 for w in ("yes", None):                                                                                          # a goal is open: one question
-    r = ev("UserPromptSubmit", "c", w, prompt="x"); assert "Current goal 2: paint the shed Step: brush." in r["text"] and open_q("c") == ["new-goal"] and "laziness" not in r["text"] and d.NONE not in r["text"] and d.goal("nobody") == ""
-    assert no(use(sid="c", command=reply(ALL))) and no(use(sid="c")) and not use(sid="c", command=reply(("new-goal",)))["say"] and use(sid="c") is None
-r = use(sid="c", command=reply(("new-goal",), ("new-goal",))) if ev("UserPromptSubmit", "c", prompt="x") else 0; assert r["do"] == "allow" and d.NEED in r["say"] and open_q("c") == list(ALL) and no(use(sid="c"))      # a new goal: now the habits
-assert not use(sid="c", command=reply(ALL))["say"] and use(sid="c") is None
+    r = ev("UserPromptSubmit", "c", w, prompt="x"); assert "Current goal 2: paint the shed Step: brush." in r["text"] and open_q("c") == [*MORE] and "laziness" not in r["text"] and d.NONE not in r["text"] and d.goal("nobody") == ""
+    assert no(use(sid="c", command=reply(ALL))) and no(use(sid="c")) and not use(sid="c", command=reply(MORE, ("tasks-true",)))["say"] and use(sid="c") is None
+r = use(sid="c", command=reply(MORE, MORE)) if ev("UserPromptSubmit", "c", prompt="x") else 0; assert r["do"] == "allow" and d.NEED in r["say"] and open_q("c") == list(d.START) and no(use(sid="c"))      # a new goal: now the habits
+assert not use(sid="c", command=reply(d.START))["say"] and use(sid="c") is None
 for x in range(2):                                                                                               # not on the goal: told, never locked
     while not open_q("c"): use(sid="c")
     q = open_q("c"); assert len(q) == 5 and q[2:4] == ["on-goal", "tasks-true"]; say_ = use(sid="c", command=reply(q, q[2:] * x))["say"]; assert (say_ == " ".join([d.BACK, *(d.CHECKS[k][1] for k in q[3:])])) == (not x) and bool(say_) == (not x) and use(sid="c") is None
@@ -127,13 +127,13 @@ def word(w, sid="g", age=0): os.makedirs(d.QUIET, exist_ok=True); f = T / "quiet
 new_goal = lambda sid, done=None: (lambda c: (c.execute("INSERT INTO goals (id,session,meaning,at,done) VALUES (99,?,'m',?,?)", (sid, d.time.time() + 1, done)), c.commit(), c.close()))(sqlite3.connect(d.NOTEBOOK))
 c = sqlite3.connect(d.NOTEBOOK); c.execute("ALTER TABLE goals ADD COLUMN at REAL"); c.commit(); c.close()
 r = word("no"); assert "yes|no" not in r and d.RULE in r and use(sid="g") is None and quiet("g")
-for n_, (w, age) in enumerate((("maybe", 0), ("", 0), ("new", 0), ("yes", 99), ("no", 99))): r = word(w, f"o{n_}", age); assert open_q(f"o{n_}") == ["new-goal"] and d.NEED not in r, w      # no clear word: Claude is asked
+for n_, (w, age) in enumerate((("maybe", 0), ("", 0), ("new", 0), ("yes", 99), ("no", 99))): r = word(w, f"o{n_}", age); assert open_q(f"o{n_}") == [*MORE] and d.NEED not in r, w      # no clear word: Claude is asked
 assert d.NEED in word("yes"); use(sid="g", command=reply(ALL)); assert d.NEED in use("Edit", "g")["say"] and use("Edit", "g") is None and gate("done", "g")["do"] == "allow"
 word("yes"); use(sid="g", command=reply(ALL)); use(sid="g"); assert d.NEED in gate("done", "g")["say"] and gate("done", "g")["do"] == "allow"
 word("yes"); use(sid="g", command=reply(ALL)); new_goal("g", 9e9); assert use("Write", "g") is None and gate("done", "g")["do"] == "allow"
 assert d.NEED in word("yes"); r = word("no"); assert "laziness=yes|no" in r and "new-goal" not in r; use(sid="g", command=reply(ALL))      # "thanks" right after the wish: the open questions stay
 word("yes", "h"); word("no", "h"); use(sid="h", command=reply(ALL)); assert d.NEED in use("Edit", "h")["say"]
-word("odd", "h"); r = word("no", "h"); assert open_q("h") == ["new-goal"]                                        # so does this one
+word("odd", "h"); r = word("no", "h"); assert open_q("h") == [*MORE]                                        # so does this one
 # no question and no yes gets lost: whatever comes between
 def between(sid): return [lambda: ev("UserPromptSubmit", sid, "no", prompt="thanks"), lambda: ev("UserPromptSubmit", sid, prompt="more"), lambda: (ev("PreCompact", sid), ev("SessionStart", sid, source="compact")), lambda: (ask_gate("answer", sid), ev("Stop", sid, **idle)), lambda: ask_gate("blocked", sid), lambda: ask_gate("done", sid), lambda: ev("Stop", sid, **idle)]
 c = sqlite3.connect(d.NOTEBOOK); c.execute("INSERT INTO goals (id,session,meaning,words,at) VALUES (6,'G','','OWNERWORDS',1)"); c.commit(); c.close()
@@ -142,8 +142,8 @@ for i in range(7):
         x = f"{q}{i}"; before(x); had = set(open_q(x)); assert had; between(x)[i](); assert had <= set(open_q(x)) and no(use("Edit", x)) and no(ask_gate("done", x)), (q, i)
     x = f"yes{i}"; ev("UserPromptSubmit", x, prompt="x"); use(sid=x, command=reply(open_q(x), {"planmode"})); between(x)[i](); use(sid=x, command=reply(open_q(x))) if open_q(x) else 0; assert no(use("Edit", x)) and "planmode" in use("Edit", x)["say"], i      # said yes, never printed: still owed
 ev("UserPromptSubmit", "bg", prompt="x"); assert no(ev("PreToolUse", "bg", tool_name="Bash", tool_input={"command": reply(ALL), "run_in_background": True})) and use(sid="bg", command=reply(ALL))["do"] == "allow"
-ev("UserPromptSubmit", "G", prompt="x"); assert open_q("G") == ["new-goal"]; use(sid="G", command=reply(("new-goal",), ("new-goal",))); use(sid="G", command=reply(ALL)); assert d.NEED in use("Edit", "G")["say"] and use("Edit", "G") is None      # the old open goal does not count for a new wish
-ev("UserPromptSubmit", "G", prompt="x"); use(sid="G", command=reply(("new-goal",), ("new-goal",))); use(sid="G", command=reply(ALL)); c = sqlite3.connect(d.NOTEBOOK); c.execute("INSERT INTO state VALUES ('todo','goal 6/more','',?)", (d.time.time() + 1,)); c.commit(); c.close(); assert use("Edit", "G") is None      # a new step does
+ev("UserPromptSubmit", "G", prompt="x"); assert open_q("G") == [*MORE]; use(sid="G", command=reply(MORE, MORE)); use(sid="G", command=reply(d.START)); assert d.NEED in use("Edit", "G")["say"] and use("Edit", "G") is None      # the old open goal does not count for a new wish
+ev("UserPromptSubmit", "G", prompt="x"); use(sid="G", command=reply(MORE, MORE)); use(sid="G", command=reply(d.START)); c = sqlite3.connect(d.NOTEBOOK); c.execute("INSERT INTO state VALUES ('todo','goal 6/more','',?)", (d.time.time() + 1,)); c.commit(); c.close(); assert use("Edit", "G") is None      # a new step does
 assert "OWNERWORDS" in ev("Stop", "G", **idle)["stop"]; c = sqlite3.connect(d.STORE); L = c.execute("SELECT what, said FROM log").fetchall(); c.close(); assert not any("OWNERWORDS" in x for _, x in L) and any(w == "tidy-up" for w, _ in L)      # the log holds nobody's words
 # the end question belongs to the work, not to one round
 start("A"); use("Edit", "A"); ask_gate("blocked", "A"); ev("Stop", "A", **idle); ev("UserPromptSubmit", "A", "no", prompt="ok"); assert "its two habits" in ask_gate("done", "A")["say"]      # a question to the person in between
