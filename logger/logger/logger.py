@@ -173,9 +173,9 @@ def goal_adopt(goal, old, session=None):
     return {"goal": goal, "moved": n, "to": new} if n else {"refused": f"goal {goal} is not owned by {old}"}
 
 
-def waits(value, ids):
-    """a step that cannot go on: it waits for the person, or for another goal that is still open (hooks/door.py reads it the same way)"""
-    m = re.search(r"waits: (?:(owner)|goal (\d+))", str(value)); return bool(m and (m[1] or int(m[2]) in ids))
+def waits(value, ids, me):
+    """a step that cannot go on: it waits for the person, or for a LATER goal that is still open, so no circle can hide work (hooks/door.py reads it the same way)"""
+    m = re.search(r"waits: (?:(owner)|goal (\d+))", str(value)); return bool(m and (m[1] or int(m[2]) in ids and int(m[2]) > int(me)))
 
 
 def goal_done(goal, aside=False):
@@ -187,8 +187,8 @@ def goal_done(goal, aside=False):
         if not aside and not g["done"]:
             ids = [r["id"] for r in c.execute("SELECT id FROM goals WHERE done IS NULL AND session IS ? ORDER BY id", (g["session"],))]; steps = {i: c.execute("SELECT key, value FROM state WHERE kind='todo' AND key LIKE ?", (f"goal {i}/%",)).fetchall() for i in ids if i <= int(goal)}
             if steps[int(goal)]: raise ValueError(f"goal {goal} still has open steps: " + ", ".join(s["key"].split("/", 1)[1] for s in steps[int(goal)]))
-            older = [str(i) for i in ids if i < int(goal) and not (steps[i] and all(waits(s["value"], ids) for s in steps[i]))]
-            if older: raise ValueError(f"first the older goal {older[0]}: close it, or write into its open steps what they wait for ('waits: owner', 'waits: goal N')")
+            older = [str(i) for i in ids if i < int(goal) and not (steps[i] and all(waits(s["value"], ids, i) for s in steps[i]))]
+            if older: raise ValueError(f"first the older goal {older[0]}: close it, or write into its open steps what they wait for ('waits: owner', 'waits: goal N' with a later N)")
         c.execute("UPDATE goals SET done=? WHERE id=?", (time.time(), int(goal)))
         paths = [r["path"] for r in c.execute("SELECT path FROM folders WHERE goal=?", (int(goal),))]
     safe = [snapshot(x, f"goal {goal} done")["safe"] for x in paths]      # a finished goal = the latest SAFE state
@@ -213,9 +213,9 @@ def account_name(email=None):
 def state_set(kind, key, value, session=None):
     """save one live thing in the supreme memory: kind is the container (schedule, account, job, repo, fact, ...),
     key its name, value any text or JSON (e.g. a schedule's id, cron, where it runs, enabled, last run). Replaces the old value"""
-    if kind == "todo" and re.match(r"goal \d+/", key) and not re.search(r"(?:^|;)\s*skills:\s*[\w]", value, re.I): raise ValueError("a step names the skills it needs: '...; skills: NAME, NAME' or '...; skills: none' (the list: hooks/skill_list.py)")
+    if kind == "todo" and re.match(r"goal \d+/", key) and not re.search(r"(?:^|;)\s*skills: *(?!none *,)[\w:.-]*\w(?: *, *(?!none\b)[\w:.-]*\w)* *(?:;|$)", value): raise ValueError("a step names the skills it needs: '...; skills: NAME, NAME' or '...; skills: none', nothing else up to the next semicolon (the list: hooks/skill_list.py)")
     c = db()
-    if kind == "todo" and (g := re.match(r"goal \d+/", key)) and len({r["key"] for r in c.execute("SELECT key FROM state WHERE kind='todo' AND key LIKE ?", (g[0] + "%",))} | {key}) > 6: raise ValueError("a goal has at most 6 open steps: make it two goals")
+    if kind == "todo" and (g := re.match(r"goal \d+/", key)) and key not in (k := {r["key"] for r in c.execute("SELECT key FROM state WHERE kind='todo' AND key LIKE ?", (g[0] + "%",))}) and len(k) >= 6: raise ValueError("a goal has at most 6 open steps: make it two goals")
     c.execute("INSERT OR REPLACE INTO state VALUES (?,?,?,?,?,?)", (kind, key, value, time.time(), who(session), account()))
     c.commit()
     return {"saved": f"{kind}/{key}"}

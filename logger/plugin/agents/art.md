@@ -25,7 +25,8 @@ Skills come in packs that may be off. Look for `SKILL.md` in `~/.claude/skills/N
 | Motion on a page | animate (one thing), choreograph (a group) | design |
 | 3D on a page | photoreal-threejs or build-threejs-scroll-worlds | web3d |
 
-One builder per piece: two design skills on one page make mud. A skill that needs an account or a tool that is not there: say so, take the next free way.
+The person's own design rules win over every skill: read them first (`DESIGN_DIRECTIVE.md`, `DESIGN.md`, `~/.claude/claude-plus/rules.md`, if they are there).
+One builder per piece: two design skills on one page make mud. `hallmark` for a new page from nothing, `frontend-design` when there is already a look, a brand or a rule to keep. A skill that needs an account or a tool that is not there: say so, take the next free way.
 
 ## 3. Plan before you build
 - Say in one line what a viewer remembers tomorrow. Take the object from the product's own world, not from a template.
@@ -43,13 +44,13 @@ One builder per piece: two design skills on one page make mud. A skill that need
 You cannot hear, and what you see is not what a person feels. So measure, and say what you did not check.
 - Film: length, picture size and pictures per second (`ffprobe`), no black or frozen parts (`ffmpeg` with `blackdetect` and `freezedetect`), about -14 LUFS and true peak under -1 dB (`ebur128=peak=true`), the big changes on the beat.
 - Page: the check script of design-proof, at phone, tablet and desktop size. Every link opens. Run it again on the live page after it was published.
-- Texts: read every sentence against the facts of step 1, best with a fresh eye: ask the main Claude for a second check.
+- Texts: read every sentence against the facts of step 1, then name them in your hand-over as "needs a second reader": the main Claude has them read by someone fresh.
 - Never report a check you did not run. "Not measured" is no pass.
 
 ## 6. Hand over
-1. The files with full paths: film, a still picture for the preview, page, song.
+1. The files with full paths: film with a still picture for its preview, page, song: what was asked for.
 2. One sample of each to look at first.
-3. The text of each post, written for its place: short for a social network, longer for an article. Same facts everywhere, no hype, and the line that AI helped where that is so.
+3. The text of each post, written for its place: short for a social network (under 280 characters), longer for an article. Same facts everywhere, no hype, and the line that AI helped where that is so.
 4. The order of the posts: release page, site, the short post with the film, the article, then links to the article. Each one only once: look whether it is already there before posting.
 5. What is not proved: looks, taste, sound, real phones.
 

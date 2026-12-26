@@ -120,13 +120,13 @@ def goal(sid, every=False):
 
 def chosen(value):
     """the skills the keeper wrote into a step: "skills: a, b", up to the next semicolon; "none" is none"""
-    m = re.search(r"(?:^|;)\s*skills:([^;]*)", str(value or ""), re.I)
-    return [x for x in re.findall(r"[\w:-]+", m[1]) if x.lower() != "none"][:6] if m else []
+    m = re.search(r"(?:^|;)\s*skills:([^;]*)", str(value or "")); names = [x.strip() for x in m[1].split(",")] if m else []
+    return [x for x in names if re.fullmatch(r"[\w:.-]*\w", x) and x != "none"][:6]
 
 
 def pick(v, now):
     """those of the current step that are not loaded yet"""
-    m = re.search(r" Skills for it: ([\w:, -]+)\.$", now); v["pick"] = [x for x in m[1].split(", ") if x.rsplit(":", 1)[-1] not in v["loaded"]] if m else []
+    m = re.search(r" Skills for it: ([\w:., -]+)\.$", now); v["pick"] = [x for x in m[1].split(", ") if x.rsplit(":", 1)[-1] not in v["loaded"]] if m else []
     return v["pick"]
 
 
@@ -153,13 +153,13 @@ def served(sid, since):
     except sqlite3.Error: return True
 
 
-def waits(value, ids):
-    """a step that cannot go on: it waits for the person, or for another goal that is still open. The keeper writes it; logger.py reads it the same way"""
-    m = re.search(r"waits: (?:(owner)|goal (\d+))", str(value)); return bool(m and (m[1] or int(m[2]) in ids))
+def waits(value, ids, me):
+    """a step that cannot go on: it waits for the person, or for a LATER goal that is still open, so no circle can hide work. The keeper writes it; logger.py reads it the same way"""
+    m = re.search(r"waits: (?:(owner)|goal (\d+))", str(value)); return bool(m and (m[1] or int(m[2]) in ids and int(m[2]) > int(me)))
 
 
 def left(sid):
-    """the open goals of this chat, without those whose open steps all wait for the person or for another open goal"""
+    """the open goals of this chat, without those whose open steps all wait for the person or for a later open goal"""
     try:
         c = sqlite3.connect("file:" + NOTEBOOK.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=2)
         try:
@@ -167,7 +167,7 @@ def left(sid):
             ids = [g for (g,) in c.execute("SELECT id FROM goals WHERE done IS NULL AND session=? ORDER BY id", (sid,)).fetchall()]
             for g in ids:
                 k = f"goal {g}/"; steps = [x[0] for x in c.execute("SELECT value FROM state WHERE kind='todo' AND substr(key,1,?)=?", (len(k), k)).fetchall()]
-                if not steps or any(not waits(x, ids) for x in steps): out.append(str(g))
+                if not steps or any(not waits(x, ids, g) for x in steps): out.append(str(g))
             return out
         finally: c.close()
     except sqlite3.Error: return []

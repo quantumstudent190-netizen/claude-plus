@@ -22,7 +22,7 @@ class Notes(unittest.TestCase):
     def test_goals_show_their_steps(self):
         g = L.goal_set("a shed", "build it", session="G")["goal"]; L.state_set("todo", f"goal {g}/2-paint", "paint it; skills: none"); L.state_set("todo", f"goal {g}/1-wood", "buy wood; skills: saw, plug:nail; waits: x"); L.state_set("todo", f"goal {g}0/1-other", "x; skills: none")
         self.assertEqual(list(L.goal_get(session="G")[0]["steps"].items()), [("1-wood", "buy wood; skills: saw, plug:nail; waits: x"), ("2-paint", "paint it; skills: none")])
-        for bad in ("x", "x; skills:", "x; skills: ;", "good skills: a", ""):      # a step without them is refused, nothing is written
+        for bad in ("x", "x; skills:", "x; skills: ;", "good skills: a", "", "x; skills: none needed", "x; skills: a b", "x; skills: a, b waits: owner", "x; skills: none, a", "x; skills: a, none", "x; skills: a,"):      # a step without them is refused, nothing is written
             with self.assertRaises(ValueError): L.state_set("todo", f"goal {g}/3-no", bad)
         L.state_set("todo", "a loose note", "x"); self.assertEqual(len(L.goal_get(session="G")[0]["steps"]), 2)
 
@@ -38,6 +38,9 @@ class Notes(unittest.TestCase):
         d, e = new("d"), new("e"); step(d, "1-x"); step(d, "2-y", "; waits: owner"); no(e, f"older goal {d}:"); step(d, "1-x", "; waits: owner"); L.goal_done(e); L.goal_done(d, aside=True)
         f = new("f"); [step(f, f"{i}-s") for i in range(6)]; step(f, "3-s", "; again")                  # small goals: the seventh open step is refused
         with self.assertRaisesRegex(ValueError, "two goals"): step(f, "7-s")
+        with L.db() as c: c.execute("INSERT INTO state VALUES ('todo',?,'old',1,'O','')", (f"goal {f}/8-old",))
+        step(f, "8-old", "; waits: owner")                                                            # an old goal with more steps can still be corrected
+        h, i = new("h"), new("i"); [L.state_del("todo", f"goal {f}/{k}") for k in ("0-s", "1-s", "2-s", "3-s", "4-s", "5-s", "8-old")]; L.goal_done(f); step(i, "1-x", f"; waits: goal {h}"); step(h, "1-x", f"; waits: goal {h}"); gone(i, "1-x"); no(i, f"older goal {h}:")      # waiting for itself or for an older one is no waiting
 
     def test_every_command_runs(self):
         import re, subprocess; run = lambda *a: subprocess.run([sys.executable, L.__file__, "--session", "S", *a], capture_output=True, text=True, encoding="utf-8")

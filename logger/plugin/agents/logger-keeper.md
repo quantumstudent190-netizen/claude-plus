@@ -14,7 +14,7 @@ Commands (python -u): `goal "THE PERSON'S WORDS" "meaning"` | `goal-done N` (`--
 - Its words are copied from the person. Its meaning is one plain sentence. It has 1 to 6 steps, each with a "done when" that can be measured for any input.
 - Write goals in the order of work: the oldest open one is the current goal of the chat, and the reminder shows it. Number the steps (1-..., 2-...).
 - **You pick the skills of every step**, one or several, or `none`: `python ~/.claude-plus/hooks/skill_list.py "PROJECT FOLDER"` prints all that are on this PC, with what each is for. Take a skill only when it is made for this kind of work; the best one for each kind, never two that do the same. Names exactly as printed. Main Claude may name one that comes with the app and is not in the list. The door shows them with the step and asks whether they are loaded. A step without `skills:` is refused.
-- "waits" only for something real: a running job, `owner` (the person), `goal N` (another open goal). Only the last two let the chat go on with the next goal. More than 6 open steps are refused: two goals.
+- "waits" only for something real: a running job, `owner` (the person), `goal N` (a later open goal). Only the last two let the chat go on with the next goal. More than 6 open steps are refused: two goals.
 
 ## Setting goals
 The person approved the plan, or said "do it alone": write all goals and steps in one visit, then mark it frozen. Every line of the person's request must have a goal; name the lines that have none.
