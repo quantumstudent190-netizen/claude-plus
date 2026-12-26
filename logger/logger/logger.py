@@ -326,11 +326,14 @@ def tx_index(budget=None):
     c = sqlite3.connect(TX_DB, timeout=30)
     c.execute("CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, off INTEGER)")
     c.execute("CREATE VIRTUAL TABLE IF NOT EXISTS tx USING fts5(text, role UNINDEXED, session UNINDEXED, project UNINDEXED, at UNINDEXED, file UNINDEXED, tokenize='trigram')")
-    done = dict(c.execute("SELECT path, off FROM files"))
+    c.commit(); done = dict(c.execute("SELECT path, off FROM files"))
     for f in sorted(far(TX_ROOT).glob("**/*.jsonl"), key=lambda f: f.stat().st_mtime):
         name = near(f); size, off = f.stat().st_size, done.get(name, 0)
-        if size < off: off = 0; c.execute("DELETE FROM tx WHERE file=?", (name,))   # rewritten file: read again
         if size == off: continue
+        try: c.execute("BEGIN IMMEDIATE")                                    # one at a time: another chat may be reading the same file in right now
+        except sqlite3.OperationalError: files += 1; break                   # that one works on: the rest next time
+        off = (c.execute("SELECT off FROM files WHERE path=?", (name,)).fetchone() or (0,))[0]
+        if size < off: off = 0; c.execute("DELETE FROM tx WHERE file=?", (name,))   # rewritten file: read again
         rows = []
         with open(f, "rb") as h:
             h.seek(off)
@@ -396,7 +399,7 @@ def search(keyword, where="all", limit=30, session="", budget=20):
         idx = tx_index(budget)
         tc = sqlite3.connect(TX_DB, timeout=30); tc.row_factory = sqlite3.Row; tc.create_function("low", 1, low)
         long_ = [w for w in terms if len(w) >= 3]   # the trigram index finds words of 3+ letters; shorter ones are checked by LIKE
-        sql = "SELECT text, role, session, project, at FROM tx WHERE " + " AND ".join(["tx MATCH ?"] * len(long_) + [f"instr({'lower' if w.isascii() else 'low'}(text), ?) > 0" for w in terms if len(w) < 3])
+        sql = "SELECT DISTINCT text, role, session, project, at FROM tx WHERE " + " AND ".join(["tx MATCH ?"] * len(long_) + [f"instr({'lower' if w.isascii() else 'low'}(text), ?) > 0" for w in terms if len(w) < 3])
         args = ['"' + w.replace('"', '""') + '"' for w in long_] + [w for w in terms if len(w) < 3]
         if session: sql += " AND session=?"; args.append(session)
         for r in tc.execute(sql + " ORDER BY at DESC LIMIT ?", args + [limit]):

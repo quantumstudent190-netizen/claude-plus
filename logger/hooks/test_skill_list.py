@@ -26,7 +26,7 @@ t = say("bake\ntailor:sew"); assert "skills-fit=yes|no" in t and "proposed for t
 d.on({"hook_event_name": "PostToolUse", "session_id": "c", "tool_name": "Skill", "tool_input": {"skill": "tailor:sew"}})
 with d.Chat("c") as c: assert c.v["fit"] == ["bake"]
 assert "skills-fit" not in say("bake", 90); reply(); assert "skills-fit" not in say("")
-# the keeper's skills of the current step: named with it, asked while they are not loaded, a wrong yes is sent back once
+# the keeper's skills of the current step: named with it, asked while they are not loaded, a wrong yes is told so once
 import sqlite3
 assert [d.chosen(x) for x in ("", None, "a; skills: none", "a; done when: b; skills: bake, tailor:sew; waits: c", "a; skills: None", "a; skills: none needed", "soft skills: no", "a; skills:", "skills: a, b waits: owner")] == [[], [], [], ["bake", "tailor:sew"], [], [], [], [], ["a"]]
 assert d.chosen("a; skills: anti-overengineering, bake") == ["one-piece", "bake"]      # the name of that skill until 3.1
@@ -37,7 +37,7 @@ def everything_yes():
     d.on({"hook_event_name": "PreToolUse", "session_id": "c", "tool_name": "TodoWrite", "tool_input": {}}); return reply(*ask())
 step("goal 1/1-dough", "mix; done when: soft; skills: fold, tailor:knit"); t = say("")
 assert "Step: 1-dough. Skills for it: fold, tailor:knit." in t and "the keeper chose for this step: fold, tailor:knit" in t and "skills-fit" in ask(), t
-r = everything_yes(); assert r["do"] == "deny" and "fold, tailor:knit" in r["say"]; load("fold"); r = everything_yes(); assert r["do"] == "deny" and "this step: tailor:knit." in r["say"]; assert everything_yes()["do"] == "allow"      # one that is not there never locks
+r = everything_yes(); assert r["do"] == "allow" and "this step: fold, tailor:knit. Load it" in r["say"]; load("fold"); say(""); r = everything_yes(); assert r["do"] == "allow" and "this step: tailor:knit." in r["say"]; say(""); r = everything_yes(); assert r["do"] == "allow" and "tailor" not in r["say"]      # one that is not there never locks
 load("tailor:knit"); t = say(""); assert "skills-fit" not in ask() and "Skills for it: fold, tailor:knit." in t; reply()
 step("goal 1/2-bake", "bake; skills: bake"); say(""); assert "skills-fit" in ask(); assert reply()["do"] == "allow"      # an honest no is taken
 step("goal 1/3-eat", "eat; skills: none"); t = say(""); assert "Skills for it" not in t and "skills-fit" not in ask()
