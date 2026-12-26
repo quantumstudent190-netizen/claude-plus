@@ -380,7 +380,9 @@ def watchdog(on):
     if not WINDOWS: at_sign_in("watchdog", f)
     else:
         shortcut().parent.mkdir(parents=True, exist_ok=True); shortcut().write_text(f'CreateObject("WScript.Shell").Run """{exe}"" ""{f}""", 0, False\n', encoding="mbcs")
-        subprocess.Popen([str(exe), str(f)], cwd=d, creationflags=0x08000208, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for flags in (0x09000208, 0x08000208):               # first out of the group of programs that Claude holds; where Windows refuses that, inside (hooks/prompt_memory.py starts it again when it ends)
+            try: subprocess.Popen([str(exe), str(f)], cwd=d, creationflags=flags, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); break
+            except PermissionError: pass
     print("The PC watchdog is on: " + ("games and Windows come first, Claude's heavy work waits." if WINDOWS else "Claude's heavy work gives way to you.") + "  Off: setup.py watchdog off")
 
 
@@ -449,7 +451,7 @@ def stop_watchdog():
     try:
         p = psutil.Process(int(f.read_text()))
         if not any(str(PLUS / "watchdog").lower() in str(Path(a)).lower() for a in p.cmdline()): return      # that number belongs to another program now
-        subprocess.run([sys.executable, str(PLUS / "watchdog/watchdog.py"), "off"], stdout=subprocess.DEVNULL); time.sleep(5); p.kill(); p.wait(5)
+        subprocess.run([sys.executable, str(PLUS / "watchdog/watchdog.py"), "off"], stdout=subprocess.DEVNULL); f.unlink(missing_ok=True); time.sleep(5); p.kill(); p.wait(5)      # without its number nobody takes it for one that has died
     except (OSError, ValueError, psutil.Error): return
     print("The PC watchdog was stopped.")
 
