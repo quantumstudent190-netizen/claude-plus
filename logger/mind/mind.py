@@ -192,7 +192,7 @@ def one(item, c, deep=0):
     m = re.fullmatch(r"(.+?):(\d+)-(\d+)", item)
     p = Path(os.path.expandvars(os.path.expanduser(m[1] if m else item)))
     if SECRET.search(p.as_posix()) or SECRET.search(p.resolve().as_posix()): raise ValueError(f"secret file, never loaded: {item}")
-    if os.name == "nt" and len(str(p.absolute())) > 259: p = Path("\\\\?\\" + os.path.abspath(p))
+    if os.name == "nt" and len(str(p.absolute())) > 259 and not str(p).startswith("\\\\"): p = Path("\\\\?\\" + os.path.abspath(p))
     if not p.is_file(): raise ValueError(f"no such file: {item}")
     raw = p.read_bytes()
     if b"\0" in raw[:4000]: raise ValueError(f"not a text file: {item}")

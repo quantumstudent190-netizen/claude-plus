@@ -87,9 +87,9 @@ def push(name, songs):
         if "aximum" not in said: break
         time.sleep(60)
     sys.exit("STOPPED, Kaggle did not take it: " + said[-600:])
-def set_aside(o):
+def set_aside(o, stays=None):
     """songs of an earlier run under this name go into a folder of their own: they never pass for new ones, and none is lost"""
-    old = [f for f in o.glob("*") if f.is_file()]
+    old = [f for f in o.glob("*") if f.is_file() and not (stays and stays.exists() and f.samefile(stays))]
     if old:
         to = o / time.strftime("before-%Y%m%d-%H%M%S"); to.mkdir(exist_ok=True)
         for f in old: f.replace(to / f.name)
@@ -132,8 +132,9 @@ def finish(files):
 def online(name, songs, only=None):
     import urllib.request as u
     base = "https://ace-music-ace-music-v1-flash.hf.space/gradio_api"; o = OUT / name; o.mkdir(parents=True, exist_ok=True); bad = 0
-    if not only: set_aside(o)
-    for s in json.loads(Path(songs).read_text(encoding="utf8")):
+    todo = json.loads(Path(songs).read_text(encoding="utf8"))
+    if not only: set_aside(o, Path(songs))
+    for s in todo:
         if only and s["name"] != only: continue
         for seed in s.get("seeds", [1]):
             t = time.time(); to = f"{s['name']}-{seed}"

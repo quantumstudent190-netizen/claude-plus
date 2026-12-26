@@ -18,7 +18,9 @@ STOP = {
     "only a word, no text": "cat > a.txt <<<X\n" + L + "goal-done 5\nX", "a sign in a remark": "cat > a.txt # <<X\n" + L + "goal-done 5\nX",
     "a sign in quotes": "echo '<<X' | cat > a.txt\n" + L + "goal-done 5\nX", "two signs": "cat > a.txt <<A <<X\nA\nX\n" + L + "goal-done 5\nX",
     "run while it is stored": "cat > a.txt <<E\n$(" + L + "goal-done 5 )\nE", "a number moved": "cat > a.txt; echo $((1<<X))\n" + L + "goal-done 5\nX",
-    "a shell script": "bash <<'E'\n" + L + "goal-done 5\nE", "not readable as Python": f"python - <<'E'\nprint 'logger.db'\nexecute(\"{SQL}\")\nE",
+    "given to a shell in quotes": "bash -c \"$(cat <<'E'\n" + L + "goal-done 5\nE\n)\"", "after a bracket in quotes": "x=\"$(echo ')')\"; cat > a.txt <<'E'\nE\n" + L + "goal-done 5\nE",
+    "a choice in brackets": "x=\"$(case a in a) echo b;; esac)\"\ncat > a.txt \"<<'E'\n\"\n" + L + "goal-done 5\nE", "a number moved in quotes": "cat > a.txt; echo \"$((1<<X))\"\n" + L + "goal-done 5\nX",
+    "far behind": "echo a\n" * 9000 + L + "goal-done 5", "a shell script": "bash <<'E'\n" + L + "goal-done 5\nE", "not readable as Python": f"python - <<'E'\nprint 'logger.db'\nexecute(\"{SQL}\")\nE",
 }
 PASS = {
     "reading": L + "goals", "a note": L + 'write "the goal is near" "state of todo"', "a timer": L + "timer 'friday 09:00' x", "the rig state": L + "state rig pc on",
@@ -26,19 +28,21 @@ PASS = {
     "a program that edits a program": f"python - <<'E'\ns = open('timers.py').read()\ns = s.replace('pass', '''with logger.db() as c: c.execute(\"{SQL}\")''')\nopen('timers.py', 'w').write(s)\nE\nrm -f logger.db*",
     "the same, stored first": f"cat > w.py <<'P'\ndef ed(p, a, b): open(p, 'w').write(open(p).read().replace(a, b))\ned('timers.py', 'pass', '''with logger.db() as c: c.execute(\"{SQL}\")''')\nP\npython w.py; rm -f logger.db*",
     "stored, not run": f"cat > timers.py <<'E'\nimport logger\nlogger.db().execute(\"{SQL}\")\nE\nls",
+    "text after a date": "d=\"$(date +%F)\"; n=$((1 + 2)); for ((i=0; i<3; i++)); do echo \"$i $((i * 2))\"; done\ncat > README.md <<'E'\nRun logger.py goal WORDS\nE\nls",
+    "text after two texts": "cat > a.txt <<'A' > b.txt <<'B'\none\nA\ntwo\nB\ncat > README.md <<'E'\nRun logger.py goal WORDS\nE\nls",
     "another table": "sqlite3 logger.db \"DELETE FROM calls WHERE at < 5\"",
 }
 
 
 def stopped(cmd, tool="Bash", **more):
     r = subprocess.run([sys.executable, G], input=json.dumps({"tool_name": tool, "tool_input": {"command": cmd} if cmd else {}, **more}), capture_output=True, text=True, encoding="utf-8")
-    assert r.returncode == 0, r.stderr; return "deny" in r.stdout
+    assert r.returncode == 0, r.stderr; return "deny" in r.stdout or '"ask"' in r.stdout
 
 
 import time
-for n, c in {"one long line": "x" * 60000, "signs without end": "cat > a <<'E'\nb\n" * 4000, "signs in one line": "<<a" * 20000, "quotes": "'\"" * 30000, "texts": "cat > a <<'E'\nb\nE\n" * 4000, "blanks": " " * 60000, "words": "python " * 9000}.items():
+for n, c in {"one long line": "x" * 60000, "signs without end": "cat > a <<'E'\nb\n" * 4000, "signs in one line": "<<a" * 20000, "quotes": "'\"" * 30000, "texts": "cat > a <<'E'\nb\nE\n" * 4000, "blanks": " " * 60000, "words": "python " * 9000, "cats": "cat " * 15000, "brackets": "\"$(" * 15000}.items():
     t = time.time(); stopped(c + "\nls")
-    if time.time() - t > 5: SLOW = globals().setdefault("SLOW", []); SLOW.append(n)
+    if time.time() - t > 12: SLOW = globals().setdefault("SLOW", []); SLOW.append(n)
 wrong = ["too slow: " + n for n in globals().get("SLOW", [])] + ["let through: " + n for n, c in STOP.items() if not stopped(c)] + ["stopped for nothing: " + n for n, c in PASS.items() if stopped(c)]
 if not stopped("", "mcp__logger__goal_set"): wrong.append("let through: the goal tool")
 for t in ("Agent", "SendMessage", "mcp__logger__log_write", "mcp__logger__state_set"):

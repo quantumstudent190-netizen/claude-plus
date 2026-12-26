@@ -1,7 +1,7 @@
 """Only the logger-keeper subagent may create, change, delete or set what depends on: PLANS, TODOS (and their waits),
 GOALS and the FINAL GOAL, plus folder acquire/release (owner 2026-12-19). Every other agent may only save and read
 notes, facts, heartbeats and timers. A helper reports only to main Claude."""
-import ast, bisect, json, re, sys
+import ast, bisect, json, os, re, subprocess, sys
 DOES = {"execute", "executescript", "executemany", "run", "Popen", "call", "check_call", "check_output", "system", "popen", "exec", "eval"}
 
 
@@ -15,10 +15,18 @@ def acts(code):
     return "\n".join(ast.get_source_segment(code, n) or "" for n in calls) + ("\nlogger.db" if calls and "logger.db" in code else "")
 
 
+def counted(l, k):
+    """the end of a calculation `(( ... ))` that begins at k, or None when it is something else"""
+    deep = 0
+    for n in range(k, len(l)):
+        deep += (l[n] == "(") - (l[n] == ")")
+        if not deep: return n + 1 if l[n - 1] == ")" and "<<" not in l[k:n] else None
+
+
 def heredocs(lines):
     """[(line, column of <<, column behind the word, word in quotes?, line of the end)]: only what the shell surely reads as text. In doubt it is no text, and the guard looks at it.
     One walk through the letters, so a long command costs no time"""
-    ends, found, quote, i = {}, [], "", 0
+    ends, found, quote, i, inside = {}, [], "", 0, []                             # inside: open brackets in each "$( ... )" we stand in
     for n, l in enumerate(lines): ends.setdefault((re.match(r"[ \t]*(\w+)(?=\s|$)", l) or [0, None])[1], []).append(n)
     while i < len(lines):
         l, k, here = lines[i], 0, []
@@ -27,18 +35,34 @@ def heredocs(lines):
             if ch == "\\" and quote != "'": k += 2; continue
             if quote:
                 if ch == quote: quote = ""
-                elif quote == '"' and l.startswith("$(", k): return found      # a command inside a text: nobody can tell from here on
+                elif quote == '"' and l.startswith("$((", k):
+                    e = counted(l, k + 1)
+                    if not e: return found
+                    k = e; continue
+                elif quote == '"' and l.startswith("$(", k):
+                    if any(re.search(r"\bcase\b", x) for x in lines): return found        # its lonely brackets cannot be counted
+                    inside.append(0); quote = ""; k += 2; continue
             elif ch in "'\"`": quote = ch
             elif ch == "#" and (not k or l[k - 1].isspace()): break
-            elif l.startswith("((", k): return found
+            elif l.startswith("((", k):
+                e = counted(l, k)
+                if not e: return found
+                k = e; continue
+            elif inside and ch == "(": inside[-1] += 1
+            elif inside and ch == ")":
+                if inside[-1]: inside[-1] -= 1
+                else: inside.pop(); quote = '"'
             elif l.startswith("<<<", k): k += 3; continue
             elif m := re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1(?=[\s;&|<>)]|$)").match(l, k): here.append((k, m.end(), bool(m[1]), m[2])); k = m.end(); continue
             k += 1
         if here:
-            if quote or len(here) > 1: return found
-            a, b, exact, word = here[0]; at = ends.get(word, []); end = at[bisect.bisect_right(at, i)] if at and at[-1] > i else None
-            if end is None: return found
-            found.append((i, a, b, exact, end)); i = end
+            if quote: return found
+            start = i
+            for a, b, exact, word in here:
+                at = ends.get(word, []); end = at[bisect.bisect_right(at, i)] if at and at[-1] > i else None
+                if end is None: return found
+                if len(here) == 1: found.append((start, a, b, exact, end))                 # two on one line: looked at as they are
+                i = end
         i += 1
     return found
 
@@ -58,7 +82,12 @@ def really(cmd):
 
 
 K = r"(todo|plan|final|goalmeaning)"   # the keeper-only containers
-i = json.load(sys.stdin)
+said = sys.stdin.read()
+if len(said) > 6000 and sys.argv[1:] != ["--judge"]:                      # a long call is judged by a program of its own, which can be stopped: no call is ever so long that nobody judged it
+    try: r = subprocess.run([sys.executable, "-X", "utf8", __file__, "--judge"], input=said, capture_output=True, text=True, encoding="utf-8", timeout=8, creationflags=0x08000000 if os.name == "nt" else 0); r.check_returncode(); print(r.stdout, end="")
+    except (subprocess.SubprocessError, OSError): print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "This call is too long or too tangled to see in time whether it changes a goal. Say yes only if you asked for it."}}))
+    sys.exit(0)
+i = json.loads(said)
 if "logger-keeper" in str(i.get("agent_type")): sys.exit(0)
 t, ti = i.get("tool_name", ""), i.get("tool_input") or {}
 if i.get("agent_id") and t in ("Agent", "Task", "SendMessage", "mcp__ccd_session__start_session", "mcp__logger__log_write", "mcp__logger__state_set"):

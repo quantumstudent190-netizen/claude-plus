@@ -15,7 +15,7 @@ def ok(name, good, more=''):
 
 
 def write(p, text):
-    p.parent.mkdir(parents=True, exist_ok=True)
+    p = collect.far(p); p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text, encoding='utf-8')
 
 
@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     db.executemany('INSERT INTO calls VALUES (NULL,9,?,NULL,NULL,?,NULL,?)', [(SID, 'PLANTactions', 1), (SID, 'PLANTactions', 0), (OTHER, 'STRANGER', 1)])
     db.execute('INSERT INTO folds VALUES (1,9,NULL,?,?,?,1,2,3,1)', (str(pro), 'day', 'PLANTsummaries')); db.execute('INSERT INTO folders VALUES (?,?,7,9,NULL,NULL)', (str(pro), 'KEEPERCHAT')); db.execute('INSERT INTO sessions VALUES (?,1,2,NULL,NULL,?,NULL)', (SID, 'ISDOING')); db.execute('INSERT INTO tasks VALUES (1,?,NULL,?,1,2,NULL)', (SID, 'OLDTASK')); db.execute('INSERT INTO tasks VALUES (2,?,NULL,?,1,2,NULL)', (OTHER, 'STRANGER')); db.commit(); db.close()
     door = sqlite3.connect(home / 'hooks/door.db'); door.execute('CREATE TABLE log (at REAL, sid TEXT, what TEXT, said TEXT)'); door.executemany('INSERT INTO log VALUES (9,?,?,?)', [(SID, 'PLANTdoor', 'yes'), (SID, 'PLANTdoor', 'yes'), (OTHER, 'STRANGER', 'yes')]); door.commit(); door.close()
-    talk = home / 'projects/p1'
+    talk = home / 'projects' / ('p' * 230)                  # longer than Windows shows by itself
     user = lambda t: json.dumps({'type': 'user', 'timestamp': '2026-05-01T10:00:00Z', 'message': {'role': 'user', 'content': t}}, separators=(',', ':'))
     mapped = 'My comments on the status "Lamp":\n\n<!-- attach: Door > Bell -->\n> PLANTcomment\n> second'
     write(talk / f'{SID}.jsonl', '\n'.join([json.dumps({'type': 'ai-title', 'aiTitle': 'PLANTchats'}, separators=(',', ':')), user('PLANTwords'), user('<!-- reply 1 -->\n> CLAUDESAID\n\nyes'), user(mapped), user('<task-notification>MACHINE'), '{"type":"user", broken', '{"half', '{"type":"user","message":"text"}', json.dumps({'type': 'assistant', 'timestamp': '2026-05-01T10:01:00Z', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'PLANTreplies'}]}}, separators=(',', ':'))]) + '\n')
@@ -139,6 +139,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ok('and nothing of the bigger house: no name, branch, aside, robot', part['names'] == ['part'] and all(part['places'][k]['state'] == 'none' for k in ('branches', 'robots', 'releases', 'issues')) and 'ASIDE' not in json.dumps(part['places']['unsaved']), {k: part['places'][k]['found'] for k in ('branches', 'robots', 'unsaved')})
     empty = collect.collect([], home=Path(tmp) / 'nobody'); ok('nothing at all: no place, no invention', all(p['state'] == 'none' and p['why'] for p in empty['places'].values()) and collect.check(empty) == [], empty)
     ok('the home folder is no project', collect.collect([Path.home()], home=Path(tmp) / 'nobody')['places']['files']['state'] == 'not read')
+    sys.path[:0] = [str(Path(collect.__file__).parents[3] / d) for d in ('hooks', 'logger')]; import logger, wake
+    ok('a path is made long only once', all(str(f(f(str(home)))) == str(f(str(home))) for f in (collect.far, logger.far, wake.far)))
     # paths over 259 letters, usage without a reset time, a key in the words of a goal
     import datetime, scan
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pstatus')); import status

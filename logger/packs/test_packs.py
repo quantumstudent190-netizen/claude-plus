@@ -42,6 +42,13 @@ for f in LIST.parent.parent.rglob("*.py"):
     if "node_modules" not in f.parts:
         try: ast.parse(f.read_text(encoding="utf-8-sig"))
         except (SyntaxError, ValueError) as e: raise SystemExit(f"{f} cannot start: {e}")
+import importlib.util as iu, urllib.request                              # songs of an earlier run go aside, the list of the new ones stays where it lies
+spec = iu.spec_from_file_location("music", LIST.parent / "own/make-music/music.py"); music = iu.module_from_spec(spec); spec.loader.exec_module(music); music.OUT = T / "songs"
+o = T / "songs/x"; o.mkdir(parents=True); (o / "songs.json").write_text('[{"name": "a", "description": "d"}]'); (o / "old.mp3").write_text("old"); calm, urllib.request.urlopen = urllib.request.urlopen, lambda *a, **k: 1 / 0
+try: music.online("x", str(o / "songs.json"))
+except (SystemExit, ZeroDivisionError): pass
+finally: urllib.request.urlopen = calm
+assert (o / "songs.json").exists() and not (o / "old.mp3").exists() and [f.read_text() for f in o.glob("before-*/*")] == ["old"], sorted(map(str, o.rglob("*")))
 if "real" in sys.argv:
     import urllib.request, importlib; importlib.reload(urllib.request); P.urllib.request = urllib.request; (T / "packs.json").write_text(LIST.read_text()); P.on("music"); print("fetched for real:", sorted(p.name for p in (P.KEPT / "music").iterdir()))
 print(f"ok: {len(names)} skills in {len(d)} packs")

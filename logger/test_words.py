@@ -42,5 +42,13 @@ r = subprocess.run(jobs.line([sys.executable, str(f), *odd]), shell=True, captur
 if not r.stdout or json.loads(r.stdout) != odd: bad.append(f"job words: {r.stdout!r} {r.stderr[-300:]!r}")
 r = subprocess.run(jobs.line([sys.executable, str(f), "a", "&&", sys.executable, str(f), "b&c"]), shell=True, capture_output=True, text=True)
 if r.stdout.split() != ['["a"]', '["b&c"]']: bad.append(f"job signs: {r.stdout!r} {r.stderr[-300:]!r}")
+if os.name == "nt":                                                                        # a .cmd file gets them right too, or it is refused
+    (T / "c d.cmd").write_text(f'@"{sys.executable}" "{f}" %*\n'); 
+    for fine in (["a&b", "a b & c", "x|y", "(z)", "a>b", "50%"], ['q"', "a b", "(z)"]):
+        r = subprocess.run(jobs.line([str(T / "c d.cmd"), *fine]), shell=True, capture_output=True, text=True)
+        if not r.stdout or json.loads(r.stdout) != fine: bad.append(f"words for a .cmd file: {r.stdout!r} {r.stderr[-300:]!r}")
+    for wrong in (['say "a&b"'], ["a>b", 'q"']):
+        try: bad.append("not refused: " + jobs.line(["echo", "x", "&&", str(T / "c d.cmd"), *wrong]))
+        except SystemExit as e: bad += [] if "cannot hand" in str(e) else [str(e)]
 shutil.rmtree(T, ignore_errors=True)
 print(*bad or ["ok: 33 wrong words, missing files and damaged data are answered in plain words; 80 odd calls end quietly; 16 odd words of a job arrive as they are"], sep="\n"); sys.exit(bool(bad))
