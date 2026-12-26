@@ -55,9 +55,10 @@ class Case:
         assert p.returncode == 2, p.returncode; return p.stderr.read().decode()
 B = {"id": "b1", "type": "shell", "status": "running", "description": "bake", "command": "sleep 600"}; A = {"id": "a1", "type": "subagent"}
 def hangs():
-    c = Case("hangs"); t = time.time(); r = c.wait([B], secs=60); assert "b1 bake (goal 7)" in r and "no sign of life" in r, r
-    t = time.time(); r = c.wait([B], secs=60); assert r and time.time() - t >= 12, "the second alarm waits twice as long"            # it rests again on the same thing
-    add(c.out); t = time.time(); assert c.wait([B], secs=60) and time.time() - t < 12, "new life since then: the first limit counts again"
+    c = Case("hangs"); next_ = lambda: json.load(open(os.path.join(W, "wake", "hangs.still")))["b1"][1]                    # how long the next alarm waits, as the listener wrote it: right on a busy PC too
+    r = c.wait([B], secs=60); assert "b1 bake (goal 7)" in r and "no sign of life" in r, r; assert next_() == 12
+    t = time.time(); r = c.wait([B], secs=60); assert r and time.time() - t >= 12 and next_() == 24, "the second alarm waits twice as long"      # it rests again on the same thing
+    add(c.out); assert c.wait([B], secs=60) and next_() == 12, "new life since then: the first limit counts again"
 def works(): c = Case("works"); assert c.wait([B], lambda: add(c.out)) is None
 def nothing(): assert Case("nothing").wait([]) is None
 def helper(): c = Case("helper"); assert c.wait([A], lambda: add(c.helper)) is None

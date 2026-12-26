@@ -25,6 +25,7 @@
 - Watchdog: a job that waits for memory goes on even when the list of jobs could not be read for a moment.
 - Skill proposals measured anew on 200 real messages: the small model alone 89% right, with Claude's decision 95%; numbers in the README. The door now says that a proposal is a guess.
 - Messages to other chats (`tell`) and timers never get lost, built anew: each one is a file of its own that only its chat takes away. Many at the same moment, a chat at work, one in a terminal, one that stays closed for days: all of them wait. An archived chat is refused, and its timer rings when it is back. A message goes at once unless the account is known to be full (`test_switch.py`, `test_wake.py`, `test_alarm.py`).
+- A PC watchdog that has ended, whatever ended it, is started again with your next message (`test_guardian.py`).
 - A Windows user name with a space: the commands Claude+ prints and writes into its guides stand in quotes (`test_hints.py`).
 - The switcher names its commands when it does not know one.
 - Wrong words, missing files, a damaged notebook: every command answers in plain words, and names the newest checked copy of the notebook (`test_words.py`).

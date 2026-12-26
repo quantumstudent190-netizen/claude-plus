@@ -1,5 +1,5 @@
 """With each message of yours Claude sees: a changed account, timers that are due, your own rules (card.txt, optional), the usage of each account, and the shutdown time you set.
-Once a day it keeps a checked copy of the notebook in logger/backups. Once a day it also looks for a new version. Each part stands alone: one that fails says so and the others go on."""
+Once a day it keeps a checked copy of the notebook in logger/backups. Once a day it also looks for a new version. A PC watchdog that has ended is started again. Each part stands alone: one that fails says so and the others go on."""
 import datetime as D, glob, json, os, sqlite3, subprocess, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); sys.path[:0] = [os.path.join(ROOT, "logger"), H]
 import places
@@ -61,6 +61,25 @@ def update(sid):
     with open(at, "w") as log: subprocess.Popen([sys.executable, f, "update", "itself"], cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=0x08000208 if os.name == "nt" else 0, start_new_session=os.name != "nt")
 
 
+def watchdog(sid):
+    """the PC watchdog was on and has ended (whatever ended it): it is started again. Switched off, or never on: nothing"""
+    d = os.path.join(ROOT, "watchdog"); f = os.path.join(d, "watchdog.py")
+    if os.path.exists(os.path.join(d, "no")): return
+    try:
+        with open(os.path.join(d, "watchdog.pid")) as h: pid = int(h.read())
+    except (OSError, ValueError): return
+    import psutil
+    try:
+        if any("watchdog.py" in a for a in psutil.Process(pid).cmdline()): return
+    except psutil.NoSuchProcess: pass
+    except psutil.Error: return                                               # it runs, but may not be asked
+    w = os.path.join(os.path.dirname(sys.executable), "pythonw.exe"); quiet = dict(cwd=d, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if os.name != "nt": subprocess.Popen([sys.executable, f], start_new_session=True, **quiet); return
+    for flags in (0x09000208, 0x08000208):                                     # first out of the group of programs that Claude holds, so it outlives Claude; where Windows refuses that, inside
+        try: subprocess.Popen([w if os.path.exists(w) else sys.executable, f], creationflags=flags, **quiet); return
+        except PermissionError: pass
+
+
 def copy(sid): import logger; backup(logger.DB)
 
 
@@ -68,7 +87,7 @@ def main():
     e = json.load(sys.stdin); sid = str(e.get("session_id") or ""); import door
     if sid: import wakemark; wakemark.wake(sid, "on")                      # a new message: woken after a reset or a switch, until its goals are done
     if not sid or not door.said(e.get("prompt")): return      # a notice of the program, not you
-    for part in (account, timers, card, usage, copy, update):
+    for part in (account, timers, card, usage, copy, watchdog, update):
         try: text = part(sid)
         except Exception as x: text = f"({part.__name__}: {type(x).__name__}: {x})"
         if text: print(text)

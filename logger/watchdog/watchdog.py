@@ -155,6 +155,9 @@ def run():
             at = e.__traceback__
             while at.tb_next: at = at.tb_next
             log(f"error: {type(e).__name__}: {e} ({Path(at.tb_frame.f_code.co_filename).name}:{at.tb_lineno})")
+        try:
+            if me.read_text() not in ("", str(os.getpid())): log("another watchdog has taken over"); return      # two started in the same moment: the last one stays
+        except OSError: pass
         front, end = containers.in_front(), time.time() + (5 if containers.POSIX else 2)
         while time.time() < end and containers.in_front() == front: time.sleep(.2)   # you clicked another window: give it its place at once
 
