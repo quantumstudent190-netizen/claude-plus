@@ -215,6 +215,7 @@ def main(a):
             else: raise SystemExit(f"unknown option {rest[0]}")
         cmd = line(rest[1:])   # keeps quotes: " ".join turned bash -c "a; b" into a hung python prompt (2026-12-18)
         if not cmd: raise SystemExit("give the command after --")
+        if os.name == "nt" and re.search(r"[\r\n]", cmd := cmd.strip()): raise SystemExit("Windows would run only the first line of this command: put the lines into a file and run that file")
         father = os.environ.get("CLAUDE_PLUS_JOB"); waits = not lane or re.search(r"kaggle_run\.py\W+wait\b", cmd)
         if father or waits: lane = None                                                       # part of a job that has its place; or it only waits
         if not os.path.isdir(cwd): raise SystemExit(f"there is no folder {cwd}")
@@ -259,7 +260,7 @@ def main(a):
             s = state(n, j)
             if s == "queued" and (ahead := blockers(n, r)): s = "queued behind " + ", ".join(ahead)
             if "--all" in a or s.startswith(("running", "queued", "lost")):
-                print(f"{n:24} {s:34} goal {j.get('goal', '-')!s:4} started {j['started']}  {j['cmd'][:70]}")
+                print(f"{n:24} {s:34} goal {j.get('goal', '-')!s:4} started {j['started']}  {' '.join(j['cmd'].split())[:70]}")
         return 0
     if c == "rearm":
         for n, j in r.items():
@@ -316,5 +317,5 @@ def main(a):
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(errors="replace")   # progress bars in logs crashed tail on cp1252 (2026-12-18)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # progress bars in logs crashed tail on cp1252 (2026-12-18)
     sys.exit(main(sys.argv[1:]))

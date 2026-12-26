@@ -1,6 +1,7 @@
 """PostToolUse hook: every tool call of every session goes to the logger (calls table): tool + a one-line summary.
 Never blocks or fails a tool: any error here is swallowed."""
 import json, os, re, sys, time
+for s in (sys.stdin, sys.stdout): getattr(s, "reconfigure", lambda **k: None)(encoding="utf-8", errors="replace")      # Windows would read and write another alphabet
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "logger"), os.path.join(ROOT, "hooks")]
 try:

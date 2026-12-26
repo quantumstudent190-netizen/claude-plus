@@ -27,7 +27,22 @@ DB = Path(os.environ.get("LOGGER_DB") or Path(__file__).resolve().parent.parent 
 ALIVE_MIN = 15  # a session that has not checked in for this many minutes is "recent", not "alive"
 
 
+def _column(c, what):
+    try: c.execute("ALTER TABLE " + what)
+    except sqlite3.OperationalError as e:
+        if "duplicate column" not in str(e): raise                     # another chat added it in this very moment
+
+
 def db():
+    end = time.time() + 30
+    while True:
+        try: return _open()
+        except sqlite3.OperationalError as e:                              # a new notebook opened by many at once: SQLite does not wait by itself when it sets the way of writing
+            if "locked" not in str(e) or time.time() > end: raise
+            time.sleep(.05)
+
+
+def _open():
     DB.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB, timeout=30)
     c.row_factory = sqlite3.Row
@@ -43,9 +58,9 @@ def db():
         CREATE INDEX IF NOT EXISTS logs_at ON logs(at);
         CREATE INDEX IF NOT EXISTS tasks_started ON tasks(started);""")
     if "by" not in [x[1] for x in c.execute("PRAGMA table_info(goals)")]:
-        c.execute("ALTER TABLE goals ADD COLUMN by TEXT")   # the session that wrote it, when it set it for another one
+        _column(c, "goals ADD COLUMN by TEXT")   # the session that wrote it, when it set it for another one
     if "folded" not in [x[1] for x in c.execute("PRAGMA table_info(logs)")]:
-        c.execute("ALTER TABLE logs ADD COLUMN folded INTEGER")   # the fold that summarises this note (originals are kept)
+        _column(c, "logs ADD COLUMN folded INTEGER")   # the fold that summarises this note (originals are kept)
     c.execute("CREATE TABLE IF NOT EXISTS folds (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, summary TEXT,"
               " first REAL, last REAL, n INTEGER, active INTEGER DEFAULT 1)")
     c.execute("CREATE TABLE IF NOT EXISTS folders (path TEXT PRIMARY KEY, owner TEXT, goal INTEGER, at REAL, safe TEXT, safe_at REAL)")
@@ -151,11 +166,11 @@ def session_number(c, goal_id):
     return r[0] or None
 
 
-def goal_get(project="", session=None, everyone=False, n=5):
-    """the user's open goals (their words, the saved meaning, their open steps), newest first: read when you cannot recall the goal word for word"""
+def goal_get(project="", session=None, everyone=False, n=0):
+    """the user's open goals (their words, the saved meaning, their open steps), newest first (n: only so many): read when you cannot recall the goal word for word"""
     with db() as c:
         q = "SELECT * FROM goals WHERE done IS NULL AND project LIKE ?" + ("" if everyone else " AND session=?") + " ORDER BY at DESC LIMIT ?"
-        rows = c.execute(q, (f"%{project}%", *(() if everyone else (who(session),)), int(n))).fetchall()
+        rows = c.execute(q, (f"%{project}%", *(() if everyone else (who(session),)), int(n) or -1)).fetchall()
         nums = {r["id"]: session_number(c, r["id"]) for r in rows}; steps = c.execute("SELECT key, value FROM state WHERE kind='todo' ORDER BY key").fetchall()
     return [{"goal": r["id"], "session_goal": nums[r["id"]], "at": iso(r["at"]), "session": r["session"], "project": r["project"], "words": r["words"], "meaning": r["meaning"],
              "steps": {t["key"].split("/", 1)[1]: t["value"] for t in steps if t["key"].startswith(f"goal {r['id']}/")},
@@ -171,6 +186,7 @@ def goal_adopt(goal, old, session=None):
         return {"refused": f"{old} is not an earlier id of this conversation (its transcript does not name it)"}
     with db() as c:
         n = c.execute("UPDATE goals SET session=? WHERE id=? AND session=?", (new, goal, old)).rowcount
+        if n: c.execute("UPDATE folders SET owner=? WHERE owner=?", (new, old))      # the same conversation: its folders come along
     return {"goal": goal, "moved": n, "to": new} if n else {"refused": f"goal {goal} is not owned by {old}"}
 
 
@@ -185,7 +201,8 @@ def goal_done(goal, aside=False):
     with db() as c:
         g = c.execute("SELECT session, done, words FROM goals WHERE id=?", (int(goal),)).fetchone()
         if not g: raise ValueError(f"there is no goal {goal}")
-        if not aside and not g["done"]:
+        if g["done"]: return {"goal": int(goal), "done": iso(g["done"]), "safe_states": [], "note": "it was done already; nothing changed"}
+        if not aside:
             ids = [r["id"] for r in c.execute("SELECT id FROM goals WHERE done IS NULL AND session IS ? ORDER BY id", (g["session"],))]; steps = {i: c.execute("SELECT key, value FROM state WHERE kind='todo' AND key LIKE ?", (f"goal {i}/%",)).fetchall() for i in ids if i <= int(goal)}
             if steps[int(goal)]: raise ValueError(f"goal {goal} still has open steps: " + ", ".join(s["key"].split("/", 1)[1] for s in steps[int(goal)]))
             if re.search(r"(?i)\bperfe[ck]t|\bflawless", str(g["words"])) or c.execute("SELECT 1 FROM state WHERE kind='perfect' AND key=?", (f"goal {goal}",)).fetchone():
@@ -194,7 +211,7 @@ def goal_done(goal, aside=False):
             older = [str(i) for i in ids if i < int(goal) and not (steps[i] and all(waits(s["value"], ids, i) for s in steps[i]))]
             if older: raise ValueError(f"first the older goal {older[0]}: close it, or write into its open steps what they wait for ('waits: owner', 'waits: goal N' with a later N)")
         c.execute("UPDATE goals SET done=? WHERE id=?", (time.time(), int(goal)))
-        paths = [r["path"] for r in c.execute("SELECT path FROM folders WHERE goal=?", (int(goal),))]
+        paths = [] if aside else [r["path"] for r in c.execute("SELECT path FROM folders WHERE goal=?", (int(goal),))]      # work that was set aside is no safe state
     safe = []
     for x in paths:                                                       # a finished goal = the latest SAFE state
         try: safe.append(snapshot(x, f"goal {goal} done")["safe"])
@@ -223,6 +240,8 @@ def state_set(kind, key, value, session=None):
     if kind == "todo" and re.match(r"goal \d+/", key) and not re.search(r"(?:^|;)\s*skills: *(?!(?i:none) *,)[\w:.-]*\w(?: *, *(?!(?i:none)\b)[\w:.-]*\w)* *(?:;|$)", value): raise ValueError("a step names the skills it needs: '...; skills: NAME, NAME' or '...; skills: none', nothing else up to the next semicolon (the list: hooks/skill_list.py)")
     c = db()
     if kind == "todo" and (g := re.match(r"goal \d+/", key)) and key not in (k := {r["key"] for r in c.execute("SELECT key FROM state WHERE kind='todo' AND key LIKE ?", (g[0] + "%",))}) and len(k) >= 6: raise ValueError("a goal has at most 6 open steps: make it two goals")
+    if kind == "todo" and g and (c.execute("SELECT value FROM state WHERE kind='todo' AND key=?", (key,)).fetchone() or [None])[0] != value:      # new work: the search before it no longer counts
+        c.execute("UPDATE state SET value='open: a step came or changed after the last clean search, so a new one is needed' WHERE kind='perfect' AND key=? AND value LIKE 'clean:%'", (g[0][:-1],))
     c.execute("INSERT OR REPLACE INTO state VALUES (?,?,?,?,?,?)", (kind, key, value, time.time(), who(session), account()))
     c.commit()
     return {"saved": f"{kind}/{key}"}
@@ -337,15 +356,15 @@ def search(keyword, where="all", limit=30, session="", budget=20):
     schedules ...), the tool-call log and every chat transcript (user, Claude, tool inputs/results).
     Several words = all must appear; "quoted words" = that exact phrase. Newest first. `where`: all or a comma list of
     notes,folds,goals,state,calls,chats. The chat index is brought up to date first (at most `budget` seconds)."""
-    import shlex
-    try: terms = [w.lower() for w in shlex.split(str(keyword)) if w.strip()]
-    except ValueError: terms = [w.lower() for w in str(keyword).split() if w.strip()]
+    terms = [w for w in ("".join(m).lower() for m in re.findall(r"""'(.+?)'(?!\S)|"(.+?)"(?!\S)|(\S+)""", str(keyword))) if w.strip()]      # a path keeps its backslashes, don't its apostrophe
     if not terms: return {"error": "give a keyword"}
     want = {x.strip() for x in where.split(",")} if where != "all" else {"notes", "folds", "goals", "state", "calls", "chats"}
     hits = []
     def like(cols):
-        return " AND ".join([f"lower({cols}) LIKE ?"] * len(terms)), [f"%{w}%" for w in terms]
+        return " AND ".join(f"instr({'lower' if w.isascii() else 'low'}({cols}), ?) > 0" for w in terms), list(terms)      # SQLite's own lower() knows only a to z
+    low = lambda t: str(t or "").lower()
     with db() as c:
+        c.create_function("low", 1, low)
         if "notes" in want:
             q, a = like("title||' '||coalesce(body,'')||' '||coalesce(tags,'')")
             for r in c.execute(f"SELECT id, at, title, body, folded, session FROM logs WHERE {q}" + (" AND session=?" if session else "") + " ORDER BY at DESC LIMIT ?", a + ([session] if session else []) + [limit]):
@@ -369,10 +388,10 @@ def search(keyword, where="all", limit=30, session="", budget=20):
     if "chats" in want:
         import sqlite3
         idx = tx_index(budget)
-        tc = sqlite3.connect(TX_DB, timeout=30); tc.row_factory = sqlite3.Row
+        tc = sqlite3.connect(TX_DB, timeout=30); tc.row_factory = sqlite3.Row; tc.create_function("low", 1, low)
         long_ = [w for w in terms if len(w) >= 3]   # the trigram index finds words of 3+ letters; shorter ones are checked by LIKE
-        sql = "SELECT text, role, session, project, at FROM tx WHERE " + " AND ".join(["tx MATCH ?"] * len(long_) + ["lower(text) LIKE ?"] * (len(terms) - len(long_)))
-        args = ['"' + w.replace('"', '""') + '"' for w in long_] + [f"%{w}%" for w in terms if len(w) < 3]
+        sql = "SELECT text, role, session, project, at FROM tx WHERE " + " AND ".join(["tx MATCH ?"] * len(long_) + [f"instr({'lower' if w.isascii() else 'low'}(text), ?) > 0" for w in terms if len(w) < 3])
+        args = ['"' + w.replace('"', '""') + '"' for w in long_] + [w for w in terms if len(w) < 3]
         if session: sql += " AND session=?"; args.append(session)
         for r in tc.execute(sql + " ORDER BY at DESC LIMIT ?", args + [limit]):
             hits.append({"in": "chat", "id": r["session"], "at": r["at"], "title": f"{r['role']} ({r['project']})", "text": _snip(r["text"], terms)})
@@ -389,6 +408,14 @@ SKIP = ("node_modules", ".codegraph", "__pycache__", ".venv", "venv")
 
 def _norm(path):
     p = str(Path(path).expanduser().resolve()).replace("\\", "/").rstrip("/"); return p.lower() if os.name == "nt" else p
+
+
+def _heal(c, k):
+    """a folder is kept as it is written; until 3.1 it was kept in small letters, also where those are another folder (Linux) or look like one (Mac)"""
+    if os.name == "nt": return
+    for r in c.execute("SELECT path FROM folders").fetchall():
+        p = r["path"]; now = k[:len(p)]
+        if now != p and now.lower() == p.lower() and k[len(p):len(p) + 1] in ("", "/") and (sys.platform == "darwin" or not Path(p).exists()): c.execute("UPDATE OR IGNORE folders SET path=? WHERE path=?", (now, p))
 
 
 def _drop_quotes(t):
@@ -474,6 +501,7 @@ def folder_owner(path):
     """Who owns the acquired folder that contains `path` (None: free)."""
     q = _norm(path)
     with db() as c:
+        _heal(c, q)
         for r in c.execute("SELECT path, owner FROM folders"):
             if q == r["path"] or q.startswith(r["path"] + "/"): return {"folder": r["path"], "owner": r["owner"]}
     return None
@@ -485,14 +513,16 @@ def acquire(path, owner, goal=None):
     p = Path(path).expanduser().resolve(); p.mkdir(parents=True, exist_ok=True)
     k = _norm(p)
     with db() as c:
+        c.execute("BEGIN IMMEDIATE")                                      # two chats at the same moment: one gets it, the other is told
+        _heal(c, k)
         for r in c.execute("SELECT path, owner FROM folders"):
             if r["path"] != k and (k.startswith(r["path"] + "/") or r["path"].startswith(k + "/")) and r["owner"] != owner:
                 raise ValueError(f"overlaps {r['path']}, owned by {r['owner']}")
-        old = c.execute("SELECT owner FROM folders WHERE path=?", (k,)).fetchone()
+        old = c.execute("SELECT owner, goal, safe, safe_at FROM folders WHERE path=?", (k,)).fetchone()
         if old and old["owner"] != owner: raise ValueError(f"{k} is owned by {old['owner']}: release it first")
-        c.execute("INSERT OR REPLACE INTO folders (path, owner, goal, at, safe, safe_at) VALUES (?,?,?,?,"
-                  "(SELECT safe FROM folders WHERE path=?),(SELECT safe_at FROM folders WHERE path=?))",
-                  (k, owner, int(goal) if goal else None, time.time(), k, k))
+        whole = [(f.stat().st_mtime, str(f.parent)) for f in _safe(k).glob("*/.safe-state.txt")] if not old else []      # freed and taken again: its newest safe state still counts
+        safe_at, safe = (old["safe_at"], old["safe"]) if old else max(whole, default=(None, None)); goal = int(goal) if goal else old["goal"] if old else None
+        c.execute("INSERT OR REPLACE INTO folders (path, owner, goal, at, safe, safe_at) VALUES (?,?,?,?,?,?)", (k, owner, goal, time.time(), safe, safe_at))
     return {"folder": k, "owner": owner, "goal": goal}
 
 
@@ -500,31 +530,55 @@ def release(path):
     """KEEPER ONLY. Free a folder (its safe states stay)."""
     k = _norm(path)
     with db() as c:
+        _heal(c, k)
         if not c.execute("DELETE FROM folders WHERE path=?", (k,)).rowcount: raise ValueError(f"{k} is not acquired")
     return {"released": k}
 
 
+def _safe(k):
+    """where the safe states of a folder are kept"""
+    import hashlib
+    return SAFE / f"{Path(k).name}-{hashlib.md5(k.encode()).hexdigest()[:6]}"
+
+
+def _copy(src, dest, skip=()):
+    """the whole folder into a new one; two at the same moment each get their own, and half a copy never stays"""
+    import itertools, shutil
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    for n in itertools.count(1):
+        to = dest if n == 1 else dest.with_name(f"{dest.name}-{n}")
+        try: to.mkdir(); break
+        except FileExistsError: continue
+    try: shutil.copytree(far(src), far(to), ignore=shutil.ignore_patterns(*skip), dirs_exist_ok=True)
+    except OSError as e:
+        for f in far(to).rglob("*"):
+            try: f.chmod(0o700)                                           # git writes read-only files, and Windows keeps those
+            except OSError: pass
+        shutil.rmtree(far(to), ignore_errors=True); first = e.args[0][0] if isinstance(e, shutil.Error) and e.args and e.args[0] else e
+        raise ValueError(f"{src} could not be copied whole, so no copy was kept: {first[-1] if isinstance(first, tuple) else first}") from None
+    return to
+
+
 def snapshot(path, why=""):
     """Save the folder's current files as its latest SAFE state (done by goal_done for the goal's folders)."""
-    import hashlib, shutil
     k = _norm(path)
     if not Path(k).is_dir(): raise ValueError(f"no folder {k}")
-    dest = SAFE / f"{Path(k).name}-{hashlib.md5(k.encode()).hexdigest()[:6]}" / time.strftime("%Y%m%d-%H%M%S")
-    shutil.copytree(k, dest, ignore=shutil.ignore_patterns(*SKIP))
+    dest = _safe(k) / time.strftime("%Y%m%d-%H%M%S")
+    dest = _copy(k, dest, SKIP)
     (dest / ".safe-state.txt").write_text(f"{k}\n{iso(time.time())}\n{why}\n", encoding="utf-8")
-    with db() as c: c.execute("UPDATE folders SET safe=?, safe_at=? WHERE path=?", (str(dest), time.time(), k))
+    with db() as c: _heal(c, k); c.execute("UPDATE folders SET safe=?, safe_at=? WHERE path=?", (str(dest), time.time(), k))
     return {"folder": k, "safe": str(dest)}
 
 
 def duplicate(path, session=None):
     """Your own copy of a folder's latest SAFE state, to work in (never in the owner's folder). None yet: of the folder as it is now."""
-    import shutil
     k = _norm(path)
-    with db() as c: r = c.execute("SELECT safe FROM folders WHERE path=?", (k,)).fetchone()
+    with db() as c: _heal(c, k); r = c.execute("SELECT safe FROM folders WHERE path=?", (k,)).fetchone()
     if not r: raise ValueError(f"{k} is not acquired: work in it normally")
-    safe = r["safe"] if r["safe"] and Path(r["safe"]).is_dir() else snapshot(k, "as it was when another chat asked for a copy; no goal was done yet")["safe"]
+    safe = r["safe"] if r["safe"] and Path(r["safe"]).is_dir() else k      # no goal was done yet: as it is now, and nothing of it is kept as safe
+    if not Path(safe).is_dir(): raise ValueError(f"no folder {safe}")
     dest = WORK / f"{Path(k).name}-{who(session)[:8]}-{time.strftime('%Y%m%d-%H%M%S')}"
-    shutil.copytree(safe, dest)
+    dest = _copy(safe, dest, SKIP if safe == k else ())
     return {"from": safe, "work_in": str(dest)}
 
 

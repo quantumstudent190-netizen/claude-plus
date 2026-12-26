@@ -208,5 +208,7 @@ assert "door" in said({"hook_event_name": "UserPromptSubmit", "prompt": "x"}) an
 assert json.loads(said({"hook_event_name": "Stop", **idle}))["decision"] == "block"
 ev("UserPromptSubmit", "k", prompt="x"); ev("UserPromptSubmit", "c", prompt="x"); assert quiet("k") and quiet(); Path(d.STORE).write_bytes(b"junk" * 999); p = run({"hook_event_name": "Stop", "session_id": "k"}); p[0].communicate(p[1])
 assert not quiet("k") and not quiet("c") and os.path.exists(d.STORE + ".broken") and "laziness=" in ev("UserPromptSubmit", "k", prompt="x")["text"]      # a broken store: words show again, the next message starts anew
+with d.Chat("old") as c: c.v = {**d.new(), "owed": ["anti-overengineering", "ponytail"]}      # owed under a name that an update took away
+with d.Chat("old") as c: assert c.v["owed"] == ["ponytail"]
 shutil.rmtree(T, ignore_errors=True)
 print(f"ok: every rule of the door and its gate, {calls} steps in 4000 random chats, 8 calls at once")

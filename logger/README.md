@@ -24,6 +24,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `after_compact.py` | after a summary: your rules and what the notebook holds |
 | `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. A new install only gives Claude this as a hint; `setup.py strict on` makes it act |
 | `wake.py` | goes on with a chat after a reset or a switch; wakes Claude when what it waits for shows no sign of life for 5 minutes |
+| `helper_end.py` | a helper that ends takes the commands it started with it: told once, then ended; jobs, the chat's own commands and those of other helpers stay |
 | `skill_list.py` | the list of your skills, from which the small model proposes |
 | `log_calls.py` | writes down every tool call |
 
@@ -44,10 +45,10 @@ python "$HOME/.claude-plus/logger/logger.py" search "invoice"
 python "$HOME/.claude-plus/logger/logger.py" -h
 ```
 
-`search` finds every entry with the word: notes, goals, saved facts, tool calls and every Claude Code chat (your words, Claude's replies, tool results), newest first. `"quoted words"` = exact phrase.
+`search` finds every entry with the word: notes, goals, saved facts, tool calls and every Claude Code chat (your words, Claude's replies, tool results), newest first. An exact phrase stands in single quotes inside double ones: `search "'over budget'"` (right in every shell).
 Chats are kept in a separate full-text index (`transcripts.db`) that reads only new lines.
 
-`logger.py state fact shutdown-at 22:00` (your choice): near that time, once every account is out of usage, Claude is told to save everything and shut the PC down.
+`logger.py state fact shutdown-at 22:00` (your choice, every day until you take it out with `logger.py state-del fact shutdown-at`): from half an hour before that time until three hours after it, once every account is out of usage, Claude is told to save everything and shut the PC down.
 
 ## Timers
 

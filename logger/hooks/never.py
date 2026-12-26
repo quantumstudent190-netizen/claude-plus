@@ -6,7 +6,7 @@ programs, one month after "we would never run it"). A small model could not judg
   never.py drop N "WORDS"     the owner took number N back; WORDS: how they said it
   never.py list
 All with --project FOLDER for another project than the one you are in; --from FOLDER: the words were written in that older project."""
-import glob, json, os, re, sys
+import contextlib, glob, json, os, re, sys, time
 HOME = os.path.join(os.path.expanduser("~"), ".claude", "projects")
 
 
@@ -20,10 +20,30 @@ def load(d):
     except (OSError, ValueError): return []
 
 
+@contextlib.contextmanager
+def alone(d):
+    """one writer at a time, from reading the list to writing it; a lock older than 10 seconds was left by a crash"""
+    f, end = os.path.join(d, "never.lock"), time.time() + 20
+    while True:
+        try: os.close(os.open(f, os.O_CREAT | os.O_EXCL)); break
+        except OSError:
+            with contextlib.suppress(OSError):
+                if time.time() - os.path.getmtime(f) > 10: os.remove(f)
+            if time.time() > end: sys.exit("not saved: another chat holds the list. Try again.")
+            time.sleep(.02)
+    try: yield
+    finally:
+        with contextlib.suppress(OSError): os.remove(f)
+
+
 def save(d, L):
     p = os.path.join(d, "never.json")
     with open(p + ".tmp", "w", encoding="utf-8") as f: json.dump(L, f, ensure_ascii=False, indent=1)
-    os.replace(p + ".tmp", p)
+    for left in range(100, -1, -1):
+        try: return os.replace(p + ".tmp", p)
+        except PermissionError:                                           # Windows: somebody reads it this instant
+            if not left: raise
+            time.sleep(.02)
 
 
 def owner(d):
@@ -74,11 +94,15 @@ def main(a):
     elif cmd == "add" and len(a) == 2 and len(flat(a[1])) >= 12:
         w = flat(a[1]); day = said(w)
         if not day: sys.exit("refused: the owner did not write these words in this project's chats. Copy them from never.py find.")
-        if all(x["words"].lower() != w.lower() for x in L): L.append({"day": day, "words": w}); save(d, sorted(L, key=lambda x: x["day"]))
+        with alone(d):
+            L = load(d)
+            if all(x["words"].lower() != w.lower() for x in L): L.append({"day": day, "words": w}); save(d, sorted(L, key=lambda x: x["day"]))
         print(f"{len(L)} orders on the list")
     elif cmd == "drop" and len(a) == 3 and a[1].isdigit() and 1 <= int(a[1]) <= len(L):
         if len(flat(a[2])) < 8 or not said(a[2]): sys.exit("refused: only the owner takes an order back; give their exact words.")
-        print("taken back:", L.pop(int(a[1]) - 1)["words"]); save(d, L)
+        gone = L[int(a[1]) - 1]
+        with alone(d): save(d, [x for x in load(d) if x != gone])
+        print("taken back:", gone["words"])
     elif cmd == "list": print("\n".join(f'{n}. {x["day"]}: "{x["words"]}"' for n, x in enumerate(L, 1)) or "nothing on the list")
     else: sys.exit(__doc__)
 

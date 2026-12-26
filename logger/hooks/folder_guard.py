@@ -1,16 +1,22 @@
 """PreToolUse: a folder acquired by one session (logger acquire, keeper only) may be written only by that session. Reading is free for everybody.
-Others get refused with the way out: `logger.py duplicate PATH` (a copy of their own).
-A shell line is cut into its commands; of each one that writes, only the places it writes to count, seen from the folder the shell stands in at that point.
-A program that writes by itself (python, npm) names no place that could be judged here: that is left to its user."""
+Two answers. A write that is certain is refused, with the way out: `logger.py duplicate PATH` (a copy of their own). Certain: a file tool with a path there, a
+redirect, and the commands that change files and nothing else (copy, move, delete, make, git, sed -i), when the place can be read from the line.
+Every other shell line that stands in the folder or names it goes through with one sentence beside it: whose folder it is. A program with a hundred
+options of its own (tar, curl, npm, python) is not judged: a guess would refuse a reading or miss a writing."""
 import json, os, re, sys
 
 WORD = {"Bash": r"(?:'[^']*'|\"(?:[^\"\\]|\\[\s\S])*\"|\\[\s\S]|[^\s'\"\\;|&<>()])+", "PowerShell": r"(?:'[^']*'|\"[^\"]*\"|[^\s'\";|&<>()])+"}
 OVER = r"\d*>>?&\d|&>>?|\d*>>?\|?|<<-?|<"
 GIT = {"add", "am", "apply", "bisect", "checkout", "cherry-pick", "clean", "clone", "commit", "init", "merge", "mv", "pull", "rebase", "reset", "restore", "revert", "rm", "stash", "submodule", "switch"}
+GIT_LOOKS = {"stash": {"list", "show"}, "bisect": {"log", "view", "visualize"}, "submodule": {"status", "summary", "foreach"}, "apply": {"--check", "--stat", "--numstat", "--summary"}, "am": {"--show-current-patch"}}
+GIT_TRY = {"add", "clean", "mv", "rm"}                                                                          # there -n means: only try (for commit it does not)
 ALL_ = {"rm", "rmdir", "unlink", "mkdir", "touch", "tee", "truncate", "mv", "chmod", "chown", "shred", "del", "erase", "rd", "ri", "md", "remove-item", "new-item", "ni", "move-item", "mi", "move", "ren", "rni", "rename-item", "clear-content", "clc"}      # every place they name is written
 LAST = {"cp", "ln", "rsync", "install", "scp", "copy", "xcopy", "robocopy", "copy-item", "cpi"}                  # they read the first places and write the last one
-FIRST = {"set-content", "sc", "add-content", "ac", "out-file", "tee-object"}                                    # the place first, then the text
+FIRST = {"set-content", "sc", "add-content", "ac", "out-file", "tee-object", "export-csv", "epcsv", "export-clixml"}      # the place first, then the text
 NO_PLACE = {"-value", "-encoding", "-itemtype", "-type", "-filter", "-include", "-exclude", "-inputobject", "-m", "--mode", "--reference", "-erroraction", "-ea"}      # the word behind these is no place
+OWN = {"touch": {"-r", "-d", "-t"}, "truncate": {"-s", "-r"}, "shred": {"-n", "-s"}}                             # nor behind these of one command
+ONLY_PS = {"sc", "ac", "ni", "mi", "ri", "rni", "ren", "del", "erase", "rd", "md", "move", "copy", "clc", "cpi", "epcsv"}      # short names that are other programs, or none, in Bash
+BEFORE = {"{", "}", "!", "if", "then", "else", "do", "while", "until", "sudo", "command", "nohup", "time", "env", "nice"}
 
 
 def bare(w, shell):
@@ -28,71 +34,132 @@ def place(w, cwd):
     return os.path.join(cwd, os.path.expanduser(w))
 
 
-def writes(text, cwd, shell="Bash", deep=0):
-    """every place that this shell line writes to"""
-    if shell == "Bash": text = re.sub(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n)(?:[^\n]*\n)*?\s*\3(?=\n|\Z)", r"\1", text.replace("\\\n", " "))      # the lines of a text handed over are no commands
-    else: text = re.sub(r"@(['\"])\n[\s\S]*?\n\1@", "x", text.replace("`\n", " "))
-    out, words, over = [], [], None
-    def end(piped=()):
-        nonlocal cwd, words
-        v = [bare(w, shell) for w in words]; words = []
-        while v and (v[0] in ("{", "}", "!", "if", "then", "else", "do", "while", "until", "sudo", "command", "nohup", "time", "env") or re.fullmatch(r"\w+=.*", v[0], re.S)): v = v[1:]
-        if v and v[0] == "xargs": v = [w for w in v[1:] if not w.startswith("-")] + (list(piped) or ["."])      # its places come through the pipe: the words of the command before it, or names seen from here
+class Line:
+    """one shell line: .out = the places it certainly writes to, .seen = every place it stands in or names"""
+    def __init__(s, text, cwd, shell="Bash", deep=0):
+        s.shell, s.cwd, s.was, s.deep, s.out, s.seen, s.stack, s.outer = shell, cwd, cwd, deep, [], [cwd], [], []
+        if shell == "Bash": text = re.sub(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n)(?:[^\n]*\n)*?\s*\3(?=\n|\Z)", r"\1", text.replace("\\\n", " "))      # the lines of a text handed over are no commands
+        else: text = re.sub(r"@(['\"])\n[\s\S]*?\n\1@", "x", text.replace("`\n", " "))
+        words, over, came = [], None, []
+        counts = r"\$?\(\((?:(?!\)\))[^\n]){0,200}\)\)|\[\[\s(?:(?!\]\])[^\n]){0,200}\]\]" if shell == "Bash" else r"(?!)"      # sums and comparisons: a > in there writes nothing
+        for m in re.finditer(rf"(?P<note>(?<!\S)#[^\n]*|(?<!\S)<#[\s\S]*?#>|{counts})|(?P<over>{OVER})|(?P<end>&&|\|\|?|;|&|\n|[()])|(?P<word>{WORD[shell]})|\s|[\s\S]", text):
+            if m["note"]: continue                                          # words for people; an apostrophe in there opens nothing
+            if m["over"]: over = m["over"]; over = None if "&" in over and over[-1].isdigit() else over
+            elif m["word"] and over:
+                w = bare(m["word"], shell)
+                if ">" in over and w.lower() not in ("/dev/null", "$null", "nul"): s.write([w])
+                over = None
+            elif m["word"]: words.append(m["word"])
+            elif m["end"]:
+                now = s.command([bare(w, shell) for w in words], came); words, over = [], None; came = came + now if m["end"] == "|" else []
+                if m["end"] == "(": s.outer.append(s.cwd)
+                elif m["end"] == ")" and s.outer: s.cwd = s.outer.pop()     # what a bracket does with the folder ends with it
+        s.command([bare(w, shell) for w in words], came)
+
+    def at(s, w, cwd=None):
+        """the full path of a word; None when its beginning is known only when the line runs"""
+        w = place(w, ""); return None if w[:1] in "$`" and w else os.path.join(cwd or s.cwd, w)
+
+    def write(s, words, cwd=None): s.out += [p for w in words if w and w != "-" and (p := s.at(w, cwd))]
+
+    def go(s, to): s.was, s.cwd = s.cwd, s.at(to) or s.cwd; s.seen.append(s.cwd)
+
+    def inner(s, text, shell):
+        if s.deep < 3: x = Line(text, s.cwd, shell, s.deep + 1); s.out += x.out; s.seen += x.seen
+
+    def command(s, v, piped):
+        """judges one command; gives back the words that name places, for the next one in the pipe"""
+        if s.shell == "PowerShell":
+            v = [x for w in v for x in (w.split(":", 1) if re.match(r"-[a-zA-Z]+:.", w) else [w])]      # -OutFile:a
+            if len(v) > 2 and v[0].startswith("$") and v[1] == "=": v = v[2:]
+        while v and (v[0] == "timeout" or v[0] in BEFORE or re.fullmatch(r"\w+=.*", v[0], re.S)):
+            if v[0] == "timeout": v = v[next((k for k, w in enumerate(v) if k and w[:1] != "-"), len(v)):]      # then its seconds
+            v = v[1:]
+        if v and v[0] == "xargs":                                         # its places come through the pipe: the words of the command before it, or names seen from here
+            i, mark = 1, None
+            while i < len(v) and v[i].startswith("-"):
+                if v[i][:2] == "-I": mark = v[i][2:] or "".join(v[i + 1:i + 2])
+                i += 2 if v[i] in ("-I", "-n", "-P", "-L", "-d", "-s", "-a", "-E") else 1
+            names = list(piped) or ["."]; v = [x for w in v[i:] for x in (names if w == mark else [w])] + (names if mark is None else [])
         if not v: return []
-        name, rest = os.path.basename(v[0].replace("\\", "/")).lower().removesuffix(".exe"), v[1:]; go = lambda ws: out.extend(place(w, cwd) for w in ws)
+        s.seen += [os.path.normpath(p) for w in v if len(w) < 400 and (p := s.at(w))]
+        name, rest = os.path.basename(v[0].replace("\\", "/")).lower(), v[1:]; name = name[:-4] if name.endswith(".exe") and name[:-4] not in ONLY_PS else name
         plain, named, skip = [], [], False
         for k, w in enumerate(rest):
             if skip: skip = False; continue
             if w.startswith("-") and len(w) > 1:
-                low = w.lower(); skip = low in NO_PLACE
-                if low in ("-destination", "-t", "--target-directory", "-path", "-literalpath", "-filepath") and k + 1 < len(rest): named.append((low, rest[k + 1])); skip = True
+                low = w.lower(); skip = low in NO_PLACE or w in OWN.get(name, ())
+                if not skip and (low in ("-destination", "--target-directory", "-path", "-literalpath", "-filepath") or w == "-t") and k + 1 < len(rest): named.append((low, rest[k + 1])); skip = True
                 elif low.startswith("--target-directory="): named.append(("-t", w.split("=", 1)[1]))
             else: plain.append(w)
-        if name in ("cd", "pushd", "set-location", "sl", "chdir"): cwd = place((plain or [n for _, n in named] or ["~"])[0], cwd) if (plain or named or [0])[0] != "-" else cwd
-        elif name == "git":
-            at, i = cwd, 0
-            while i < len(rest) and rest[i].startswith("-"):
-                if rest[i] == "-C" and i + 1 < len(rest): at = place(rest[i + 1], at)
-                i += 2 if rest[i] in ("-C", "-c", "--git-dir", "--work-tree") else 1
-            verb = rest[i:i + 1]; more = rest[i + 1:]
-            if verb and verb[0] in GIT and more[:1] not in (["list"], ["show"], ["status"]) and "--dry-run" not in more:
-                if verb[0] in ("clone", "init"): t = [w for w in more if not w.startswith("-")][verb[0] == "clone":]; out.append(place(t[0], at) if t else at)
-                else: out.append(at)
-        elif name in ALL_: go(plain + [n for _, n in named])
-        elif name in LAST: to = [n for o, n in named if o in ("-destination", "-t", "--target-directory")]; go(to or plain[-1:] if len(plain) + len(named) > 1 else [])
-        elif name in FIRST: go([n for _, n in named] or plain[:1])
-        elif name in ("sed", "perl") and any(re.match(r"-[a-zA-Z]*i|--in-place", w) for w in rest): go(plain if any(w in ("-e", "-f") for w in rest) else plain[1:])
-        elif name == "find" and any(w in ("-delete", "-exec", "-execdir", "-ok") for w in rest) and ("-delete" in rest or any(w in ALL_ for w in rest)): go(rest[:next((k for k, w in enumerate(rest) if w.startswith("-")), 0)] or ["."])
-        elif name in ("bash", "sh", "zsh", "pwsh", "powershell") and deep < 3:
+        if "--help" in rest or "--version" in rest or name in ONLY_PS and s.shell == "Bash": return plain
+        if name in ("cd", "pushd", "set-location", "sl", "chdir", "push-location"):
+            if "push" in name: s.stack.append(s.cwd)
+            to = (plain or [n for _, n in named] or ["-" if "-" in rest else "~"])[0]; s.go(s.was if to == "-" else to)
+        elif name in ("popd", "pop-location"):
+            if s.stack: s.go(s.stack.pop())
+        elif name == "git": s.git(rest)
+        elif name in ALL_: s.write((plain[1:] if name in ("chmod", "chown") else plain) + [n for _, n in named] or (list(piped) or ["."]) * (s.shell == "PowerShell"))      # there its places may come through the pipe
+        elif name in ("robocopy", "xcopy"): s.write([w for w in rest if not re.fullmatch(r"/[-\w]+(:\S*)?", w)][1:2]) if not {"/l", "/L"} & set(rest) else None      # /E and the like are options there
+        elif name == "cmd" and rest[:1] and rest[0].lower() in ("/c", "//c", "/k", "//k"): s.inner(rest[1] if len(rest) == 2 else " ".join(f"'{w}'" if " " in w else w for w in rest[1:]), "PowerShell")
+        elif name in LAST:
+            to = [n for o, n in named if o in ("-destination", "-t", "--target-directory")] or (plain[-1:] if len(plain) + len(named) > 1 else ["."] * (name == "ln" and len(plain) == 1))
+            far = name in ("scp", "rsync") and to and re.match(r"[\w.@-]{2,}:", to[0]); tried = name == "rsync" and any(re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*|--dry-run", w) for w in rest)
+            if not far and not tried: s.write(to)
+        elif name in FIRST: s.write([n for _, n in named] or plain[:1])
+        elif name in ("sed", "perl") and s.in_place(rest): s.write(plain if any(w in ("-e", "-f") for w in rest) else plain[1:])
+        elif name == "find":
+            runs = [rest[k + 1:] for k, w in enumerate(rest[:-1]) if w in ("-exec", "-execdir", "-ok", "-okdir")]
+            if "-delete" in rest or any(os.path.basename(r[0]) in ALL_ or r[0] in ("sed", "perl") and s.in_place(r) for r in runs): s.write(rest[:next((k for k, w in enumerate(rest) if w.startswith("-")), 0)] or ["."])
+        elif name in ("bash", "sh", "zsh", "pwsh", "powershell"):
             for k, w in enumerate(rest[:-1]):
-                if re.fullmatch(r"-\w*c|-command", w, re.I): out.extend(writes(" ".join(rest[k + 1:]) if name[0] == "p" else rest[k + 1], cwd, "PowerShell" if name[0] == "p" else "Bash", deep + 1)); break
-        return plain
-    came = []
-    for m in re.finditer(rf"(?P<over>{OVER})|(?P<end>&&|\|\|?|;|&|\n|[()])|(?P<word>{WORD[shell]})|\s|[\s\S]", text):
-        if m["over"]: over = m["over"]; over = None if "&" in over and over[-1].isdigit() else over
-        elif m["word"] and over: w = bare(m["word"], shell); out.extend([place(w, cwd)] if ">" in over and w.lower() not in ("/dev/null", "$null", "nul") else []); over = None
-        elif m["word"]: words.append(m["word"])
-        elif m["end"]: came = end(came) if m["end"] != "|" else end(came) or came; over = None
-    end(came); return out
+                if re.fullmatch(r"-\w*c|-command", w, re.I): s.inner(" ".join(rest[k + 1:]) if name[0] == "p" else rest[k + 1], "PowerShell" if name[0] == "p" else "Bash"); break
+        return plain + [n for _, n in named]
+
+    @staticmethod
+    def in_place(rest): return any(re.match(r"-(?![MmI])[a-zA-Z]*i|--in-place", w) for w in rest)
+
+    def git(s, rest):
+        at, i = s.cwd, 0
+        while i < len(rest) and rest[i].startswith("-"):
+            to = rest[i + 1] if rest[i] in ("-C", "--work-tree") and i + 1 < len(rest) else rest[i][12:] if rest[i].startswith("--work-tree=") else ""
+            if to: at = s.at(to, at)
+            if not at: return
+            i += 2 if rest[i] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+        verb, more = "".join(rest[i:i + 1]), rest[i + 1:]; s.seen.append(at)
+        if verb not in GIT or GIT_LOOKS.get(verb, set()) & set(more[:1] if verb in ("stash", "bisect", "submodule") else more) or "--dry-run" in more or "-h" in more: return
+        if verb in GIT_TRY and any(re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", w) for w in more): return
+        if verb == "submodule" and not more: return
+        t = [w for w in more if not w.startswith("-")][verb == "clone":] if verb in ("clone", "init") else []; s.write(t[:1] or ["."], at)
 
 
 def main():
     i = json.load(sys.stdin); t, ti, me, cwd = i.get("tool_name", ""), i.get("tool_input") or {}, i.get("session_id", ""), str(i.get("cwd") or os.getcwd())
-    paths = [place(str(ti[k]), cwd) for k in ("file_path", "notebook_path", "path") if ti.get(k)] if t in ("Edit", "Write", "MultiEdit", "NotebookEdit") else writes(str(ti.get("command") or ""), cwd, t) if t in ("Bash", "PowerShell") else []
-    if not paths: return
+    x = Line(str(ti.get("command") or ""), cwd, t) if t in ("Bash", "PowerShell") else None
+    paths = x.out if x else [place(str(ti[k]), cwd) for k in ("file_path", "notebook_path", "path") if ti.get(k)] if t in ("Edit", "Write", "MultiEdit", "NotebookEdit") else []
+    if not x and not paths: return
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logger"))
     try:
         import logger as L
-        if not L.folders(): return
+        theirs = [f["folder"] for f in L.folders() if f["owner"] != me]
     except Exception: return                                             # no notebook: nothing is acquired
-    for p in paths:
+    if not theirs: return
+    way = "`python \"$HOME/.claude-plus/logger/logger.py\" duplicate \"{}\"`"
+    for p in dict.fromkeys(paths):
         try: f = L.folder_owner(p)
         except (OSError, ValueError, RuntimeError): continue             # no path that could exist
-        if f and f["owner"] != me:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                "permissionDecisionReason": f"{f['folder']} is acquired by another session (logger folders). Do not write there: run "
-                f"`python \"$HOME/.claude-plus/logger/logger.py\" duplicate \"{f['folder']}\"` and work in the copy it gives you."}}))
-            return
+        if f and f["owner"] != me: return say(permissionDecision="deny", permissionDecisionReason=f"{f['folder']} is acquired by another session (logger folders). Do not write there: run {way.format(f['folder'])} and work in the copy it gives you.")
+    if x:
+        flat = lambda p: re.sub(r"/+", "/", re.sub(r"(?<![\w/.])/([a-z])/", r"\1:/", re.sub(r"['\"]", " ", str(p)).replace("\\", "/").lower())).rstrip("/")
+        near = {flat(p) + "/" for p in x.seen}; all_ = flat(ti.get("command"))
+        for f in theirs:
+            try: short = flat(os.path.relpath(f, cwd))
+            except ValueError: short = ""                                # another drive
+            named = any(n and re.search(r"(?<![\w.-])" + re.escape(n) + r"(?![\w-]|\.\w)", all_) for n in (flat(f), short.strip(".") and short))
+            if named or any(n.startswith(flat(f) + "/") for n in near): return say(additionalContext=f"{f} belongs to another chat: read there and copy out of it, but write nothing in it. To change something: {way.format(f)} gives you a copy.")
+
+
+def say(**what): print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **what}}))
 
 
 if __name__ == "__main__": main()

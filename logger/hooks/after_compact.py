@@ -1,6 +1,7 @@
 """SessionStart hook: a chat starts, is opened again or was summarized: your standing skills (## SKILLS in directives.md) and the mid-task rules. Its stdout is added to the context.
 A summary also gets what must never be lost: goals and live facts. As long as your own rules were never taken over (skill own-rules writes rules.md), a new chat is told so."""
 import json, os, sys
+for s in (sys.stdin, sys.stdout): getattr(s, "reconfigure", lambda **k: None)(encoding="utf-8", errors="replace")      # Windows would read and write another alphabet
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = os.path.dirname(os.path.abspath(__file__))
 MINE = os.path.join(os.path.dirname(ROOT), ".claude", "claude-plus", "rules.md")

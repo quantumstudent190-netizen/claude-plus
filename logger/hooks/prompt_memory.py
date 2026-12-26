@@ -1,6 +1,6 @@
 """With each message of yours Claude sees: a changed account, timers that are due, your own rules (card.txt, optional), the usage of each account, and the shutdown time you set.
 Once a day it keeps a checked copy of the notebook in logger/backups. Once a day it also looks for a new version. A PC watchdog that has ended is started again. Each part stands alone: one that fails says so and the others go on."""
-import datetime as D, glob, json, os, sqlite3, subprocess, sys, time
+import datetime as D, glob, json, os, re, sqlite3, subprocess, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); sys.path[:0] = [os.path.join(ROOT, "logger"), H]
 import places
 
@@ -40,6 +40,11 @@ def card(sid):
         with open(f, encoding="utf-8") as h: return h.read().strip()
 
 
+def shutting(now, hour, minute):
+    """from half an hour before that time until three hours after it, also over midnight"""
+    return (now.hour * 60 + now.minute - (hour * 60 + minute) + 30) % 1440 < 210
+
+
 def usage(sid):
     f = os.path.expanduser("~/.claude/claude-switch/usage.json")
     if not os.path.exists(f): return
@@ -49,7 +54,9 @@ def usage(sid):
     except Exception: current = None
     out = V.report(u, current); import logger
     at = [r["value"] for r in logger.state_get("fact", "shutdown-at")]      # only when you set it: logger.py state fact shutdown-at HH:MM
-    if at and u and V.full(u) and D.datetime.now() >= D.datetime.combine(D.date.today(), D.time(*map(int, at[0].split(":")))) - D.timedelta(minutes=30):
+    m = re.fullmatch(r"\s*([01]?\d|2[0-3]):([0-5]\d)\s*", at[0]) if at else None
+    if at and not m: out += f"\nThe shutdown time {at[0]!r} is no time of day. Tell the person, and write it anew: logger.py state fact shutdown-at 22:00"
+    if m and u and V.full(u) and shutting(D.datetime.now(), int(m[1]), int(m[2])):
         out += "\nSHUTDOWN TIME: it is near and no account has usage left. Save the state in the logger and the running jobs, then run: " + ("shutdown /s /t 60" if os.name == "nt" else "osascript -e 'tell app \"System Events\" to shut down'" if sys.platform == "darwin" else "systemctl poweroff")
     return out
 

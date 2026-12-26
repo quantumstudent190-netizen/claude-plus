@@ -86,7 +86,7 @@ def main():
             note(part=s.stem, id=me, what=what, ms=round((time.time() - t) * 1000), text=" ".join(text.split())[-230:] if what == "failed" else text)      # the log may be off: nothing here may need it (a guard that crashes is a guard that is gone)
 
     if not todo: return
-    easy = not (PLUS / "strict").exists() and todo[0].stem != "wake"        # wake: its exit code 2 wakes a chat, it refuses nothing
+    easy = not (PLUS / "strict").exists() and todo[0].stem not in ("wake", "helper_end")        # wake: its exit code 2 wakes a chat, it refuses nothing; helper_end speaks to a helper about its own commands
     if len(todo) == 1 and not easy: return run(todo[0])
     notes, event, yes = [], "", {}
     for s in todo:

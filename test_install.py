@@ -6,7 +6,7 @@ REPO = Path(__file__).parent
 
 class T(unittest.TestCase):
     def setUp(s):
-        s.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); s.addCleanup(s.t.cleanup); s.src = Path(s.t.name) / "src"
+        s.t = tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.version_info >= (3, 10) else {}); s.addCleanup(s.t.cleanup); s.src = Path(s.t.name) / "src"
         shutil.copytree(REPO, s.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "media"))
         s.home = Path(s.t.name) / "a b"; s.c, s.p = s.home / ".claude", s.home / ".claude-plus"; s.c.mkdir(parents=True)
 
@@ -99,6 +99,15 @@ class T(unittest.TestCase):
         s.out(); s.assertIsNotNone(p.poll()); s.assertTrue((s.p / "watchdog/was-off").exists())
         other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(90)"]); s.addCleanup(other.kill)
         s.ps("install.ps1"); (s.p / "watchdog/watchdog.pid").write_text(str(other.pid)); s.out(); s.assertIsNone(other.poll())      # an old number that is another program now
+
+    def test_uninstall_waits_for_jobs_and_off_is_told(s):
+        s.assertNotIn("Still off", s.ps("install.ps1")); py = lambda *a: subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)})
+        s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: nothing"); py(s.p / "setup.py", "off", "door"); s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: door")
+        s.assertIn("Still off, as you left it: door", s.ps("install.ps1")); py(s.p / "setup.py", "on", "door"); s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: nothing")
+        import time; job = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(90)"]); s.addCleanup(job.kill)
+        (s.p / "jobs/registry.json").write_text(json.dumps({"long": {"cmd": "x\ny", "cwd": ".", "low": False, "goal": 1, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": "x", "pid": job.pid}}))
+        for a in ([], ["--all"]): r = py(s.p / "setup.py", "uninstall", *a); s.assertEqual(r.returncode, 1); s.assertIn("still run: long", r.stderr); s.assertTrue((s.p / "installed.json").exists())
+        job.kill(); job.wait(); s.out("--all"); s.assertFalse(s.p.exists())
 
     def test_broken_settings_stop_it(s):
         (s.c / "settings.json").write_text("{broken"); s.assertIn("not valid JSON", s.ps("install.ps1", ok=False)); s.assertEqual((s.c / "settings.json").read_text(), "{broken"); s.assertFalse(s.p.exists())

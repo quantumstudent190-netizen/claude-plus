@@ -61,7 +61,7 @@ Safety:
 ```powershell
 irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/switcher/uninstall.ps1 | iex
 ```
-Your saved accounts are kept. To delete them too, when it came with Claude+: `powershell -ExecutionPolicy Bypass -File "$HOME/.claude-plus/switcher-uninstall.ps1" -Purge`
+Your saved accounts are kept. To delete them too: `Remove-Item -Recurse "$HOME/.claude/claude-switch"`
 
 ## Requirements
 

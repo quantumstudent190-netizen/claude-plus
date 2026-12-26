@@ -101,6 +101,12 @@ def _add_months(at, n):
     return at.replace(year=y, month=m, day=min(at.day, calendar.monthrange(y, m)[1]))
 
 
+def _days(r):
+    """the weekdays (0 = Monday) of a repeat like "weekdays" or "mon,fri"; None when it names none"""
+    if r in ("weekdays", "weekends"): return {0, 1, 2, 3, 4} if r == "weekdays" else {5, 6}
+    return {DAYS.index(d) for d in r.split(",")} if re.fullmatch(r"[a-z]{3}(,[a-z]{3})*", r) and all(d in DAYS for d in r.split(",")) else None
+
+
 def _next(t, after):
     """the next firing after `after` for a repeating timer t, or None (once)"""
     r, at = t["repeat"], datetime.fromisoformat(t["at"])
@@ -115,7 +121,7 @@ def _next(t, after):
         elif r == "monthly": at = _add_months(datetime.fromisoformat(t["first"]), t.setdefault("n", 0) + 1); t["n"] += 1
         elif r == "yearly": at = _add_months(datetime.fromisoformat(t["first"]), 12 * (t.setdefault("n", 0) + 1)); t["n"] += 1
         elif r in ("weekdays", "weekends") or re.fullmatch(r"[a-z]{3}(,[a-z]{3})*", r):
-            want = {0, 1, 2, 3, 4} if r == "weekdays" else {5, 6} if r == "weekends" else {DAYS.index(d) for d in r.split(",")}
+            want = _days(r)
             at += timedelta(days=1)
             while at.weekday() not in want: at += timedelta(days=1)
         elif r.startswith("every "):
@@ -153,6 +159,8 @@ def set_timer(when, message, repeat="", session=None):
         if repeat.startswith("cron "): _cron(repeat[5:], now)            # a formula that never fits is refused now, not later
         span = _span(when); at = now + timedelta(seconds=span) if span else _clock(when, now)
         if at is None: raise ValueError(f"cannot read the time {when!r}: use 09:00, 7PM, friday 19:30, 2026-12-24 08:00, 35m or 0 9 * * 1-5")
+        if (want := _days(repeat)) and re.fullmatch(r"\d{1,2}(:\d\d)?\s*([ap]m)?", when, re.I):
+            while at.weekday() not in want: at += timedelta(days=1)      # "09:00" on weekdays, said on a Saturday: Monday
         if at <= now: raise ValueError(f"{at:%Y-%m-%d %H:%M} is already past")
     tid = uuid.uuid4().hex[:6]; iso = at.isoformat(timespec="seconds")
     logger.state_set(KIND, tid, json.dumps({"id": tid, "when": when, "at": iso, "first": iso, "repeat": repeat, "span": span, "message": message, "session": logger.who(session), "made": now.isoformat(timespec="seconds")}), session)

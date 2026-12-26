@@ -19,7 +19,9 @@ for part, what, text in [("quiet", "quiet", None), ("says", "spoke", "hello toke
 r = run("breaks"); x = last("breaks"); assert x["what"] == "failed" and "ZeroDivisionError" in x["text"] and r.returncode == 1 and b"ZeroDivisionError" in r.stderr
 run("away"); assert last("away")["what"] == "off"; run("gone"); assert last("gone")["what"] == "missing"
 r = run("plain", "breaks", "denies", "quiet"); assert b"not this" in r.stdout and [last(p)["what"] for p in ("plain", "breaks", "denies")] == ["spoke", "failed", "stopped"], r      # several in one go
-p = subprocess.Popen([sys.executable, str(T / "run.py"), "hooks/hangs.py"], stdin=subprocess.PIPE); p.stdin.write(b"{}"); p.stdin.close(); time.sleep(3); assert last("hangs")["what"] == "running"; p.kill(); p.wait()
+p = subprocess.Popen([sys.executable, str(T / "run.py"), "hooks/hangs.py"], stdin=subprocess.PIPE); p.stdin.write(b"{}"); p.stdin.close(); end = time.time() + 60
+while not [x for x in L.lines() if x["part"] == "hangs"] and time.time() < end: time.sleep(.1)      # on a busy PC a program takes its time to start
+assert last("hangs")["what"] == "running"; p.kill(); p.wait()
 now = time.time; L.time.time = lambda: now() + 90; assert last("hangs")["what"] == "cut off"
 (T / "plugin/hooks/hooks.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"command": 'python "x/run.py" hooks/says.py hooks/forgotten.py'}]}, {"matcher": "Agent", "hooks": [{"command": "python x/run.py hooks/helper.py"}]}], "Stop": [{"hooks": [{"command": "python x/run.py hooks/end.py"}]}]}}))
 assert L.never(L.lines()) == [("forgotten", "PreToolUse")], L.never(L.lines())                                    # its event took place, it left no line; the others had no reason to run

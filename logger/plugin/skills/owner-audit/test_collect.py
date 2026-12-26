@@ -23,7 +23,7 @@ KEY = 'ghp_' + 'a1' * 20
 KEPT = [KEY, 'nvapi-' + 'b2' * 20, 'gsk_' + 'c3' * 15, 'hooks.slack.com/services/T1/B2/d4d4', 'e5' * 12, 'hunter2hunter2', 'f6' * 9, 'onlyletters', 'z9z9z9z9z9', 'y8y8y8y8y8', '123456789:' + 'Ab_' * 11 + 'xy', 'urlsecretword']
 TOLD = f'{KEPT[0]} {KEPT[1]} {KEPT[2]} https://{KEPT[3]} Authorization: Bearer {KEPT[4]} password={KEPT[5]} DB_PASSWORD={KEPT[7]} NVIDIA_API_KEY={KEPT[8]} GITHUB_TOKEN={KEPT[9]} {KEPT[10]} https://me:{KEPT[11]}@host/x "api_key": "{KEPT[6]}" token: short'
 SID, OTHER = 'aaaaaaaa-1', 'bbbbbbbb-2'
-with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+with tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.version_info >= (3, 10) else {}) as tmp:
     home, pro = Path(tmp) / 'u/.claude', Path(tmp) / 'Lamp Shop'
     # every plant is one word that stands nowhere else
     write(pro / 'app.py', '"""PLANTfiles"""\nif cmd == "PLANTabilities": pass\n')
@@ -68,12 +68,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         asked.append(cmd)
         return json.dumps(HUB[cmd[1]])
 
-    before = {str(p): p.stat().st_mtime_ns for p in Path(tmp).rglob('*') if p.is_file() and '.git' not in p.parts}
+    before = {str(p): p.stat().st_mtime_ns for p in Path(('\\\\?\\' if os.name == 'nt' else '') + os.path.abspath(tmp)).rglob('*') if p.is_file() and '.git' not in p.parts}
     with mock.patch.object(collect, 'run', hub):
         was = os.getcwd(); os.chdir(pro)                                     # run from inside the project: a bare name in the notebook is still no folder of it
         facts = collect.collect([str(pro)], names=['Lamp Shop'], home=home)
         os.chdir(was)
-    ok('nothing is changed', before == {str(p): p.stat().st_mtime_ns for p in Path(tmp).rglob('*') if p.is_file() and '.git' not in p.parts})
+    ok('nothing is changed', before == {str(p): p.stat().st_mtime_ns for p in Path(('\\\\?\\' if os.name == 'nt' else '') + os.path.abspath(tmp)).rglob('*') if p.is_file() and '.git' not in p.parts})
     P, whole = facts['places'], json.dumps(facts, ensure_ascii=False)
     for k in collect.PLACES:
         hit = [i for i in P[k]['items'] if f'PLANT{k}'.lower() in f"{i['title']} {i['text']}".lower()]

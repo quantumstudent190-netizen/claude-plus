@@ -4,7 +4,7 @@ from pathlib import Path
 M = Path(__file__).with_name("mind.py")
 class T(unittest.TestCase):
     def setUp(s):
-        s.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); s.d = Path(s.t.name); s.env = {**os.environ, "MIND_HOME": str(s.d / "m"), "MIND_LOGGER": str(s.d / "log.db")}
+        s.t = tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.version_info >= (3, 10) else {}); s.d = Path(s.t.name); s.env = {**os.environ, "MIND_HOME": str(s.d / "m"), "MIND_LOGGER": str(s.d / "log.db")}
     def tearDown(s): s.t.cleanup()
     def run_(s, *a, inp=None): return subprocess.run([sys.executable, str(M), *a], input=inp, capture_output=True, text=True, encoding="utf-8", env=s.env)
     def hook(s, ev, **k):

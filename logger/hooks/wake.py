@@ -41,7 +41,20 @@ def take(note, ends=True):
     os.remove(mine); return "" if old else text
 
 
-def bare(t): return re.sub(r"\W", "", t)
+def outputs(sid, i):
+    """the file into which Claude Code lets a task write: tasks/ID.output in its own temporary folder"""
+    return [f for d in {tempfile.gettempdir(), os.environ.get("CLAUDE_CODE_TMPDIR") or "/tmp", "/tmp"} for f in glob.glob(os.path.join(glob.escape(d), "claude*", "*", sid, "tasks", glob.escape(i) + ".output"))]
+
+
+def task(p, files):
+    """which of these tasks {its output file: id} a program works for: the first program of a task holds that file open from its start to its end. (Its command line tells nothing: since 2.1.358 the command comes in by another way)"""
+    if os.name == "nt":                                                   # there each such question costs a third of a second, so only those are asked that began together with a file
+        at = p.create_time(); files = {f: i for f, i in files.items() if abs(os.path.getctime(f) - at) < 30}
+    names = {(os.path.basename(os.path.dirname(os.path.dirname(f))), os.path.basename(f)): i for f, i in files.items()}
+    for f in p.open_files() if names else []:
+        d, n = os.path.split(f.path)
+        if os.path.basename(d) == "tasks" and (i := names.get((os.path.basename(os.path.dirname(d)), n))): return i
+    return ""
 
 
 def far(p): return "\\\\?\\" + os.path.abspath(p) if p and os.name == "nt" and not str(p).startswith("\\\\") else p      # Windows hides every file whose path is longer than 259 letters, as those of helpers often are, unless it is asked this way
@@ -56,12 +69,12 @@ class Watch:
             with open(self.said, encoding="utf-8") as f: d = json.load(f)
             self.told = {k: v for k, v in d.items() if k in {t["id"] for t in self.tasks} and isinstance(v[1], (int, float))}
         except (OSError, ValueError, AttributeError, TypeError, IndexError, KeyError): pass
-        now = time.time(); self.files, self.cpu, self.used, self.sign = {}, {}, {}, {t["id"]: now for t in self.tasks}
+        now = time.time(); self.files, self.cpu, self.used, self.sign, self.whose = {}, {}, {}, {t["id"]: now for t in self.tasks}, {}
         for t in self.tasks: self.files[t["id"]] = self.trace(t)
 
     def trace(self, t):
         """size and time of what the task writes"""
-        i = glob.escape(str(t["id"])); out = [f for d in {tempfile.gettempdir(), os.environ.get("CLAUDE_CODE_TMPDIR") or "/tmp", "/tmp"} for f in glob.glob(os.path.join(glob.escape(d), "claude*", "*", self.sid, "tasks", i + ".output"))]
+        i = glob.escape(str(t["id"])); out = outputs(self.sid, str(t["id"]))
         out += glob.glob(os.path.join(glob.escape(far(self.chat).removesuffix(".jsonl")), "subagents", "**", f"agent-{i}.jsonl"), recursive=True); r = []
         for f in sorted(out):
             try: s = os.stat(f); r.append((s.st_size, s.st_mtime))
@@ -69,19 +82,22 @@ class Watch:
         return r
 
     def work(self, pid):
-        """the processor seconds each command used, with everything it started; without psutil only the traces count"""
+        """the processor seconds each task used, with everything it started; without psutil only the traces count"""
         try: import psutil
         except ImportError: return
-        shells = {t["id"]: bare(str(t.get("command") or "")[:900])[:400] for t in self.tasks}
         try: kids = psutil.Process(pid).children()
         except psutil.Error: return
+        files = {f: t["id"] for t in self.tasks for f in outputs(self.sid, str(t["id"]))}
         for k in kids:
-            try: line = bare(" ".join(k.cmdline())); mine = [i for i, c in shells.items() if len(c) > 3 and c in line]; tree = [k, *k.children(recursive=True)] if mine else []
+            try:
+                one = (k.pid, k.create_time())
+                if one not in self.whose: self.whose[one] = task(k, files)           # asked once: it holds that file from its start
+                i = self.whose[one]; tree = [k, *k.children(recursive=True)] if i in self.sign else []
             except (psutil.Error, OSError): continue
             for p in tree:
                 try: c = p.cpu_times(); now = c.user + c.system; key = (p.pid, p.create_time())
                 except (psutil.Error, OSError): continue
-                for i in mine: self.used[i] = self.used.get(i, 0) + now - self.cpu.get(key, now)
+                self.used[i] = self.used.get(i, 0) + now - self.cpu.get(key, now)
                 self.cpu[key] = now
 
     def rests(self):
@@ -138,4 +154,4 @@ def main():
         time.sleep(2); n += 1
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": sys.stdin.reconfigure(encoding="utf-8", errors="replace"); main()      # the commands it looks for may hold any letter

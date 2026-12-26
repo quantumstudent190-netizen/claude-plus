@@ -15,7 +15,7 @@ While something runs a round ends without a word. Nothing runs and the gate is s
 import glob, json, os, re, shutil, sqlite3, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); ME = os.path.abspath(__file__).replace("\\", "/")
 STORE = os.path.join(H, "door.db"); QUIET = os.path.join(ROOT, "quiet"); NOTEBOOK = os.path.join(ROOT, "logger", "logger.db")
-TURN = ("laziness", "tools", "ponytail", "generalize", "robustness", "anti-overengineering"); START = ("planmode",) + TURN; END = ("second-check", "good-habits"); HABITS = ROUND = TURN + END; CHECKS = {        # what must be true all the time: asked again and again; no = the command says what to do now
+TURN = ("laziness", "tools", "ponytail", "generalize", "robustness", "one-piece"); START = ("planmode",) + TURN; END = ("second-check", "good-habits"); HABITS = ROUND = TURN + END; CHECKS = {        # what must be true all the time: asked again and again; no = the command says what to do now
     "tasks-true": ("every task they gave you stands on your task list, those of the newest message too, and the list shows the truth right now", "Do it now, before anything else: every task they gave you onto the task list, what is done ticked, one step in work. Goals stay with the keeper."),
     "notes-true": ("every new fact and decision is saved, and nothing saved is wrong now", "Write it into the notebook or your memory now, and correct what is no longer true."),
     "skills-fit": ("every skill that fits the work in hand is loaded", "Load what fits with the Skill tool now, before you go on."),
@@ -91,6 +91,7 @@ class Chat:
         try:
             self.c.execute("CREATE TABLE IF NOT EXISTS chat (sid TEXT PRIMARY KEY, at REAL, v TEXT)"); self.c.execute("CREATE TABLE IF NOT EXISTS log (at REAL, sid TEXT, what TEXT, said TEXT)"); self.c.execute("BEGIN IMMEDIATE")
             row = self.c.execute("SELECT v FROM chat WHERE sid=?", (self.sid,)).fetchone(); self.v = {**new(), **json.loads(row[0])} if row else None
+            if self.v: self.v["owed"] = [x for x in self.v["owed"] if x in ORDER]      # a skill that an update took away or renamed is owed by nobody
         except BaseException: self.c.close(); raise                       # an open file could not be put aside on Windows
         return self
     def __exit__(self, kind, *_):
@@ -119,7 +120,8 @@ def goal(sid, every=False):
 
 def chosen(value):
     """the skills the keeper wrote into a step: "skills: a, b", up to the next semicolon; "none" is none"""
-    m = re.search(r"(?:^|;)\s*skills:([^;]*)", str(value or "")); names = [x.strip() for x in m[1].split(",")] if m else []
+    m = re.search(r"(?:^|;)\s*skills:([^;]*)", str(value or "").replace("anti-overengineering", "one-piece"))      # its name until 3.1, in steps written before
+    names = [x.strip() for x in m[1].split(",")] if m else []
     return [x for x in names if re.fullmatch(r"[\w:.-]*\w", x) and x.lower() != "none"]
 
 
@@ -348,7 +350,10 @@ def stop(v, sid, e):
 
 def show(sid="", hours="24"):
     """the log, oldest first: of one chat (the start of its number is enough), of this one, or of all"""
-    sid = "" if sid == "all" else sid or os.environ.get("CLAUDE_CODE_SESSION_ID", ""); hours = float(hours)
+    sid = "" if sid == "all" else sid or os.environ.get("CLAUDE_CODE_SESSION_ID", ""); m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*h?", str(hours))
+    if not m: sys.exit(f"how many hours? A number, please, not {hours!r}: door.py log all 24")
+    if not os.path.isfile(STORE): print("Nothing is written down yet: no chat has gone through the door."); return
+    hours = float(m[1])
     c = sqlite3.connect("file:" + STORE.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=4)
     try: L = c.execute("SELECT at, sid, what, said FROM log WHERE substr(sid,1,?)=? AND at>? ORDER BY at, rowid", (len(sid), sid, time.time() - hours * 3600)).fetchall()
     finally: c.close()

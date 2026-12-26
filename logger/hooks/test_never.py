@@ -21,4 +21,10 @@ assert hook("SessionStart", d="") == "" and hook("SessionStart", d=os.path.join(
 assert run("drop", "1", "claude says it is fine").returncode and run("drop", "2", "i changed my mind").returncode; assert run("drop", "1", "i changed my mind").returncode == 0 and hook("SessionStart") == ""
 N = os.path.join(T, "New Name"); os.makedirs(N); os.makedirs(os.path.join(os.path.dirname(D), re.sub(r"[^A-Za-z0-9]", "-", N)))
 assert run("add", "we would never run it", "--project", N).returncode and run("add", "we would never run it", "--project", N, "--from", P).returncode == 0 and "never run" in run("list", "--project", N).stdout      # the project got a new folder
+from concurrent.futures import ThreadPoolExecutor                                                  # eight chats at the same moment: every order they were told is saved stands there
+many = [f"never do the thing number {i:02}" for i in range(24)]
+with open(chat, "a", encoding="utf-8") as f: f.write("\n" + "\n".join(say(m) for m in many))
+with ThreadPoolExecutor(8) as ex: done = list(ex.map(lambda m: run("add", m), many))
+assert not any(r.returncode for r in done), [r.stderr[-300:] for r in done if r.returncode]
+got = run("list").stdout; assert all(m in got for m in many) and not [f for f in os.listdir(D) if f.endswith((".lock", ".tmp"))], got
 print("ok: what the owner forbade stays in view, in their own words")
