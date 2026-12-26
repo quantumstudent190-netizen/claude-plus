@@ -6,7 +6,7 @@ description: The status report of this chat's project as one map with four state
 # /pstatus
 
 The same map as owner-audit. The middle answers "Are we done?". Around it: parts, then steps. Every box says its state.
-**When**: with the final report, when everything is done or only the person can go on. In the middle only when they asked for it in their newest message (`report=midway`). Not for a helper or a scheduled run.
+**When**: with the final report, when everything is done or only the person can go on. In the middle only when they asked for it in their newest message (`report=answer`). Not for a helper or a scheduled run.
 
 ## Do it: three steps
 1. One command. `OUT.html` = always the same file `NAME-status.html` in this chat's folder (the next run takes names and proof from it; the door knows the report by that ending):
@@ -17,7 +17,7 @@ The same map as owner-audit. The middle answers "Are we done?". Around it: parts
     "steps": {"90/1-engine": {"state": "complete", "proof": ["test_page.py: ALL OK, 14:05"]}}}
    E
    ```
-2. Open the gate: `report=done` shows the last list, `report=done-checked` opens. Then show it as a visual in the chat: show_widget with `{"title": "NAME-status", "widget_code": "page: C:/full/path/NAME-status-chat.html"}`. The add-on puts the page in place of that short note, so never read or copy the page yourself. Afterwards your call holds the whole page: that is right, nothing to explain. Its buttons and comments write into the chat box.
+2. Open the gate: `report=done` (one call; it shows the last list once more). Then show it as a visual in the chat: show_widget with `{"title": "NAME-status", "widget_code": "page: C:/full/path/NAME-status-chat.html"}`. The add-on puts the page in place of that short note, so never read or copy the page yourself. Afterwards your call holds the whole page: that is right, nothing to explain. Its buttons and comments write into the chat box.
    The person clicks a box, writes in the field on the map and presses "Send to chat"; the wheel zooms. Tell them so in one line when they never did it.
    No such tool here, or the note itself shows up instead of the page: SendUserFile `OUT.html`, display "render".
 3. Then the final report in one to five short sentences.

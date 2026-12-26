@@ -3,6 +3,9 @@
 ## Not released yet
 
 - The words after an install tell the whole way back for copied rules: the lines in all three files, and the timers and never-rules. 3.1.0 names only `rules.md`.
+- No gate takes two calls any more. `report=answer` opens at once, also while things run, also how it goes, as often as needed; when a small model says that a message needs only words, it is open by itself. `report=midway` is gone (`test_door.py`).
+- What the two calls showed comes back by itself: what each gate is for with every message, the last list with every 12th action, after a summary and when the final gate opens. The habits `second-check` and `good-habits` are asked in turn with the others.
+- A gate command with something else behind it is refused with the reason; before, it got lost among the open questions and you got no answer.
 
 ## 3.1.0
 

@@ -206,10 +206,10 @@ The chat holds your messages and the true final report, nothing else. While Clau
 |---|---|
 | working, or waiting for something that runs | no words |
 | stopping although nothing runs and the job is not done | no words; it is sent back to work |
-| done, and nothing runs | the report: a visual with the state of every step, then a few sentences. This gate takes two calls too: the first shows Claude the last list (every wish done, every text up to date, checked by a helper, tidy), the second opens; work in between brings the list back |
+| done, and nothing runs | the report: a visual with the state of every step, then a few sentences. One call opens the gate and shows Claude the last list (every wish done, every text up to date, checked by a helper, tidy); the same list comes back with every 12th action |
 | stopped by something only you can solve | the one question |
-| asked a plain question by you | the short answer |
-| asked by you how it goes, in the middle of the work | a short report. This gate takes two calls: the first only shows Claude the condition, that you asked for it in your own words; the second opens it, once for each message |
+| asked or told something by you, also in the middle of the work | the short answer, at once: when a small model says that words are enough, the gate is open by itself; else one call opens it, as often as needed |
+| asked by you how it goes, in the middle of the work | a short report, through the same gate as an answer |
 
 In a visual: turn the mouse wheel to zoom. Click a box, write in the field at the bottom of the map and press "Send to chat".
 Visuals, sent files, notices to your phone and question cards wait for the same gate; it shuts again at the next piece of work. Pages published as artifacts do not wait for it. Three empty stops in a row open it, so a chat never falls silent for good. Helpers and planned runs are never held back, and if the add-on has a fault you see everything.
