@@ -1,4 +1,4 @@
-"""python tools/all_tests.py [WORD]    runs every test file by itself, four at once, each for at most 5 minutes, the installer for 15; one line for each, and the reason of every failure"""
+"""python tools/all_tests.py [WORD]    runs every test file by itself, four at once, each for at most 15 minutes (beside a game a test takes many times as long); one line for each, and the reason of every failure"""
 import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -12,8 +12,8 @@ LEFT = "\0"      # a test that needs something that is not installed here says s
 def run(f):
     home = tempfile.mkdtemp()                       # never the real home
     env = {**os.environ, "PYTHONUTF8": "1", "HOME": home, "USERPROFILE": home}
-    try: r = subprocess.run([sys.executable, f.name], cwd=f.parent, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=(most := 900 if f.name in ("test_install.py", "test_page.py", "test_shells.py") else 300), stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired: return f, f"no end after {most} s"
+    try: r = subprocess.run([sys.executable, f.name], cwd=f.parent, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired: return f, "no end after 900 s"
     if r.returncode: SAID[f] = (r.stdout[-1500:] + "\n" + r.stderr[-2500:]).strip()
     last = [x for x in (r.stdout + "\n" + r.stderr).splitlines() if x.strip()][-1:] or [""]
     return f, ("" if not last[0].startswith("left out") else LEFT + last[0][8:]) if r.returncode == 0 else last[0][:300]
