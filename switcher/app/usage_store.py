@@ -13,7 +13,7 @@ def load():
 @contextlib.contextmanager
 def alone(file=None):
     """one writer at a time; a lock older than 10 seconds was left by a crash"""
-    USAGE.parent.mkdir(parents=True, exist_ok=True); f = (file or USAGE).with_suffix('.lock'); end = time.time() + 15
+    f = (file or USAGE).with_suffix('.lock'); f.parent.mkdir(parents=True, exist_ok=True); end = time.time() + 15
     while True:
         try: os.close(os.open(f, os.O_CREAT | os.O_EXCL)); break
         except OSError:

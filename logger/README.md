@@ -37,10 +37,10 @@ Use the one install line in the [main README](../README.md#install). By hand, fr
 Same functions, two ways in: the `logger` MCP server and the command line.
 
 ```
-python ~/.claude-plus/logger/logger.py goal "the user's exact words" "what done looks like"
-python ~/.claude-plus/logger/logger.py state todo "goal 3/tests" "run the suite"
-python ~/.claude-plus/logger/logger.py search "invoice"
-python ~/.claude-plus/logger/logger.py -h
+python "$HOME/.claude-plus/logger/logger.py" goal "the user's exact words" "what done looks like"
+python "$HOME/.claude-plus/logger/logger.py" state todo "goal 3/tests" "run the suite"
+python "$HOME/.claude-plus/logger/logger.py" search "invoice"
+python "$HOME/.claude-plus/logger/logger.py" -h
 ```
 
 `search` finds every entry with the word: notes, goals, saved facts, tool calls and every Claude Code chat (your words, Claude's replies, tool results), newest first. `"quoted words"` = exact phrase.

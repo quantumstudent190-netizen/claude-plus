@@ -23,7 +23,8 @@
 - Lessons (`issues.py`): many chats at once lose none, a damaged list is kept aside, times are right in summer too, and what happens between the list and `done` comes next time (`test_issues.py`).
 - Packs: an update brings the newer version of a skill in a pack that is on; `film-music` and `make-music` come together. New songs never mix with older ones of the same name, and `online` makes the finished files too.
 - Watchdog: a job that waits for memory goes on even when the list of jobs could not be read for a moment.
-- Skill proposals measured anew on 200 real messages: 89% right; numbers in the README.
+- Skill proposals measured anew on 200 real messages: the small model alone 89% right, with Claude's decision 95%; numbers in the README. The door now says that a proposal is a guess.
+- Messages to other chats (`tell`) and timers never get lost: a chat at work hears them when it rests, two wait together, an archived chat is refused (`test_switch.py`).
 - Wrong words, missing files, a damaged notebook: every command answers in plain words, and names the newest checked copy of the notebook (`test_words.py`).
 - `photoreal-threejs`: the ten new techniques were each tried in a scene and measured; five texts were corrected.
 - A gate command with something else behind it is refused with the reason; before, it got lost among the open questions and you got no answer.

@@ -49,17 +49,19 @@ Two hidden browsers, the PC watchdog and the search through your old chats are p
 If you already use a server named `logger`, it stays. An older Claude+ is moved over, with its notes. Our tests install it over a home full of other files with the same names,
 then uninstall it and compare.
 
+The commands work in PowerShell and in every shell of Linux and macOS. In the old Windows `cmd` write `%USERPROFILE%` in place of `$HOME`.
+
 | You want to | Do this |
 |---|---|
-| Let the guards really stop Claude, not only hint | `python ~/.claude-plus/setup.py strict on` (`off` goes back to hints) |
-| Add skills | `python ~/.claude-plus/setup.py pack list`, then `pack on NAME` (see [Skill packs](#skill-packs)) |
-| See what ran, and what did not | `python ~/.claude-plus/logger/full_log.py` |
-| Switch one part off | `python ~/.claude-plus/setup.py off door` (`on` brings it back) |
-| Remove the hidden browsers, or the PC watchdog | `python ~/.claude-plus/setup.py browser off`, `... watchdog off` (updates leave them off) |
+| Let the guards really stop Claude, not only hint | `python "$HOME/.claude-plus/setup.py" strict on` (`off` goes back to hints) |
+| Add skills | `python "$HOME/.claude-plus/setup.py" pack list`, then `pack on NAME` (see [Skill packs](#skill-packs)) |
+| See what ran, and what did not | `python "$HOME/.claude-plus/logger/full_log.py"` |
+| Switch one part off | `python "$HOME/.claude-plus/setup.py" off door` (`on` brings it back) |
+| Remove the hidden browsers, or the PC watchdog | `python "$HOME/.claude-plus/setup.py" browser off`, `... watchdog off` (updates leave them off) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Take your own rules into Claude+ | nothing: in your first new chat Claude does it (skill `own-rules`). It copies them and changes none of your files. Again later: `/claude-plus:own-rules` |
 | Write your own rules by hand | in `~/.claude/claude-plus`: `rules.md` (in every chat), `habits.md` (small wishes), `tools.md` (your tools). No update and no uninstall touches them; `~/.claude-plus/hooks/directives.md` still works |
-| Update | nothing: once a day it looks for a new release and installs it with the same installer; then Claude tells you, and you restart Claude Code once. Chats at work go on meanwhile: every file changes in one go (`test_update_live.py`). At once: `python ~/.claude-plus/setup.py update`. Never by itself: `... autoupdate off` |
+| Update | nothing: once a day it looks for a new release and installs it with the same installer; then Claude tells you, and you restart Claude Code once. Chats at work go on meanwhile: every file changes in one go (`test_update_live.py`). At once: `python "$HOME/.claude-plus/setup.py" update`. Never by itself: `... autoupdate off` |
 | Uninstall | `python "$HOME/.claude-plus/setup.py" uninstall` (your notes and saved accounts stay; add `--all` to delete the notes too) |
 
 Good to know: your hooks and ours both run. `off door` takes the tips and questions away.
@@ -106,7 +108,7 @@ In strict mode Claude+ treats Claude itself as the one who wants to get around i
 
 ## Skill packs
 
-A pack that is off costs nothing. Each skill that is on adds one line to every chat, so switch on only what you need: `python ~/.claude-plus/setup.py pack on design`, then restart Claude Code once.
+A pack that is off costs nothing. Each skill that is on adds one line to every chat, so switch on only what you need: `python "$HOME/.claude-plus/setup.py" pack on design`, then restart Claude Code once.
 
 | Pack | Skills | For | Made by |
 |---|---|---|---|
@@ -125,8 +127,8 @@ Skills by others are fetched from their makers' own GitHub pages, at one exact v
 Kaggle gives everybody free computers. This sends a folder there, runs a command and brings back the log and the exit code:
 
 ```
-python ~/.claude-plus/kaggle/kaggle_run.py push NAME FOLDER "python test.py"
-python ~/.claude-plus/kaggle/kaggle_run.py wait NAME
+python "$HOME/.claude-plus/kaggle/kaggle_run.py" push NAME FOLDER "python test.py"
+python "$HOME/.claude-plus/kaggle/kaggle_run.py" wait NAME
 ```
 
 Needed once: `pip install kaggle`, a free account, `kaggle auth login`. Everything is sent as private. With git, only the files git tracks are sent; files that look like keys or sign-ins are never sent, and it names them.
@@ -134,14 +136,14 @@ A command runs until it ends or Kaggle's own limit comes; `--limit 90` ends it a
 
 ## Full log
 
-| Command (`python ~/.claude-plus/logger/full_log.py ...`) | Shows |
+| Command (`python "$HOME/.claude-plus/logger/full_log.py" ...`) | Shows |
 |---|---|
 | (nothing) | the switcher, the watchdog and the browsers: running, off or missing, with their last word; the newest long jobs; then each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off, and how long it takes |
 | `problems` | only what failed, was cut off, is switched off, or should have run and did not |
 | `last 40`, `door` | the newest lines, of all parts or of one |
 
 The sign-in bridge and the hidden browser keep no log of their own: the table only says whether they run; their errors go to Claude, in the chat that used them.
-The log stays on your PC, below about 8 MB, and hides what looks like a key or a password. Off: `python ~/.claude-plus/setup.py off full_log`.
+The log stays on your PC, below about 8 MB, and hides what looks like a key or a password. Off: `python "$HOME/.claude-plus/setup.py" off full_log`.
 
 ## The door
 
@@ -162,9 +164,9 @@ Claude forgets good habits in long work. Older versions tried to guess from word
 - **One goal after the other.** Goals are small, at most 6 open steps. The keeper closes one when its steps are proved, and looks into the door log whether its skills were loaded; before that no later goal can be closed. A goal that waits for you, or for a later open goal, holds nothing up.
 - **Perfect means perfect.** A goal in which you ask for perfect is refused by the notebook itself until a fresh helper searched for weak points and found none. An approved plan is your yes to all of it, a release too; only money, passwords, sign-ins and deleting your things still wait for you.
 - **Nothing left out.** Plan, status and map pages (`planmode`, `pstatus`, `owner-audit`) list everything that is known about the project from 24 places, searchable, and are refused by name while one thing is missing. A place that cannot be read is named.
-- **The right skill for a message** that has no step yet: the same small model reads your newest message and the list of the skills on your PC (your own, your project's, your plugins'), and proposes one skill or several, up to 3. The door asks Claude whether what fits is loaded, with a proposal and again while it works; Claude decides. Tested with Haiku, 135 skills and 200 real messages, each asked alone; two readers named the right skills first and agreed on 189: 169 right (89%), and 12 proposals among the 146 where none fits (8%). Another wording, two votes and the bigger Sonnet were not better enough: one message alone does not always tell. So it stays a proposal. Not in the list: skills that come with the Claude app itself; Claude sees those anyway.
+- **The right skill for a message** that has no step yet: the same small model reads your newest message and the list of the skills on your PC (your own, your project's, your plugins'), and proposes one skill or several, up to 3. The door asks Claude whether what fits is loaded, with a proposal and again while it works; Claude decides. Tested with Haiku, 135 skills and 200 real messages, each asked alone; two readers named the right skills first and agreed on 189. The proposal alone: 169 right (89%), and 12 proposals among the 146 where none fits (8%). That is why it only proposes. With Claude's decision behind it (a fresh Sonnet that saw only the message and the proposal): 179 right (95%), and 4 of 146 loaded where none fits (3%). Not in the list: skills that come with the Claude app itself; Claude sees those anyway.
 - **The task list** is asked about with every message that brings work and every 12th action. Claude says "true" although nobody touched the list since the last question: it is sent back, once.
-- **The log:** `python ~/.claude-plus/hooks/door.py log all 24` shows every question, answer, printed skill, refusal, gate and end, for 90 days, without your words. The keeper reads it before a goal is closed.
+- **The log:** `python "$HOME/.claude-plus/hooks/door.py" log all 24` shows every question, answer, printed skill, refusal, gate and end, for 90 days, without your words. The keeper reads it before a goal is closed.
 - Helpers and planned runs never meet the door.
 
 What it cannot do: it knows that a skill was read, not that it was followed, and Claude can say no where yes was right.
@@ -226,13 +228,13 @@ What it cannot do: other chats that Claude started are not watched this way. A p
 
 ## Signs of trouble
 
-`python ~/.claude-plus/improve/issues.py 24` lists what went wrong in all chats of the last 24 hours, with the exact place: failed steps, refusals, limits, the same step again and again. No Claude usage.
+`python "$HOME/.claude-plus/improve/issues.py" 24` lists what went wrong in all chats of the last 24 hours, with the exact place: failed steps, refusals, limits, the same step again and again. No Claude usage.
 `issues.py round` gives the exact numbers of one chat: steps, failed steps, repeats, words written. After a job Claude takes the one thing that cost most, cures it, proves it and notes the lesson (skill `good-habits`). Your own small wishes stand in `~/.claude/claude-plus/habits.md`; no update touches that file.
 For a daily check, make a scheduled task in the Claude app that runs it and sends what it finds to the chat of that project.
 
 ## Hidden browsers
 
-They come with the install, without any sign-in; `python ~/.claude-plus/setup.py browser off` removes them. Claude gets two browsers without a window, so it leaves yours alone:
+They come with the install, without any sign-in; `python "$HOME/.claude-plus/setup.py" browser off` removes them. Claude gets two browsers without a window, so it leaves yours alone:
 
 - **[Obscura](https://github.com/h4ckf0r0day/obscura)** (Apache-2.0) reads pages. It is small and quick, but in our test it could not write in a rich text box.
 - **hands** clicks, types and fills in forms: Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) on [Moli](https://github.com/lexmount/moli) (Apache-2.0), a light browser made for agents (about 180 MB of memory in our test). If Moli cannot start, it uses your Edge or Chrome, hidden.

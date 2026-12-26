@@ -204,7 +204,7 @@ def ask(v, names, first, now, more=("on-goal",)):
 
 def proposed(v):
     """what the keeper chose for the current step, and what the small model picked for the newest message; only what is not loaded yet"""
-    return ("; the keeper chose for this step: " + ", ".join(v["pick"]) if v["pick"] else "") + ("; proposed for the newest message: " + ", ".join(v["fit"]) if v["fit"] else "")
+    return ("; the keeper chose for this step: " + ", ".join(v["pick"]) if v["pick"] else "") + ("; proposed for the newest message: " + ", ".join(v["fit"]) + " (the guess of a small model, wrong at times: you decide)" if v["fit"] else "")
 
 
 def fits(sid):
