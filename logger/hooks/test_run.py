@@ -56,7 +56,7 @@ class T(unittest.TestCase):
             if one.children(): break
             time.sleep(.25)
         below = one.children(recursive=True); s.assertTrue(below); old, jobs.HOME, jobs.load = jobs.load, s.home / "jobs", lambda: {"long": {"pid": p.pid, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": "x"}}
-        try: s.assertEqual(jobs.main(["stop", "long"]), 0); s.assertFalse(any(x.is_running() for x in below)); s.assertTrue(jobs.state("long", jobs.load()["long"]).startswith("failed (exit stopped")); s.assertEqual(jobs.main(["stop", "long"]), 0)
+        try: s.assertEqual(jobs.main(["stop", "long"]), 0); s.assertFalse(any(x.is_running() for x in below)); s.assertEqual(jobs.state("long", jobs.load()["long"]), "stopped"); s.assertEqual(jobs.main(["stop", "long"]), 0)
         finally: jobs.load = old; p.wait(5)
     def test_the_door_is_real_where_guards_only_hint(s):
         (s.home / "strict").unlink(); skill = s.home / "plugin/skills/ponytail"; skill.mkdir(parents=True); (skill / "SKILL.md").write_text("x")

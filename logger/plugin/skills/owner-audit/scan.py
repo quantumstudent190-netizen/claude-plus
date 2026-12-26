@@ -13,13 +13,13 @@ WORD = re.compile(r'^[a-z][\w-]{1,40}$', re.I)
 
 
 def files(root):
-    out, skipped = [], {}
-    for d, dirs, names in os.walk(root):
+    out, skipped, closed = [], {}, []
+    for d, dirs, names in os.walk(root, onerror=lambda e: closed.append((os.path.relpath(e.filename, root).replace('\\', '/') + '/', e))):
         for j in [x for x in dirs if x in JUNK]:
             skipped[os.path.relpath(os.path.join(d, j), root).replace('\\', '/')] = sum(len(f) for _, _, f in os.walk(os.path.join(d, j)))
         dirs[:] = sorted(x for x in dirs if x not in JUNK and not os.path.islink(os.path.join(d, x)))
         out += [os.path.relpath(os.path.join(d, n), root).replace('\\', '/') for n in sorted(names)]
-    return out, skipped
+    return out, skipped, closed
 
 
 def python_signs(src):
@@ -114,10 +114,13 @@ def signs(path, src):
 
 
 def scan(root):
-    paths, skipped = files(root)
-    rows = []
+    root = os.path.abspath(root)
+    if os.name == 'nt' and not root.startswith('\\\\'):
+        root = '\\\\?\\' + root                                  # Windows hides every file with more than 259 letters in its path unless it is asked this way
+    paths, skipped, closed = files(root)
+    rows = [{'path': p, 'size': 0, 'status': 'failed', 'why': f'this folder could not be read: {type(e).__name__}', 'about': '', 'signs': []} for p, e in closed]
     for p in paths:
-        full, base, ext = os.path.join(root, p), os.path.basename(p), os.path.splitext(p)[1].lower()
+        full, base, ext = os.path.join(root, p.replace('/', os.sep)), os.path.basename(p), os.path.splitext(p)[1].lower()
         row = {'path': p, 'size': 0, 'status': 'read', 'why': '', 'about': '', 'signs': []}
         rows.append(row)
         try:
@@ -140,7 +143,7 @@ def scan(root):
             row['about'], row['signs'] = signs(p, src)
         except (OSError, SyntaxError, ValueError, RecursionError) as e:
             row.update(status='failed', why=f'could not be read: {type(e).__name__}: {str(e)[:120]}')
-    return {'project': os.path.basename(os.path.abspath(root)), 'root': os.path.abspath(root).replace('\\', '/'), 'files': rows, 'skipped': skipped}
+    return {'project': os.path.basename(os.path.abspath(root)), 'root': root.removeprefix('\\\\?\\').replace('\\', '/'), 'files': rows, 'skipped': skipped}
 
 
 def show(inv, word=''):

@@ -51,18 +51,40 @@ def put(files):
         if p.is_file() and p.read_bytes() == new: continue
         p.parent.mkdir(parents=True, exist_ok=True); t = Path(f"{p}.tmp-claudeplus"); t.write_bytes(new); ready.append((t, p))
         if p.exists() and not WINDOWS: shutil.copymode(p, t)
-    for t, p in ready:
-        for wait in range(200):                            # Windows lets nobody take the place of a file that is being read: try again, up to 10 seconds
-            try: os.replace(t, p); break
-            except PermissionError: time.sleep(0.05)
-        else: p.write_bytes(t.read_bytes()); t.unlink()
+    was = {p: p.read_bytes() if p.is_file() else None for _, p in ready}; done = []
+    try:
+        for t, p in ready: done.append(p); swap(t, p)
+    except OSError as e:                                       # one file is held or the disk is full: back to how it was, so never half of one version and half of another
+        for p in done:
+            try:
+                if was[p] is None: p.unlink(missing_ok=True)
+                elif p.read_bytes() != was[p]: t = Path(f"{p}.tmp-claudeplus"); t.write_bytes(was[p]); swap(t, p)
+            except OSError: print(f"{p} could not be put back. Run the install line again.")
+        for t, _ in ready: t.unlink(missing_ok=True)
+        sys.exit(f"{done[-1]} cannot be written ({e.strerror or e}). Another program holds it, or the disk is full. Nothing was changed; close that program and run this again.")
+
+
+def swap(t, p):
+    """Windows lets nobody take the place of a file that is being read: try again, up to 10 seconds"""
+    for left in range(199, -1, -1):
+        try: return os.replace(t, p)
+        except PermissionError:
+            if not left: raise
+            time.sleep(0.05)
+
+
+def gone(f):
+    """an old file that somebody still reads may stay: it does no harm, and the next update takes it"""
+    for left in range(40):
+        try: return f.unlink(missing_ok=True)
+        except PermissionError: time.sleep(0.05)
 
 
 def mirror(new, old):
     """the folder old becomes like the folder new, file by file, never empty in between"""
     want = {f.relative_to(new) for f in new.rglob("*") if f.is_file()}
     put({old / f: (new / f).read_bytes() for f in sorted(want)})
-    for f in [f for f in old.rglob("*") if f.is_file() and f.relative_to(old) not in want and "__pycache__" not in f.parts]: f.unlink()
+    for f in [f for f in old.rglob("*") if f.is_file() and f.relative_to(old) not in want and "__pycache__" not in f.parts]: gone(f)
     for d in sorted((d for d in old.rglob("*") if d.is_dir()), reverse=True):
         if d.name == "__pycache__" and not (new / d.relative_to(old).parent).is_dir(): shutil.rmtree(d, ignore_errors=True)
         elif not any(d.iterdir()): d.rmdir()
@@ -104,7 +126,7 @@ def copy_code():
             f = PLUS / name
             if f.is_file():
                 if hash_(f.read_bytes()) != was[name]: keep(f)
-                f.unlink()
+                gone(f)
     remover = SRC.parent / "switcher/uninstall.ps1"       # so that uninstalling needs no download
     if remover.is_file(): put({PLUS / "switcher-uninstall.ps1": remover.read_bytes()}); now["switcher-uninstall.ps1"] = hash_(remover.read_bytes())
     return now
@@ -201,7 +223,8 @@ def remember():
 
 
 def install():
-    read(CLAUDE / "settings.json"); read(ROOT / ".claude.json")          # a broken file stops us before anything is written
+    if not isinstance(read(CLAUDE / "settings.json").get("env", {}), dict): sys.exit(f"In {CLAUDE / 'settings.json'} \"env\" is no group like {{}}. Nothing was changed; repair it and run this again.")
+    read(ROOT / ".claude.json")          # a broken file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
     had = read(PLUS / "installed.json").get("version")
     if had and tuple(map(int, had.split("."))) < (2, 7): (PLUS / "strict").write_text("", encoding="utf-8")      # it was strict until now: an update never loosens it
@@ -428,7 +451,7 @@ def uninstall(everything):
         for d in ("plugin", "quiet-addon", "quiet", ".claude-plugin", "packs/kept"): shutil.rmtree(PLUS / d, ignore_errors=True)
         if not WINDOWS: shutil.rmtree(PLUS / "node", ignore_errors=True); shutil.rmtree(PLUS / "python", ignore_errors=True)      # fetched by install.sh; the program that runs now goes on without its files
         (PLUS / "installed.json").unlink(missing_ok=True); (PLUS / "strict").unlink(missing_ok=True)
-    print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; add --all to delete them too."))
+    print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; delete that folder when you do not want them any more."))
 
 
 def strict(on):
@@ -446,6 +469,7 @@ def switch(name, on):
 
 
 if __name__ == "__main__":
+    for out in (sys.stdout, sys.stderr): out.reconfigure(encoding="utf-8", errors="replace")      # your folder may have any letter in its name
     a = sys.argv[1:]
     if a == ["install"]: install()
     elif a == ["remember"]: remember()

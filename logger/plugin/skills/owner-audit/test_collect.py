@@ -139,5 +139,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ok('and nothing of the bigger house: no name, branch, aside, robot', part['names'] == ['part'] and all(part['places'][k]['state'] == 'none' for k in ('branches', 'robots', 'releases', 'issues')) and 'ASIDE' not in json.dumps(part['places']['unsaved']), {k: part['places'][k]['found'] for k in ('branches', 'robots', 'unsaved')})
     empty = collect.collect([], home=Path(tmp) / 'nobody'); ok('nothing at all: no place, no invention', all(p['state'] == 'none' and p['why'] for p in empty['places'].values()) and collect.check(empty) == [], empty)
     ok('the home folder is no project', collect.collect([Path.home()], home=Path(tmp) / 'nobody')['places']['files']['state'] == 'not read')
+    # paths over 259 letters, usage without a reset time, a key in the words of a goal
+    import datetime, scan
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pstatus')); import status
+    root = Path(('\\\\?\\' if os.name == 'nt' else '') + os.path.abspath(Path(tmp) / 'deep')); write(root / ('a' * 100) / ('b' * 100) / ('c' * 90 + '.py'), '"""PLANTdeep"""'); write(root / 'a.py', 'x = 1')
+    far = scan.scan(os.path.join(tmp, 'deep')); ok('a very long path is seen and read', [f['about'] for f in far['files'] if 'ccc' in f['path']] == ['PLANTdeep'] and '?' not in far['root'], far)
+    write(Path(tmp) / 'usage.json', json.dumps({'A': {'hourly': {'percent': 5, 'resets_at': None, 'seen': '2026-01-01T00:00:00'}}, 'B': {'weekly': {'percent': 7, 'resets_at': '2099-01-01T00:00', 'seen': '2026-01-01T00:00:00'}}}))
+    use = status.usage(Path(tmp) / 'usage.json', datetime.datetime.now()); ok('one meter without a reset time hides no account', [(u['name'], u['percent'], u['resets']) for u in use] == [('A, 5 hours', 5, 'not known'), ('B, week', 7, '2099-01-01 00:00')], use)
+    ok('a key in the words of a goal is hidden', KEY not in json.dumps(status.hidden([{'words': f'use {KEY} now', 'n': 3, 't': (KEY, None)}])))
 print('ALL OK' if not fails else f'{len(fails)} FAILED')
 sys.exit(bool(fails))

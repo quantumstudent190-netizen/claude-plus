@@ -11,15 +11,15 @@ def load():
 
 
 @contextlib.contextmanager
-def alone():
+def alone(file=None):
     """one writer at a time; a lock older than 10 seconds was left by a crash"""
-    USAGE.parent.mkdir(parents=True, exist_ok=True); f = USAGE.with_suffix('.lock'); end = time.time() + 15
+    USAGE.parent.mkdir(parents=True, exist_ok=True); f = (file or USAGE).with_suffix('.lock'); end = time.time() + 15
     while True:
         try: os.close(os.open(f, os.O_CREAT | os.O_EXCL)); break
         except OSError:
             with contextlib.suppress(OSError):
                 if time.time() - f.stat().st_mtime > 10: f.unlink()
-            if time.time() > end: raise TimeoutError('usage.json is held by another program')
+            if time.time() > end: raise TimeoutError(f'{f.name} is held by another program')
             time.sleep(.02)
     try: yield
     finally: f.unlink(missing_ok=True)

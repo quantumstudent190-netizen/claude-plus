@@ -1,5 +1,6 @@
 """python test_words.py    wrong words, missing files and damaged data: every command answers in plain words, never with a program's error text"""
 import json, os, shutil, sqlite3, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; T = Path(tempfile.mkdtemp()); H = T / "home"; bad = []
 for d in ("logger", "jobs", "hooks", "plugin"): shutil.copytree(HERE / d, H / d, ignore=shutil.ignore_patterns("__pycache__", "*.db*", "test_*", "backups"))
@@ -26,5 +27,20 @@ for f in DB.parent.glob("logger.db*"): f.unlink()
 DB.write_bytes(b"broken" * 400)
 for args in (["goals"], ["write", "a", "b"], ["search", "a"]): tell("damaged notebook, " + args[0], [L, *args], "notebook-20260101.db", 1)
 if DB.read_bytes() != b"broken" * 400: bad.append("the damaged notebook was changed")
+shutil.copy(HERE / "run.py", H / "run.py")                                               # what Claude Code never sends, and half an emoji: no part ends with an error text
+ALL = ["hooks/" + n for n in ("door.py", "logger_guard.py", "own_guard.py", "folder_guard.py", "never.py", "prompt_memory.py", "after_compact.py", "afk_answer.py", "wake.py")] + ["mind/mind.py"]
+if not (H / "mind").exists(): shutil.copytree(HERE / "mind", H / "mind", ignore=shutil.ignore_patterns("__pycache__", "*.db*", "test_*", "out"))
+for f in DB.parent.glob("logger.db*"): f.unlink()
+SAYS = ("", "[]", "null", "{half", "5", "{}", json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": "half \ud83d and \\ud83d whole \U0001f600"}), json.dumps({"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "echo \udc00"}}))
+def call(x):
+    part, say = x; r = subprocess.run([sys.executable, str(H / "run.py"), part, *(["hook"] if "mind" in part else [])], input=say, capture_output=True, text=True, encoding="utf-8", env={**ENV, "HOME": str(T), "USERPROFILE": str(T)}, cwd=T, timeout=60)
+    if "Traceback" in r.stdout + r.stderr or r.returncode not in (0, 2): bad.append(f"{part} on {say[:40]!r}: {r.returncode} {(r.stdout + r.stderr).strip()[-300:]!r}")
+with ThreadPoolExecutor(6) as ex: list(ex.map(call, [(part, say) for part in ALL for say in SAYS]))
+sys.path.insert(0, str(HERE / "jobs")); import jobs                                      # words with signs of the shell arrive as they are
+odd = ["a&b", 'say "hi & more"', '{"a":"x&y"}', 'print("a>b")', "%PATH%", "50%", "a^b", "(z)", "c d", "x|y", "!a!", "back\\", 'q"', "é ł", "$HOME", "a'b"]; f = T / "a b.py"; f.write_text("import json, sys; print(json.dumps(sys.argv[1:]))")
+r = subprocess.run(jobs.line([sys.executable, str(f), *odd]), shell=True, capture_output=True, text=True)
+if not r.stdout or json.loads(r.stdout) != odd: bad.append(f"job words: {r.stdout!r} {r.stderr[-300:]!r}")
+r = subprocess.run(jobs.line([sys.executable, str(f), "a", "&&", sys.executable, str(f), "b&c"]), shell=True, capture_output=True, text=True)
+if r.stdout.split() != ['["a"]', '["b&c"]']: bad.append(f"job signs: {r.stdout!r} {r.stderr[-300:]!r}")
 shutil.rmtree(T, ignore_errors=True)
-print(*bad or ["ok: 33 wrong words, missing files and damaged data are answered in plain words"], sep="\n"); sys.exit(bool(bad))
+print(*bad or ["ok: 33 wrong words, missing files and damaged data are answered in plain words; 80 odd calls end quietly; 16 odd words of a job arrive as they are"], sep="\n"); sys.exit(bool(bad))

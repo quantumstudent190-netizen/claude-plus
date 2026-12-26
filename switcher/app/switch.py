@@ -57,7 +57,8 @@ def owner_id(name):
 
 def heal():
     """write the corrected name down, for the programs that read the notes themselves"""
-    p = HOME / 'state.json'
+    p, cut = HOME / 'state.json', HOME / 'half-changed'
+    if cut.exists() and time.time() - cut.stat().st_mtime > 300 and not app_pids(): (HOME / 'switching').unlink(missing_ok=True); mend()      # the PC went off in the middle of a change; Claude is not open yet
     if not p.exists() or (HOME / 'switching').exists(): return         # in the middle of a switch the two differ for a moment
     noted = notes().get('current')
     if noted == (s := state())['current']: return
@@ -80,14 +81,15 @@ def check_name(n, new=False):
 def read_config():
     p = DATA / 'config.json'
     if not p.exists(): raise Fail(f'Claude data not found: {p}')
-    return json.loads(p.read_text(encoding='utf-8'))
+    try: return json.loads(p.read_text(encoding='utf-8'))
+    except ValueError as e: raise Fail(f'{p} of Claude itself is damaged ({e}). Open Claude once and sign in; it writes a new one')
 
 def write_config(cfg):
     p = DATA / 'config.json'; tmp = p.with_suffix('.json.switchtmp')
     tmp.write_text(json.dumps(cfg, indent=2), encoding='utf-8'); os.replace(tmp, p)
 
 def save(name):
-    check_name(name)
+    check_name(name); mend()
     cfg = read_config()
     if not any(k in cfg for k in KEYS[:2]): raise Fail('Claude is not signed in: nothing to save')
     dst = HOME / 'accounts' / name; tmp = dst.with_name(name + '.tmp'); was, now = owner_id(name), cfg.get('lastKnownAccountUuid')
@@ -107,15 +109,28 @@ def save(name):
 @contextlib.contextmanager
 def all_or_nothing():
     """the sign-in is copied to last-before-switch first and comes back when a step fails: half of one account and half of another is worse than none"""
-    bak = HOME / 'last-before-switch'; shutil.rmtree(bak, ignore_errors=True); (bak / 'Network').mkdir(parents=True)
+    mend(); bak = HOME / 'last-before-switch'; shutil.rmtree(bak, ignore_errors=True); (bak / 'Network').mkdir(parents=True)
     for f in FILES + ['config.json']:
         if (DATA / f).exists(): shutil.copy2(DATA / f, bak / f)
+    open_ = HOME / 'half-changed'; open_.touch()                       # stands there only while the two are mixed
     try: yield
-    except (OSError, ValueError, Fail):
-        for f in FILES + ['config.json']:
-            if (bak / f).exists(): shutil.copy2(bak / f, DATA / f)
-            elif (DATA / f).exists(): os.remove(DATA / f)
-        raise
+    except (OSError, ValueError, Fail): put_back(); raise
+    open_.unlink(missing_ok=True)
+
+def put_back():
+    bak = HOME / 'last-before-switch'
+    for f in FILES + ['config.json']:
+        if (bak / f).exists(): shutil.copy2(bak / f, DATA / f)
+        elif (DATA / f).exists(): os.remove(DATA / f)
+    (HOME / 'half-changed').unlink(missing_ok=True)
+
+def mend():
+    """the PC went off in the middle of a change: the sign-in from before it comes back, before anything saves the mixture as an account. What stood there is kept in half-changed-files"""
+    if not (HOME / 'half-changed').exists() or not (HOME / 'last-before-switch/config.json').exists(): return False
+    aside = HOME / 'half-changed-files'; shutil.rmtree(aside, ignore_errors=True); (aside / 'Network').mkdir(parents=True)
+    for f in FILES + ['config.json']:
+        if (DATA / f).exists(): shutil.copy2(DATA / f, aside / f)
+    put_back(); return True
 
 def restore(name):
     src = folder(name)
@@ -219,11 +234,17 @@ def _read_session(f):
     return f.stem, cwd, mode
 
 OUTBOX = HOME / 'outbox.json'
+def letters():
+    """what waits to be sent; a damaged list is kept aside"""
+    try: box = json.loads(OUTBOX.read_text('utf-8')) if OUTBOX.exists() else []
+    except ValueError: os.replace(OUTBOX, OUTBOX.with_suffix('.damaged')); box = []; print(f'the list of waiting messages was damaged; it lies in {OUTBOX.with_suffix(".damaged")}', file=sys.stderr)
+    return [m for m in box if isinstance(m, dict) and m.get('session') and m.get('text')] if isinstance(box, list) else []
+
 def tell(sid, text):
     """Queue a message for a session; it is sent when Claude has usage free."""
     if not re.fullmatch(r'[\w-]+', sid) or not session_info(sid): raise Fail(f'no chat with the number {sid!r}: tell SESSION_ID TEXT')
-    box = json.loads(OUTBOX.read_text('utf-8')) if OUTBOX.exists() else []
-    box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
+    import usage_store
+    with usage_store.alone(OUTBOX): box = letters(); box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
     import badge
     now = usage().get(state()['current'])
     if now and badge.blocked_until(now) is None and flush_outbox(): return f'sent to {sid}'      # there is usage: nothing to wait for
@@ -232,8 +253,8 @@ def tell(sid, text):
 def flush_outbox(after_switch=False):
     """Send the queued messages; returns the sessions that got one."""
     told = set()
-    if not OUTBOX.exists(): return told
-    box = json.loads(OUTBOX.read_text('utf-8')); OUTBOX.unlink()
+    import usage_store
+    with usage_store.alone(OUTBOX): box = letters(); OUTBOX.unlink(missing_ok=True)
     for m in box:
         if after_switch and m['text'].startswith('Usage reset'): continue   # the switch's own resume already says continue
         info = session_info(m['session'])
@@ -436,8 +457,11 @@ def run(cmd, name, restart):
     s = state()
     if cmd == 'list': return '\n'.join(('* ' if a == s['current'] else '  ') + a for a in accounts()) or '(no accounts saved)'
     if cmd == 'current': return s['current'] or '(unknown)'
-    if cmd == 'json': return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in read_config() for k in KEYS[:2]),
-                                         'theme': read_config().get('userThemeMode', 'system'),
+    if cmd == 'json':
+        try: cfg = read_config()
+        except Fail: cfg = {}
+        return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in cfg for k in KEYS[:2]),
+                                         'theme': cfg.get('userThemeMode', 'system'),
                                          'ended': [a for a in s.get('ended', []) if a in accounts() and a != s['current']], 'usage': usage()})
     if cmd == 'window' and POSIX: subprocess.Popen([sys.executable, str(Path(__file__).with_name('page.py'))], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return ''
     if cmd == 'window': import claude_look; claude_look.show_window(); return ''      # the menu's row "All accounts"

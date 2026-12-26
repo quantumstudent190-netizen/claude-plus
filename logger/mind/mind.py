@@ -22,7 +22,7 @@ BUDGET = 80000                                       # most characters one load 
 PACK = 60000                                         # most characters a pack made during a summary may bring
 PART = 8600             # characters of a pack that one hook brings (Claude Code allows 10,000)
 CARD = 8600                                          # hook text is cut at 10,000 characters
-SECRET = re.compile(r"(\.pem|\.key|\.pfx|\.p12|\.env(\.(?!example|sample|template)[\w-]+)?|credentials(\.json)?|PERMANENT\.md|\.npmrc|\.pypirc|\.netrc|\.git-credentials|(secrets?|tokens?)\.(json|ya?ml|toml|txt|js)|kaggle\.json|id_(rsa|dsa|ecdsa|ed25519))$|/\.[\w-]*signing/|/\.ssh/", re.I)
+SECRET = re.compile(r"(\.pem|\.key|\.pfx|\.p12|\.env(\.(?!example|sample|template)[\w-]+)?|credentials(\.json)?|PERMANENT\.md|\.npmrc|\.pypirc|\.netrc|\.git-credentials|\.jks|\.keystore|\.kdbx|(^|[/._-])(tokens?|cookies?|secrets?|credentials?|passwords?)\.(json|ya?ml|toml|txt|js)|kaggle\.json|id_(rsa|dsa|ecdsa|ed25519))$|/\.[\w-]*signing/|/\.ssh/", re.I)
 
 
 def db():
@@ -192,6 +192,7 @@ def one(item, c, deep=0):
     m = re.fullmatch(r"(.+?):(\d+)-(\d+)", item)
     p = Path(os.path.expandvars(os.path.expanduser(m[1] if m else item)))
     if SECRET.search(p.as_posix()) or SECRET.search(p.resolve().as_posix()): raise ValueError(f"secret file, never loaded: {item}")
+    if os.name == "nt" and len(str(p.absolute())) > 259: p = Path("\\\\?\\" + os.path.abspath(p))
     if not p.is_file(): raise ValueError(f"no such file: {item}")
     raw = p.read_bytes()
     if b"\0" in raw[:4000]: raise ValueError(f"not a text file: {item}")

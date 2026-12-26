@@ -69,10 +69,10 @@ def usage(path, now):
                 if not w:
                     continue
                 one = {'name': f'{who}, {name}'}
-                if w['resets_at'] <= now.isoformat():                    # the limit began again since it was read: the old number is no news
+                if w.get('resets_at') and w['resets_at'] <= now.isoformat():                    # the limit began again since it was read: the old number is no news
                     one['seen'] = 'before its last reset'
                 else:
-                    one |= {'percent': w['percent'], 'resets': w['resets_at'].replace('T', ' '), 'seen': w['seen'][:16].replace('T', ' ')}
+                    one |= {'percent': w['percent'], 'resets': (w.get('resets_at') or 'not known').replace('T', ' '), 'seen': w['seen'][:16].replace('T', ' ')}
                 out.append(one)
         return out
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -111,12 +111,22 @@ def step(key, text, running):
     return s
 
 
+def hidden(x):
+    """the same data without keys and passwords: goals hold the person's own words, and those may hold one"""
+    if isinstance(x, str):
+        return collect.hide(x)
+    if isinstance(x, dict):
+        return {k: hidden(v) for k, v in x.items()}
+    return type(x)(hidden(v) for v in x) if isinstance(x, (list, tuple)) else x
+
+
 def gather(session, old, now, named=(), home=HOME):
     """Everything a program can know. A closed goal is not a finished goal (it may be dropped or set aside), so a program never calls it complete;
     it only gets a box when Claude names it. Gives the data and the numbers of the closed goals in it."""
     book, listed = notebook(session, home / 'logger/logger.db'), jobs(run(sys.executable, str(home / 'jobs/jobs.py'), 'ls'))
     d = {'session': session, 'accounts': {'use': usage((home.with_name('.claude') if home.name == '.claude-plus' else home) / 'claude-switch/usage.json', now)}, 'parts': [],
          'made': f'Made on {day(now.timestamp())} from the goal notebook, the job list, the usage file and git.' + (' The goal notebook could not be read.' if book is None else '')}
+    book = hidden(book)
     goals, state, shut = book or ([], {'todo': {}, 'plan': {}, 'final': {}}, {})
     before = {p['key']: p for p in old.get('parts', []) if p.get('key')} if old.get('session') == session else {}
     running, mine = {j[0] for j in listed or []}, {str(g[0]) for g in goals}
@@ -171,7 +181,7 @@ def gather(session, old, now, named=(), home=HOME):
             d['jobs'].append(f'{others} more of other chats')
     if fresh:
         d['copies'] = copies(g[1] for g in fresh)
-    return d, {str(g[0]) for g in fresh if g[4]}
+    return hidden(d), {str(g[0]) for g in fresh if g[4]}
 
 
 def merge(d, more, closed, bad):

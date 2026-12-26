@@ -20,10 +20,11 @@ def reader(k0):
             except OSError as e:
                 if not isinstance(e, PermissionError): bad.append(f"{k}: {type(e).__name__}")      # Windows says "in use" for the blink in which it changes places: the reader below asks again, as Python itself does not
                 else:
-                    time.sleep(0.02)
-                    try: h = hashlib.md5((s.PLUS / k).read_bytes()).hexdigest()
-                    except OSError as e2: bad.append(f"{k}: twice {type(e2).__name__}"); continue
-                    if h not in (A[k], B[k]): bad.append(f"{k}: a half file")
+                    for again in range(100):
+                        time.sleep(0.02)
+                        try: h = hashlib.md5((s.PLUS / k).read_bytes()).hexdigest(); break
+                        except OSError as e2: h = f"2 seconds long {type(e2).__name__}"
+                    if h not in (A[k], B[k]): bad.append(f"{k}: a half file, or {h}")
                 continue
             read += 1
             if h not in (A[k], B[k]): bad.append(f"{k}: a half file")
@@ -36,6 +37,13 @@ L = [threading.Thread(target=reader, args=(i,)) for i in range(4)] + [threading.
 for t in L: t.start()
 for i in range(12): go((b, a)[i % 2])
 end.set(); [t.join() for t in L]
+# one file is held open the whole time: everything stays as it was, and it is said in plain words
+if s.WINDOWS:
+    before = state(); held = open(s.PLUS / "mind/mind.py", "rb"); s.time.sleep, nap = (lambda x: None), s.time.sleep
+    try: go(b); bad.append("a held file was not said")
+    except SystemExit as e: bad += [] if "Nothing was changed" in str(e) and "mind.py" in str(e) else [str(e)]
+    finally: s.time.sleep = nap; held.close()
+    if state() != before: bad.append("a held file left half an update")
 left = [f.name for f in s.PLUS.rglob("*tmp-claudeplus*")] + [f.name for f in s.PLUS.glob("*.new")]
 shutil.rmtree(T, ignore_errors=True)
 if bad or left or state and read < 1000 or ran < 5: print(len(bad), "faults:", sorted(set(bad))[:12], "left over:", left[:5], read, ran); sys.exit(1)

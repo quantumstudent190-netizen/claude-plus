@@ -180,6 +180,23 @@ class WaitTests(unittest.TestCase):
                 (S.HOME / 'usage.json').write_text(json.dumps({'Zeta': {'percent': pct, 'hourly': {'percent': pct, 'resets_at': '2099-01-01T00:00'}}})); self.assertEqual(S.tell('abc', str(pct)), want)
         finally: S.resume = old
         self.assertEqual(sent, ['100', '10'])
+    def test_power_cut(self):
+        """the PC goes off between the two halves of a change: the sign-in from before comes back, and no saved account takes the other's cookie"""
+        import shutil, subprocess; shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); self.assertEqual(R('save', 'Zeta'), 0); self.assertEqual(R('add', 'Alfa'), 0); signin('B'); self.assertEqual(R('switch', 'Zeta'), 0)
+        code = "import sys, os; sys.path.insert(0, sys.argv[1]); import switch as S; S.write_config = lambda c: os._exit(7); S.main(['switch', 'Alfa', '--no-restart'])"
+        self.assertEqual(subprocess.run([sys.executable, '-c', code, str(Path(S.__file__).parent)], env=dict(os.environ)).returncode, 7); self.assertEqual(who()[:3], ('COOKIE-B', 'T2-A', 'U-A'))
+        self.assertEqual(R('switch', 'Alfa'), 0); self.assertEqual(who()[:3], ('COOKIE-B', 'T2-B', 'U-B')); self.assertEqual(R('switch', 'Zeta'), 0); self.assertEqual(who()[:3], ('COOKIE-A', 'T2-A', 'U-A')); self.assertFalse((S.HOME / 'half-changed').exists())
+        self.assertEqual(subprocess.run([sys.executable, '-c', code, str(Path(S.__file__).parent)], env=dict(os.environ)).returncode, 7); real = S.app_pids; cut = S.HOME / 'half-changed'
+        try:
+            S.app_pids = lambda: [1]; os.utime(cut, (1, 1)); S.heal(); self.assertTrue(cut.exists())            # Claude is open: nothing under its feet
+            S.app_pids = lambda: []; S.heal(); self.assertFalse(cut.exists()); self.assertEqual(who()[:3], ('COOKIE-A', 'T2-A', 'U-A'))
+        finally: S.app_pids = real
+        c = S.DATA / 'config.json'; good = c.read_text(); c.write_text('{half'); self.assertEqual((R('json'), R('switch', 'Alfa')), (0, 1)); c.write_text(good)
+    def test_many_letters(self):
+        import shutil; from concurrent.futures import ThreadPoolExecutor
+        shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True); S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda sid: (sid, None, None)
+        with ThreadPoolExecutor(12) as ex: list(ex.map(lambda i: S.tell(f's{i}', 'x'), range(24)))
+        self.assertEqual(len(json.loads(S.OUTBOX.read_text())), 24); S.OUTBOX.write_text('[{'); S.tell('b', 'y'); self.assertEqual([m['session'] for m in json.loads(S.OUTBOX.read_text())], ['b']); self.assertEqual((S.HOME / 'outbox.damaged').read_text(), '[{')
     def test_stopped_half_way(self):
         """an add that fails changes nothing; a save stopped between its last two steps loses nothing; damaged notes and wrong words are said plainly"""
         import shutil, io, contextlib; shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); self.assertEqual(R('save', 'Zeta'), 0); before = who(); real = S.write_config

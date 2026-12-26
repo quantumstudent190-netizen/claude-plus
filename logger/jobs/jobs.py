@@ -89,7 +89,7 @@ def state(name, j):
     ex = HOME / f"{name}.exit"
     if ex.exists():
         code = ex.read_text().strip()
-        return ("done" if code == "0" else f"failed (exit {code})")
+        return "done" if code == "0" else "stopped" if code == "stopped" else f"failed (exit {code})"
     if not j.get("pid") and time.time() - time.mktime(time.strptime(j["started"], "%Y-%m-%d %H:%M:%S")) < 60: return "running"   # its runner is starting this instant
     return "running" if alive(j.get("pid"), j.get("started")) or alive(j.get("child"), j.get("started")) else "lost (the runner died without an exit code)"
 
@@ -111,7 +111,9 @@ def line(words):
     signs = ("&&", "||", "|", "&", ">", ">>", "<", "2>&1", ";")
     def quoted(w):
         if os.name != "nt": return shlex.quote(w)
-        q = subprocess.list2cmdline([w]); return f'"{q}"' if not q.startswith('"') and any(c in q for c in "&|<>^()") else q
+        q = subprocess.list2cmdline([w])
+        if not re.search(r'[()%!^"<>&|]', q): return q
+        return re.sub(r'([()%!^"<>&| ])', r"^\1", q if q.startswith('"') else f'"{q}"')      # each sign loses its meaning for cmd, the quotes too: so none of them ends a word
     return " ".join(w if w in signs else quoted(w) for w in words)
 
 
@@ -167,7 +169,7 @@ def main(a):
         for n, j in r.items():
             if state(n, j) == "running":
                 print(f"{n}: Monitor command -> until python {Path(__file__).as_posix()} done {n}; do sleep 15; done; python {Path(__file__).as_posix()} status {n}")
-            elif state(n, j) != "done" and not state(n, j).startswith("failed"):
+            elif state(n, j) != "done" and not state(n, j).startswith(("failed", "stopped")):
                 print(f"{n}: {state(n, j)}")
         return 0
     if c not in ("status", "tail", "done", "stop", "forget"): raise SystemExit(f"unknown command {c}\n\n{__doc__}")

@@ -32,6 +32,9 @@ class Both(io.TextIOBase):
 def one(script, args, said):
     sys.stdin = io.TextIOWrapper(io.BytesIO(said.encode()), encoding="utf-8")
     sys.argv = [str(script), *args]; sys.path.insert(0, str(script.parent))
+    for left in range(100):                                                # an update changes this file at this moment: it is back in the blink of an eye
+        try: open(script, "rb").close(); break
+        except PermissionError: time.sleep(.02)
     runpy.run_path(str(script), run_name="__main__")
 
 
@@ -54,6 +57,12 @@ def main():
     said = sys.stdin.buffer.read().decode("utf-8", "replace").replace('"mcp__plugin_claude-plus_logger__', '"mcp__logger__').replace('"claude-plus:', '"')
     if os.name == "nt":                                                   # Windows opens a file with more than 259 letters in its path only when asked this way
         said = re.sub(r'("transcript_path":\s*")([A-Za-z]:(?:[^"\\]|\\.)*)"', lambda m: m[0] if len(m[2].replace("\\\\", "\\")) <= 259 else m[1] + "\\\\\\\\?\\\\" + m[2].replace("/", "\\\\") + '"', said, count=1)
+    # half an emoji (a message cut in its middle) can be written into no file: a sign for "unreadable" takes its place
+    said = re.sub(r"\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|(u[dD][89a-fA-F][0-9a-fA-F]{2})|.)", lambda m: "\\ufffd" if m[1] else m[0], said)
+    try: e = json.loads(said)
+    except ValueError: e = None
+    if not isinstance(e, dict): e, said = {}, "{}"                          # nothing we know: every part sees an empty call
+    now = e.get("hook_event_name", "")
     note = lambda **k: None
     if "full_log" not in off and (PLUS / "logger/full_log.py").is_file():
         try:
@@ -77,8 +86,6 @@ def main():
             note(part=s.stem, id=me, what=what, ms=round((time.time() - t) * 1000), text=" ".join(text.split())[-230:] if what == "failed" else text)      # the log may be off: nothing here may need it (a guard that crashes is a guard that is gone)
 
     if not todo: return
-    try: now = json.loads(said or "{}").get("hook_event_name", "")
-    except ValueError: now = ""
     easy = not (PLUS / "strict").exists() and todo[0].stem != "wake"        # wake: its exit code 2 wakes a chat, it refuses nothing
     if len(todo) == 1 and not easy: return run(todo[0])
     notes, event, yes = [], "", {}

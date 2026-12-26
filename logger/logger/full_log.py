@@ -16,7 +16,7 @@ def write(**line):
     """one line; never a reason for a part to fail"""
     try:
         if F.exists() and F.stat().st_size > LIMIT: os.replace(F, F.with_suffix(".old.log"))
-        with open(F, "a", encoding="utf-8") as f: f.write(json.dumps({"at": round(time.time(), 2), **line}, ensure_ascii=False) + "\n")
+        with open(F, "a", encoding="utf-8", errors="replace") as f: f.write(json.dumps({"at": round(time.time(), 2), **line}, ensure_ascii=False) + "\n")
     except OSError: pass
 
 
