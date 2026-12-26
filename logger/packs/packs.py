@@ -87,4 +87,4 @@ def show():
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); show() if sys.argv[1:] == ["list"] else print(__doc__ + "\nSwitch a pack with setup.py: python ~/.claude-plus/setup.py pack on NAME")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); show() if sys.argv[1:] == ["list"] else print(__doc__ + "\nSwitch a pack with setup.py: python \"$HOME/.claude-plus/setup.py\" pack on NAME")

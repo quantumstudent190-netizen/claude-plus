@@ -23,6 +23,8 @@ def mark(*a): return subprocess.run([sys.executable, os.path.join(H, "wakemark.p
 write("go on ü"); p = listen(); assert p.wait(40) == 2 and p.stderr.read().decode("utf-8") == "go on ü" and not os.path.exists(note)          # it was closed: the note waits already
 a = listen(); until(lambda: ear(a)); assert a.poll() is None; other = listen("s2"); until(lambda: ear(other, "s2")); b = listen(); assert a.wait(40) == 0                                   # one listener for each chat, the newest
 write("now"); assert b.wait(40) == 2 and b.stderr.read() == b"now"; assert other.poll() is None; other.kill()                                      # idle for a while, then a note; not for another chat
+for i, t in enumerate(("first ü", "second")): open(os.path.join(W, "wake", f"s1.{i}.own"), "w", encoding="utf-8").write(t); os.utime(os.path.join(W, "wake", f"s1.{i}.own"), (1, 1))      # messages never get too old, all come at once, those of another chat stay
+open(os.path.join(W, "wake", "s12.0.own"), "w").write("not yours"); write("go on"); m = listen(); assert m.wait(40) == 2 and m.stderr.read().decode("utf-8") == "first ü\n\nsecond\n\ngo on"; assert [f for f in os.listdir(os.path.join(W, "wake")) if "own" in f] == ["s12.0.own"]
 write("stale", 90000); c = listen(); until(lambda: not os.path.exists(note)); time.sleep(1); assert c.poll() is None; c.kill()                                 # a note of two days ago wakes nobody
 assert listen(CLAUDE_CODE_ENTRYPOINT="sdk-cli").wait(40) == 0                                                                                     # never a hidden run
 f = os.path.join(W, "marks", "s1.txt")

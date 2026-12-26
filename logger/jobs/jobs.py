@@ -176,7 +176,7 @@ def main(a):
     if c == "rearm":
         for n, j in r.items():
             if state(n, j) == "running":
-                print(f"{n}: Monitor command -> until python {Path(__file__).as_posix()} done {n}; do sleep 15; done; python {Path(__file__).as_posix()} status {n}")
+                me = Path(__file__).as_posix(); print(f'{n}: Monitor command -> until python "{me}" done {n}; do sleep 15; done; python "{me}" status {n}')
             elif state(n, j) != "done" and not state(n, j).startswith(("failed", "stopped")):
                 print(f"{n}: {state(n, j)}")
         return 0

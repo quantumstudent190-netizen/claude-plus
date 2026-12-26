@@ -5,7 +5,7 @@ description: Every tool Claude+ gives you, with the moment to reach for it, who 
 
 # Tools
 
-Look here before you do it by hand, write a script, or say "I cannot". The person's own list, `~/.claude/claude-plus/tools.md`, is printed below this one when there is one. `P` = `python ~/.claude-plus`.
+Look here before you do it by hand, write a script, or say "I cannot". The person's own list, `~/.claude/claude-plus/tools.md`, is printed below this one when there is one. `P` = `python ~/.claude-plus`; the whole path stands in quotes when it holds a space.
 
 ## Who does it
 | Who | Model | For |

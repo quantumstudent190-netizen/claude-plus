@@ -11,7 +11,7 @@ PLUS = Path(__file__).resolve().parent
 
 def right_python(t, posix=os.name != "nt"):
     """Linux and macOS often have no command named python: a hint to run one of our programs names the one that is there"""
-    return re.sub(r"\bpython3?(?= (?:-\w )?[\"'\\]*(?:~/\.claude-plus|" + re.escape(PLUS.as_posix()) + "))", lambda m: Path(sys.executable).as_posix(), t) if posix else t
+    return re.sub(r"\bpython3?(?= (?:-\w )?[\"'\\]*(?:(?:~|\$HOME)/\.claude-plus|" + re.escape(PLUS.as_posix()) + "))", lambda m: Path(sys.executable).as_posix(), t) if posix else t
 
 
 class Both(io.TextIOBase):

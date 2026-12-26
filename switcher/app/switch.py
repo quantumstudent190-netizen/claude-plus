@@ -254,20 +254,25 @@ def tell(sid, text):
     if chats().get(sid): raise Fail(f'the chat {sid} is archived: bring it back first')
     import usage_store
     with usage_store.alone(OUTBOX): box = letters(); box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
+    return f'sent to {sid}' if post() else f'queued for {sid}'
+
+def post():
+    """sends what waits, unless the account in use is known to be full; the badge looks again at every scan"""
     import badge
     now = usage().get(state()['current'])
-    if now and badge.blocked_until(now) is None and flush_outbox(): return f'sent to {sid}'      # there is usage: nothing to wait for
-    return f'queued for {sid}'
+    return OUTBOX.exists() and not (now and badge.blocked_until(now)) and flush_outbox()
 
 def flush_outbox(after_switch=False):
     """Send the queued messages; returns the sessions that got one."""
     told = set()
     import usage_store
-    with usage_store.alone(OUTBOX): box = letters(); OUTBOX.unlink(missing_ok=True)
-    for m in box:
-        if after_switch and m['text'].startswith('Usage reset'): continue   # the switch's own resume already says continue
-        info = session_info(m['session'])
-        if info: resume(info, m['text'], own=True); told.add(info[0])
+    with usage_store.alone(OUTBOX):
+        for m in letters():
+            if after_switch and m['text'].startswith('Usage reset'): continue   # the switch's own resume already says continue
+            info = session_info(m['session'])
+            if info: resume(info, m['text'], own=True); told.add(info[0])
+            else: print(f"the chat {m['session']} is gone; nobody hears its message", file=sys.stderr)
+        OUTBOX.unlink(missing_ok=True)                                  # last: stopped before this, a message comes twice, never not at all
     return told
 
 def live_sessions():
@@ -406,14 +411,12 @@ GO_ON = ' You set up the account switcher yourself so that work goes on after it
 
 def resume(session, text, own=False):
     """Continue a chat in the app, where you can see it; nothing runs hidden (owner 2026-12-24). A note waits for the chat, the app opens it
-    (claude://resume), and Claude+'s start hook (logger/hooks/wake.py) wakes it with that note."""
+    (claude://resume), and Claude+'s start hook (logger/hooks/wake.py) wakes it with that note.
+    SID.txt = go on; it may be dropped when the chat is at work anyway. own: SID.*.own = a message or a timer, each a file of its own; only the chat itself takes it away."""
     if not session: return 'no session resumed'
-    d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); f, mark = d / f'{session[0]}.txt', d / f'{session[0]}.own'      # own: a message or a timer. It never gets lost; "go on" may
-    text = text.replace('Continue the work where you left off.', '').strip()
-    try: old = f.read_text(encoding='utf-8').removesuffix(GO_ON)
-    except OSError: old = ''; mark.unlink(missing_ok=True)
-    if own: mark.touch(); text = f'{old}\n\n{text}'.strip()
-    if own or not mark.exists(): tmp = f.with_suffix('.tmp'); tmp.write_text(text + GO_ON, encoding='utf-8'); os.replace(tmp, f)
+    d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); one = f'{time.time_ns()}-{os.getpid()}-{os.urandom(3).hex()}'
+    if not own: text = text.replace('Continue the work where you left off.', '').strip() + GO_ON
+    tmp = d / f'{one}.tmp'; tmp.write_text(text, encoding='utf-8'); os.replace(tmp, d / (f'{session[0]}.{one}.own' if own else f'{session[0]}.txt'))
     if waker(): detach(['_wake'])                                    # else the one at work takes this note too
     return f'wakes session {session[0]} in the app'
 
@@ -432,23 +435,26 @@ def wake_all(tries=3, wait=20):
     """opens each chat that has a note, one after the other, until its hook has taken the note"""
     lock, known = HOME / 'waking', chats()
     say = lambda sid, what: print(time.strftime('%Y-%m-%d %H:%M:%S'), sid, what, flush=True)
-    done = set()
-    while notes := [f for f in sorted((HOME / 'wake').glob('*.txt')) if f.stem not in done]:
-        f = notes[0]; sid = f.stem; done.add(sid); lock.touch(); live = [(s, status, pid) for s, status, pid in live_sessions() if s == sid]
-        own = f.with_suffix('.own').exists()                          # its own listener brings these words as soon as it rests
-        if any(status == 'busy' for _, status, _ in live) or helpers_work(sid) and live: own or f.unlink(missing_ok=True); say(sid, 'is at work: it hears its message when it rests' if own else 'is at work already'); continue
-        if known.get(sid): f.unlink(missing_ok=True); say(sid, 'is archived: not woken'); continue
-        if any(entry(pid) != 'claude-desktop' for _, _, pid in live): own or f.unlink(missing_ok=True); say(sid, 'is open in a terminal: not woken'); continue
+    d, done = HOME / 'wake', set()
+    notes = lambda sid='*': [f for f in d.glob(f'{sid}.*') if f.suffix in ('.txt', '.own')]
+    while new := {f.name.split('.')[0] for f in notes()} - done:
+        sid = min(new); f = d / f'{sid}.txt'; done.add(sid); lock.touch(); live = [(s, status, pid) for s, status, pid in live_sessions() if s == sid]
+        def leave(why):                                              # "go on" is not needed; a message stays, its chat hears it as soon as it listens
+            f.unlink(missing_ok=True); say(sid, why + ('; its message waits for it' if notes(sid) else ''))
+        if any(status == 'busy' for _, status, _ in live) or helpers_work(sid) and live: leave('is at work already'); continue
+        if known.get(sid): leave('is archived: not woken'); continue
+        if any(entry(pid) != 'claude-desktop' for _, _, pid in live): leave('is open in a terminal: not woken'); continue
         end = time.time() + 8                                        # open and idle: its own listener takes the note. Ending it from outside shows a crash in the app
-        while live and f.exists() and time.time() < end: time.sleep(.5)
-        if not f.exists(): say(sid, 'awake, it was open'); continue
+        while live and notes(sid) and time.time() < end: time.sleep(.5)
+        if not notes(sid): say(sid, 'awake, it was open'); continue
+        if all(time.time() - x.stat().st_mtime > 86400 for x in notes(sid)): say(sid, 'did not open for a day: its message waits until you open it'); continue
         for n in range(tries):
             open_link(sid); lock.touch(); end = time.time() + wait
-            while f.exists() and time.time() < end: time.sleep(.5)
-            if not f.exists(): say(sid, f'awake in the app (try {n + 1})'); break
+            while notes(sid) and time.time() < end: time.sleep(.5)
+            if not notes(sid): say(sid, f'awake in the app (try {n + 1})'); break
         else: say(sid, 'did not open; it wakes when you click on it')
     lock.unlink(missing_ok=True)
-    if any(f.stem not in done for f in (HOME / 'wake').glob('*.txt')) and waker(): wake_all(tries, wait)      # one came in at the last moment
+    if {f.name.split('.')[0] for f in notes()} - done and waker(): wake_all(tries, wait)      # one came in at the last moment
 
 def entry(pid):
     """how a running chat was started: claude-desktop is the app"""
@@ -534,12 +540,14 @@ def detach(args):
     except OSError:    # the job forbids leaving it: start inside it (still detached from Claude's own tree)
         subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, creationflags=flags, close_fds=True)
 
+WORDS = ('list', 'current', 'switch', 'add', 'save', 'remove', 'tell', 'window', 'json', '_wake')
 def main(argv):
     if '--log' in argv: sys.stdout = sys.stderr = open(HOME / 'switch.log', 'a', encoding='utf-8', buffering=1)      # each writes at the end: through a shared handle they wrote over each other
     restart = '--no-restart' not in argv
     args = [a for a in argv if a not in ('--no-restart', '--here', '--log', '--resume-latest')]   # --resume-latest: old name, every restart wakes all now
     for out in (sys.stdout, sys.stderr): getattr(out, 'reconfigure', lambda **k: None)(encoding='utf-8', errors='replace')      # a name may hold any letter
     if not args or args[0] in ('-h', '--help', 'help'): print(__doc__); return 0 if args else 2
+    if args[0] not in WORDS: print(f'error: unknown command {args[0]!r}. There are: {", ".join(w for w in WORDS if w[0] != "_")}', file=sys.stderr); return 1
     if len(args) > 2 and args[0] in ('switch', 'add', 'save', 'remove'): print(f'error: one name, please. A name with spaces goes in quotes: {args[0]} "{" ".join(args[1:])}"', file=sys.stderr); return 1
     restarts = restart and args[0] in ('switch', 'add', 'save')
     if restarts and '--here' not in argv:
@@ -567,11 +575,10 @@ def _restart(args):
         if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
         open_app()
     if was and not opened(): bad = 1; step('CLAUDE DID NOT OPEN: open it by hand'); notice('Claude did not open by itself. Please open it; your chats then go on.')
-    try: told = flush_outbox(after_switch=True)                        # a session with a message of its own gets only that one
-    except Exception as e: told = set(); print('outbox:', repr(e), file=sys.stderr)
+    try: flush_outbox(after_switch=True)
+    except Exception as e: print('outbox:', repr(e), file=sys.stderr)
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'
-    for s in stopped:
-        if s[0] not in told: print(resume(s, text))
+    for s in stopped: print(resume(s, text))
     return bad
 
 if __name__ == '__main__':

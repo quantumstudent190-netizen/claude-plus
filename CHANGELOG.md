@@ -24,7 +24,9 @@
 - Packs: an update brings the newer version of a skill in a pack that is on; `film-music` and `make-music` come together. New songs never mix with older ones of the same name, and `online` makes the finished files too.
 - Watchdog: a job that waits for memory goes on even when the list of jobs could not be read for a moment.
 - Skill proposals measured anew on 200 real messages: the small model alone 89% right, with Claude's decision 95%; numbers in the README. The door now says that a proposal is a guess.
-- Messages to other chats (`tell`) and timers never get lost: a chat at work hears them when it rests, two wait together, an archived chat is refused (`test_switch.py`).
+- Messages to other chats (`tell`) and timers never get lost, built anew: each one is a file of its own that only its chat takes away. Many at the same moment, a chat at work, one in a terminal, one that stays closed for days: all of them wait. An archived chat is refused, and its timer rings when it is back. A message goes at once unless the account is known to be full (`test_switch.py`, `test_wake.py`, `test_alarm.py`).
+- A Windows user name with a space: the commands Claude+ prints and writes into its guides stand in quotes (`test_hints.py`).
+- The switcher names its commands when it does not know one.
 - Wrong words, missing files, a damaged notebook: every command answers in plain words, and names the newest checked copy of the notebook (`test_words.py`).
 - `photoreal-threejs`: the ten new techniques were each tried in a scene and measured; five texts were corrected.
 - A gate command with something else behind it is refused with the reason; before, it got lost among the open questions and you got no answer.
