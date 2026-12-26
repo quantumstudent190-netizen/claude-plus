@@ -52,6 +52,8 @@ def main():
     f = PLUS / "off.txt"; off = f.read_text(encoding="utf-8").split() if f.is_file() else []
     todo = [PLUS / n for n in names if (PLUS / n).is_file() and Path(n).stem not in off]
     said = sys.stdin.buffer.read().decode("utf-8", "replace").replace('"mcp__plugin_claude-plus_logger__', '"mcp__logger__').replace('"claude-plus:', '"')
+    if os.name == "nt":                                                   # Windows opens a file with more than 259 letters in its path only when asked this way
+        said = re.sub(r'("transcript_path":\s*")([A-Za-z]:(?:[^"\\]|\\.)*)"', lambda m: m[0] if len(m[2].replace("\\\\", "\\")) <= 259 else m[1] + "\\\\\\\\?\\\\" + m[2].replace("/", "\\\\") + '"', said, count=1)
     note = lambda **k: None
     if "full_log" not in off and (PLUS / "logger/full_log.py").is_file():
         try:

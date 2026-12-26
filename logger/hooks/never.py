@@ -30,7 +30,7 @@ def owner(d):
     """(day, text) of each message the owner typed in this project's chats, oldest first"""
     from places import owner_text
     out = {}
-    for p in glob.glob(os.path.join(d, "*.jsonl")):
+    for p in glob.glob(os.path.join("\\\\?\\" + os.path.abspath(d) if os.name == "nt" else d, "*.jsonl")):
         with open(p, encoding="utf-8", errors="replace") as h:
             for l in h:
                 if '"user"' not in l or '"tool_result"' in l[:3000]: continue

@@ -196,7 +196,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
     talk = {}
     if (claude / 'projects').is_dir():
         starts = tuple(re.sub(r'[^a-z0-9]', '-', r.lower()) for r in roots)
-        for p in (claude / 'projects').glob('*/*.jsonl'):
+        for p in far(claude / 'projects').glob('*/*.jsonl'):
             if p.stem in said or starts and p.parent.name.lower().startswith(starts) and inside(home_of(p)):
                 talk[p.stem] = p
         said |= set(talk)
@@ -267,7 +267,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
     # texts kept for Claude
     def memory():
         rows = []
-        for p in sorted((claude / 'projects').glob('*/memory/**/*.md')):
+        for p in sorted(far(claude / 'projects').glob('*/memory/**/*.md')):
             t = '' if CLOSED.search(str(p)) or scan.SECRET.search(p.name) else read(p)
             if p.name == 'MEMORY.md':                                        # an index: only its lines that name the project
                 t = '\n'.join(x for x in t.splitlines() if called.search(x))
@@ -352,6 +352,11 @@ def page(facts):
                    + ''.join(f"<article><h4>{e(i)}</h4><p><b>Left out of the page: {e(facts['left'][k + '/' + i])}</b></p></article>" for i in gone) + '</details>')
     return '\n'.join(out) + """<script>{const q=document.querySelector('#every input'),s=document.querySelector('#every [role=status]');let t;q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{const w=q.value.trim().toLowerCase();let n=0;for(const d of document.querySelectorAll('#every details')){let k=0;for(const a of d.querySelectorAll('article')){const y=!w||a.textContent.toLowerCase().includes(w);a.hidden=!y;k+=y}d.hidden=!!w&&!k;d.open=!!w&&k>0&&k<200;n+=k}s.textContent=w?n+' found':''},200)}}</script></section>
 """
+
+
+def far(p):
+    """the same folder, also for long paths: Windows hides every file with more than 259 letters in its path unless it is asked this way"""
+    return Path('\\\\?\\' + os.path.abspath(p)) if os.name == 'nt' else Path(p)
 
 
 def load(path):

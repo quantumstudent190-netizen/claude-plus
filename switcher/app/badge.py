@@ -56,7 +56,7 @@ def answering():
     try:
         for sid, status, _ in S.live_sessions():
             if S.helpers_work(sid): return True
-            f = next((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'), None)
+            f = next(S.projects().glob(f'*/{sid}.jsonl'), None)
             if status == 'busy' and f and time.time() - f.stat().st_mtime < 600 and (S._answer(f) or {}).get('error') != 'rate_limit': return True
         return False
     except Exception: return True

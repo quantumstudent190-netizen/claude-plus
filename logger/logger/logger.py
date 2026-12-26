@@ -166,7 +166,7 @@ def goal_adopt(goal, old, session=None):
     """a conversation that went on under a new session id (account switch, restart) takes back its own goal;
     refused unless the goal's session is `old` exactly and that earlier id's transcript names this session's file"""
     new = who(session)
-    tr = glob.glob(os.path.join(os.path.expanduser("~/.claude/projects"), "*", new + ".jsonl"))
+    tr = list(far(TX_ROOT).glob("*/" + new + ".jsonl"))
     if not tr or old not in open(tr[0], encoding="utf-8", errors="ignore").read():
         return {"refused": f"{old} is not an earlier id of this conversation (its transcript does not name it)"}
     with db() as c:
@@ -260,6 +260,16 @@ def calls_recent(n=50, tool="", query="", session=""):
 
 
 TX_DB = Path(__file__).with_name("transcripts.db")   # the chat-transcript index (kept apart: big, rebuildable)
+
+
+def far(p):
+    """the same folder, also for long paths: Windows hides every file with more than 259 letters in its path (those of helpers often have them) unless it is asked this way"""
+    return Path("\\\\?\\" + os.path.abspath(p)) if os.name == "nt" else Path(p)
+
+
+def near(p): return str(p).removeprefix("\\\\?\\")
+
+
 TX_ROOT = Path.home() / ".claude" / "projects"
 
 
@@ -290,9 +300,9 @@ def tx_index(budget=None):
     c.execute("CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, off INTEGER)")
     c.execute("CREATE VIRTUAL TABLE IF NOT EXISTS tx USING fts5(text, role UNINDEXED, session UNINDEXED, project UNINDEXED, at UNINDEXED, file UNINDEXED, tokenize='trigram')")
     done = dict(c.execute("SELECT path, off FROM files"))
-    for f in sorted(TX_ROOT.glob("**/*.jsonl"), key=lambda f: f.stat().st_mtime):
-        size, off = f.stat().st_size, done.get(str(f), 0)
-        if size < off: off = 0; c.execute("DELETE FROM tx WHERE file=?", (str(f),))   # rewritten file: read again
+    for f in sorted(far(TX_ROOT).glob("**/*.jsonl"), key=lambda f: f.stat().st_mtime):
+        name = near(f); size, off = f.stat().st_size, done.get(name, 0)
+        if size < off: off = 0; c.execute("DELETE FROM tx WHERE file=?", (name,))   # rewritten file: read again
         if size == off: continue
         rows = []
         with open(f, "rb") as h:
@@ -303,9 +313,9 @@ def tx_index(budget=None):
                 try: m = json.loads(raw)
                 except ValueError: continue
                 got = _tx_text(m)
-                if got: rows.append((got[1], got[0], m.get("sessionId", ""), f.parent.name, m.get("timestamp", ""), str(f)))
+                if got: rows.append((got[1], got[0], m.get("sessionId", ""), f.parent.name, m.get("timestamp", ""), name))
         c.executemany("INSERT INTO tx (text, role, session, project, at, file) VALUES (?,?,?,?,?,?)", rows)
-        c.execute("INSERT OR REPLACE INTO files VALUES (?,?)", (str(f), off))
+        c.execute("INSERT OR REPLACE INTO files VALUES (?,?)", (name, off))
         c.commit(); files += 1; lines += len(rows)
         if budget and time.time() - t0 > budget: break
     c.close()
@@ -436,7 +446,7 @@ def owner_said(words, session=None, log=True):
     want = norm(words or "")
     if len(want) < 8: return {"error": "give at least 8 characters of the owner's exact words"}
     hits = []
-    for f in sorted((Path.home() / ".claude" / "projects").glob("*/*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True):
+    for f in sorted(far(Path.home() / ".claude" / "projects").glob("*/*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True):
         try: lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError: continue
         key = max(_re.findall(r"[a-z0-9]+", want), key=len, default="")   # cheap text check before reading the line
@@ -445,7 +455,7 @@ def owner_said(words, session=None, log=True):
             try: m = json.loads(ln)
             except ValueError: continue
             t = _owner_text(m)
-            if t and want in norm(t): hits.append({"file": str(f), "line": i, "at": m.get("timestamp", ""), "session": m.get("sessionId", ""), "text": t})
+            if t and want in norm(t): hits.append({"file": near(f), "line": i, "at": m.get("timestamp", ""), "session": m.get("sessionId", ""), "text": t})
         if len(hits) >= 5: break
     if not hits: return {"error": f"no owner message holds: {words!r} (only text the owner typed counts)"}
     hits.sort(key=lambda h: h["at"], reverse=True)

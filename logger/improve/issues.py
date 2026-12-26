@@ -5,7 +5,7 @@ issues.py done "TEXT"    the check is finished: notes what was reported, so it i
 issues.py round          this chat since the last lesson: steps, failed steps, repeats, words written, and the lessons so far
 issues.py learned "TEXT" the lesson of this round ("nothing" when there is none); the next round counts from here"""
 import collections, glob, json, os, re, sys, time
-H = os.path.dirname(os.path.abspath(__file__)); LAST = os.path.join(H, "issues.json"); CHATS = os.path.expanduser("~/.claude/projects/*/*.jsonl")
+H = os.path.dirname(os.path.abspath(__file__)); LAST = os.path.join(H, "issues.json"); CHATS = ("\\\\?\\" if os.name == "nt" else "") + os.path.abspath(os.path.expanduser("~/.claude/projects/*/*.jsonl"))
 MOST, EACH, AGAIN = 30000, 6, 5                         # characters of the whole list, examples of one kind, how often the same action is odd
 HIDE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|\b(?:sk|pk|ghp|gho|xox\w|AKIA|eyJ)[\w\-.]{12,}|(?<=[:=\s\"'])(?=[\w\-+/=]*\d)(?=[\w\-+/=]*[A-Za-z])[A-Za-z0-9+/=_\-]{36,}|(?i:(?:token|password|secret|api[_-]?key)\"?\s*[:=]\s*)\S+")
 

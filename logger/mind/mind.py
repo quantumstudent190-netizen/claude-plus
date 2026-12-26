@@ -174,7 +174,7 @@ def one(item, c, deep=0):
     kind, _, key = item.partition(":")
     if kind == "agent":
         if not re.fullmatch(r"[\w-]+", key): raise ValueError(f"bad helper id: {item}")
-        f = next((CLAUDE / "projects").glob(f"*/*/subagents/agent-{key}.jsonl"), None)
+        f = next(Path("\\\\?\\" * (os.name == "nt") + os.path.abspath(CLAUDE / "projects")).glob(f"*/*/subagents/**/agent-{key}.jsonl"), None)
         if not f: raise ValueError(f"no helper chat for {item}")
         g = digest(f)
         return [(item, "Files it read: " + ", ".join(g["read"]) + "\nFiles it changed: " + ", ".join(g["changed"]) + "\nIts last words:\n" + g["last"])]

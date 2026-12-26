@@ -40,7 +40,7 @@ def rest(sid, on):
 class Case:
     """one chat that rests, with a limit of 6 seconds"""
     def __init__(self, sid, on=True):
-        self.sid, self.chat, self.out, self.helper = sid, os.path.join(T, "p", sid + ".jsonl"), os.path.join(T, "claude", "x", sid, "tasks", "b1.output"), os.path.join(T, "p", sid, "subagents", "agent-a1.jsonl")
+        self.sid, self.chat, self.out, self.helper = sid, os.path.join(T, "p", sid + ".jsonl"), os.path.join(T, "claude", "x", sid, "tasks", "b1.output"), ("\\\\?\\" if os.name == "nt" else "") + os.path.join(T, "p", sid, "subagents", "w" * 200, "agent-a1.jsonl")      # over 259 letters: Windows hides it from a plain look
         for f in (self.out, self.helper): os.makedirs(os.path.dirname(f)); open(f, "w").close()
         add(self.chat, '{"type":"assistant"}'); rest(sid, on)
         with open(os.path.join(T, ".claude/sessions", sid + ".json"), "w") as f: json.dump({"sessionId": sid, "pid": os.getpid()}, f)

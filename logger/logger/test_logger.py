@@ -102,6 +102,9 @@ class Search(unittest.TestCase):
             with open(f, "a", encoding="utf-8") as h: h.write('"}}\n')   # the half line is finished: read once
             self.assertEqual(L.tx_index()["lines_added"], 1)
             self.assertIn("error", L.search("  "))
+            deep = L.far(root) / ("a" * 90) / ("b" * 90) / "subagents"; deep.mkdir(parents=True); g = deep / ("agent-" + "c" * 60 + ".jsonl")      # over 259 letters: Windows hides it from a plain look
+            g.write_text(json.dumps({"type": "user", "sessionId": "s9", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": "deepwalrus found"}}) + "\n", encoding="utf-8")
+            self.assertEqual((L.tx_index()["lines_added"], L.tx_index()["lines_added"]), (1, 0)); self.assertEqual(L.search("deepwalrus", where="chats")["found"], 1)
         finally:
             L.TX_DB, L.TX_ROOT = old
 

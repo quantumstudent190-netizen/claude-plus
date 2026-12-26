@@ -38,6 +38,9 @@ def take(note):
 def bare(t): return re.sub(r"\W", "", t)
 
 
+def far(p): return "\\\\?\\" + os.path.abspath(p) if p and os.name == "nt" else p      # Windows hides every file whose path is longer than 259 letters, as those of helpers often are, unless it is asked this way
+
+
 class Watch:
     """the signs of life of what runs while Claude rests"""
     def __init__(self, sid, e):
@@ -53,7 +56,7 @@ class Watch:
     def trace(self, t):
         """size and time of what the task writes"""
         i = glob.escape(str(t["id"])); out = [f for d in {tempfile.gettempdir(), os.environ.get("CLAUDE_CODE_TMPDIR") or "/tmp", "/tmp"} for f in glob.glob(os.path.join(glob.escape(d), "claude*", "*", self.sid, "tasks", i + ".output"))]
-        out += glob.glob(os.path.join(glob.escape(self.chat.removesuffix(".jsonl")), "subagents", "**", f"agent-{i}.jsonl"), recursive=True); r = []
+        out += glob.glob(os.path.join(glob.escape(far(self.chat).removesuffix(".jsonl")), "subagents", "**", f"agent-{i}.jsonl"), recursive=True); r = []
         for f in sorted(out):
             try: s = os.stat(f); r.append((s.st_size, s.st_mtime))
             except OSError: pass

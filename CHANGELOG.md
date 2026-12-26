@@ -11,6 +11,7 @@
 - Comments sent from a map count as your own words in the notebook.
 - Comments from a map or status go out as attached quotes: the box is the name, the comment the text (`test_page.py`).
 - Guards: a command of 60 KB could keep a guard busy for a minute. Now each call is judged within 8 seconds, or shown to you. Seven ways to hide a goal command in stored text are closed (`test_guard.py`, `test_own_guard.py`).
+- Windows hides files with a path of more than 259 letters. Chats of helpers often have one, so the search missed them, a working helper was called silent, and the account switcher could take a chat at work for a resting one. All parts see them now (`test_logger.py`, `test_wake.py`).
 - Wrong words, missing files, a damaged notebook: every command answers in plain words, and names the newest checked copy of the notebook (`test_words.py`).
 - `photoreal-threejs`: the ten new techniques were each tried in a scene and measured; five texts were corrected.
 - A gate command with something else behind it is refused with the reason; before, it got lost among the open questions and you got no answer.

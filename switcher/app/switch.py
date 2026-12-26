@@ -181,9 +181,13 @@ def usage():
     try: import usage_store; return usage_store.now(json.loads(p.read_text('utf-8')))      # a limit whose reset has passed is not full any more
     except Exception: return {}
 
+def projects():
+    """the folder of all chats. Windows hides every file with more than 259 letters in its path (those of helpers often have them) unless it is asked this way"""
+    p = Path.home() / '.claude' / 'projects'; return Path('\\\\?\\' + os.path.abspath(p)) if os.name == 'nt' else p
+
 def session_info(sid):
     """(id, folder, permission mode) of a Claude Code session by id, or None."""
-    files = list((Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'))
+    files = list(projects().glob(f'*/{sid}.jsonl'))
     return _read_session(files[0]) if files else None
 
 def _read_session(f):
@@ -225,7 +229,7 @@ def live_sessions():
 
 def rests(sid, quiet=30):
     """True when the last answer of a chat is finished and nothing came after it. Claude Code calls a chat busy for as long as one of its background tasks runs, also for hours"""
-    for f in (Path.home() / '.claude' / 'projects').glob(f'*/{sid}.jsonl'):
+    for f in projects().glob(f'*/{sid}.jsonl'):
         try:
             if time.time() - f.stat().st_mtime < quiet: return False
             with open(f, 'rb') as h: h.seek(max(0, f.stat().st_size - 400_000)); tail = h.read().decode('utf-8', 'replace').splitlines()
@@ -238,7 +242,7 @@ def rests(sid, quiet=30):
 
 def helpers_work(sid):
     """True while a helper of this chat is at work"""
-    return any(time.time() - f.stat().st_mtime < 120 for f in (Path.home() / '.claude' / 'projects').glob(f'*/{sid}/subagents/*.jsonl'))
+    return any(time.time() - f.stat().st_mtime < 120 for f in projects().glob(f'*/{sid}/subagents/**/*.jsonl'))
 
 def background_work(sid, pid):
     """True when an idle session still has a helper or a background command running: closing Claude ends those too."""
@@ -277,7 +281,7 @@ def marks():
 def limit_stopped(hours=8 * 24):                                 # a weekly limit can last seven days
     """Sessions whose last answer is Claude's own usage-limit error. A scheduled task that ran again since is left out."""
     out, tasks, known = [], set(), chats()
-    files = [(f, f.stat().st_mtime) for f in (Path.home() / '.claude' / 'projects').glob('*/*.jsonl')]
+    files = [(f, f.stat().st_mtime) for f in projects().glob('*/*.jsonl')]
     for f, at in sorted(files, key=lambda x: -x[1]):
         if time.time() - at > hours * 3600: break
         if known and known.get(f.stem) is not False: continue    # archived, or not a chat of the app
