@@ -1,6 +1,6 @@
 """SessionStart hook: a chat starts, is opened again or was summarized: the directives of Claude+ (claude-plus.md) and your own lines (directives.md). Its stdout is added to the context.
 A summary also gets what must never be lost: goals and live facts. As long as your own rules were never taken over (skill own-rules writes rules.md), a new chat is told so."""
-import json, os, sys
+import json, os, re, sys
 for s in (sys.stdin, sys.stdout): getattr(s, "reconfigure", lambda **k: None)(encoding="utf-8", errors="replace")      # Windows would read and write another alphabet
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = os.path.dirname(os.path.abspath(__file__))
@@ -9,7 +9,7 @@ try: e = dict(json.load(sys.stdin))
 except (ValueError, TypeError): e = {}
 new = e.get("source") in ("startup", "clear")
 try:      # the person's skills, for the small model that proposes one
-    import re; sys.path.insert(0, H); import skill_list
+    sys.path.insert(0, H); import skill_list
     if e.get("session_id"): skill_list.save(os.path.join(ROOT, "quiet", re.sub(r"[^\w-]", "", str(e["session_id"])) + ".skills"), str(e.get("cwd") or ""))
 except Exception as x: print(f"(skill list: {type(x).__name__})")
 SKILLS = ""
@@ -22,12 +22,13 @@ except Exception: pass
 ours = ""
 try:
     with open(os.path.join(H, "claude-plus.md"), encoding="utf-8") as f: ours = f.read().strip()
-    home = ROOT.replace("\\", "/"); ours = ours.replace("~/.claude-plus/", home + "/") if " " not in home else ours      # where it really stands
+    ours = re.sub(r"~/\.claude-plus/([\w/.-]+)", lambda m: '"' + ROOT.replace("\\", "/") + "/" + m[1] + '"', ours)      # where it really stands, in quotes: right in every shell
 except OSError: pass
 rules = "\n".join(l for l in rules.splitlines() if not l.startswith("- ") or l[2:].strip() not in ours)      # an older version wrote four of ours into your file: said once is enough
 print("\n\n".join(x for x in (ours, SKILLS, rules and "Mid-task rules:\n" + rules) if x))
-if os.path.isfile(MINE):
-    with open(MINE, encoding="utf-8", errors="replace") as f: print("\nThe person's own rules, they win over Claude+:\n" + f.read().strip())
+for name, words in ((MINE, "The person's own rules, they win over Claude+:"), (os.path.join(os.path.dirname(MINE), "habits.md"), "How they like it, in their own words (habits.md):")):
+    if os.path.isfile(name):
+        with open(name, encoding="utf-8", errors="replace") as f: print(f"\n{words}\n" + f.read().strip())
 if new:
     try:
         with open(os.path.join(ROOT, "updated.txt"), encoding="utf-8") as f: print("\n" + f.read() + " Tell the person in one line with your next answer.")

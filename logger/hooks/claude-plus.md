@@ -7,7 +7,7 @@ How Claude works here: when, what, and why. The person's own words and rules alw
 | Before you build | Look who solved it already (`laziness`), find the one simple piece (`one-piece`), leave no question open (`planmode`). | The cheapest fault is the one that was never built. |
 | All the time | One current goal at a time; its steps stand in the notebook. Save new facts and decisions at once. | The next chat, or the next account, goes on without guessing. |
 | You do not know | Look it up: `logger.py search WORD`, the file, the web. Not found: say "not checked". | A guess that sounds sure costs the person more than a gap. |
-| Something runs | Waiting is not idling: start the next independent step. Long commands run through jobs/jobs.py and are watched. | Time goes by once. A job there survives a restart. |
+| Something runs | Waiting is not idling: start the next independent step. Long commands run through jobs/jobs.py and are watched. A command that goes on by itself: `run_in_background`, never a bare `&`. | Time goes by once. A job there survives a restart. What was started with `&` nobody sees, and it stays behind. |
 | Work for others | By hand: `helper`. Real work: `worker`. A hard decision: `advisor`. Give them the person's words, copied. | A small model does small work as well, for far less usage. |
 | You repair | Right by construction: patching error after error means plan that piece again. | The third patch hides the fourth fault. |
 | You test | Test by code, with edge and failure cases. Never fake a result. Never print, send or commit secrets. | Only what was tried works. A secret that went out stays out. |

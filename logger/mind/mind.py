@@ -407,7 +407,7 @@ def main(a):
     try:
         if a[:1] == ["load"] and a[1:]: print(load(a[1:]))
         elif a[:1] == ["pack"] and len(a) > 2:
-            load(a[2:]); c = db()
+            load(a[2:]); c = db(); a[2:] = [os.path.abspath(f) + i[len(f):] if os.path.exists(f := re.sub(r":\d+(-\d+)?$", "", i)) else i for i in a[2:]]      # it is loaded from anywhere
             with c: c.execute("INSERT OR REPLACE INTO packs (name, items, at) VALUES (?,?,?)", (a[1].lstrip("@"), json.dumps(a[2:]), time.time()))
             print(f"saved @{a[1].lstrip('@')}")
         elif a == ["packs"]:

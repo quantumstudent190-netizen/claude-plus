@@ -142,12 +142,13 @@ def run():
     if not containers.MAC: psutil.Process().cpu_affinity([] if not containers.POSIX else list(range(containers.N)))                   # started from inside a container: out of it
     if not containers.POSIX: psutil.Process().nice(psutil.HIGH_PRIORITY_CLASS)   # it must still run when everything else is stuck
     seen, births, load, last, boxes = {(pid, s[2]) for pid, s in containers.snapshot().items()}, defaultdict(deque), deque(maxlen=15), 0, containers.Containers(log)
-    log("watchdog started")
+    told = ""; log("watchdog started")
     while True:
         try:
             snap = containers.snapshot()
             storm_guard(snap, seen, births, boxes.kin)
             boxes.tick(snap)
+            if (bad := containers.wrong()) != told: told = bad; log(f"the settings file {containers.CONF} does not count: {bad}" if bad else "the settings file is right again")
             pause_jobs(containers.config()["on"], snap)
             load.append(max(psutil.cpu_percent(), psutil.virtual_memory().percent)); avg = sum(load) / len(load)
             if time.time() - last >= (60 if avg >= 70 else 600): snapshot(); last = time.time()   # every minute while busy, else every 10

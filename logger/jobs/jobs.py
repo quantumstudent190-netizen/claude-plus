@@ -10,7 +10,7 @@
   jobs.py stop NAME                                     end a running job and everything it started
   jobs.py forget NAME                                   drop a finished job from the registry
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
-import json, os, re, shlex, shutil, sqlite3, subprocess, sys, time
+import json, locale, os, re, shlex, shutil, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent / "jobs"
@@ -94,11 +94,17 @@ def state(name, j):
     return "running" if alive(j.get("pid"), j.get("started")) or alive(j.get("child"), j.get("started")) else "lost (the runner died without an exit code)"
 
 
+def plain(line):
+    """a line of a log: the programs of a job write in UTF-8 or in the alphabet of this PC"""
+    try: return line.decode("utf-8")
+    except UnicodeDecodeError: return line.decode(locale.getpreferredencoding(False), "replace")
+
+
 def wrap(name):
     j = load()[name]
     log = open(HOME / f"{name}.log", "ab")
     flags = 0x00004000 if j.get("low") and os.name == "nt" else 0   # BELOW_NORMAL_PRIORITY_CLASS
-    env = {**os.environ, "PYTHONIOENCODING": os.environ.get("PYTHONIOENCODING") or "utf-8:replace"}      # into a file Windows would let Python write only its old alphabet: one Chinese word ended the job
+    env = {**os.environ, "PYTHONIOENCODING": os.environ.get("PYTHONIOENCODING") or ":backslashreplace"}      # a letter that Windows' old alphabet does not know ended a Python job; now it is written as \\u4e2d. The alphabet itself stays, for the job's own programs talk in it
     p = subprocess.Popen(j["cmd"], shell=True, cwd=j["cwd"], env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags | (0x08000000 if os.name == "nt" else 0))
     update(name, child=p.pid)
     code = p.wait()
@@ -193,17 +199,17 @@ def main(a):
     if c == "tail":
         if len(a) > 2 and not a[2].isdigit(): raise SystemExit("how many lines? a number, please")
         k = int(a[2]) if len(a) > 2 else 20
-        print("\n".join(Path(j["log"]).read_text(encoding="utf-8", errors="replace").splitlines()[-k:]) if Path(j["log"]).exists() else "(no log yet)"); return 0
+        print("\n".join(plain(x) for x in Path(j["log"]).read_bytes().splitlines()[-k:]) if Path(j["log"]).exists() else "(no log yet)"); return 0
     if c == "status":
         print(json.dumps(j | {"state": state(n, j)}, indent=1)); print("--- log tail ---")
         main(["tail", n, "15"]); return 0
     if c == "stop":
         if state(n, j) != "running": print(f"{n} is not running: {state(n, j)}"); return 0
-        import psutil
+        import psutil; sys.path.append(str(HOME.parent / "hooks")); import family
         if not alive(j.get("pid"), j.get("started")) and not alive(j.get("child"), j.get("started")): raise SystemExit(f"{n} is starting this moment: try again in a second")
         tree = []
         for pid in (j.get("pid"), j.get("child")):                                                # the runner may be gone while its command goes on
-            try: p = psutil.Process(pid) if alive(pid, j.get("started")) else None; tree += [*p.children(recursive=True), p] if p else []
+            try: p = psutil.Process(pid) if alive(pid, j.get("started")) else None; tree += family.family(p) if p else []      # also what a shell let go
             except psutil.Error: pass
         tree = list(dict.fromkeys(tree))                                                      # its runner first told it to end would write an exit code: end all at once
         for x in tree:
