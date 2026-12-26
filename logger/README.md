@@ -79,8 +79,8 @@ looks every 2 seconds, and at once when you click another window, and closes not
 **No game runs:** everybody may use the whole PC except one thread, and the place in line decides. A heavy job gives way the moment your window needs the processor.
 **A game runs:** nobody touches the threads of the game. Claude may only fill the PC up to 60%, background programs up to 90%, counting what everyone uses.
 
-Measured four times on empty Windows PCs with 4 threads (`watchdog/measure_feel.py`: a made-up window draws 60 pictures a second beside a job that wants everything). With the place in line and one thread
-free, no picture came late, and the job got 57% to 66% more done than under the ceiling of 60% that Claude+ had before. Without a place in line, 3% to 21% of the pictures came late.
+Measured eight times on empty Windows PCs with 4 threads (`watchdog/measure_feel.py`: a made-up window draws 60 pictures a second beside a job that wants everything). With the place in line and one thread
+free, no picture came late, and the job got 54% to 66% more done than under the ceiling of 60% that Claude+ had before. Without a place in line, up to 22% of the pictures came late.
 
     python watchdog/containers.py                      show the containers
     python watchdog/containers.py claude 40            move the ceiling for the time a game runs
