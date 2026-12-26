@@ -10,7 +10,7 @@
   jobs.py stop NAME                                     end a running job and everything it started
   jobs.py forget NAME                                   drop a finished job from the registry
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
-import json, os, re, sqlite3, subprocess, sys, time
+import json, os, re, shlex, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent / "jobs"
@@ -25,8 +25,8 @@ def open_goals():
     try:
         with sqlite3.connect(DB) as c:
             return {r[0]: r[1] for r in c.execute("SELECT id, words FROM goals WHERE done IS NULL")}
-    except Exception:
-        return {}
+    except sqlite3.Error as e:
+        raise SystemExit(f"the notebook {DB} cannot be read now ({e}); no job was started")
 
 
 def load():
@@ -91,7 +91,7 @@ def state(name, j):
         code = ex.read_text().strip()
         return ("done" if code == "0" else f"failed (exit {code})")
     if not j.get("pid") and time.time() - time.mktime(time.strptime(j["started"], "%Y-%m-%d %H:%M:%S")) < 60: return "running"   # its runner is starting this instant
-    return "running" if alive(j.get("pid"), j.get("started")) else "lost (the runner died without an exit code)"
+    return "running" if alive(j.get("pid"), j.get("started")) or alive(j.get("child"), j.get("started")) else "lost (the runner died without an exit code)"
 
 
 def wrap(name):
@@ -103,6 +103,16 @@ def wrap(name):
     code = p.wait()
     (HOME / f"{name}.exit").write_text(str(code))
     update(name, ended=time.strftime("%Y-%m-%d %H:%M:%S"))
+
+
+def line(words):
+    """the command for the shell. One word: a whole command line, as it is. Several: each stays one word, only && || | > < stay signs of the shell"""
+    if len(words) < 2: return "".join(words)
+    signs = ("&&", "||", "|", "&", ">", ">>", "<", "2>&1", ";")
+    def quoted(w):
+        if os.name != "nt": return shlex.quote(w)
+        q = subprocess.list2cmdline([w]); return f'"{q}"' if not q.startswith('"') and any(c in q for c in "&|<>^()") else q
+    return " ".join(w if w in signs else quoted(w) for w in words)
 
 
 def main(a):
@@ -122,15 +132,18 @@ def main(a):
             elif rest[0] == "--goal": goal = int(rest[1]); rest = rest[2:]
             elif rest[0] == "--low": low = True; rest = rest[1:]
             else: raise SystemExit(f"unknown option {rest[0]}")
-        cmd = subprocess.list2cmdline(rest[1:]) if len(rest) > 1 else ""   # keeps quotes: " ".join turned bash -c "a; b" into a hung python prompt (2026-12-18)
+        cmd = line(rest[1:])   # keeps quotes: " ".join turned bash -c "a; b" into a hung python prompt (2026-12-18)
         if not cmd: raise SystemExit("give the command after --")
+        if not os.path.isdir(cwd): raise SystemExit(f"there is no folder {cwd}")
         if goal is None or goal not in open_goals():
             raise SystemExit(f"every job serves an open goal: --goal N (open goals: {sorted(open_goals())}; the logger-keeper agent sets one)")
         with _Lock():
           r = load()
           if name in r and state(name, r[name]) == "running": raise SystemExit(f"job {name} is still running")
-          for f in (HOME / f"{name}.exit", HOME / f"{name}.log"):
-            if f.exists(): f.unlink()
+          if twin := next((x for x in r if x != name and x.lower() == name.lower()), None): raise SystemExit(f"there is a job {twin} already: Windows takes both names for one file")
+          for f in (HOME / f"{name}.log", HOME / f"{name}.exit"):
+            try: f.unlink(missing_ok=True)
+            except OSError: raise SystemExit(f"a program of the last run of {name} still writes its log: end it with jobs.py stop {name}, or take another name")
           r[name] = {"cmd": cmd, "cwd": cwd, "low": low, "goal": goal, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": str(HOME / f"{name}.log")}
           save(r)
         flags = 0
@@ -175,8 +188,12 @@ def main(a):
     if c == "stop":
         if state(n, j) != "running": print(f"{n} is not running: {state(n, j)}"); return 0
         import psutil
-        if not alive(j.get("pid"), j.get("started")): raise SystemExit(f"{n} is starting this moment: try again in a second")
-        p = psutil.Process(j["pid"]); tree = [*p.children(recursive=True), p]                 # its runner first told it to end would write an exit code: end all at once
+        if not alive(j.get("pid"), j.get("started")) and not alive(j.get("child"), j.get("started")): raise SystemExit(f"{n} is starting this moment: try again in a second")
+        tree = []
+        for pid in (j.get("pid"), j.get("child")):                                                # the runner may be gone while its command goes on
+            try: p = psutil.Process(pid) if alive(pid, j.get("started")) else None; tree += [*p.children(recursive=True), p] if p else []
+            except psutil.Error: pass
+        tree = list(dict.fromkeys(tree))                                                      # its runner first told it to end would write an exit code: end all at once
         for x in tree:
             try: x.kill()
             except psutil.Error: pass

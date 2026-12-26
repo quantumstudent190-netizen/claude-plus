@@ -162,16 +162,43 @@ class UsageTests(unittest.TestCase):
 class WaitTests(unittest.TestCase):
     def test_outbox_queues(self):
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
-        S.OUTBOX = S.HOME / 'outbox.json'
+        S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda sid: (sid, None, None) if sid != 'nobody' else None
         S.tell('abc', 'hi'); S.tell('def', 'yo')
         self.assertEqual([m['session'] for m in json.loads(S.OUTBOX.read_text())], ['abc', 'def'])
         sent = []; old = S.resume; S.resume = lambda i, t: sent.append(t)
         try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox()
         finally: S.resume = old
         self.assertEqual(sent, ['hi', 'yo']); self.assertFalse(S.OUTBOX.exists())
+    def test_tell(self):
+        """a chat nobody knows is refused; with usage free the words go at once"""
+        import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True); signin('A'); self.assertEqual(R('save', 'Zeta'), 0)
+        S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda sid: (sid, None, None) if sid != 'nobody' else None
+        for sid in ('nobody', '', '../x'): self.assertRaises(S.Fail, S.tell, sid, 'hi')
+        self.assertFalse(S.OUTBOX.exists()); sent = []; old = S.resume; S.resume = lambda i, t: sent.append(t)
+        try:
+            for pct, want in ((100, 'queued for abc'), (10, 'sent to abc')):
+                (S.HOME / 'usage.json').write_text(json.dumps({'Zeta': {'percent': pct, 'hourly': {'percent': pct, 'resets_at': '2099-01-01T00:00'}}})); self.assertEqual(S.tell('abc', str(pct)), want)
+        finally: S.resume = old
+        self.assertEqual(sent, ['100', '10'])
+    def test_stopped_half_way(self):
+        """an add that fails changes nothing; a save stopped between its last two steps loses nothing; damaged notes and wrong words are said plainly"""
+        import shutil, io, contextlib; shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); self.assertEqual(R('save', 'Zeta'), 0); before = who(); real = S.write_config
+        def full(cfg): raise OSError('disk full')
+        S.write_config = full
+        try: self.assertEqual(R('add', 'Alfa'), 1)
+        finally: S.write_config = real
+        self.assertEqual((who(), S.state()['current']), (before, 'Zeta'))
+        a = S.HOME / 'accounts'; os.replace(a / 'Zeta', a / 'Zeta.old'); shutil.copytree(a / 'Zeta.old', a / 'Zeta.tmp')
+        self.assertEqual((S.accounts(), S.state()['current']), (['Zeta'], 'Zeta')); self.assertEqual(R('add', 'Alfa'), 0); signin('B'); self.assertEqual(R('switch', 'Zeta'), 0); self.assertEqual(who(), before)
+        for bad in ('R&D', 'a%b', 'x.old', 'x.tmp', 'a^b'): self.assertEqual(R('add', bad), 1)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err): self.assertEqual(R('switch', 'My', 'Work'), 1)
+        self.assertIn('switch "My Work"', err.getvalue())
+        (S.HOME / 'state.json').write_text('{broken'); s = S.state(); self.assertEqual((s['current'], s['autoSwitch']), ('Zeta', False)); S.heal(); self.assertEqual(R('json'), 0)
+        self.assertEqual(R('remove', 'Alfa'), 0); self.assertEqual(S.accounts(), ['Zeta'])
     def test_after_switch_skips_stale_reset_notes(self):
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
-        S.OUTBOX = S.HOME / 'outbox.json'
+        S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda sid: (sid, None, None) if sid != 'nobody' else None
         S.tell('abc', 'Usage reset: the Alfa account reset at 8:50 PM.'); S.tell('abc', 'keep me')
         sent = []; old = S.resume; S.resume = lambda i, t: sent.append(t)
         try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox(after_switch=True)
@@ -296,7 +323,7 @@ class WakeTests(unittest.TestCase):
         log = []; names = ('stopped_sessions', 'close_app', 'open_app', 'sync_chats', 'resume', 'session_info', 'OUTBOX')
         old = {n: getattr(S, n) for n in names}; self.addCleanup(lambda: [setattr(S, n, v) for n, v in old.items()])
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B')
-        S.OUTBOX = S.HOME / 'outbox.json'; S.tell('b', 'own words'); S.session_info = lambda s: (s, None, None)
+        S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda s: (s, None, None); S.tell('b', 'own words')
         S.stopped_sessions = lambda: (log.append('list'), [('a', None, None), ('b', None, None), ('c', None, None)])[1]
         S.close_app = lambda: log.append('close'); S.open_app = lambda: log.append('open'); S.sync_chats = lambda: ''
         S.resume = lambda s, text: log.append((s[0], 'own' if text == 'own words' else 'std'))

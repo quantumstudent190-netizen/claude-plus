@@ -20,10 +20,12 @@ STORM_NEW, STORM_SECONDS, STORM_KEEP = 40, 20, 10   # 40 new copies of one progr
 
 
 def log(msg):
-    HOME.mkdir(parents=True, exist_ok=True)
-    with open(LOG, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
-    lines = LOG.read_text(encoding="utf-8").splitlines()
-    if len(lines) > 20000: LOG.write_text("\n".join(lines[-10000:]) + "\n", encoding="utf-8")
+    try:
+        HOME.mkdir(parents=True, exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+        lines = LOG.read_text(encoding="utf-8").splitlines()
+        if len(lines) > 20000: LOG.write_text("\n".join(lines[-10000:]) + "\n", encoding="utf-8")
+    except (OSError, ValueError): pass                           # a full disk or a held file never ends the watchdog
 
 
 def notify(msg):
@@ -61,7 +63,8 @@ def snapshot(why=""):
 def job_procs(snap):
     """every process of a running background job (the job and all it started), with its job's entry"""
     try: reg = json.loads(REG.read_text(encoding="utf-8"))
-    except (OSError, ValueError): return []
+    except FileNotFoundError: return []
+    except (OSError, ValueError): return None                    # cannot be read this moment: that is not "no jobs"
     kids, out = defaultdict(list), []
     for pid, v in snap.items(): kids[v[0]].append(pid)
     for n, j in reg.items():
@@ -111,7 +114,9 @@ def pause_jobs(on, snap):
     ram = psutil.virtual_memory().percent
     global stopped_some
     if not stopped_some and not (on and ram > 90): return   # nothing to pause or resume: skip the expensive look
-    procs = job_procs(snap); stopped_some = on and ram > 90
+    procs = job_procs(snap)
+    if procs is None: return                                 # what is paused is looked at again next time
+    stopped_some = on and ram > 90
     acted = set()   # one line per job and action, not one per process
     heavy = sorted({(j["started"], n) for n, j, _ in procs if j.get("low")})
     for k, (_, n) in enumerate(heavy):   # the oldest heavy job always runs

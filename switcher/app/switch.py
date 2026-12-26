@@ -2,7 +2,7 @@
 files that hold the sign-in while Claude is closed. Values are moved, never read.
 Usage: switch.py list | current | save NAME | switch NAME | add NAME | remove NAME
        [--no-restart]  (skip closing/reopening Claude; for tests and manual use)"""
-import ctypes, json, os, re, shutil, subprocess, sys, time
+import contextlib, ctypes, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 POSIX, MAC = os.name != 'nt', sys.platform == 'darwin'
 
@@ -25,10 +25,16 @@ NO_WIN = 0 if POSIX else 0x08000000
 class Fail(Exception): pass
 class Busy(Fail): pass
 
+def notes():
+    """state.json as it stands. Damaged: only who is signed in is known again, and nothing changes the account by itself until you allow it"""
+    p = HOME / 'state.json'
+    try: s = json.loads(p.read_text()) if p.exists() else {'current': None}
+    except ValueError: s = None
+    return s if isinstance(s, dict) else {'current': None, 'autoSwitch': False}
+
 def state():
     """the switcher's notes, with `current` corrected by who is really signed in: a sign-in by hand never told us"""
-    p = HOME / 'state.json'
-    s = json.loads(p.read_text()) if p.exists() else {'current': None}
+    s = notes()
     s['current'] = really(s.get('current')); return s
 
 def really(noted):
@@ -40,15 +46,20 @@ def really(noted):
     if hit: return noted if noted in hit else hit[0]
     return noted if noted and not owner_id(noted) else None            # just added and not saved yet, or a stranger
 
+def folder(name):
+    """where a saved sign-in lies. NAME.old: a save was stopped between its two last steps, so the copy before it counts"""
+    d = HOME / 'accounts' / name; old = d.with_name(name + '.old')
+    return old if not d.exists() and old.exists() else d
+
 def owner_id(name):
-    try: return json.loads((HOME / 'accounts' / name / 'auth.json').read_text()).get('lastKnownAccountUuid')
+    try: return json.loads((folder(name) / 'auth.json').read_text()).get('lastKnownAccountUuid')
     except (OSError, ValueError): return None
 
 def heal():
     """write the corrected name down, for the programs that read the notes themselves"""
     p = HOME / 'state.json'
     if not p.exists() or (HOME / 'switching').exists(): return         # in the middle of a switch the two differ for a moment
-    noted = json.loads(p.read_text()).get('current')
+    noted = notes().get('current')
     if noted == (s := state())['current']: return
     if noted in accounts(): s['ended'] = sorted({*s.get('ended', []), noted})      # left with Log out, not by us: that ends its sign-in at Anthropic, so the saved copy is dead (2026-12-23)
     put_state(s)
@@ -59,11 +70,12 @@ def put_state(s):
 
 def accounts():
     d = HOME / 'accounts'
-    return sorted(p.name for p in d.iterdir() if (p / 'auth.json').exists()) if d.exists() else []
+    return sorted({p.name.removesuffix('.old') for p in d.iterdir() if (p / 'auth.json').exists() and p.suffix != '.tmp'}) if d.exists() else []
 
-def check_name(n):
+def check_name(n, new=False):
     if not n or n.strip() != n or any(c in n for c in '\\/:*?"<>|') or n in ('.', '..'):
         raise Fail(f'bad account name: {n!r}')
+    if new and (any(c in n for c in '&^%!') or n.endswith(('.old', '.tmp'))): raise Fail(f'bad account name: {n!r}. Not in a name: & ^ % ! and .old or .tmp at its end')
 
 def read_config():
     p = DATA / 'config.json'
@@ -87,36 +99,43 @@ def save(name):
     except OSError:
         shutil.rmtree(tmp, ignore_errors=True); raise
     (tmp / 'auth.json').write_text(json.dumps({k: cfg[k] for k in KEYS if k in cfg}))
-    old = dst.with_name(name + '.old'); shutil.rmtree(old, ignore_errors=True)
-    if dst.exists(): os.replace(dst, old)
+    old = dst.with_name(name + '.old')
+    if dst.exists(): shutil.rmtree(old, ignore_errors=True); os.replace(dst, old)
     os.replace(tmp, dst); shutil.rmtree(old, ignore_errors=True)
     s = state(); s['current'] = name; s['ended'] = [a for a in s.get('ended', []) if a != name]; put_state(s)
 
-def restore(name):
-    src = HOME / 'accounts' / name
-    if not (src / 'auth.json').exists(): raise Fail(f'no saved account called {name!r}')
+@contextlib.contextmanager
+def all_or_nothing():
+    """the sign-in is copied to last-before-switch first and comes back when a step fails: half of one account and half of another is worse than none"""
     bak = HOME / 'last-before-switch'; shutil.rmtree(bak, ignore_errors=True); (bak / 'Network').mkdir(parents=True)
     for f in FILES + ['config.json']:
         if (DATA / f).exists(): shutil.copy2(DATA / f, bak / f)
-    try:
+    try: yield
+    except (OSError, ValueError, Fail):
+        for f in FILES + ['config.json']:
+            if (bak / f).exists(): shutil.copy2(bak / f, DATA / f)
+            elif (DATA / f).exists(): os.remove(DATA / f)
+        raise
+
+def restore(name):
+    src = folder(name)
+    if not (src / 'auth.json').exists(): raise Fail(f'no saved account called {name!r}')
+    with all_or_nothing():
         for f in FILES:
             if (src / f).exists(): (DATA / f).parent.mkdir(exist_ok=True); shutil.copy2(src / f, DATA / f)
             elif (DATA / f).exists(): os.remove(DATA / f)
         cfg = read_config(); auth = json.loads((src / 'auth.json').read_text())
         for k in KEYS: cfg.pop(k, None)
         cfg.update(auth); write_config(cfg)
-    except (OSError, ValueError):                                      # half of one account and half of another is worse than none
-        for f in FILES + ['config.json']:
-            if (bak / f).exists(): shutil.copy2(bak / f, DATA / f)
-        raise
 
 def sign_out_locally():
     """Empty sign-in for adding a new account, without /logout (which can revoke the saved token)."""
-    for f in FILES:
-        if (DATA / f).exists(): os.remove(DATA / f)
-    cfg = read_config()
-    for k in KEYS: cfg.pop(k, None)
-    write_config(cfg)
+    with all_or_nothing():
+        for f in FILES:
+            if (DATA / f).exists(): os.remove(DATA / f)
+        cfg = read_config()
+        for k in KEYS: cfg.pop(k, None)
+        write_config(cfg)
 
 def app_pids():
     """Claude desktop's own processes (not the Claude Code command line, which is also claude.exe)."""
@@ -202,8 +221,12 @@ def _read_session(f):
 OUTBOX = HOME / 'outbox.json'
 def tell(sid, text):
     """Queue a message for a session; it is sent when Claude has usage free."""
+    if not re.fullmatch(r'[\w-]+', sid) or not session_info(sid): raise Fail(f'no chat with the number {sid!r}: tell SESSION_ID TEXT')
     box = json.loads(OUTBOX.read_text('utf-8')) if OUTBOX.exists() else []
     box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
+    import badge
+    now = usage().get(state()['current'])
+    if now and badge.blocked_until(now) is None and flush_outbox(): return f'sent to {sid}'      # there is usage: nothing to wait for
     return f'queued for {sid}'
 
 def flush_outbox(after_switch=False):
@@ -399,7 +422,7 @@ def entry(pid):
 def step(what): print(time.strftime('%Y-%m-%d %H:%M:%S'), what, flush=True)      # switch.log: where a slow restart loses its time
 
 def run_checks(cmd, name):
-    check_name(name)
+    check_name(name, new=cmd in ('save', 'add') and name not in accounts())
     if cmd == 'save':
         if not any(k in read_config() for k in KEYS[:2]): raise Fail('Claude is not signed in: nothing to save')
         return
@@ -424,7 +447,8 @@ def run(cmd, name, restart):
     if cmd == 'remove':
         check_name(name)
         if name not in accounts(): raise Fail(f'no saved account called {name!r}')
-        shutil.rmtree(HOME / 'accounts' / name)
+        for d in (HOME / 'accounts' / name, HOME / 'accounts' / (name + '.old')):
+            if d.exists(): shutil.rmtree(d)
         if s['current'] == name: s['current'] = None; put_state(s)
         return f'removed {name}'
     run_checks(cmd, name)
@@ -475,7 +499,9 @@ def main(argv):
     if '--log' in argv: sys.stdout = sys.stderr = open(HOME / 'switch.log', 'a', encoding='utf-8', buffering=1)      # each writes at the end: through a shared handle they wrote over each other
     restart = '--no-restart' not in argv
     args = [a for a in argv if a not in ('--no-restart', '--here', '--log', '--resume-latest')]   # --resume-latest: old name, every restart wakes all now
-    if not args: print(__doc__); return 2
+    for out in (sys.stdout, sys.stderr): getattr(out, 'reconfigure', lambda **k: None)(encoding='utf-8', errors='replace')      # a name may hold any letter
+    if not args or args[0] in ('-h', '--help', 'help'): print(__doc__); return 0 if args else 2
+    if len(args) > 2 and args[0] in ('switch', 'add', 'save', 'remove'): print(f'error: one name, please. A name with spaces goes in quotes: {args[0]} "{" ".join(args[1:])}"', file=sys.stderr); return 1
     restarts = restart and args[0] in ('switch', 'add', 'save')
     if restarts and '--here' not in argv:
         try: run_checks(args[0], args[1] if len(args) > 1 else ''); detach(args)

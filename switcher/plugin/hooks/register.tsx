@@ -3,7 +3,7 @@ import type { Register } from 'claude-code'
 type Known = { accounts: string[]; current: string | null }
 
 // The installer puts the app in %LOCALAPPDATA%; PowerShell finds it for each user, spaces in the path included.
-const q = (a: string) => "'" + a.replace(/'/g, "''") + "'"
+const q = (a: string) => "'\"" + a.replace(/'/g, "''") + "\"'"      // in quotes for cmd too: python.cmd would take an & in a name for a second command
 const ps = (cmd: string) => ['powershell', '-NoProfile', '-NonInteractive', '-Command',
   "$a=Join-Path $env:LOCALAPPDATA 'claude-account-switcher\\app'; " + cmd]
 // Linux and macOS: Claude+ keeps it in its own folder.

@@ -26,17 +26,19 @@ New-Item -ItemType Directory -Force "$dest\app" | Out-Null
 Get-ChildItem "$src\app" -File | Where-Object { $_.Extension -in '.py','.html' -and $_.Name -notlike 'test_*' } | Copy-Item -Destination "$dest\app" -Force
 Get-ChildItem "$dest\app" -File | Where-Object { $_.Extension -in '.py','.html' -and ($_.Name -like 'test_*' -or -not (Test-Path (Join-Path "$src\app" $_.Name))) } | Remove-Item -Force   # what an older version brought and this one does not
 $pyw = Join-Path (Split-Path $pyexe) 'pythonw.exe'
-Set-Content "$dest\app\python.cmd" "@`"$pyexe`" %*" -Encoding ascii
-Set-Content "$dest\app\open.cmd" "@start `"`" `"$pyw`" `"$dest\app\ui.py`"" -Encoding ascii
+function Short($p) { foreach ($n in 'LOCALAPPDATA', 'USERPROFILE') { $v = [Environment]::GetEnvironmentVariable($n); if ($v -and $p.StartsWith($v, 'OrdinalIgnoreCase')) { return "%$n%" + $p.Substring($v.Length) } }; $p }   # a user name with letters like é never stands in the file itself
+Set-Content "$dest\app\python.cmd" "@`"$(Short $pyexe)`" %*" -Encoding oem
+Set-Content "$dest\app\open.cmd" "@start `"`" `"$(Short $pyw)`" `"$(Short "$dest\app\ui.py")`"" -Encoding oem
 
 # 3. Tray icon, started with Windows
 $startup = [Environment]::GetFolderPath('Startup')
-Set-Content "$startup\Claude account switcher.vbs" "CreateObject(`"WScript.Shell`").Run `"`"`"$pyw`"`" `"`"$dest\app\tray.py`"`"`", 0, False" -Encoding ascii
+Set-Content "$startup\Claude account switcher.vbs" "CreateObject(`"WScript.Shell`").Run `"`"`"$pyw`"`" `"`"$dest\app\tray.py`"`"`", 0, False" -Encoding unicode
 Start-Process $pyw "`"$dest\app\tray.py`"" -WindowStyle Hidden
 
 # 4. The Claude Code plugin: right-click menu rows, "Accounts..." opens the window (our old /account command goes away, your own stays)
 $acc = Join-Path $env:USERPROFILE '.claude\commands\account.md'
 if ((Test-Path $acc) -and (Select-String -Path $acc -Pattern 'claude-account-switcher|claude-switch' -Quiet)) { Remove-Item $acc -Force }
+$ErrorActionPreference = 'Continue'   # from here on a warning of the claude command is no reason to stop
 if (Get-Command claude -EA SilentlyContinue) {
   $mk = $src   # the switcher's marketplace is its own folder (Claude+ keeps it under switcher/)
   claude plugin marketplace add $mk 2>&1 | Out-Null

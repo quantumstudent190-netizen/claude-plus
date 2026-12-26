@@ -47,6 +47,28 @@ class LoggerData(unittest.TestCase):
         usage_feed.feed([{'kind': 'five_hour', 'percentUsed': 5}], 'Q')
         self.assertEqual(json.loads(usage_store.USAGE.read_text())['Q']['percent'], 5)
 
+    def test_many_writers_and_a_held_file(self):
+        """ten programs write at the same time: every account is there afterwards. A file that cannot be read is no empty one"""
+        import subprocess
+        usage_store.USAGE.unlink(missing_ok=True); code = 'import sys; sys.path.insert(0, sys.argv[1]); import usage_store as u; from pathlib import Path; u.USAGE = Path(sys.argv[2])\nfor i in range(15): u.save(sys.argv[3], "x", i, "5-hour", "")'
+        L = [subprocess.Popen([sys.executable, '-c', code, str(HERE), str(usage_store.USAGE), f'acc{i}'], stderr=subprocess.PIPE) for i in range(10)]
+        for p in L: self.assertEqual((p.communicate()[1], p.returncode), (b'', 0))
+        d = json.loads(usage_store.USAGE.read_text()); self.assertEqual({k: v['percent'] for k, v in d.items()}, {f'acc{i}': 14 for i in range(10)}); self.assertEqual(list(TMP.glob('usage.*')), [usage_store.USAGE])
+        real = usage_store.Path.read_text
+        def held(p, *a, **k): raise PermissionError(p)
+        usage_store.Path.read_text = held
+        try: self.assertRaises(PermissionError, usage_store.save, 'Q', 'x', 1, '5-hour', '')
+        finally: usage_store.Path.read_text = real
+        self.assertEqual(json.loads(usage_store.USAGE.read_text()), d)
+
+    def test_a_new_account_is_known(self):
+        """an account just added has no saved copy yet; its readings are its own all the same"""
+        import switch as S
+        old = S.state, S.read_config, S.owner_id; S.state, S.read_config, S.owner_id = (lambda: {'current': 'Home'}), (lambda: {'lastKnownAccountUuid': 'u2'}), (lambda n: {'Work': 'u1'}.get(n))
+        try:
+            for mine, want in (('u2', 'Home'), ('u1', 'Work'), ('u3', None)): os.environ['CLAUDE_CODE_ACCOUNT_UUID'] = mine; os.environ.pop('CLAUDE_CODE_USER_EMAIL', None); self.assertEqual(usage_feed.session_account(['Work']), want)
+        finally: S.state, S.read_config, S.owner_id = old; os.environ.pop('CLAUDE_CODE_ACCOUNT_UUID')
+
 
 class Page(unittest.TestCase):
     def test_add_button_has_no_square_hover(self):

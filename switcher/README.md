@@ -28,7 +28,7 @@ The window shows each account's usage (for example "66% · resets 4:40 PM"), han
 python "$LOCALAPPDATA/claude-account-switcher/app/switch.py" json
 python "$LOCALAPPDATA/claude-account-switcher/app/switch.py" switch NAME
 ```
-`switch.py tell SESSION_ID text` queues a message for any Claude Code session, sent once usage is free. `json` lists accounts, the current one and usage.
+`switch.py tell SESSION_ID text` queues a message for any Claude Code session, sent at once when there is usage, else as soon as it is free. `json` lists accounts, the current one and usage.
 
 ## Use it
 

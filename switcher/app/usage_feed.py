@@ -35,6 +35,10 @@ def session_account(names):
         import switch as S
         hit = [n for n in names if S.owner_id(n) == mine]
         if hit: return hit[0]
+        now = S.state()['current']                       # an account just added has no saved copy yet: it is the one signed in now
+        try:
+            if now and S.read_config().get('lastKnownAccountUuid') == mine: return now
+        except (S.Fail, OSError, ValueError): pass
     email = os.environ.get('CLAUDE_CODE_USER_EMAIL', '').strip().lower()
     if email:
         try:
