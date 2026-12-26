@@ -76,6 +76,22 @@ class Folders(unittest.TestCase):
 
 
 class Search(unittest.TestCase):
+    def test_many_at_the_same_moment(self):
+        """a new notebook opened by many chats at once loses nothing; copies at the same moment each stand alone; half a copy never stays"""
+        import subprocess; from concurrent.futures import ThreadPoolExecutor
+        for k in range(4):
+            env = {**os.environ, "LOGGER_DB": str(TMP / f"new{k}" / "logger.db")}; go = lambda i: subprocess.run([sys.executable, str(Path(L.__file__)), "write", f"n{i}", "x"], env=env, capture_output=True, text=True)
+            with ThreadPoolExecutor(8) as ex: r = list(ex.map(go, range(8)))
+            self.assertEqual([x.returncode for x in r], [0] * 8, [x.stderr[-300:] for x in r])
+        d = TMP / "many"; d.mkdir(); (d / "a.txt").write_text("v"); L.acquire(d, "OWNER")
+        with ThreadPoolExecutor(6) as ex: got = [*ex.map(lambda i: L.snapshot(d)["safe"], range(6)), *ex.map(lambda i: L.duplicate(d, "ME")["work_in"], range(6))]
+        self.assertEqual(len(set(got)), 12); self.assertTrue(all((Path(g) / "a.txt").read_text() == "v" for g in got))
+        before = set(TMP.rglob("*")); import shutil; old = shutil.copytree
+        def broken(src, to, **k): (Path(to) / "half").write_text("x"); raise shutil.Error([("a", "b", "is in use")])
+        shutil.copytree = broken
+        try: self.assertRaisesRegex(ValueError, "is in use", L.snapshot, d)
+        finally: shutil.copytree = old
+        self.assertFalse([f for f in set(TMP.rglob("*")) - before if f.name == "half"]); L.release(d)
     def test_search_everywhere(self):
         # a fake chat transcript tree, indexed in its own temporary database
         root = TMP / "tx"; (root / "proj").mkdir(parents=True)
@@ -90,6 +106,8 @@ class Search(unittest.TestCase):
         try:
             L.log_write("zebracorn plan", "the reader takes zebracorn files", session="S1")
             L.state_set("fact", "zebracorn-format", "one record per line", "S1")
+            L.log_write("Übung in Łódź", r"look at C:\Users\x\file_1.txt, it's 100% done"); L.log_write("other", "C:/Users/x/fileA1.txt, 100 done")
+            for w in (r"C:\Users\x\file_1.txt", "übung", "ÜBUNG", "ŁÓDŹ", "it's", "100%", "file_1", "'it's 100%'", '"in Łódź"', "Übung DONE"): self.assertEqual(L.search(w, where="notes")["found"], 1, w)
             r = L.search("zebracorn")
             where = sorted(h["in"] for h in r["hits"])
             self.assertEqual(where.count("chat"), 3, r)            # user words, Claude's text + tool call, tool result

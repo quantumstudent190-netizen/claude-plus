@@ -216,5 +216,5 @@ def main(a):
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(errors="replace")   # progress bars in logs crashed tail on cp1252 (2026-12-18)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # progress bars in logs crashed tail on cp1252 (2026-12-18)
     sys.exit(main(sys.argv[1:]))

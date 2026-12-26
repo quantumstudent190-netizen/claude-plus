@@ -12,7 +12,7 @@ HERE = {"wget", "unzip", "expand-archive", "patch"}                             
 GIT = {"add", "am", "apply", "bisect", "checkout", "cherry-pick", "clean", "clone", "commit", "init", "merge", "mv", "pull", "rebase", "reset", "restore", "revert", "rm", "stash", "submodule", "switch"}
 ALL_ = {"rm", "rmdir", "unlink", "mkdir", "touch", "tee", "truncate", "mv", "chmod", "chown", "shred", "del", "erase", "rd", "ri", "md", "remove-item", "new-item", "ni", "move-item", "mi", "move", "ren", "rni", "rename-item", "clear-content", "clc"}      # every place they name is written
 LAST = {"cp", "ln", "rsync", "install", "scp", "copy", "xcopy", "robocopy", "copy-item", "cpi"}                  # they read the first places and write the last one
-FIRST = {"set-content", "sc", "add-content", "ac", "out-file", "tee-object"}                                    # the place first, then the text
+FIRST = {"set-content", "sc", "add-content", "ac", "out-file", "tee-object", "export-csv", "epcsv", "export-clixml"}                                    # the place first, then the text
 NO_PLACE = {"-value", "-encoding", "-itemtype", "-type", "-filter", "-include", "-exclude", "-inputobject", "-m", "--mode", "--reference", "-erroraction", "-ea"}      # the word behind these is no place
 
 
@@ -39,7 +39,9 @@ def writes(text, cwd, shell="Bash", deep=0):
     def end(piped=()):
         nonlocal cwd, words
         v = [bare(w, shell) for w in words]; words = []
-        while v and (v[0] in ("{", "}", "!", "if", "then", "else", "do", "while", "until", "sudo", "command", "nohup", "time", "env") or re.fullmatch(r"\w+=.*", v[0], re.S)): v = v[1:]
+        while v and (v[0] == "timeout" or v[0] in ("{", "}", "!", "if", "then", "else", "do", "while", "until", "sudo", "command", "nohup", "time", "env", "nice") or re.fullmatch(r"\w+=.*", v[0], re.S)):
+            if v[0] == "timeout": v = v[next((k for k, w in enumerate(v) if k and w[:1] != "-"), len(v)):]      # then its seconds
+            v = v[1:]
         if v and v[0] == "xargs": v = [w for w in v[1:] if not w.startswith("-")] + (list(piped) or ["."])      # its places come through the pipe: the words of the command before it, or names seen from here
         if not v: return []
         name, rest = os.path.basename(v[0].replace("\\", "/")).lower().removesuffix(".exe"), v[1:]; go = lambda ws: out.extend(place(w, cwd) for w in ws)
@@ -55,7 +57,8 @@ def writes(text, cwd, shell="Bash", deep=0):
         elif name == "git":
             at, i = cwd, 0
             while i < len(rest) and rest[i].startswith("-"):
-                if rest[i] == "-C" and i + 1 < len(rest): at = place(rest[i + 1], at)
+                if rest[i] in ("-C", "--work-tree") and i + 1 < len(rest): at = place(rest[i + 1], at)
+                elif rest[i].startswith("--work-tree="): at = place(rest[i][12:], at)
                 i += 2 if rest[i] in ("-C", "-c", "--git-dir", "--work-tree") else 1
             verb = rest[i:i + 1]; more = rest[i + 1:]
             if verb and verb[0] in GIT and more[:1] not in (["list"], ["show"], ["status"]) and "--dry-run" not in more:
@@ -71,7 +74,9 @@ def writes(text, cwd, shell="Bash", deep=0):
             if "x" in how or "--extract" in rest: go([at])
             elif re.search(r"[cru]", how) and (f := next((rest[k + 1] for k, w in enumerate(rest[:-1]) if re.fullmatch(r"-?[a-zA-Z]*f", w)), None)): go([f])
         elif name == "dd": go([w[3:] for w in rest if w.startswith("of=")])
-        elif name in LAST: to = [n for o, n in named if o in ("-destination", "-t", "--target-directory")]; go(to or plain[-1:] if len(plain) + len(named) > 1 else [])
+        elif name in ("robocopy", "xcopy"): go([w for w in rest if not re.fullmatch(r"/[-\w]+(:\S*)?", w)][1:2])      # /E and the like are options there
+        elif name == "cmd" and deep < 3 and rest[:1] and rest[0].lower() in ("/c", "//c", "/k", "//k"): out.extend(writes(rest[1] if len(rest) == 2 else " ".join(f"'{w}'" if " " in w else w for w in rest[1:]), cwd, "PowerShell", deep + 1))
+        elif name in LAST: to = [n for o, n in named if o in ("-destination", "-t", "--target-directory")]; go(to or (plain[-1:] if len(plain) + len(named) > 1 else []))
         elif name in FIRST: go([n for _, n in named] or plain[:1])
         elif name in ("sed", "perl") and any(re.match(r"-[a-zA-Z]*i|--in-place", w) for w in rest): go(plain if any(w in ("-e", "-f") for w in rest) else plain[1:])
         elif name == "find" and any(w in ("-delete", "-exec", "-execdir", "-ok") for w in rest) and ("-delete" in rest or any(w in ALL_ for w in rest)): go(rest[:next((k for k, w in enumerate(rest) if w.startswith("-")), 0)] or ["."])

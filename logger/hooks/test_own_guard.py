@@ -41,7 +41,7 @@ for c, want in [("ls -la | head -3", 1), ("cd /x && git status; grep -rn 'a > b'
     assert only_reads(c) == bool(want), c
 import time
 for c in ("a" * 5000 + " (", "$a$b" * 5000 + " (", " " * 5000 + "(", "x <<'E'\n" + "a\n" * 5000, "'a' \"b\" " * 5000):       # a long command never hangs the chat
-    for t in ("Bash", "PowerShell"): at = time.time(); judge(t, {"command": f"{L} " + c}); assert time.time() - at < 5, (t, c[:20])
+    for t in ("Bash", "PowerShell"): at = time.process_time(); judge(t, {"command": f"{L} " + c}); assert time.process_time() - at < 2, (t, c[:20])
 import subprocess
 def whole(c, limit=20):
     at = time.time(); r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "own_guard.py")], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": c}}), capture_output=True, text=True, encoding="utf-8"); assert time.time() - at < limit and not r.returncode, (c[:20], r.stderr[-300:]); return '"ask"' in r.stdout

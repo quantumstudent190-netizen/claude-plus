@@ -2,6 +2,7 @@
 the question is not shown; Claude is told to take the first option, log it, and go on. Only
 Claude's own questions: permission prompts are never touched."""
 import json, os, subprocess, sys
+for s in (sys.stdin, sys.stdout): getattr(s, "reconfigure", lambda **k: None)(encoding="utf-8", errors="replace")      # Windows would read and write another alphabet
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 AFK_MIN = 10

@@ -27,6 +27,12 @@ DB = Path(os.environ.get("LOGGER_DB") or Path(__file__).resolve().parent.parent 
 ALIVE_MIN = 15  # a session that has not checked in for this many minutes is "recent", not "alive"
 
 
+def _column(c, what):
+    try: c.execute("ALTER TABLE " + what)
+    except sqlite3.OperationalError as e:
+        if "duplicate column" not in str(e): raise                     # another chat added it in this very moment
+
+
 def db():
     DB.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB, timeout=30)
@@ -43,9 +49,9 @@ def db():
         CREATE INDEX IF NOT EXISTS logs_at ON logs(at);
         CREATE INDEX IF NOT EXISTS tasks_started ON tasks(started);""")
     if "by" not in [x[1] for x in c.execute("PRAGMA table_info(goals)")]:
-        c.execute("ALTER TABLE goals ADD COLUMN by TEXT")   # the session that wrote it, when it set it for another one
+        _column(c, "goals ADD COLUMN by TEXT")   # the session that wrote it, when it set it for another one
     if "folded" not in [x[1] for x in c.execute("PRAGMA table_info(logs)")]:
-        c.execute("ALTER TABLE logs ADD COLUMN folded INTEGER")   # the fold that summarises this note (originals are kept)
+        _column(c, "logs ADD COLUMN folded INTEGER")   # the fold that summarises this note (originals are kept)
     c.execute("CREATE TABLE IF NOT EXISTS folds (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, summary TEXT,"
               " first REAL, last REAL, n INTEGER, active INTEGER DEFAULT 1)")
     c.execute("CREATE TABLE IF NOT EXISTS folders (path TEXT PRIMARY KEY, owner TEXT, goal INTEGER, at REAL, safe TEXT, safe_at REAL)")
@@ -337,15 +343,15 @@ def search(keyword, where="all", limit=30, session="", budget=20):
     schedules ...), the tool-call log and every chat transcript (user, Claude, tool inputs/results).
     Several words = all must appear; "quoted words" = that exact phrase. Newest first. `where`: all or a comma list of
     notes,folds,goals,state,calls,chats. The chat index is brought up to date first (at most `budget` seconds)."""
-    import shlex
-    try: terms = [w.lower() for w in shlex.split(str(keyword)) if w.strip()]
-    except ValueError: terms = [w.lower() for w in str(keyword).split() if w.strip()]
+    terms = [w for w in ("".join(m).casefold() for m in re.findall(r"""'(.+?)'(?!\S)|"(.+?)"(?!\S)|(\S+)""", str(keyword))) if w.strip()]      # a path keeps its backslashes, don't its apostrophe
     if not terms: return {"error": "give a keyword"}
     want = {x.strip() for x in where.split(",")} if where != "all" else {"notes", "folds", "goals", "state", "calls", "chats"}
     hits = []
     def like(cols):
-        return " AND ".join([f"lower({cols}) LIKE ?"] * len(terms)), [f"%{w}%" for w in terms]
+        return " AND ".join(f"instr({'lower' if w.isascii() else 'low'}({cols}), ?) > 0" for w in terms), list(terms)      # SQLite's own lower() knows only a to z
+    low = lambda t: str(t or "").casefold()
     with db() as c:
+        c.create_function("low", 1, low)
         if "notes" in want:
             q, a = like("title||' '||coalesce(body,'')||' '||coalesce(tags,'')")
             for r in c.execute(f"SELECT id, at, title, body, folded, session FROM logs WHERE {q}" + (" AND session=?" if session else "") + " ORDER BY at DESC LIMIT ?", a + ([session] if session else []) + [limit]):
@@ -369,10 +375,10 @@ def search(keyword, where="all", limit=30, session="", budget=20):
     if "chats" in want:
         import sqlite3
         idx = tx_index(budget)
-        tc = sqlite3.connect(TX_DB, timeout=30); tc.row_factory = sqlite3.Row
+        tc = sqlite3.connect(TX_DB, timeout=30); tc.row_factory = sqlite3.Row; tc.create_function("low", 1, low)
         long_ = [w for w in terms if len(w) >= 3]   # the trigram index finds words of 3+ letters; shorter ones are checked by LIKE
-        sql = "SELECT text, role, session, project, at FROM tx WHERE " + " AND ".join(["tx MATCH ?"] * len(long_) + ["lower(text) LIKE ?"] * (len(terms) - len(long_)))
-        args = ['"' + w.replace('"', '""') + '"' for w in long_] + [f"%{w}%" for w in terms if len(w) < 3]
+        sql = "SELECT text, role, session, project, at FROM tx WHERE " + " AND ".join(["tx MATCH ?"] * len(long_) + [f"instr({'lower' if w.isascii() else 'low'}(text), ?) > 0" for w in terms if len(w) < 3])
+        args = ['"' + w.replace('"', '""') + '"' for w in long_] + [w for w in terms if len(w) < 3]
         if session: sql += " AND session=?"; args.append(session)
         for r in tc.execute(sql + " ORDER BY at DESC LIMIT ?", args + [limit]):
             hits.append({"in": "chat", "id": r["session"], "at": r["at"], "title": f"{r['role']} ({r['project']})", "text": _snip(r["text"], terms)})
@@ -504,13 +510,28 @@ def release(path):
     return {"released": k}
 
 
+def _copy(src, dest, skip=()):
+    """the whole folder into a new one; two at the same moment each get their own, and half a copy never stays"""
+    import itertools, shutil
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    for n in itertools.count(1):
+        to = dest if n == 1 else dest.with_name(f"{dest.name}-{n}")
+        try: to.mkdir(); break
+        except FileExistsError: continue
+    try: shutil.copytree(src, to, ignore=shutil.ignore_patterns(*skip), dirs_exist_ok=True)
+    except OSError as e:
+        shutil.rmtree(to, ignore_errors=True); first = e.args[0][0] if isinstance(e, shutil.Error) and e.args and e.args[0] else e
+        raise ValueError(f"{src} could not be copied whole, so no copy was kept: {first[-1] if isinstance(first, tuple) else first}") from None
+    return to
+
+
 def snapshot(path, why=""):
     """Save the folder's current files as its latest SAFE state (done by goal_done for the goal's folders)."""
-    import hashlib, shutil
+    import hashlib
     k = _norm(path)
     if not Path(k).is_dir(): raise ValueError(f"no folder {k}")
     dest = SAFE / f"{Path(k).name}-{hashlib.md5(k.encode()).hexdigest()[:6]}" / time.strftime("%Y%m%d-%H%M%S")
-    shutil.copytree(k, dest, ignore=shutil.ignore_patterns(*SKIP))
+    dest = _copy(k, dest, SKIP)
     (dest / ".safe-state.txt").write_text(f"{k}\n{iso(time.time())}\n{why}\n", encoding="utf-8")
     with db() as c: c.execute("UPDATE folders SET safe=?, safe_at=? WHERE path=?", (str(dest), time.time(), k))
     return {"folder": k, "safe": str(dest)}
@@ -518,13 +539,12 @@ def snapshot(path, why=""):
 
 def duplicate(path, session=None):
     """Your own copy of a folder's latest SAFE state, to work in (never in the owner's folder). None yet: of the folder as it is now."""
-    import shutil
     k = _norm(path)
     with db() as c: r = c.execute("SELECT safe FROM folders WHERE path=?", (k,)).fetchone()
     if not r: raise ValueError(f"{k} is not acquired: work in it normally")
     safe = r["safe"] if r["safe"] and Path(r["safe"]).is_dir() else snapshot(k, "as it was when another chat asked for a copy; no goal was done yet")["safe"]
     dest = WORK / f"{Path(k).name}-{who(session)[:8]}-{time.strftime('%Y%m%d-%H%M%S')}"
-    shutil.copytree(safe, dest)
+    dest = _copy(safe, dest)
     return {"from": safe, "work_in": str(dest)}
 
 

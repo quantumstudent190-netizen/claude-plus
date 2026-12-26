@@ -23,6 +23,9 @@ IN += ["# don't touch the build\nrm -rf build\necho 'done'", "curl -sLo x.zip ht
 must(True, *IN, cwd=F)
 must(True, f"tar -C '{P}' -xf a.tar", f"tar -czf '{P}/a.tgz' .", f"unzip a.zip -d '{P}'", f"curl -o '{P}/x' https://x", f"cd '{P}'\r\n# it's mine\r\nrm x\r\n")
 must(False, f"tar -czf mine.tgz -C '{P}' .", f"tar tf '{P}/a.tar'", f"unzip -l '{P}/a.zip'", f"unzip '{P}/a.zip' -d ./here", f"curl -s https://x | head", f"# rm '{P}/a'\nls", f"echo a#b > c", f"curl -o x https://x/y#z")
+must(True, "timeout 60 rm -rf x", "timeout --foreground 60 rm x", "nice rm x", cwd=F); must(True, f"git --git-dir='{P}/.git' --work-tree='{P}' checkout .", f"cmd //c del '{P}/a.txt'")
+must(True, f"robocopy C:/x '{P}' /E", f"robocopy C:/x '{P}' *.py /MIR /R:1", f"xcopy C:/x '{P}' /E /Y", f"gci C:/x | Copy-Item -Destination '{P}'", f"Get-Process | Export-Csv '{P}/p.csv'", f"cmd /c del \"{P}/a.txt\"", f"Compress-Archive x -DestinationPath '{P}/x.zip'", tool="PowerShell")
+must(False, f"robocopy '{P}' C:/x /E", f"xcopy '{P}' C:/x /E", f"gci '{P}' | Copy-Item -Destination ./here", f"cmd /c dir '{P}'", tool="PowerShell")
 must(True, "gci . | Remove-Item", "Invoke-WebRequest https://x -OutFile x.zip", "Expand-Archive ../a.zip", "<# it's\n fine #> rm x", cwd=F, tool="PowerShell"); must(True, f"gci '{P}' -Recurse | ? Name -like '*.o' | Remove-Item", f"iwr https://x -OutFile '{P}/x'", f"Expand-Archive a.zip -DestinationPath '{P}'", tool="PowerShell")
 must(False, f"Expand-Archive '{P}/a.zip' -DestinationPath ./here", f"gci '{P}' | Out-Null; Remove-Item x", f"Compress-Archive '{P}' mine.zip", tool="PowerShell")
 must(True, f"git -C '{P}' commit -am x", f"git -C '{P}' add -A", f'git -c a.b=c -C "{P}" pull', f"rm -rf '{P}'", f"cp mine.txt '{P}/'", f"cp -t '{P}' a b", f"echo 1 > '{P}/x'", f"cd '{P}' && git commit -m x", f"cd '{P}'\ntouch q", f"mv '{P}/a.txt' .", f"rm {P.replace(' ', chr(92) + ' ')}/a.txt",

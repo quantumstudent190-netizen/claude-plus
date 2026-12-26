@@ -348,7 +348,10 @@ def stop(v, sid, e):
 
 def show(sid="", hours="24"):
     """the log, oldest first: of one chat (the start of its number is enough), of this one, or of all"""
-    sid = "" if sid == "all" else sid or os.environ.get("CLAUDE_CODE_SESSION_ID", ""); hours = float(hours)
+    sid = "" if sid == "all" else sid or os.environ.get("CLAUDE_CODE_SESSION_ID", ""); m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*h?", str(hours))
+    if not m: sys.exit(f"how many hours? A number, please, not {hours!r}: door.py log all 24")
+    if not os.path.isfile(STORE): print("Nothing is written down yet: no chat has gone through the door."); return
+    hours = float(m[1])
     c = sqlite3.connect("file:" + STORE.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=4)
     try: L = c.execute("SELECT at, sid, what, said FROM log WHERE substr(sid,1,?)=? AND at>? ORDER BY at, rowid", (len(sid), sid, time.time() - hours * 3600)).fetchall()
     finally: c.close()

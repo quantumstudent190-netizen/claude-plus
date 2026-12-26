@@ -138,4 +138,4 @@ def main():
         time.sleep(2); n += 1
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": sys.stdin.reconfigure(encoding="utf-8", errors="replace"); main()      # the commands it looks for may hold any letter
