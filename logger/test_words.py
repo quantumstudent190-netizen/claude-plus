@@ -15,7 +15,7 @@ L, J, D, B = H / "logger/logger.py", H / "jobs/jobs.py", H / "hooks/door.py", H 
 for what, args, words in [("read a word", ["read", "x"], "Not done"), ("a day that is none", ["list", "garbage"], "Not done"), ("a time that is none", ["timer", "x", "notatime"], "Not done"),
                           ("no title", ["write", ""], "needs a title"), ("only blanks", ["write", "  "], "needs a title")]: tell(what, [L, *args], words, 1)
 tell("a good note", [L, "write", "a", "b"], '"id": 1', 0)
-for what, args, words, code in [("help", ["--help"], "jobs.py run NAME", 0), ("status without a name", ["status"], "which job?", 1), ("a job nobody knows", ["status", "zz"], "no job named zz", 1), ("no such command", ["dance"], "unknown command dance", 1),
+for what, args, words, code in [("help", ["--help"], "jobs.py run NAME", 0), ("status without a name", ["status"], "which job?", 1), ("a job nobody knows", ["status", "zz"], "no job named zz", 1), ("waiting for a job nobody knows", ["done", "zz"], "nothing to wait for", 0), ("no such command", ["dance"], "unknown command dance", 1),
                                 ("run alone", ["run"], "give the job a name", 1), ("a path as name", ["run", "../x", "--goal", "1", "--", "ls"], "give the job a name", 1), ("goal without number", ["run", "x", "--goal"], "number of an open goal", 1),
                                 ("goal in letters", ["run", "x", "--goal", "abc", "--", "ls"], "number of an open goal", 1), ("folder missing", ["run", "x", "--cwd"], "needs a folder", 1), ("nothing to run", ["run", "x", "--goal", "1"], "after --", 1)]: tell("jobs, " + what, [J, *args], words, code)
 for shape in ("[]", '{"a": {}}', '{"a": 5}', "null"): (H / "jobs/registry.json").write_text(shape); tell("jobs, list of the shape " + shape, [J, "ls"], "is no list of jobs", 1)
@@ -27,4 +27,4 @@ DB.write_bytes(b"broken" * 400)
 for args in (["goals"], ["write", "a", "b"], ["search", "a"]): tell("damaged notebook, " + args[0], [L, *args], "notebook-20260101.db", 1)
 if DB.read_bytes() != b"broken" * 400: bad.append("the damaged notebook was changed")
 shutil.rmtree(T, ignore_errors=True)
-print(*bad or ["ok: 31 wrong words, missing files and damaged data are answered in plain words"], sep="\n"); sys.exit(bool(bad))
+print(*bad or ["ok: 32 wrong words, missing files and damaged data are answered in plain words"], sep="\n"); sys.exit(bool(bad))

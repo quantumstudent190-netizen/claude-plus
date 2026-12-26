@@ -160,6 +160,7 @@ def main(a):
     if c not in ("status", "tail", "done", "stop", "forget"): raise SystemExit(f"unknown command {c}\n\n{__doc__}")
     if len(a) < 2: raise SystemExit(f"which job? jobs.py {c} NAME (all names: jobs.py ls --all)")
     n = a[1]
+    if n not in r and c == "done": print(f"no job named {n}: nothing to wait for"); return 0      # a watcher must end
     if n not in r: raise SystemExit(f"no job named {n}")
     j = r[n]
     if c == "done":
