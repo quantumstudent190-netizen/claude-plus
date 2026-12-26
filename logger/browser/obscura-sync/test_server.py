@@ -21,8 +21,8 @@ class T(unittest.TestCase):
         S.FILE.write_text(json.dumps([c('sid', '1'), c('new', 'x', 'b.com')]))         # Obscura logged in somewhere
         s, r = S.merge([c('sid', '1')]); self.assertEqual([x['name'] for x in s], ['new']); self.assertEqual(r, [])
         S.FILE.write_text(json.dumps([c('new', 'x', 'b.com')]))                        # Obscura logged out of a.com
-        s, r = S.merge([c('sid', '1'), c('new', 'x', 'b.com')]); self.assertEqual([x['name'] for x in r], ['sid'])
-        self.assertEqual(self.obs(), {'new': 'x'})
+        s, r = S.merge([c('sid', '1'), c('new', 'x', 'b.com')]); self.assertEqual((s, r), ([], [])); self.assertIn('sid', self.obs())      # only the hidden browser lost it: yours keeps it, and it comes back there
+        self.assertEqual(self.obs(), {'new': 'x', 'sid': '1'})
     def test_both_changed_browser_wins(self):
         S.merge([c('sid', '1')]); S.FILE.write_text(json.dumps([c('sid', 'obs')]))
         s, r = S.merge([c('sid', 'br')]); self.assertEqual(s, []); self.assertEqual(self.obs(), {'sid': 'br'})

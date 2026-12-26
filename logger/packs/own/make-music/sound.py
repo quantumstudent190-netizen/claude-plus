@@ -3,7 +3,8 @@ python sound.py level FILE.wav      to -14 LUFS
 SONG may be file.wav@104: the BPM that was ordered, for soft songs. Needs numpy and ffmpeg"""
 import re, subprocess, sys
 from pathlib import Path
-import numpy as np
+try: import numpy as np
+except ImportError: sys.exit("numpy is missing: pip install numpy")
 SR = 48000
 def read(p): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(np.float64)
 def measure(x, order=None):   # order = the BPM asked for: soft songs without drums are easily read 1.5 times too fast

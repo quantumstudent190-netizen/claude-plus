@@ -14,6 +14,10 @@
 - Windows hides files with a path of more than 259 letters. Chats of helpers often have one, so the search missed them, a working helper was called silent, and the account switcher could take a chat at work for a resting one. All parts see them now (`test_logger.py`, `test_wake.py`).
 - Account switcher: an account just added gets its usage readings (before, only after you had left it once). An `add` that fails puts the sign-in back. A save stopped half way loses nothing. Many readings at the same time lose none. `tell` refuses a chat it does not know and sends at once when there is usage. Names with & work in the menu; new names may not hold & ^ % !. Windows user names with letters like é work (`test_switch.py`, `test_plus.py`).
 - Jobs: a missing folder is said before the start; an & in a word no longer splits the command; a job whose starter was closed is still seen and can be stopped; `Build` and `build` no longer share files.
+- Kaggle: the answer of an older run never stands for a new one; a command without quotes or an unknown word is refused; files and commands with letters like é are sent; what git knows but is not there is named (`test_kaggle.py`).
+- Hidden browser: a site that signs it out never signs you out (`test_server.py`).
+- Lessons (`issues.py`): many chats at once lose none, a damaged list is kept aside, times are right in summer too, and what happens between the list and `done` comes next time (`test_issues.py`).
+- Packs: an update brings the newer version of a skill in a pack that is on; `film-music` and `make-music` come together. New songs never mix with older ones of the same name, and `online` makes the finished files too.
 - Watchdog: a job that waits for memory goes on even when the list of jobs could not be read for a moment.
 - Skill proposals measured anew on 200 real messages: 89% right; numbers in the README.
 - Wrong words, missing files, a damaged notebook: every command answers in plain words, and names the newest checked copy of the notebook (`test_words.py`).

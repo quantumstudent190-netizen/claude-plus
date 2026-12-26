@@ -6,10 +6,11 @@ settings.json beside this file, if you want: {"prefix": "plus", "places": 5}    
 import json, os, re, time, subprocess, sys, tarfile, pathlib, shutil
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HOME = pathlib.Path(__file__).resolve().parent
-SET = {"prefix": "plus", "places": 5, **(json.loads((HOME / "settings.json").read_text("utf-8")) if (HOME / "settings.json").exists() else {})}
+try: SET = {"prefix": "plus", "places": 5, **(json.loads((HOME / "settings.json").read_text("utf-8")) if (HOME / "settings.json").exists() else {})}
+except (ValueError, TypeError) as e: sys.exit(f"{HOME / 'settings.json'} is no list of settings ({e}). It should look like this: {{\"prefix\": \"plus\", \"places\": 5}}")
 P = SET["prefix"]
 SECRET = re.compile(r"(^|/)(\.env(\.(?!example|sample|template)[^/]*)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519)|kaggle\.json|credentials(\.json)?|secrets?\.(json|ya?ml|toml|txt)|[^/]*\.(pem|key|p12|pfx|jks|keystore|kdbx))$", re.I)
-def sh(*a): print(">", *a, flush=True); return subprocess.run(a, text=True, capture_output=True)
+def sh(*a): print(">", *a, flush=True); return subprocess.run(a, text=True, capture_output=True, encoding="utf-8", errors="replace")
 def user():
     """the Kaggle name of the person who is signed in"""
     if os.environ.get("KAGGLE_USERNAME"): return os.environ["KAGGLE_USERNAME"]
@@ -25,11 +26,17 @@ def push(name, repo, cmd, gpu=False, limit=0):
     if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", name): sys.exit("NAME: small letters, digits and - only, 30 at most (Kaggle's rule).")
     if not gpu and len(b := busy(name)) >= SET["places"]: sys.exit(f"{len(b)} notebooks are at work ({', '.join(k.split('-cpu-')[-1] for k in b)}) and {SET['places']} may be. Push again when one has ended.")
     d = HOME / "ds" / name; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
-    g = subprocess.run(["git", "-C", repo, "ls-files", "-z"], capture_output=True, text=True)
-    files = g.stdout.split("\0") if g.returncode == 0 and g.stdout else \
+    if not os.path.isdir(repo): sys.exit(f"there is no folder {repo}")
+    if not shutil.which("git"):
+        if any((q / ".git").exists() for q in (pathlib.Path(repo).resolve(), *pathlib.Path(repo).resolve().parents)): sys.exit("git is missing, and only git knows which files of this folder belong to the project")
+        g = None
+    else: g = subprocess.run(["git", "-C", repo, "ls-files", "-z"], capture_output=True, encoding="utf-8", errors="surrogateescape")
+    files = g.stdout.split("\0") if g and g.returncode == 0 and g.stdout else \
         [str(q.relative_to(repo)).replace("\\", "/") for q in pathlib.Path(repo).rglob("*") if q.is_file() and ".git" not in q.parts]
     held = [f for f in files if SECRET.search(f)]; files = [f for f in files if f and f not in held]
     if held: print("NOT SENT, they look like keys or sign-ins:", ", ".join(held[:20]), flush=True)
+    lost = [f for f in files if not pathlib.Path(repo, f).exists()]; files = [f for f in files if f not in set(lost)]
+    if lost: print("NOT SENT, git knows them but they are not there:", ", ".join(lost[:20]), flush=True)
     if not files: sys.exit(f"nothing to send from {repo}")   # never push an empty folder quietly
     print("packing", len(files), "files", flush=True)
     with tarfile.open(d / "src.bin", "w:gz") as t:
@@ -37,7 +44,7 @@ def push(name, repo, cmd, gpu=False, limit=0):
             p = pathlib.Path(repo, f)
             if p.is_file(): t.add(p, f)
     slug = f"{P}-src-{name}"
-    (d / "dataset-metadata.json").write_text(json.dumps({"title": slug, "id": f"{U}/{slug}", "licenses": [{"name": "unknown"}]}))
+    (d / "dataset-metadata.json").write_text(json.dumps({"title": slug, "id": f"{U}/{slug}", "licenses": [{"name": "unknown"}]}), encoding="utf-8")
     r = sh("kaggle", "datasets", "version", "-p", str(d), "-m", "update", "-r", "skip")
     if r.returncode: r = sh("kaggle", "datasets", "create", "-p", str(d), "-r", "skip")          # without --public it is private
     if r.returncode: sys.exit(f"Kaggle refused the files: {(r.stderr or r.stdout).strip()[-400:]}")
@@ -53,8 +60,8 @@ for _ in range(30):
     if src: break
     time.sleep(10); src = glob.glob("/kaggle/input/**/src.bin", recursive=True)
 os.makedirs("/kaggle/working/src", exist_ok=True); tarfile.open(src[0]).extractall("/kaggle/working/src")
-log = open("/kaggle/working/run.log", "w")
-p = subprocess.Popen({cmd!r}, shell=True, cwd="/kaggle/working/src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, executable="/bin/bash", start_new_session=True)
+log = open("/kaggle/working/run.log", "w", encoding="utf-8")
+p = subprocess.Popen({cmd!r}, shell=True, cwd="/kaggle/working/src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", executable="/bin/bash", start_new_session=True)
 late = []
 def end():
     import signal
@@ -70,11 +77,12 @@ open("/kaggle/working/exit.txt", "w").write("124" if late else str(code))
 import shutil
 for f in os.listdir("/kaggle/working"):
     if f not in ("run.log", "exit.txt"): shutil.rmtree(os.path.join("/kaggle/working", f), ignore_errors=True) if os.path.isdir(os.path.join("/kaggle/working", f)) else os.remove(os.path.join("/kaggle/working", f))
-''')
-    compile((k / "run.py").read_text(), "run.py", "exec")   # (a broken notebook script fails here, not on Kaggle)
+''', encoding="utf-8")
+    compile((k / "run.py").read_text(encoding="utf-8"), "run.py", "exec")   # (a broken notebook script fails here, not on Kaggle)
     (k / "kernel-metadata.json").write_text(json.dumps({"id": f"{U}/{P}-cpu-{name}", "title": f"{P}-cpu-{name}", "code_file": "run.py",
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": gpu, "enable_internet": True,
         "dataset_sources": [f"{U}/{slug}"]}))
+    shutil.rmtree(HOME / "out" / name, ignore_errors=True)      # the answer of an older run must never stand for this one
     r = sh("kaggle", "kernels", "push", "-p", str(k), *(["--accelerator", "NvidiaTeslaT4"] if gpu else [])); print(r.stdout, r.stderr, flush=True)
     if r.returncode or "successfully pushed" not in r.stdout.lower(): sys.exit("Kaggle did not start the notebook; its answer stands above.")
 def word(k):
@@ -92,7 +100,7 @@ def get(name):
         time.sleep(300)
     for f in ("exit.txt",):
         if (o / f).exists(): print("EXIT", (o / f).read_text())
-    if (o / "run.log").exists(): print("".join((o / "run.log").read_text(errors="replace").splitlines(True)[-40:]))
+    if (o / "run.log").exists(): print("".join((o / "run.log").read_text(encoding="utf-8", errors="replace").splitlines(True)[-40:]))
 ENDED = ("complete", "error", "cancel_requested", "cancel_acknowledged", "cancelled")
 def wait(name):   # a jobs.py job: stays running while the notebook runs, so the job list shows it
     import time
@@ -115,9 +123,11 @@ if __name__ == "__main__":
     a = sys.argv[1:]; need = {"push": 4, "status": 2, "get": 2, "wait": 2}
     if not a or len(a) < need.get(a[0], 99): sys.exit(__doc__)
     limit = 0
-    if a[0] == "push" and "--limit" in a[4:]:
-        n = a[4:][a[4:].index("--limit") + 1:][:1]
+    more = a[need[a[0]]:]
+    if a[0] == "push" and "--limit" in more:
+        k = more.index("--limit"); n = more[k + 1:k + 2]
         if not n or not n[0].isdigit() or not int(n[0]): sys.exit("--limit needs a number of minutes, for example --limit 90")
-        limit = int(n[0])
+        limit = int(n[0]); del more[k:k + 2]
+    if odd := [x for x in more if a[0] != "push" or x != "--gpu"]: sys.exit(f"not understood: {' '.join(odd)}. The command stands in quotes, as one word: push NAME FOLDER \"python test.py --all\" --limit 90")
     U = user()
     {"push": lambda: push(a[1], a[2], a[3], "--gpu" in a[4:], limit), "status": lambda: status(a[1]), "get": lambda: get(a[1]), "wait": lambda: wait(a[1])}[a[0]]()

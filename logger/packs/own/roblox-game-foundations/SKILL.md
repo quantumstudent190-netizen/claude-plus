@@ -1,6 +1,6 @@
 ---
 name: roblox-game-foundations
-description: Load FIRST for ANY Roblox job (new game, map, model, system, fix). Hard-won lessons from real games: Blender-to-Roblox pipeline, geometry checks (gaps, holes, missing faces, flicker), chunk + distance LOD streaming, code-only testing, Studio MCP gotchas, performance. Ready scripts in scripts/.
+description: Load FIRST for ANY Roblox job (new game, map, model, system, fix). Hard-won lessons from real games: Blender-to-Roblox pipeline, geometry checks (gaps, holes, missing faces, flicker), chunk + distance LOD streaming, code-only testing, Studio MCP gotchas, performance. Example scripts in scripts/: names, folders and numbers of one game stand in them, so change those first.
 ---
 
 # Roblox game foundations (start every Roblox job here)

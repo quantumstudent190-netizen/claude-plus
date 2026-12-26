@@ -5,7 +5,7 @@ description: Makes original songs with one standard command, free, in full quali
 
 # Make music
 
-Songs are made by the free model ACE Music on a free private Kaggle notebook of the user's own account, not on this PC. Needed once: `pip install kaggle`, a free Kaggle account with a confirmed phone number (Kaggle asks for it before it gives graphics cards), `kaggle auth login`, and ffmpeg.
+Songs are made by the free model ACE Music on a free private Kaggle notebook of the user's own account, not on this PC. Needed once: `pip install kaggle`, a free Kaggle account with a confirmed phone number (Kaggle asks for it before it gives graphics cards), `kaggle auth login`, and ffmpeg. `sound.py` (measuring a song) also needs `pip install numpy`.
 
 ## The one way
 1. Write `songs.json` (examples: `${CLAUDE_SKILL_DIR}/styles.json`).

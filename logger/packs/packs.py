@@ -1,6 +1,6 @@
 """Skill packs: skills by other people, fetched from their makers when you switch a pack on, at one exact version, with their licence. Your own skills are never touched.
 packs.py list | on PACK | off PACK        a pack that is off costs nothing; each skill that is on adds one line to every chat"""
-import hashlib, io, json, os, re, shutil, sys, tarfile, urllib.request
+import hashlib, http.client, io, json, os, re, shutil, sys, tarfile, urllib.request, zlib
 from pathlib import Path, PurePosixPath
 HERE = Path(__file__).resolve().parent; KEPT = HERE / "kept"; ON = HERE / "on.txt"; LIMIT = 300 << 20
 LICENCE = re.compile(r"^(licen[cs]e|copying)(\.\w+)?$", re.I)
@@ -39,14 +39,17 @@ def packs(): return json.loads((HERE / "packs.json").read_text(encoding="utf-8")
 def switched(): return set(ON.read_text(encoding="utf-8").split()) if ON.exists() else set()
 
 
+def kept(d): return {f.relative_to(d).as_posix(): f.read_bytes() for f in d.rglob("*") if f.is_file()} if (d / "SKILL.md").is_file() else {}
+
+
 def on(name):
-    """fetches what is missing; all of the pack or nothing"""
+    """fetches what is missing or of another version than the one that was checked; all of the pack or nothing"""
     new = {}
     for repo, d in packs()[name]["from"].items():
-        want = {s: v for s, v in d["skills"].items() if not (KEPT / name / s / "SKILL.md").exists()}
+        want = {s: v for s, v in d["skills"].items() if mark(kept(KEPT / name / s)) != v[1]}
         if not want: continue
         try: files = fetch(repo, d["commit"], [path + "/" for path, _ in want.values()])
-        except (OSError, ValueError, tarfile.TarError) as e: sys.exit(f"{repo} could not be fetched ({e}). Nothing was changed; try again later.")
+        except (OSError, ValueError, EOFError, tarfile.TarError, zlib.error, http.client.HTTPException) as e: sys.exit(f"{repo} could not be fetched ({e}). Nothing was changed; try again later.")
         for s, (path, h) in want.items():
             new[s] = pick(files, path)
             if mark(new[s]) != h: sys.exit(f"{s} from {repo} is not the version that was checked. Nothing was changed.")
@@ -68,6 +71,7 @@ def place(plugin, claude):
     put = []
     for name in sorted(switched() & set(all_)):
         for d in [HERE / "own" / s for s in all_[name].get("own", [])] + sorted(p for p in (KEPT / name).glob("*") if (p / "SKILL.md").is_file() and p.suffix != ".new"):
+            if d.name in put: continue                                  # two packs that both need it
             if (Path(claude) / "skills" / d.name).exists() or (Path(plugin) / "skills" / d.name).exists(): left.append(d.name)
             else: shutil.copytree(d, there / d.name); put.append(d.name)
     if put or note.exists(): note.write_text("\n".join(put), encoding="utf-8")

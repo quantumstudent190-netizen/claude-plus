@@ -141,7 +141,8 @@
   "what": "Videos made in code",
   "own": [
    "film-music",
-   "epic-edit"
+   "epic-edit",
+   "make-music"
   ],
   "from": {
    "heygen-com/hyperframes": {
@@ -433,7 +434,8 @@
  "music": {
   "what": "Songs and music theory in Python",
   "own": [
-   "make-music"
+   "make-music",
+   "film-music"
   ],
   "from": {
    "kennethreitz/pytheory-skill": {

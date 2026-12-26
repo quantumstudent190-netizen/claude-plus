@@ -4,7 +4,7 @@ issues.py at PLACE       what happened around a place (FILE8:BYTE, as named in t
 issues.py done "TEXT"    the check is finished: notes what was reported, so it is not reported again
 issues.py round          this chat since the last lesson: steps, failed steps, repeats, words written, and the lessons so far
 issues.py learned "TEXT" the lesson of this round ("nothing" when there is none); the next round counts from here"""
-import collections, glob, json, os, re, sys, time
+import calendar, collections, glob, json, os, re, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); LAST = os.path.join(H, "issues.json"); CHATS = ("\\\\?\\" if os.name == "nt" else "") + os.path.abspath(os.path.expanduser("~/.claude/projects/*/*.jsonl"))
 MOST, EACH, AGAIN = 30000, 6, 5                         # characters of the whole list, examples of one kind, how often the same action is odd
 HIDE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|\b(?:sk|pk|ghp|gho|xox\w|AKIA|eyJ)[\w\-.]{12,}|(?<=[:=\s\"'])(?=[\w\-+/=]*\d)(?=[\w\-+/=]*[A-Za-z])[A-Za-z0-9+/=_\-]{36,}|(?i:(?:token|password|secret|api[_-]?key)\"?\s*[:=]\s*)\S+")
@@ -16,12 +16,32 @@ def clean(t, n): return " ".join(HIDE.sub("<hidden>", t).split())[:n]
 def last():
     try:
         with open(LAST, encoding="utf-8") as f: return {"lessons": [], "rounds": {}, **json.load(f)}
-    except (OSError, ValueError): return {"at": time.time() - 86400, "told": [], "lessons": [], "rounds": {}}
+    except FileNotFoundError: pass
+    except (ValueError, TypeError):
+        aside = f"{LAST}.damaged-{time.strftime('%Y%m%d-%H%M%S')}"; os.replace(LAST, aside); print(f"The list of lessons was damaged. It lies in {aside}; a new one begins.", file=sys.stderr)
+    return {"at": time.time() - 86400, "told": [], "lessons": [], "rounds": {}}
 
 
-def save(d):
-    with open(LAST + ".new", "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=1)
-    os.replace(LAST + ".new", LAST); print("noted")
+def change(how):
+    """reads, changes and writes the list, one chat after the other; a lock older than 10 seconds was left by a crash"""
+    lock, end = LAST + ".lock", time.time() + 15
+    while True:
+        try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL)); break
+        except OSError:
+            try:
+                if time.time() - os.path.getmtime(lock) > 10: os.remove(lock)
+            except OSError: pass
+            if time.time() > end: sys.exit("The list of lessons is in use. Nothing was noted; try again.")
+            time.sleep(.02)
+    try:
+        new = json.dumps(how(last()), ensure_ascii=False, indent=1)
+        with open(LAST + ".new", "w", encoding="utf-8") as f: f.write(new)
+        for left in range(50, -1, -1):
+            try: os.replace(LAST + ".new", LAST); break
+            except PermissionError:
+                if not left: raise
+                time.sleep(.02)
+    finally: os.remove(lock)
 
 
 def text_of(c): return c if isinstance(c, str) else "\n".join(str(x.get("text", "")) for x in c if isinstance(x, dict) and x.get("type") == "text") if isinstance(c, list) else ""
@@ -37,7 +57,7 @@ def look(path, since):
             try: e = json.loads(l)
             except ValueError: continue
             name = e.get("customTitle") or e.get("agentName") or name; cwd = e.get("cwd") or cwd
-            try: when = time.mktime(time.strptime(str(e.get("timestamp"))[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+            try: when = calendar.timegm(time.strptime(str(e.get("timestamp"))[:19], "%Y-%m-%dT%H:%M:%S"))
             except ValueError: continue
             if when < since: continue
             m, a = e.get("message") or {}, e.get("attachment") or {}; c = m.get("content"); t = text_of(c)
@@ -80,7 +100,7 @@ def round_(sid):
     acts, calls, bad, wrote = {}, collections.Counter(), collections.defaultdict(list), {}
     with open(p, "rb") as f:
         for l in f:
-            try: e = json.loads(l); when = time.mktime(time.strptime(str(e.get("timestamp"))[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+            try: e = json.loads(l); when = calendar.timegm(time.strptime(str(e.get("timestamp"))[:19], "%Y-%m-%dT%H:%M:%S"))
             except ValueError: continue
             m = e.get("message") or {}; c = m.get("content")
             if when < since or not isinstance(c, list): continue
@@ -113,9 +133,9 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace"); a = sys.argv[1:]
     if a[:1] == ["at"] and len(a) == 2: print(around(a[1]))
     elif a[:1] == ["done"] and len(a) == 2:
-        d = last(); save({**d, "at": time.time(), "told": (d["told"] + [time.strftime("%m-%d ") + clean(x, 200) for x in a[1].splitlines() if x.strip()])[-60:]})
+        change(lambda d: {**{k: v for k, v in d.items() if k != "listed"}, "at": d.get("listed") or time.time(), "told": (d["told"] + [time.strftime("%m-%d ") + clean(x, 200) for x in a[1].splitlines() if x.strip()])[-60:]}); print("noted")
     elif a == ["round"]: print(round_(os.environ.get("CLAUDE_CODE_SESSION_ID", "")))
     elif a[:1] == ["learned"] and len(a) == 2 and a[1].strip():
-        d = last(); save({**d, "lessons": (d["lessons"] + [time.strftime("%m-%d ") + clean(a[1], 400)] * (a[1].strip().lower() != "nothing"))[-60:], "rounds": dict([*d["rounds"].items(), (os.environ.get("CLAUDE_CODE_SESSION_ID", ""), time.time())][-200:])})
-    elif not a or a[0].replace(".", "", 1).isdigit(): print(report(time.time() - float(a[0]) * 3600 if a else last()["at"]))
+        change(lambda d: {**d, "lessons": (d["lessons"] + [time.strftime("%m-%d ") + clean(a[1], 400)] * (a[1].strip().lower() != "nothing"))[-60:], "rounds": dict([*d["rounds"].items(), (os.environ.get("CLAUDE_CODE_SESSION_ID", ""), time.time())][-200:])}); print("noted")
+    elif not a or a[0].replace(".", "", 1).isdigit(): now = time.time(); print(report(time.time() - float(a[0]) * 3600 if a else last()["at"])); change(lambda d: {**d, "listed": now})      # "done" counts from here: what happens meanwhile comes next time
     else: print(__doc__)

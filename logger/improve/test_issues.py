@@ -19,4 +19,10 @@ chat("dddddddd", "C:\\z", (3, cmd("1", "ls a", "m1", 10)), (3, cmd("2", "ls a", 
 r = go("round"); assert "3 steps, 2 failed, 15 tokens" in r and "failed 2 times: Bash: no file 13" in r and "done 3 times: Bash: ls a" in r and "Lessons" not in r, r
 assert "noted" in go("learned", "wrong path => a script => delete it") and "0 steps, 0 failed" in go("round") and "wrong path => a script" in go("round")
 go("done", "x"); assert "wrong path" in go("round"); go("learned", "nothing"); assert go("round").count("\n- ") == 1 and "not known" in go("round", sid="") and "not known" in go("round", sid="../x*") and "issues.py [HOURS]" in go("learned", " ")
+# many at once lose nothing; a damaged list is kept aside; what happens between the list and "done" comes next time
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(8) as ex: assert all("noted" in x for x in ex.map(lambda n: go("learned", f"lesson number {n} here"), range(16)))
+d = json.loads((T / "improve/issues.json").read_text("utf-8")); assert sum("lesson number" in x for x in d["lessons"]) == 16, d["lessons"]
+t = time.time(); go("5"); time.sleep(1.1); between = time.time(); go("done", "y"); d = json.loads((T / "improve/issues.json").read_text("utf-8")); assert t <= d["at"] < between and "listed" not in d
+(T / "improve/issues.json").write_text("{half", "utf-8"); go("learned", "after the damage"); assert [f.read_text("utf-8") for f in (T / "improve").glob("issues.json.damaged-*")] == ["{half"] and "after the damage" in (T / "improve/issues.json").read_text("utf-8")
 shutil.rmtree(T, ignore_errors=True); print("ok")

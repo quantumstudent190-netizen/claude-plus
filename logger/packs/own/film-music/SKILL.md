@@ -48,7 +48,7 @@ Not sure: take the calmer one. Less music often makes the product look surer of 
 
 ## 4. Set the numbers
 - Length of the film = beats x 60 / BPM. 68 beats: 31 s at 131, 39 s at 104. A calmer song makes the film longer: check it is still short enough.
-- Beat of the reveal x 60 / BPM = second of the reveal. The maker puts the reveal late: at 15 to 18 s in 5 of 6 songs of 42 s, where the film needed it at 9 s. So what counts is the music AFTER the reveal: it must last as long as the film after its reveal, plus 2 s. Order `duration` = 18 + that time (a 39 s film: 60).
+- Beat of the reveal x 60 / BPM = second of the reveal. The maker puts the reveal late: at 15 to 18 s in 5 of 6 songs of 42 s, where the film needed it at 9 s. So what counts is the music AFTER the reveal: it must last as long as the film after its reveal, plus 2 s. Order `duration` = 18 + that time (a 39 s film with its reveal at 9 s: 18 + 30 + 2 = 50).
 - Reading time grows with it: good for text, dull for empty scenes.
 
 ## 5. Order the songs

@@ -251,7 +251,7 @@ def guard(e):
     c = db()
     with c:
         old = c.execute("SELECT * FROM seen WHERE who=? AND hash=?", (who(e), h)).fetchone()
-        if old and not old["told"]:                  # told once, then full again: old results can be gone from the chat
+        if old and not old["told"] and Path(old["copy"]).is_file():                  # told once, then full again: old results can be gone from the chat
             c.execute("UPDATE seen SET told=1 WHERE who=? AND hash=?", (who(e), h))
             new = (f"[Same output as {int((time.time() - old['at']) / 60)} min ago in this chat, nothing changed ({len(text)} characters). "
                    f"It starts: {text[:120]!r}. No longer visible? Run it once more, or: {SELF} load {old['copy']}]")
@@ -428,7 +428,10 @@ def main(a):
                     if at >= 0 and n < 12: n += 1; print(f"--- {d.get('timestamp', '')[:19]} {d['type']} {b.get('name', '')}\n{t[max(0, at - 300):at + 900]}")
             print(f"{n} found" + (" (first 12 shown)" if n == 12 else ""))
         else: print(__doc__); return 2
-    except ValueError as x: print(f"NOT LOADED: {x}", file=sys.stderr); return 1
+    except (ValueError, OSError) as x: print(f"NOT LOADED: {x}", file=sys.stderr); return 1
+    except Exception as x:
+        if type(x).__module__ != "sqlite3": raise
+        print(f"NOT LOADED: the store {HOME / 'mind.db'} cannot be read ({x}). It only holds packs and copies: move it away, and a new one begins.", file=sys.stderr); return 1
     return 0
 
 

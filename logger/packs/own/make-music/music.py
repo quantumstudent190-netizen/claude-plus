@@ -78,6 +78,7 @@ def push(name, songs):
     for s in songs:
         if not s.get("name") or not s.get("description"): sys.exit("STOPPED: every song needs a name and a description")
         if len(s["description"] + s.get("lyrics", "")) > 4096: sys.exit(f"STOPPED: {s['name']}: description and lyrics are over 4096 letters")
+    set_aside(OUT / name)
     k = OUT / name / "sent"; k.mkdir(parents=True, exist_ok=True); (k / "run.py").write_text(RUN.replace("%r", repr(json.dumps(songs)), 1), encoding="utf8"); compile((k / "run.py").read_text(encoding="utf8"), "run.py", "exec")
     (k / "kernel-metadata.json").write_text(json.dumps({"id": f"{USER}/music-{name}", "title": f"music-{name}", "code_file": "run.py", "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True}))
     for _ in range(60):   # both graphics places taken: again every minute, an hour at most
@@ -86,6 +87,12 @@ def push(name, songs):
         if "aximum" not in said: break
         time.sleep(60)
     sys.exit("STOPPED, Kaggle did not take it: " + said[-600:])
+def set_aside(o):
+    """songs of an earlier run under this name go into a folder of their own: they never pass for new ones, and none is lost"""
+    old = [f for f in o.glob("*") if f.is_file()]
+    if old:
+        to = o / time.strftime("before-%Y%m%d-%H%M%S"); to.mkdir(exist_ok=True)
+        for f in old: f.replace(to / f.name)
 def wait(name):
     lost = 0
     while True:
@@ -125,6 +132,7 @@ def finish(files):
 def online(name, songs, only=None):
     import urllib.request as u
     base = "https://ace-music-ace-music-v1-flash.hf.space/gradio_api"; o = OUT / name; o.mkdir(parents=True, exist_ok=True); bad = 0
+    if not only: set_aside(o)
     for s in json.loads(Path(songs).read_text(encoding="utf8")):
         if only and s["name"] != only: continue
         for seed in s.get("seeds", [1]):
@@ -139,13 +147,13 @@ def online(name, songs, only=None):
                 if kind != "complete": raise RuntimeError(f"{kind or 'no answer'}: {data[:300]}")
                 r = json.loads(data)[0]; url = r.get("flac_url") or r.get("mp3_url"); url = url and (base.removesuffix("/gradio_api") + url if url.startswith("/") else url)
                 if not url: raise RuntimeError(f"no song in the answer: {data[:300]}")
-                p = o / (to + (Path(url.split("?")[0]).suffix or ".wav")); p.write_bytes(u.urlopen(url, timeout=120).read()); print(f"{p.name}: made in {time.time() - t:.0f}s, {p.stat().st_size // 1024} KB", flush=True)
+                p = o / (to + (Path(url.split("?")[0]).suffix or ".wav")); p.write_bytes(u.urlopen(url, timeout=120).read()); print(f"{p.name}: made in {time.time() - t:.0f}s, {p.stat().st_size // 1024} KB", flush=True); finish([p])
             except Exception as e: bad += 1; print(f"{to}: FAILED after {time.time() - t:.0f}s: {e}", flush=True)
     sys.exit(bool(bad))
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] in (["make"], ["wait"]): USER = user()
-    if a[:1] != ["online"] and a and not __import__("shutil").which("ffmpeg"): sys.exit("ffmpeg is missing: winget install Gyan.FFmpeg")
+    if a and not __import__("shutil").which("ffmpeg"): sys.exit("ffmpeg is missing: winget install Gyan.FFmpeg")
     if len(a) == 3 and a[0] == "make": make(a[1], a[2])
     elif len(a) in (3, 4) and a[0] == "online": online(*a[1:])
     elif len(a) > 1 and a[0] == "finish": finish(a[1:])

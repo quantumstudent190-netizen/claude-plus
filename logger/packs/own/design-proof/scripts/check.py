@@ -3,7 +3,8 @@ FAIL = measured, with the element. CAN'T TELL = a person or another tool must lo
 Exit 0 = no FAIL, 1 = FAIL, 2 = the page could not be checked. HTML only. Reads the page: it fills in nothing and presses only Tab."""
 import argparse, sys
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+try: from playwright.sync_api import sync_playwright
+except ImportError: print("NOT CHECKED, Playwright is missing. Once: pip install playwright, then python -m playwright install chromium"); sys.exit(2)
 
 HERE = Path(__file__).resolve().parent
 TABS = 250

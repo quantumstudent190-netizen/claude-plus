@@ -68,7 +68,7 @@ Numbers and sources: [references/evidence.md](references/evidence.md). Read it w
 Do all that apply, in this order.
 
 1. **Measure** (web pages and HTML apps):
-   `python -u ${CLAUDE_SKILL_DIR}/scripts/check.py URL_OR_FILE`
+   `python -u ${CLAUDE_SKILL_DIR}/scripts/check.py URL_OR_FILE` (needs once: `pip install playwright`, `python -m playwright install chromium`; without them it ends with 2 = not checked)
    It covers contrast, labels, target size, sideways scroll, covered buttons, keyboard, focus, jumps and motion at three sizes. FAIL = fix. CAN'T TELL = look into it by other means (sample the picture behind the words, read the canvas code); it is never a pass. Exit 2 = nothing was checked.
 2. **Walk the top task** in the hidden browser, from the first screen, using only what the page says. At each step write: what would this person try, is it visible, does the page show it worked. Then once with the keyboard only, and once with a mistake in it.
 3. **Worst case**: break-ui (long names, zero, huge numbers). **Jumps**: fix-layout-shift. **Slop**: `impeccable detect PATH`.

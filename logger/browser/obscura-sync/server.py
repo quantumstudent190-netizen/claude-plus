@@ -21,22 +21,18 @@ def save(p, d):
     tmp = p.with_suffix('.tmp'); tmp.write_text(json.dumps(list(d.values()), indent=1), 'utf-8'); os.replace(tmp, p)
 
 def merge(browser):
-    """browser: list of cookies from the browser. Returns (to set in browser, to remove from browser)."""
+    """browser: list of cookies from the browser. Returns (to set in browser, to remove from browser: never anything)."""
     with LOCK:
         snap, obs, br = load(SNAP) if FILE.exists() else {}, load(FILE), {key(c): c for c in browser}
         same = lambda a, b: a and b and a.get('value') == b.get('value') and a.get('expires') == b.get('expires')
         obs_new = {k: c for k, c in obs.items() if not same(c, snap.get(k))}          # Obscura set/changed these
-        obs_gone = [k for k in snap if k not in obs]                                    # Obscura deleted these
-        merged = dict(br)
-        for k in obs_gone:
-            if same(br.get(k), snap.get(k)): merged.pop(k, None)                        # browser did not touch it
+        merged = dict(br)                                                               # what only Obscura lost stays: a site that signs the hidden browser out never signs yours out
         to_set = []
         for k, c in obs_new.items():
             if same(br.get(k), snap.get(k)) or k not in snap and k not in br:           # browser did not touch it
                 merged[k] = c; to_set.append(c)
-        to_remove = [snap[k] for k in obs_gone if k not in merged and k in br]
         save(FILE, merged); save(SNAP, merged)
-        return to_set, to_remove
+        return to_set, []
 
 def change(cookies):
     """the clicking browser (tools/hands) got new or renewed cookies: only these change, the next sync takes them to the browser"""

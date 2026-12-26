@@ -11,7 +11,7 @@ WANT = {
  "music": ("Songs and music theory in Python", {"kennethreitz/pytheory-skill": "*"}),
  "web3d": ("3D web pages", {"MengTo/Skills": ["build-threejs-scroll-worlds"]}),
 }
-OWN = {"design": ["design-proof"], "video": ["film-music", "epic-edit"], "music": ["make-music"], "web3d": ["photoreal-threejs"], "roblox": ["roblox-game-foundations"]}      # ours, in the folder own
+OWN = {"design": ["design-proof"], "video": ["film-music", "epic-edit", "make-music"], "music": ["make-music", "film-music"], "web3d": ["photoreal-threejs"], "roblox": ["roblox-game-foundations"]}      # ours, in the folder own
 KIND = [("Apache", "Apache-2.0"), ("Attribution 4.0", "CC-BY-4.0"), ("MIT License", "MIT"), ("Permission is hereby granted", "MIT")]
 
 

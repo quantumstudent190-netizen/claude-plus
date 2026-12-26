@@ -173,7 +173,9 @@ def plugin():
     shutil.copytree(SRC / "plugin", out); shutil.copytree(SRC / "quiet" if SRC != PLUS.resolve() else PLUS / "quiet-addon", quiet, ignore=shutil.ignore_patterns("*.test.ts"))      # run from the installed copy, the source is this folder
     f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
     for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()).replace("python " + PLUS.as_posix(), ("python" if WINDOWS else sys.executable) + " " + PLUS.as_posix()), encoding="utf-8")
-    if left := packs().place(out, CLAUDE): print("You have these skills yourself, so yours stay: " + ", ".join(left))
+    p = packs()
+    for n in sorted(p.switched() & set(p.packs())): attempt(f"the newer skills of the pack {n} (the ones you have stay)", lambda n=n: p.on(n))      # fetches only what changed
+    if left := p.place(out, CLAUDE): print("You have these skills yourself, so yours stay: " + ", ".join(left))
     want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
     for groups in want["hooks"].values():
         for g in groups:

@@ -27,6 +27,12 @@ subprocess.run(["git", "init", "-q", str(r)], check=True); subprocess.run(["git"
 K.push("job", str(r), "make"); assert sent() == ["app.py"], sent()                                                           # with git: only what it tracks, and still no key
 m = json.loads((K.HOME / "k/job/kernel-metadata.json").read_text()); assert m["is_private"] is True and m["id"] == "ann/plus-cpu-job" and m["enable_gpu"] is False and m["dataset_sources"] == ["ann/plus-src-job"], m
 assert not any("--public" in a for a in said)
+(r / "übung ł.py").write_text("x"); (r / "weg.py").write_text("x"); subprocess.run(["git", "-C", str(r), "add", "übung ł.py", "weg.py"], check=True); (r / "weg.py").unlink(); (K.HOME / "out/job").mkdir(parents=True); (K.HOME / "out/job/exit.txt").write_text("0")
+K.push("job", str(r), "echo é ł"); assert sent() == ["app.py", "übung ł.py"], sent(); assert "echo é ł" in (K.HOME / "k/job/run.py").read_text(encoding="utf-8") and not (K.HOME / "out/job").exists()      # any letters; the answer of an older run is gone
+subprocess.run(["git", "-C", str(r), "rm", "-q", "--cached", "-f", "übung ł.py", "weg.py"], check=True)
+me = lambda *a: subprocess.run([sys.executable, K.__file__, *a], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "KAGGLE_USERNAME": "nobody-at-all", "PYTHONIOENCODING": "utf-8"}).stderr
+for a in (["push", "n", str(r), "python", "test.py"], ["push", "n", str(r), "python test.py", "--limt", "90"], ["push", "n", str(r), "x", "--limit", "5", "more"], ["status", "n", "x"]): assert "not understood" in me(*a), a
+stops(lambda: K.push("job", str(T / "none"), "x"), "there is no folder")
 (T / "empty").mkdir(); stops(lambda: K.push("job", str(T / "empty"), "x"), "nothing to send"); stops(lambda: K.push("Bad Name", str(r), "x"), "small letters")
 answer["kernels list"] = "ref title\n" + "\n".join(f"ann/plus-cpu-j{n} x" for n in range(5)); answer["kernels status"] = 'has status "running"'
 stops(lambda: K.push("job", str(r), "x"), "Push again"); answer["kernels list"] = ""

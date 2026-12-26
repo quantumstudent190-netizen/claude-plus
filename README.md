@@ -112,10 +112,10 @@ A pack that is off costs nothing. Each skill that is on adds one line to every c
 |---|---|---|---|
 | `design` | 10 | better looking pages and motion | emilkowalski/skills, pbakaus/impeccable, Nutlope/hallmark, heydamir/unslop, anthropics/skills, Claude+ |
 | `code` | 10 | review, tidy up, test web apps, build MCP servers | DietrichGebert/ponytail, caldoai/skills, anthropics/skills |
-| `video` | 14 | videos made in code | heygen-com/hyperframes, latent-spaces/brag, Claude+ |
+| `video` | 15 | videos made in code | heygen-com/hyperframes, latent-spaces/brag, Claude+ |
 | `blender` | 31 | models, light, rigs and export | EL4CTEO/blender-skills, mromidev/claude-blender-skills |
 | `roblox` | 18 | Roblox games | AshExplained/roblox-skills, Claude+ |
-| `music` | 7 | songs and music theory | kennethreitz/pytheory-skill, Claude+ |
+| `music` | 8 | songs and music theory | kennethreitz/pytheory-skill, Claude+ |
 | `web3d` | 2 | 3D web pages | MengTo/Skills, Claude+ |
 
 Skills by others are fetched from their makers' own GitHub pages, at one exact version, checked by fingerprint, and keep their licence (MIT, Apache-2.0 or CC-BY-4.0). If you already have a skill of the same name, yours stays.
