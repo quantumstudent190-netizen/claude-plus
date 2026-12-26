@@ -49,7 +49,8 @@ def collect(folders, sessions=(), names=(), home=HOME):
     claude = home.with_name('.claude') if home.name == '.claude-plus' else home
     roots = list(dict.fromkeys(norm(f) for f in folders if f))
     live = [r for r in roots if os.path.isdir(r)]
-    inside = lambda p: bool(p) and any(norm(p) == r or norm(p).startswith(r + '/') for r in roots)
+    # a folder of the project, or just its name; a name alone is never taken as a folder of the place this runs in
+    inside = lambda p: bool(p) and (any(norm(p) == r or norm(p).startswith(r + '/') for r in roots) if os.path.isabs(os.path.expanduser(str(p))) else bool(called.fullmatch(str(p).strip())))
     git = lambda r, *a: run('git', '--no-optional-locks', '-c', 'core.quotepath=off', '-C', r, *a)
     own, only = [], {}                                                       # folders that git keeps; one inside a bigger house: only what touches it
     for r in live:

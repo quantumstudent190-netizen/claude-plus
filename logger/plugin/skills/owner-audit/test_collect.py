@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     db.executescript('CREATE TABLE goals (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, words TEXT, meaning TEXT, done REAL, by TEXT); CREATE TABLE logs (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, body TEXT, tags TEXT, folded INTEGER);'
                      'CREATE TABLE state (kind TEXT, key TEXT, value TEXT, at REAL, session TEXT, account TEXT); CREATE TABLE calls (id INTEGER PRIMARY KEY, at REAL, session TEXT, account TEXT, project TEXT, tool TEXT, summary TEXT, ok INTEGER); CREATE TABLE folders (path TEXT PRIMARY KEY, owner TEXT, goal INTEGER, at REAL, safe TEXT, safe_at REAL); CREATE TABLE sessions (session TEXT PRIMARY KEY, first REAL, last REAL, project TEXT, cwd TEXT, doing TEXT, files TEXT); CREATE TABLE tasks (id INTEGER PRIMARY KEY, session TEXT, project TEXT, title TEXT, started REAL, ended REAL, outcome TEXT); CREATE TABLE folds (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, summary TEXT, first REAL, last REAL, n INTEGER, active INTEGER)')
     db.executemany('INSERT INTO goals VALUES (?,9,?,?,?,?,NULL,NULL)', [(7, SID, str(pro).upper() if os.name == 'nt' else str(pro), 'PLANTgoals', 'm'), (8, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'm')])
-    db.executemany('INSERT INTO logs VALUES (?,9,?,?,?,?,NULL,0)', [(1, SID, 'elsewhere', 'PLANTnotes', f'the key is {TOLD}'), (2, OTHER, 'elsewhere', 'by name', 'NAMED the lamp shop is fine'), (3, OTHER, 'elsewhere', 'STRANGER', 'the lamp shopping list'), (4, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'x')])
+    db.executemany('INSERT INTO logs VALUES (?,9,?,?,?,?,NULL,0)', [(1, SID, 'elsewhere', 'PLANTnotes', f'the key is {TOLD}'), (2, OTHER, 'elsewhere', 'by name', 'NAMED the lamp shop is fine'), (3, OTHER, 'elsewhere', 'STRANGER', 'the lamp shopping list'), (4, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'x'), (5, 'eeeeeeee-5', 'Radio', 'STRANGER', 'a name, no folder'), (6, 'ffffffff-6', 'lampshop', 'BYITSNAME', 'x')])
     db.executemany('INSERT INTO state VALUES (?,?,?,9,NULL,NULL)', [('todo', 'goal 7/1-a', 'PLANTsteps'), ('todo', 'goal 8/1-a', 'STRANGER'), ('fact', 'x', 'PLANTstanding of lampshop'), ('timer', 't1', f'PLANTtimers {SID}'), ('schedule', 's1', 'NAMED2 lampshop'), ('fact', 'y', 'STRANGER')])
     db.executemany('INSERT INTO calls VALUES (NULL,9,?,NULL,NULL,?,NULL,?)', [(SID, 'PLANTactions', 1), (SID, 'PLANTactions', 0), (OTHER, 'STRANGER', 1)])
     db.execute('INSERT INTO folds VALUES (1,9,NULL,?,?,?,1,2,3,1)', (str(pro), 'day', 'PLANTsummaries')); db.execute('INSERT INTO folders VALUES (?,?,7,9,NULL,NULL)', (str(pro), 'KEEPERCHAT')); db.execute('INSERT INTO sessions VALUES (?,1,2,NULL,NULL,?,NULL)', (SID, 'ISDOING')); db.execute('INSERT INTO tasks VALUES (1,?,NULL,?,1,2,NULL)', (SID, 'OLDTASK')); db.execute('INSERT INTO tasks VALUES (2,?,NULL,?,1,2,NULL)', (OTHER, 'STRANGER')); db.commit(); db.close()
@@ -70,14 +70,16 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
 
     before = {str(p): p.stat().st_mtime_ns for p in Path(tmp).rglob('*') if p.is_file() and '.git' not in p.parts}
     with mock.patch.object(collect, 'run', hub):
+        was = os.getcwd(); os.chdir(pro)                                     # run from inside the project: a bare name in the notebook is still no folder of it
         facts = collect.collect([str(pro)], names=['Lamp Shop'], home=home)
+        os.chdir(was)
     ok('nothing is changed', before == {str(p): p.stat().st_mtime_ns for p in Path(tmp).rglob('*') if p.is_file() and '.git' not in p.parts})
     P, whole = facts['places'], json.dumps(facts, ensure_ascii=False)
     for k in collect.PLACES:
         hit = [i for i in P[k]['items'] if f'PLANT{k}'.lower() in f"{i['title']} {i['text']}".lower()]
         ok(f'found: {k}', P[k]['state'] == 'read' and hit, P[k])
     ok('nothing of other projects', 'STRANGER' not in whole, re.findall(r'.{60}STRANGER.{40}', whole))
-    ok('found by its name too', 'NAMED ' in whole and 'NAMED2' in whole)
+    ok('found by its name too', 'BYITSNAME' in whole and 'NAMED ' in whole and 'NAMED2' in whole)
     ok('no key and no key file', not [k for k in KEPT if k in whole] and 'token: short' in whole and 'KEYSECRET' not in whole and any(i['id'] == '.env' for i in P['files']['items']))
     ok('two equal things stay two', len(P['door']['items']) == 2 and len({i['id'] for i in P['door']['items']}) == 2 and P['actions']['items'][0]['text'] == '2 times, 1 of them failed')
     ok('your words: typed ones and comments from a map, not quotes, not machines', [i['text'] for i in P['words']['items']] == ['PLANTwords', 'yes', 'My comments on the status "Lamp":\n\nDoor > Bell:\nPLANTcomment\nsecond', 'NONOTEBOOK'], P['words'])
