@@ -121,7 +121,7 @@ def goal(sid, every=False):
 def chosen(value):
     """the skills the keeper wrote into a step: "skills: a, b", up to the next semicolon; "none" is none"""
     m = re.search(r"(?:^|;)\s*skills:([^;]*)", str(value or "")); names = [x.strip() for x in m[1].split(",")] if m else []
-    return [x for x in names if re.fullmatch(r"[\w:.-]*\w", x) and x != "none"][:6]
+    return [x for x in names if re.fullmatch(r"[\w:.-]*\w", x) and x.lower() != "none"]
 
 
 def pick(v, now):

@@ -22,7 +22,7 @@ class Notes(unittest.TestCase):
     def test_goals_show_their_steps(self):
         g = L.goal_set("a shed", "build it", session="G")["goal"]; L.state_set("todo", f"goal {g}/2-paint", "paint it; skills: none"); L.state_set("todo", f"goal {g}/1-wood", "buy wood; skills: saw, plug:nail; waits: x"); L.state_set("todo", f"goal {g}0/1-other", "x; skills: none")
         self.assertEqual(list(L.goal_get(session="G")[0]["steps"].items()), [("1-wood", "buy wood; skills: saw, plug:nail; waits: x"), ("2-paint", "paint it; skills: none")])
-        for bad in ("x", "x; skills:", "x; skills: ;", "good skills: a", "", "x; skills: none needed", "x; skills: a b", "x; skills: a, b waits: owner", "x; skills: none, a", "x; skills: a, none", "x; skills: a,"):      # a step without them is refused, nothing is written
+        for bad in ("x", "x; skills:", "x; skills: ;", "good skills: a", "", "x; skills: none needed", "x; skills: a b", "x; skills: a, b waits: owner", "x; skills: none, a", "x; skills: a, none", "x; skills: a, None", "x; skills: a,"):      # a step without them is refused, nothing is written
             with self.assertRaises(ValueError): L.state_set("todo", f"goal {g}/3-no", bad)
         L.state_set("todo", "a loose note", "x"); self.assertEqual(len(L.goal_get(session="G")[0]["steps"]), 2)
 

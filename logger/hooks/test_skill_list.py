@@ -28,7 +28,7 @@ with d.Chat("c") as c: assert c.v["fit"] == ["bake"]
 assert "skills-fit" not in say("bake", 90); reply(); assert "skills-fit" not in say("")
 # the keeper's skills of the current step: named with it, asked while they are not loaded, a wrong yes is sent back once
 import sqlite3
-assert [d.chosen(x) for x in ("", None, "a; skills: none", "a; done when: b; skills: bake, tailor:sew; waits: c", "a; skills: none needed", "soft skills: no", "a; skills:", "skills: a, b waits: owner")] == [[], [], [], ["bake", "tailor:sew"], [], [], [], ["a"]]
+assert [d.chosen(x) for x in ("", None, "a; skills: none", "a; done when: b; skills: bake, tailor:sew; waits: c", "a; skills: None", "a; skills: none needed", "soft skills: no", "a; skills:", "skills: a, b waits: owner")] == [[], [], [], ["bake", "tailor:sew"], [], [], [], [], ["a"]]
 d.NOTEBOOK = str(T / "n.db"); n = sqlite3.connect(d.NOTEBOOK); n.executescript("CREATE TABLE goals(id INTEGER, meaning TEXT, words TEXT, session TEXT, at REAL, done REAL); CREATE TABLE state(kind TEXT, key TEXT, value TEXT, at REAL)")
 n.execute("INSERT INTO goals VALUES (1,'a cake','w','c',1,NULL)"); step = lambda key, value: (n.execute("DELETE FROM state"), n.execute("INSERT INTO state VALUES ('todo',?,?,1)", (key, value)), n.commit())
 load = lambda name: d.on({"hook_event_name": "PostToolUse", "session_id": "c", "tool_name": "Skill", "tool_input": {"skill": name}})

@@ -213,7 +213,7 @@ def account_name(email=None):
 def state_set(kind, key, value, session=None):
     """save one live thing in the supreme memory: kind is the container (schedule, account, job, repo, fact, ...),
     key its name, value any text or JSON (e.g. a schedule's id, cron, where it runs, enabled, last run). Replaces the old value"""
-    if kind == "todo" and re.match(r"goal \d+/", key) and not re.search(r"(?:^|;)\s*skills: *(?!none *,)[\w:.-]*\w(?: *, *(?!none\b)[\w:.-]*\w)* *(?:;|$)", value): raise ValueError("a step names the skills it needs: '...; skills: NAME, NAME' or '...; skills: none', nothing else up to the next semicolon (the list: hooks/skill_list.py)")
+    if kind == "todo" and re.match(r"goal \d+/", key) and not re.search(r"(?:^|;)\s*skills: *(?!(?i:none) *,)[\w:.-]*\w(?: *, *(?!(?i:none)\b)[\w:.-]*\w)* *(?:;|$)", value): raise ValueError("a step names the skills it needs: '...; skills: NAME, NAME' or '...; skills: none', nothing else up to the next semicolon (the list: hooks/skill_list.py)")
     c = db()
     if kind == "todo" and (g := re.match(r"goal \d+/", key)) and key not in (k := {r["key"] for r in c.execute("SELECT key FROM state WHERE kind='todo' AND key LIKE ?", (g[0] + "%",))}) and len(k) >= 6: raise ValueError("a goal has at most 6 open steps: make it two goals")
     c.execute("INSERT OR REPLACE INTO state VALUES (?,?,?,?,?,?)", (kind, key, value, time.time(), who(session), account()))
