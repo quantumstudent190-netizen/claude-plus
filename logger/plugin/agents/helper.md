@@ -1,6 +1,7 @@
 ---
-name: light-helper
-description: Default helper for file, code and command work whose brief carries LOAD lines. Starts almost empty, so it costs far less than general-purpose. Not for browser, Blender, Roblox or other app work.
+name: helper
+description: The helper (Haiku), for actions that need no real thinking - run, fetch, sort, copy, count, search, run tests. Starts almost empty, so it costs far less than general-purpose. Its brief carries LOAD lines. Needs judgement - take the worker. Not for browser, Blender, Roblox or other app work.
+model: claude-haiku-5-5
 tools: Bash, Read, Edit, Write, Grep, Glob
 omitClaudeMd: true
 autoCompactWindow: 130000

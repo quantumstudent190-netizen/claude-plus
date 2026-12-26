@@ -64,9 +64,18 @@ class T(unittest.TestCase):
             e = lambda **k: subprocess.run([sys.executable, str(s.home / "run.py"), "hooks/door.py", "hooks/logger_guard.py"], input=json.dumps({"session_id": "easy", "transcript_path": "", **k}), env={**os.environ, "HOME": str(s.home), "USERPROFILE": str(s.home)}, capture_output=True, text=True, encoding="utf-8").stdout
             s.assertIn("new-goal=yes|no", e(hook_event_name="UserPromptSubmit", prompt="build it"))
             s.assertEqual(json.loads(e(hook_event_name="PreToolUse", tool_name="Edit", tool_input={}))["hookSpecificOutput"]["permissionDecision"], "deny")
-            r = e(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": f'python "{(s.home / "hooks/door.py").resolve().as_posix()}" new-goal=no'}); s.assertEqual(json.loads(r)["hookSpecificOutput"]["permissionDecision"], "allow", r)
+            r = e(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": f'python "{(s.home / "hooks/door.py").resolve().as_posix()}" new-goal=no tasks-true=yes'}); s.assertEqual(json.loads(r)["hookSpecificOutput"]["permissionDecision"], "allow", r)
             s.assertIn("HINT", s.go("hooks/logger_guard.py", command="python logger.py goal-done 3")[1])
         finally: (s.home / "strict").write_text("")
+    def test_a_new_chat_gets_the_persons_rules(s):
+        """a new chat: our rules, and a note until theirs were taken over; then theirs, in every chat; writing them asks nobody"""
+        p = s.home / "Own/.claude-plus"; p.mkdir(parents=True); shutil.copytree(s.home / "hooks", p / "hooks"); mine = s.home / "Own/.claude/claude-plus/rules.md"
+        says = lambda x: subprocess.run([sys.executable, str(p / "hooks/after_compact.py")], input=x, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"}).stdout
+        for x in ("startup", "clear"): s.assertIn("own-rules", says(json.dumps({"source": x})))
+        for x in ('{"source":"compact"}', '{"source":"resume"}', "", "[1]"): t = says(x); s.assertNotIn("own-rules", t); s.assertIn("Mid-task rules", t)
+        r = subprocess.run([sys.executable, str(p / "hooks/own_guard.py")], input=json.dumps({"session_id": "x", "hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": str(mine), "content": "x"}}), capture_output=True, text=True, env={**os.environ, "HOME": str(s.home / "Own"), "USERPROFILE": str(s.home / "Own")}); s.assertEqual((r.stdout.strip(), r.returncode), ("", 0), r.stderr)
+        mine.parent.mkdir(parents=True); mine.write_text("always wear a h\u00e4t", encoding="utf-8")
+        for x in ("startup", "compact"): t = says(json.dumps({"source": x})); s.assertIn("h\u00e4t", t); s.assertNotIn("does not know", t)
     def test_a_home_with_a_space_asks_nobody(s):
         """the whole way of a real install, in a folder like C:/Users/J Doe: the door's own answer passes every guard, a change to Claude+ is still asked"""
         p = s.home / "J Doe/.claude-plus"; (p / "plugin/skills/ponytail").mkdir(parents=True); (p / "plugin/skills/ponytail/SKILL.md").write_text("x"); shutil.copytree(s.home / "hooks", p / "hooks"); shutil.copy(SRC / "run.py", p)

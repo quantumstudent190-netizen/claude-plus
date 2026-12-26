@@ -1,0 +1,50 @@
+---
+name: tools
+description: Every tool Claude+ gives you, with the moment to reach for it, who does which work (helper, worker, advisor), and the person's own list of tools. Use before new work, before doing by hand what a program does, when a tool fails or seems to be missing, and for "which tool", "do we have", "what can you use".
+---
+
+# Tools
+
+Look here before you do it by hand, write a script, or say "I cannot". The person's own list, `~/.claude/claude-plus/tools.md`, is printed below this one when there is one. `P` = `python ~/.claude-plus`.
+
+## Who does it
+| Who | Model | For |
+|---|---|---|
+| `helper` | Haiku | no real thinking: run, fetch, sort, copy, count, search, run tests |
+| `worker` | Sonnet | real work with a clear end: code, texts, repairs, judging a result |
+| `advisor` | Opus | a second mind before a hard decision; only reads |
+| `logger-keeper` | Sonnet | the only one who writes goals and plans |
+| you | | plan, brief, check, decide; what is seen (design, pictures) goes to the strongest model |
+
+**How many?** With each message you see the usage of every account. Much room: one for each piece that can run on its own, side by side. Over 80% of a limit: one at a time, the smallest model that can do it. The work itself never stops for a limit. Two never write the same file. A brief holds: the words of the person, `LOAD:` lines, what done means, how to prove it.
+
+## At this moment, this tool
+| Moment | Tool |
+|---|---|
+| Something from the past: a decision, a file, an old chat | `P/logger/logger.py search "WORDS"`; a fact: `state_get`; their exact words: `owner_said` |
+| A new fact, decision or milestone | `log_write`; a lasting fact: `state_set` |
+| Before you touch a folder: who else is there | `sessions`, `P/logger/logger.py folders PATH`; your own copy: `duplicate PATH` |
+| Something at a day and time, once or every day, also after the PC was off | `timer_set`, `timer_list` |
+| Two files or more to read | `P/mind/mind.py load A B:10-80`; a set with a name: `pack NAME A B` |
+| Something from before a summary | `P/mind/mind.py window N WORD` |
+| A command over 2 minutes | `P/jobs/jobs.py run NAME --goal N -- COMMAND`; it survives a restart |
+| Heavy work that needs no Windows and not this PC | `P/kaggle/kaggle_run.py push NAME REPO "COMMAND"`: a free computer of Kaggle |
+| Read a web page | browser **Obscura**: `browser_navigate`, `browser_markdown`; light and hidden |
+| Click, type, fill a form, a page behind a sign-in | browser **hands**: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type` |
+| Sign-ins from their own browser are needed | they load the add-on in `~/.claude-plus/browser/obscura-sync` themselves; never ask for a password |
+| The PC is slow, or a game must stay smooth | `P/watchdog/containers.py` |
+| They forbid something for good | `P/hooks/never.py add "THEIR WORDS"` |
+| A limit is near, another account | the account switcher does it at 100% by itself; by hand: right-click in a chat, **Accounts…** |
+| This chat must, or must not, go on after a limit resets | `P/hooks/wakemark.py on` or `off` |
+| What did every part do, what did not happen | `P/logger/full_log.py`; the door alone: `P/hooks/door.py log` |
+| The end of a job: what went wrong most | `P/improve/issues.py round` |
+| Skills for design, code, video, Blender, Roblox, music, 3D web | `P/setup.py pack list`, then `pack on NAME` |
+| A part of Claude+ on or off | `P/setup.py parts`; the newest version now: `P/setup.py update` |
+
+## Skills
+`planmode` before building; `laziness`, `ponytail` (pack code), `generalize`, `robustness`, `anti-overengineering` while planning and building; `second-check`, `good-habits`, `pstatus` at the end; `ship-everywhere` after a change to a product; `owner-audit` to see all of a project; `resume-jobs` after a restart; `own-rules` to take the person's rules into Claude+; `keeper` is typed by the person only.
+
+## Beside Claude+
+Look at the tools of this chat too, also those that are only listed by name (ToolSearch loads them): connected apps, a browser inside the app, pictures in the chat, planned runs, other chats. A tool for exactly this app beats a browser, a browser beats clicking on the screen.
+
+A tool fails: read its error, repair it or take the next one, and say so. A new tool, or one that is gone: one line into `~/.claude/claude-plus/tools.md` at once (moment, tool, how to call it; never a key or password).

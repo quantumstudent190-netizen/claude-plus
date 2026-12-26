@@ -34,7 +34,7 @@ What Claude Code allows (official hooks page, read 2026-12-24): `PreCompact` can
 | Name a set of files | `mind.py pack NAME a.py b.py`, then `@NAME`; list them with `mind.py packs`. Packs made by a summary are there too: `mind.py load @NAME` opens an old issue again |
 | Know what another helper learned | `mind.py load agent:ID` |
 | Find something from before a summary | `mind.py windows`, then `mind.py window N WORD` (always give the word: only lines around it come back) |
-| Start a cheap helper | agent `light-helper` for file, code and command work; not for browser or app work. It tidies near 97,000 tokens, because Haiku 5.5 costs more per token above 100,000 |
+| Start a cheap helper | agent `helper` (Haiku) for work without thinking, `worker` (Sonnet) for real work with a clear end; not for browser or app work. A helper tidies near 97,000 tokens, because Haiku 5.5 costs more per token above 100,000 |
 
 Items for `load`: `path`, `path:10-80`, `@pack`, `agent:ID`, `session:ID` (its last save card), `window:N`, `note:N` (logger note).
 

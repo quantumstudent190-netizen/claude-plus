@@ -38,14 +38,22 @@ ev("UserPromptSubmit", prompt="more"); use(command=reply(ALL, {"planmode"})); as
 # every 12th action, and after a tidy-up
 ev("UserPromptSubmit", "b", prompt="x"); use(sid="b", command=reply(ALL)); got = [bool(use(sid="b")) for _ in range(d.EVERY)]; assert got == [False] * (d.EVERY - 1) + [True] and no(use(sid="b"))
 turns = [open_q("b")]
-for _ in range(4): use(sid="b", command=reply(open_q("b"))); [use(sid="b") for _ in range(d.EVERY)]; turns.append(open_q("b"))
+for _ in range(len(d.TURN) - 1): use(sid="b", command=reply(open_q("b"))); [use(sid="b") for _ in range(d.EVERY)]; turns.append(open_q("b"))
 checks = [[x for x in t if x in d.CHECKS] for t in turns]; turns = [[x for x in t if x not in d.CHECKS] for t in turns]; assert all(c[0] == "tasks-true" and len(c) == 2 for c in checks) and {x for c in checks for x in c} == set(d.CHECKS), checks
 assert sorted(sum(turns, [])) == sorted(d.TURN * 2) and all(len(t) == 2 for t in turns), turns                                                                 # two at a time, every one gets its turn
-use(sid="b", command=reply(open_q("b"), open_q("b")))
+use("TodoWrite", "b"); use(sid="b", command=reply(open_q("b"), open_q("b")))
 for n in d.TURN: done(n, "b")
 got = [use(sid="b") for _ in range(d.EVERY)]; assert got[-1]["do"] is None and "door" in got[-1]["say"] and no(use(sid="b"))
 ev("UserPromptSubmit", "b", prompt="y"); r = ev("SessionStart", "b", source="compact")["text"]; assert "planmode=yes|no" in r and no(use(sid="b", command=reply(d.TURN))) and set(ALL) | set(d.CHECKS) == set(open_q("b")) and use(sid="b", command=reply(open_q("b")))["do"] == "allow"      # the question that was open stays whole
 r = ev("SessionStart", "b", source="compact")["text"]; assert "laziness=yes|no" in r and "planmode=" not in r and any(t in r for t in d.TIPS) and no(use(sid="b")) and ev("SessionStart", "b", source="resume") is None
+# what the person wrote to a skill is printed with it; none, or a very long one, is no fault
+old_, d.OWN = d.OWN, str(T / "their"); assert d.theirs("tools") == d.theirs("laziness") == ""; (T / "their").mkdir(); (T / "their/tools.md").write_bytes(b"\xff my hammer"); assert "my hammer" in d.text("tools") and "hammer" not in d.text("laziness")
+(T / "their/tools.md").write_text("x" * 13000); assert "read the rest" in d.text("tools") and len(d.text("tools")) < 12600; d.OWN = old_
+# counted from the last answer: nothing is asked twice in a row
+ev("UserPromptSubmit", "k", prompt="x"); use(sid="k", command=reply(ALL)); [use(sid="k") for _ in range(d.EVERY - 2)]; ev("UserPromptSubmit", "k", "odd", prompt="y"); use(sid="k", command=reply(open_q("k"))); assert not any(use(sid="k") for _ in range(d.EVERY - 1)) and use(sid="k")
+# "the task list is true" is believed when the list was touched since the last question; else it is sent back, once
+ev("UserPromptSubmit", "t", "odd", prompt="x"); yes_ = reply(open_q("t"), ("tasks-true",)); assert not no(use(sid="t", command=yes_)); [use(sid="t") for _ in range(d.EVERY)]; yes_ = reply(open_q("t"), ("tasks-true",)); assert "not touched" in use(sid="t", command=yes_)["say"] and open_q("t") and not no(use(sid="t", command=yes_))
+for x in d.LISTS: [use(sid="t") for _ in range(d.EVERY)]; use(x, "t"); assert not no(use(sid="t", command=reply(open_q("t"), ("tasks-true",)))), x
 # the end of a job: its two habits once, not when nothing was done
 # the gate. Quiet from the first message on; nobody asked = never quiet
 import wakemark; marks = []; wakemark.wake = lambda sid, how: marks.append((sid, how))
@@ -111,12 +119,12 @@ c.executemany("INSERT INTO state VALUES ('todo',?,'',1)", [("goal 20/no",), ("go
 use(sid="c", command=reply(open_q("c")))
 for w in ("yes", None):                                                                                          # a goal is open: one question
     r = ev("UserPromptSubmit", "c", w, prompt="x"); assert "Current goal 2: paint the shed Step: brush." in r["text"] and open_q("c") == [*MORE] and "laziness" not in r["text"] and d.NONE not in r["text"] and d.goal("nobody") == ""
-    assert no(use(sid="c", command=reply(ALL))) and no(use(sid="c")) and not use(sid="c", command=reply(MORE, ("tasks-true",)))["say"] and use(sid="c") is None
-r = use(sid="c", command=reply(MORE, MORE)) if ev("UserPromptSubmit", "c", prompt="x") else 0; assert r["do"] == "allow" and d.NEED in r["say"] and open_q("c") == list(d.START) and no(use(sid="c"))      # a new goal: now the habits
+    use("TodoWrite", "c"); assert no(use(sid="c", command=reply(ALL))) and no(use(sid="c")) and not use(sid="c", command=reply(MORE, ("tasks-true",)))["say"] and use(sid="c") is None
+use("TodoWrite", "c"); r = use(sid="c", command=reply(MORE, MORE)) if ev("UserPromptSubmit", "c", prompt="x") else 0; assert r["do"] == "allow" and d.NEED in r["say"] and open_q("c") == list(d.START) and no(use(sid="c"))      # a new goal: now the habits
 assert not use(sid="c", command=reply(d.START))["say"] and use(sid="c") is None
 for x in range(2):                                                                                               # not on the goal: told, never locked
     while not open_q("c"): use(sid="c")
-    q = open_q("c"); assert len(q) == 5 and q[2:4] == ["on-goal", "tasks-true"]; say_ = use(sid="c", command=reply(q, q[2:] * x))["say"]; assert (say_ == " ".join([d.BACK, *(d.CHECKS[k][1] for k in q[3:])])) == (not x) and bool(say_) == (not x) and use(sid="c") is None
+    q = open_q("c"); assert len(q) == 5 and q[2:4] == ["on-goal", "tasks-true"]; use("TodoWrite", "c"); say_ = use(sid="c", command=reply(q, q[2:] * x))["say"]; assert (say_ == " ".join([d.BACK, *(d.CHECKS[k][1] for k in q[3:])])) == (not x) and bool(say_) == (not x) and use(sid="c") is None
 ev("UserPromptSubmit", "c", prompt="x"); r = ev("SessionStart", "c", source="compact")["text"]; assert open_q("c") == [*d.TURN, *d.WORDS]; use(sid="c", command=reply(open_q("c")))      # a tidy-up drops no open question
 n = len(marks); assert "2, 3" in gate("done")["say"] and quiet() and gate("answer")["do"] == "allow" and "Current goal 2" in ev("Stop", "c", **idle)["stop"] and quiet()      # goals are open: no final report; an answer does not end the work
 def put(*rows): c = sqlite3.connect(d.NOTEBOOK); c.execute("DELETE FROM state"); c.executemany("INSERT INTO state VALUES ('todo',?,?,1)", rows); c.commit(); c.close()
@@ -142,8 +150,8 @@ for i in range(7):
         x = f"{q}{i}"; before(x); had = set(open_q(x)); assert had; between(x)[i](); assert had <= set(open_q(x)) and no(use("Edit", x)) and no(ask_gate("done", x)), (q, i)
     x = f"yes{i}"; ev("UserPromptSubmit", x, prompt="x"); use(sid=x, command=reply(open_q(x), {"planmode"})); between(x)[i](); use(sid=x, command=reply(open_q(x))) if open_q(x) else 0; assert no(use("Edit", x)) and "planmode" in use("Edit", x)["say"], i      # said yes, never printed: still owed
 ev("UserPromptSubmit", "bg", prompt="x"); assert no(ev("PreToolUse", "bg", tool_name="Bash", tool_input={"command": reply(ALL), "run_in_background": True})) and use(sid="bg", command=reply(ALL))["do"] == "allow"
-ev("UserPromptSubmit", "G", prompt="x"); assert open_q("G") == [*MORE]; use(sid="G", command=reply(MORE, MORE)); use(sid="G", command=reply(d.START)); assert d.NEED in use("Edit", "G")["say"] and use("Edit", "G") is None      # the old open goal does not count for a new wish
-ev("UserPromptSubmit", "G", prompt="x"); use(sid="G", command=reply(MORE, MORE)); use(sid="G", command=reply(d.START)); c = sqlite3.connect(d.NOTEBOOK); c.execute("INSERT INTO state VALUES ('todo','goal 6/more','',?)", (d.time.time() + 1,)); c.commit(); c.close(); assert use("Edit", "G") is None      # a new step does
+ev("UserPromptSubmit", "G", prompt="x"); assert open_q("G") == [*MORE]; use("TodoWrite", "G"); use(sid="G", command=reply(MORE, MORE)); use(sid="G", command=reply(d.START)); assert d.NEED in use("Edit", "G")["say"] and use("Edit", "G") is None      # the old open goal does not count for a new wish
+ev("UserPromptSubmit", "G", prompt="x"); use("TodoWrite", "G"); use(sid="G", command=reply(MORE, MORE)); use(sid="G", command=reply(d.START)); c = sqlite3.connect(d.NOTEBOOK); c.execute("INSERT INTO state VALUES ('todo','goal 6/more','',?)", (d.time.time() + 1,)); c.commit(); c.close(); assert use("Edit", "G") is None      # a new step does
 assert "OWNERWORDS" in ev("Stop", "G", **idle)["stop"]; c = sqlite3.connect(d.STORE); L = c.execute("SELECT what, said FROM log").fetchall(); c.close(); assert not any("OWNERWORDS" in x for _, x in L) and any(w == "tidy-up" for w, _ in L)      # the log holds nobody's words
 # the end question belongs to the work, not to one round
 start("A"); use("Edit", "A"); ask_gate("blocked", "A"); ev("Stop", "A", **idle); ev("UserPromptSubmit", "A", "no", prompt="ok"); assert "its two habits" in ask_gate("done", "A")["say"]      # a question to the person in between
@@ -188,7 +196,7 @@ for run in range(4000):
     for _ in range(R.randint(1, 60)):
         calls += 1; k = R.random()
         if k < .25 and asked:
-            yes = {n for n in asked if R.random() < .4}; r = d.before(v, "r", "Bash", {"command": reply(asked, yes)}); assert r[0] == "allow"; owed, asked = owed | yes - loaded - set(d.WORDS), []; assert set(v["owed"]) == owed
+            yes = {n for n in asked if R.random() < .4}; v["listed"] = True; r = d.before(v, "r", "Bash", {"command": reply(asked, yes)}); assert r[0] == "allow"; owed, asked = owed | yes - loaded - set(d.WORDS), []; assert set(v["owed"]) == owed
         elif k < .5: n = R.choice(ALL); loaded.add(n); owed.discard(n); v["loaded"] = sorted(loaded); v["owed"] = [x for x in v["owed"] if x != n]
         else: look = R.random() < .3; r = d.before(v, "r", "Read" if look else "Edit", {}); assert (r[0] == "deny") == (not look and bool(asked or owed)), (r, asked, owed); asked = list(v["ask"])
 # yes = the real command prints the skill, once; too long = it stays owed

@@ -8,7 +8,7 @@ description: After every finished task at least one fresh helper compares the re
 The one who built it does not say alone that it is done.
 
 ## Quick form
-1. Start **one fresh helper** (big work: one for each part, side by side). Mechanical work: a small model. Thinking or safety: a strong one.
+1. Start **one fresh helper** (big work: one for each part, side by side). Only counting, running, comparing: `helper`. Judging a result: `worker`. Safety or hard thinking: `advisor`.
 2. Give it the person's words **copied**, the goal with its steps, where the result is, how to run the tests. Not your opinion, not "it works".
 3. **Not complete:** do the open points, then ask the same helper about these points only. **Complete:** clean up, show the status report. It names who checked and what they found.
 

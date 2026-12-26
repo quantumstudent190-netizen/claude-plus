@@ -1,6 +1,6 @@
 """With each message of yours Claude sees: a changed account, timers that are due, your own rules (card.txt, optional), the usage of each account, and the shutdown time you set.
-Once a day it keeps a checked copy of the notebook in logger/backups. Each part stands alone: one that fails says so and the others go on."""
-import datetime as D, glob, json, os, sqlite3, sys
+Once a day it keeps a checked copy of the notebook in logger/backups. Once a day it also looks for a new version. Each part stands alone: one that fails says so and the others go on."""
+import datetime as D, glob, json, os, sqlite3, subprocess, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(H); sys.path[:0] = [os.path.join(ROOT, "logger"), H]
 import places
 
@@ -54,6 +54,13 @@ def usage(sid):
     return out
 
 
+def update(sid):
+    """once a day, on its own beside your work: is there a new version? (setup.py update; off: setup.py autoupdate off)"""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); f, at = os.path.join(root, "setup.py"), os.path.join(root, "update.log")
+    if not os.path.isfile(os.path.join(root, "installed.json")) or os.path.exists(os.path.join(root, "autoupdate-off")) or os.path.exists(at) and time.time() - os.path.getmtime(at) < 86400: return
+    with open(at, "w") as log: subprocess.Popen([sys.executable, f, "update", "itself"], cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=0x08000208 if os.name == "nt" else 0, start_new_session=os.name != "nt")
+
+
 def copy(sid): import logger; backup(logger.DB)
 
 
@@ -61,7 +68,7 @@ def main():
     e = json.load(sys.stdin); sid = str(e.get("session_id") or ""); import door
     if sid: import wakemark; wakemark.wake(sid, "on")                      # a new message: woken after a reset or a switch, until its goals are done
     if not sid or not door.said(e.get("prompt")): return      # a notice of the program, not you
-    for part in (account, timers, card, usage, copy):
+    for part in (account, timers, card, usage, copy, update):
         try: text = part(sid)
         except Exception as x: text = f"({part.__name__}: {type(x).__name__}: {x})"
         if text: print(text)

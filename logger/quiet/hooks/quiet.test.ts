@@ -45,6 +45,22 @@ test('goal: a full disk stops nothing', async ($, on) => { await hear($, on, 'bu
 for (const p of ['', '<system-reminder>x</system-reminder>', '<task-notification>x', '/compact', '[SYSTEM NOTIFICATION] x']) test('goal: not asked for ' + JSON.stringify(p), async ($, on) => { expect((await hear($, on, p, 'yes')).asked).toEqual([]) })
 test('goal: not asked for a helper', async ($, on) => { expect((await hear($, on, 'build', 'yes', { more: { agent_id: 'h' } })).asked).toEqual([]) })
 
+const LIST = 'bake: Bread, every kind\ntailor:sew: Socks'
+const pick = async ($: any, on: any, said: any, list: any = LIST) => {
+  const asked: any[] = [], wrote: any[] = []
+  on('model.complete', (_: any, e: any) => { asked.push(e); if (said === 'fault') throw new Error('x'); const s = String(e.system); return { value: said === null ? { isAnswered: false, reason: 'aborted' } : { isAnswered: true, text: s.includes('<skills>') ? said : 'yes', usage: null } } as any })
+  on('fs.read', (_: any, e: any) => { if (list === null || !way(e).endsWith('/quiet/chat.skills')) throw new Error('no file'); return { value: list } as any })
+  on('fs.write', (_: any, e: any) => { wrote.push([way(e).split('/').pop(), e.text]); return { value: undefined } as any })
+  on('classic.UserPromptSubmit', () => ({}) as any)
+  await $.classic.UserPromptSubmit({ hook_event_name: 'UserPromptSubmit', session_id: 'chat', transcript_path: 'x', cwd: 'x', prompt: 'socks please' })
+  return { asked, fit: wrote.find(w => w[0] === 'chat.fit')?.[1], goal: wrote.find(w => w[0] === 'chat.goal')?.[1] }
+}
+test('router: names from the list go to the door, made-up ones do not', async ($, on) => { const r = await pick($, on, 'tailor:sew, knit, bake, bake'); expect(r.fit).toBe('tailor:sew\nbake'); expect(r.goal).toBe('yes') })
+test('router: none', async ($, on) => { expect((await pick($, on, 'none')).fit).toBe('') })
+test('router: no answer in time', async ($, on) => { expect((await pick($, on, null)).fit).toBe(undefined) })
+test('router: a fault', async ($, on) => { expect((await pick($, on, 'fault')).fit).toBe(undefined) })
+for (const list of [null, '', ' ']) test('router: not asked without a list ' + JSON.stringify(list), async ($, on) => { const r = await pick($, on, 'bake', list); expect(r.fit).toBe(undefined); expect(r.asked.length).toBe(1) })
+
 test('a page is put in place of its short name', async ($, on) => {
   const out = await run($, on, [text(0, 'here'), tool(1, W), input(1, '{"title":"s","widget_'), input(1, 'code":"page: C:/a b/x-chat.html"}'), tool(2, 'Bash'), input(2, '{}'), stop])
   expect(out.map(c => c.kind)).toEqual(['text', 'tool', 'input', 'tool', 'input', 'stop']); expect(JSON.parse(out[2].json)).toEqual({ title: 's', widget_code: '<b>"page"</b>\n' })

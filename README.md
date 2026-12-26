@@ -57,8 +57,9 @@ then uninstall it and compare.
 | Switch one part off | `python ~/.claude-plus/setup.py off door` (`on` brings it back) |
 | Remove the hidden browsers, or the PC watchdog | `python ~/.claude-plus/setup.py browser off`, `... watchdog off` (updates leave them off) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
-| Write your own rules | edit `~/.claude-plus/hooks/directives.md`; updates never replace it |
-| Update | run the install line again |
+| Take your own rules into Claude+ | nothing: in your first new chat Claude does it (skill `own-rules`). It copies them and changes none of your files. Again later: `/claude-plus:own-rules` |
+| Write your own rules by hand | in `~/.claude/claude-plus`: `rules.md` (in every chat), `habits.md` (small wishes), `tools.md` (your tools). No update and no uninstall touches them; `~/.claude-plus/hooks/directives.md` still works |
+| Update | nothing: once a day it looks for a new release and installs it with the same installer; then Claude tells you, and you restart Claude Code once. At once: `python ~/.claude-plus/setup.py update`. Never by itself: `... autoupdate off` |
 | Uninstall | `python "$HOME/.claude-plus/setup.py" uninstall` (your notes and saved accounts stay; add `--all` to delete the notes too) |
 
 Good to know: your hooks and ours both run. `off door` takes the tips and questions away.
@@ -66,8 +67,8 @@ The [PC watchdog](logger/README.md#usage-containers-and-the-pc-watchdog) sets a 
 
 ## What is inside
 
-- **Skills** (`/claude-plus:NAME`): `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `anti-overengineering` (simpler, or gone), `second-check` (a fresh helper checks the result), `good-habits` (all small wishes in one place, and one lesson after every job), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `resume-jobs`, `keeper`.
-- **Agents**: `logger-keeper` (checks every claim before a goal is closed), `light-helper` (cheap file work), `opus-advisor` (a second opinion).
+- **Skills** (`/claude-plus:NAME`): `tools` (every tool, the two browsers too, with the moment to use it), `own-rules` (takes your own rules into Claude+), `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `anti-overengineering` (simpler, or gone), `second-check` (a fresh helper checks the result), `good-habits` (all small wishes in one place, and one lesson after every job), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `resume-jobs`, `keeper`.
+- **Agents**: `logger-keeper` (checks every claim before a goal is closed), `helper` (Haiku: work without thinking), `worker` (Sonnet: real work with a clear end), `advisor` (Opus: a second mind, only reads). How many work side by side: Claude goes by the usage it sees with each message.
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
 Not inside, on purpose: our own rules, notes and accounts.
@@ -149,14 +150,16 @@ Claude forgets good habits in long work. Older versions tried to guess from word
 | Moment | Asked |
 |---|---|
 | your message asks for work and a goal is open | does it need a new goal? Does every task of it stand on the task list? |
-| a new goal is needed | `planmode`, `laziness`, `ponytail`, `generalize`, `robustness`, `anti-overengineering`, and the task list; wishes in a row: once for 12 actions |
-| every 12th action | two of these habits, in turn, and: still on the goal? Is the task list true? And in turn: is all that is new saved in the notes, or: does every text say the new way? |
-| a chat was summarized | the five habits again, for their texts are gone, and all four "is it true?" questions |
+| a new goal is needed | `planmode`, `laziness`, `tools` (is there a tool for it?), `ponytail`, `generalize`, `robustness`, `anti-overengineering`, and the task list; wishes in a row: once for 12 actions |
+| every 12th action | two of these habits, in turn, and: still on the goal? Is the task list true? And in turn: is all that is new saved in the notes; does every text say the new way; is every skill that fits loaded? |
+| a chat was summarized | the six habits again, for their texts are gone, and all the "is it true?" questions |
 | Claude says a job is done | `second-check`, `good-habits` |
 
 - A question stays until it is answered: no new message, summary or report drops it.
 - **yes** = the answer itself prints the skill, so Claude has read it before the next action. One that was read already is not printed twice. **no** = go on. Task list, notes or texts not true = the answer says what to do now. Not on the current goal = back to it, or the new wish goes to the keeper.
 - **Work or only words?** A small quick model (Haiku) sees only your newest message and says it. Only words: no questions at all. No answer in 5 seconds: the door asks. Tested on 200 real messages it had not seen: 2% of the work missed, 89% right, 0.7 seconds; half of the messages with only words (18 of 36) still got a question. Whether the open goal covers the work, the door asks Claude itself, for the small model got that wrong in 1 of 4 cases.
+- **The right skill** out of all of yours, however many: the same small model reads your newest message and the list of the skills on your PC (your own, your project's, your plugins'), and proposes up to 3. The door asks Claude whether what fits is loaded, with a proposal and again while it works; Claude decides. Tested with 136 skills and 48 messages we wrote for it: 47 right. Not in the list: skills that come with the Claude app itself; Claude sees those anyway.
+- **The task list** is asked about with every message that brings work and every 12th action. Claude says "true" although nobody touched the list since the last question: it is sent back, once.
 - **The log:** `python ~/.claude-plus/hooks/door.py log all 24` shows every question, answer, printed skill, refusal, gate and end, for 90 days, without your words. The keeper reads it before a goal is closed.
 - Helpers and planned runs never meet the door.
 
@@ -168,12 +171,12 @@ Everything is one of three kinds: the **goal** question, a question of the **doo
 
 | Part | Kind | Acts when |
 |---|---|---|
-| `register.ts` | goal | you write a message; it also holds words back while the gate is shut |
+| `register.ts` | goal | you write a message; it also proposes skills, and holds words back while the gate is shut |
 | `door.py` | door | the moments above; a round ends; a visual, file or question card is sent |
-| `prompt_memory.py` | fixed | you write a message: other account, due timer, usage; once a day the backup |
+| `prompt_memory.py` | fixed | you write a message: other account, due timer, usage; once a day the backup and the look for a new version |
 | `mind.py` | fixed | a summary is made or read, a helper starts with `LOAD:` lines, an output is over 10,000 letters or the same as before |
-| `wake.py` | fixed | a chat starts or rests, and a note for it is there |
-| `after_compact.py` | fixed | a chat was summarized or opened again |
+| `wake.py` | fixed | a chat starts or rests, and a note for it is there; what it waits for shows no sign of life for 5 minutes |
+| `after_compact.py` | fixed | a chat starts, was summarized or opened again: your standing rules; until they were taken over once, a note to do that |
 | `never.py` | fixed | a chat, a helper or a step of the task list starts, and you put orders on its list |
 | `afk_answer.py` | fixed | Claude asks a question and no key or mouse moved for 10 minutes |
 | `log_calls.py` | fixed | after every action |
@@ -210,12 +213,17 @@ In a visual: turn the mouse wheel to zoom. Click a box, write in the field at th
 Visuals, sent files, notices to your phone and question cards wait for the same gate; it shuts again at the next piece of work. Pages published as artifacts do not wait for it. Three empty stops in a row open it, so a chat never falls silent for good. Helpers and planned runs are never held back, and if the add-on has a fault you see everything.
 Chats that were open during the installation become quiet after a restart of Claude. You want the talk back: `claude plugin disable plus-quiet@claude-plus`.
 
-What it cannot do: a program that hangs in the background keeps the chat silent until it ends or you write.
+### Resting on something that hangs
+
+While Claude waits for something in the background, `wake.py` looks for signs of life of each piece: new output, a new line of a helper, processor time. None for 5 minutes: Claude is woken and told which one, and to which goal it belongs. So nothing hangs unseen, and waiting on a program that does nothing is no rest.
+What runs belongs to the goal that was current when it was started. When all of it belongs to another goal than the current one, Claude is sent back to the current one, once.
+
+What it cannot do: a program that prints a line now and then without getting anywhere looks alive. For PowerShell commands, and where `psutil` is missing, only the output counts, so a silent one that works hard can be named too: then Claude looks and goes on waiting.
 
 ## Signs of trouble
 
 `python ~/.claude-plus/improve/issues.py 24` lists what went wrong in all chats of the last 24 hours, with the exact place: failed steps, refusals, limits, the same step again and again. No Claude usage.
-`issues.py round` gives the exact numbers of one chat: steps, failed steps, repeats, words written. After a job Claude takes the one thing that cost most, cures it, proves it and notes the lesson (skill `good-habits`). Your own small wishes stand in `~/.claude-plus/habits.md`; no update touches that file.
+`issues.py round` gives the exact numbers of one chat: steps, failed steps, repeats, words written. After a job Claude takes the one thing that cost most, cures it, proves it and notes the lesson (skill `good-habits`). Your own small wishes stand in `~/.claude/claude-plus/habits.md`; no update touches that file.
 For a daily check, make a scheduled task in the Claude app that runs it and sends what it finds to the chat of that project.
 
 ## Hidden browsers
@@ -256,7 +264,7 @@ Every step sends the whole chat again, so a long chat is what costs the most. `m
   the full copy is on disk for 2 days. Add `#full` to a command to see it all.
 - **Mind loading.** A line `LOAD: path; path:10-80; @pack; agent:ID` in a helper's brief hands it the real text, so it does not search.
   `mind.py load ITEM ITEM` does the same for the main chat (at most 80,000 characters). Key files and secrets are refused.
-- **Light helper.** The `light-helper` agent starts almost empty: 16,752 tokens for a small job where the general helper took 82,031 (one test each).
+- **Light helpers.** `helper` and `worker` start almost empty: 16,752 tokens for a small job where the general helper took 82,031 (one test each).
 
 If a hook fails, Claude sees the normal output. How much you save depends on your work; we have not measured a full week yet.
 

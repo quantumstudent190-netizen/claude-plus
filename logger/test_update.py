@@ -1,0 +1,46 @@
+"""python test_update.py    Claude+ updates itself: only to a newer released version, never quietly half. The installer and the net are played here; a real one runs on the robots."""
+import contextlib, io, json, os, sys, tarfile, tempfile, time, types
+from pathlib import Path
+T = Path(tempfile.mkdtemp()); os.environ["CLAUDEPLUS_HOME"] = str(T); sys.path.insert(0, str(Path(__file__).parent)); import setup as s
+P = s.PLUS; P.mkdir(); net, ran = {}, []
+def pack(version, name="claude-plus-x"):
+    b = io.BytesIO()
+    with tarfile.open(fileobj=b, mode="w:gz") as t:
+        for n, x in ((f"{name}/logger/setup.py", f'VERSION = "{version}"\n'), (f"{name}/install.ps1", ""), (f"{name}/install.sh", "")): i = tarfile.TarInfo(n); i.size = len(x); t.addfile(i, io.BytesIO(x.encode()))
+    return b.getvalue()
+def urlopen(u, timeout=0):
+    u = getattr(u, "full_url", u); x = net.get(u)
+    if x is None: raise OSError("no net")
+    return contextlib.closing(io.BytesIO(x))
+s.urllib.request.urlopen = urlopen
+def installer(a, **k): ran.append(a); installer.does(); return types.SimpleNamespace(returncode=installer.code)
+s.subprocess = types.SimpleNamespace(run=installer, DEVNULL=-3)
+def have(v): (P / "installed.json").write_text(json.dumps({"version": v}))
+def go(new, code=0, does=None, itself=False, body=None):
+    """its words, and how often the installer ran"""
+    net.clear(); ran.clear(); installer.code, installer.does = code, does or (lambda: have(new))
+    if new is not None: net[s.NEWEST] = json.dumps({"tag_name": "v" + new}).encode()
+    if body is not False: net[s.CODE_AT.format(new)] = pack(new) if body is None else body
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try: s.update(itself)
+        except SystemExit as e: print(e.code)
+    return out.getvalue(), len(ran)
+assert go("3.2.0") == ("Claude+ is not installed here.\n", 0)
+have("3.1.0"); before = set(Path(tempfile.gettempdir()).glob("claudeplus-*"))
+for same in ("3.1.0", "3.0.9", "2.99.0"): t, n = go(same); assert n == 0 and "newest" in t, same
+for odd in ("", "4", "3.2.0-beta", "../../x", "3.2.0; rm x"): t, n = go(odd); assert n == 0 and "Nothing was changed" in t, odd
+assert "Nothing was changed" in go(None)[0] and "Nothing was changed" in go("3.2.0", body=False)[0]                                       # no net
+for body in (b"", b"no archive", pack("9.9.9")): t, n = go("3.2.0", body=body); assert n == 0 and "Nothing was changed" in t, body[:9]      # a broken or a wrong download
+t, n = go("3.2.0", code=1, does=lambda: None); assert n == 1 and "did not finish" in t and not (P / "updated.txt").exists()
+t, n = go("3.2.0", does=lambda: None); assert "did not finish" in t                                                                      # it says yes and did nothing
+t, n = go("3.10.0"); assert n == 1 and "is now 3.10.0" in t and "from 3.1.0 to 3.10.0" in (P / "updated.txt").read_text()                     # 3.10 is newer than 3.9
+s.autoupdate(False); assert go("3.11.0", itself=True) == ("", 0) and go("3.11.0")[1] == 1; s.autoupdate(True); assert go("3.12.0", itself=True)[1] == 1
+assert set(Path(tempfile.gettempdir()).glob("claudeplus-*")) == before                                                                 # nothing left behind
+# once a day, beside the work
+sys.path.insert(0, str(Path(__file__).parent / "hooks")); import prompt_memory as m
+R = T / "r"; (R / "hooks").mkdir(parents=True); m.__file__ = str(R / "hooks/prompt_memory.py"); began = []; m.subprocess = types.SimpleNamespace(Popen=lambda a, **k: began.append(a), DEVNULL=-3)
+m.update("c"); assert not began                                                                                                        # not an install
+(R / "installed.json").write_text("{}"); m.update("c"); m.update("c"); assert len(began) == 1 and began[0][-2:] == ["update", "itself"]
+os.utime(R / "update.log", (time.time() - 90000,) * 2); (R / "autoupdate-off").write_text(""); m.update("c"); assert len(began) == 1; (R / "autoupdate-off").unlink(); m.update("c"); assert len(began) == 2
+print("ok: newer releases only, all or nothing, once a day, off means off")

@@ -20,10 +20,11 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `never.py` | a wish you withdrew does not come back onto the task list |
 | `after_compact.py` | after a summary: your rules and what the notebook holds |
 | `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. A new install only gives Claude this as a hint; `setup.py strict on` makes it act |
-| `wake.py` | goes on with a chat after a reset or a switch |
+| `wake.py` | goes on with a chat after a reset or a switch; wakes Claude when what it waits for shows no sign of life for 5 minutes |
+| `skill_list.py` | the list of your skills, from which the small model proposes |
 | `log_calls.py` | writes down every tool call |
 
-Your own rules live in `hooks/directives.md` (`## SKILLS`, `## MID`); Claude gets them again after every summary.
+Your own rules live in `~/.claude/claude-plus`: `rules.md` (Claude gets it in every new chat and after every summary), `habits.md` and `tools.md` (printed with the skills `good-habits` and `tools`). `hooks/directives.md` (`## SKILLS`, `## MID`) holds ours and still takes yours.
 
 ## Install
 

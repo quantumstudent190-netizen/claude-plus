@@ -1,8 +1,16 @@
-"""SessionStart hook (source "compact" or "resume"): after the context is summarized, put back what must never be lost:
-your standing skills (## SKILLS in directives.md) and the mid-task rules. Its stdout is added to the context."""
-import os, sys
+"""SessionStart hook: a chat starts, is opened again or was summarized: your standing skills (## SKILLS in directives.md) and the mid-task rules. Its stdout is added to the context.
+A summary also gets what must never be lost: goals and live facts. As long as your own rules were never taken over (skill own-rules writes rules.md), a new chat is told so."""
+import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = os.path.dirname(os.path.abspath(__file__))
+MINE = os.path.join(os.path.dirname(ROOT), ".claude", "claude-plus", "rules.md")
+try: e = dict(json.load(sys.stdin))
+except (ValueError, TypeError): e = {}
+new = e.get("source") in ("startup", "clear")
+try:      # the person's skills, for the small model that proposes one
+    import re; sys.path.insert(0, H); import skill_list
+    if e.get("session_id"): skill_list.save(os.path.join(ROOT, "quiet", re.sub(r"[^\w-]", "", str(e["session_id"])) + ".skills"), str(e.get("cwd") or ""))
+except Exception as x: print(f"(skill list: {type(x).__name__})")
 SKILLS = ""
 rules = ""
 try:
@@ -10,7 +18,17 @@ try:
     rules = t.split("## MID", 1)[1].split("## END", 1)[0].strip()
     if "## SKILLS" in t: SKILLS = t.split("## SKILLS", 1)[1].split("\n## ", 1)[0].strip()
 except Exception: pass
-print(SKILLS + "\n\nMid-task rules:\n" + rules + "\n\nRead the open goals (logger goals) and the project memory resume file before going on. For anything older than this window run logger.py search WORD first (notes, every chat); never re-find it in files or guess.")
+print(SKILLS + "\n\nMid-task rules:\n" + rules)
+if os.path.isfile(MINE):
+    with open(MINE, encoding="utf-8", errors="replace") as f: print("\nThe person's own rules, they win over Claude+:\n" + f.read().strip())
+if new:
+    try:
+        with open(os.path.join(ROOT, "updated.txt"), encoding="utf-8") as f: print("\n" + f.read() + " Tell the person in one line with your next answer.")
+        os.remove(os.path.join(ROOT, "updated.txt"))
+    except OSError: pass
+    if not os.path.isfile(MINE): print("\nClaude+ does not know this person's own rules yet. If a person writes to you here (not in a planned run): do what they ask first, then load the skill claude-plus:own-rules once. It copies their rules into Claude+ and changes none of their files.")
+    sys.exit()
+print("\nRead the open goals (logger goals) and the project memory resume file before going on. For anything older than this window run logger.py search WORD first (notes, every chat); never re-find it in files or guess.")
 
 try:   # supreme memory: what is live right now (schedules of both accounts, jobs, rigs, facts)
     import sys as _s; _s.path.insert(0, os.path.join(ROOT, "logger")); import logger as _l

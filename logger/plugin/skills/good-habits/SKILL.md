@@ -5,14 +5,15 @@ description: All the small habits in one place - tidy up your own test chats and
 
 # Good habits
 
-Small things, always. The person's own list is `~/.claude-plus/habits.md`: read it too, it wins over this one. No update ever touches it.
+Small things, always. The person's own list is `~/.claude/claude-plus/habits.md`: it is printed below this one, and it wins. No update ever touches it.
 
 ## While you work
 - An example shows the idea. Do not build around it, do not take it as the whole order.
 - Read before you change. Files of other people and other chats stay as they are.
 - Every task the person gives goes onto the task list as soon as it comes in, before you do it. Only goals wait for the keeper.
 - Timers and standing times (once or every day) stay as they are and are kept, until the person says otherwise in plain words. After a change of chat, account or program: look whether they are still there, else set them again.
-- Tests and work by hand: the smallest model that can do it.
+- Tests and work by hand: `helper`, the smallest model. `worker` only for real work, `advisor` for a hard decision (skill `tools`).
+- Before you do it by hand: is there a tool for it? A new tool: one line into `~/.claude/claude-plus/tools.md`.
 - The task list is true at every moment. New facts and decisions go into the notebook at once.
 - A slow command: split it, or run it in the background. Never the same check twice for the same thing.
 - Say plainly what failed and what was not checked.
@@ -30,4 +31,4 @@ Small things, always. The person's own list is `~/.claude-plus/habits.md`: read 
 5. Note it: `python ~/.claude-plus/improve/issues.py learned "what went wrong => what you changed => how to take it back"`. The next list shows whether it came back.
 
 ## A new small wish
-The person says how they like it: write it word for word, with the date, into `habits.md`. Not sure whether it is a habit: write it down, one too many is better than one missing. A way of working with several steps gets its own skill; a big rule goes where the big rules are.
+The person says how they like it: write it word for word, with the date, into `habits.md`, in the same minute. Not sure whether it is a habit: write it down, one too many is better than one missing. A way of working with several steps gets its own skill; a big rule goes where the big rules are.

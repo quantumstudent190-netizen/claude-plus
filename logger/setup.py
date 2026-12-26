@@ -1,6 +1,6 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
-setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | strict on|off | watchdog on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
-import hashlib, http.client, io, json, os, platform, re, secrets, shutil, sqlite3, subprocess, sys, tarfile, time, urllib.request, zipfile
+setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | strict on|off | watchdog on|off | update | autoupdate on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+import hashlib, http.client, io, json, os, platform, re, secrets, shutil, sqlite3, subprocess, sys, tarfile, tempfile, time, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 OURS = ("claude-plus@claude-plus", "plus-quiet@claude-plus")      # the add-on has its own name: Claude Code keeps names like ours for itself when a plugin brings a module
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
@@ -298,6 +298,43 @@ def watchdog(on):
     print("The PC watchdog is on: " + ("games and Windows come first, Claude's heavy work waits." if WINDOWS else "Claude's heavy work gives way to you.") + "  Off: setup.py watchdog off")
 
 
+NEWEST = "https://api.github.com/repos/quantumstudent190-netizen/claude-plus/releases/latest"
+CODE_AT = "https://github.com/quantumstudent190-netizen/claude-plus/archive/refs/tags/v{}.tar.gz"
+
+
+def number(v):
+    """1.2.3 as (1, 2, 3); anything else is no version of ours"""
+    return tuple(map(int, v.split("."))) if re.fullmatch(r"\d+(\.\d+){1,3}", str(v)) else None
+
+
+def autoupdate(on):
+    f = PLUS / "autoupdate-off"; f.unlink(missing_ok=True) if on else f.write_text("", encoding="utf-8")
+    print(f"Claude+ {'looks once a day for a new version and installs it' if on else 'stays as it is; by hand: setup.py update'}.")
+
+
+def update(itself=False):
+    """the newest released version, by the same installer as the first time. By itself: once a day, never where it was switched off"""
+    if itself and (PLUS / "autoupdate-off").exists(): return
+    have = read(PLUS / "installed.json").get("version")
+    if not number(have): sys.exit("Claude+ is not installed here.")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(NEWEST, headers={"User-Agent": "claude-plus"}), timeout=30) as r: new = str(json.load(r).get("tag_name", "")).removeprefix("v")
+    except (OSError, ValueError, http.client.HTTPException) as e: sys.exit(f"The newest version could not be read ({e}). Nothing was changed.")
+    if not number(new): sys.exit("The newest version could not be read. Nothing was changed.")
+    if number(new) <= number(have): print(f"Claude+ {have} is the newest version."); return
+    tmp = Path(tempfile.mkdtemp(prefix="claudeplus-"))
+    try:
+        with urllib.request.urlopen(CODE_AT.format(new), timeout=120) as r, tarfile.open(fileobj=io.BytesIO(r.read())) as t: t.extractall(tmp, filter="data")
+        src = next((d for d in tmp.iterdir() if (d / "logger/setup.py").is_file()), None)
+        if not src or f'VERSION = "{new}"' not in (src / "logger/setup.py").read_text(encoding="utf-8"): sys.exit(f"The download is not Claude+ {new}. Nothing was changed.")
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(src / "install.ps1")] if WINDOWS else ["sh", str(src / "install.sh")], cwd=src, stdin=subprocess.DEVNULL)
+        now = read(PLUS / "installed.json").get("version")
+        if r.returncode or now != new: sys.exit(f"The update to {new} did not finish (code {r.returncode}). Run the install line again.")
+        (PLUS / "updated.txt").write_text(f"Claude+ updated itself from {have} to {new}. What is new: https://github.com/quantumstudent190-netizen/claude-plus/releases/tag/v{new}", encoding="utf-8"); print(f"Claude+ {have} is now {new}. Restart Claude Code once.")
+    except (OSError, tarfile.TarError, http.client.HTTPException) as e: sys.exit(f"The update could not be fetched ({e}). Nothing was changed.")
+    finally: shutil.rmtree(tmp, ignore_errors=True)
+
+
 def attempt(what, f):
     """an extra never breaks the install"""
     try: f()
@@ -386,6 +423,8 @@ if __name__ == "__main__":
     elif a[:1] in (["on"], ["off"]) and len(a) == 2: switch(a[1], a[0] == "on")
     elif a in (["browser", "on"], ["browser", "off"]): browser(a[1] == "on")
     elif a in (["strict", "on"], ["strict", "off"]): strict(a[1] == "on")
+    elif a in (["update"], ["update", "itself"]): update(len(a) == 2)
+    elif a in (["autoupdate", "on"], ["autoupdate", "off"]): autoupdate(a[1] == "on")
     elif a == ["pack", "list"]: packs().show()
     elif a[:2] in (["pack", "on"], ["pack", "off"]) and len(a) == 3: pack(a[2], a[1] == "on")
     elif a in (["watchdog", "on"], ["watchdog", "off"]): watchdog(a[1] == "on")

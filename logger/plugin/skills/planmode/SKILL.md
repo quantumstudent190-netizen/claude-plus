@@ -26,7 +26,7 @@ List every use, input, output, edge (empty, zero, huge, strange letters, twice a
 - **Which cases does it leave out?** (generalize) **How can it fail, and what happens then?** (robustness)
 
 ## 3. Ways
-At least two ways, one of them the simplest that could work. An unsafe way is no way: change it until it is safe. Take the safest one that does all of it. Hard decision: a second mind (another strong model, or an advisor), and say in one line what it added.
+At least two ways, one of them the simplest that could work. An unsafe way is no way: change it until it is safe. Take the safest one that does all of it. Hard decision: a second mind (the agent `advisor`, or another strong model), and say in one line what it added.
 
 ## 4. No open assumption
 Write down everything you believe about the world outside your own code: how a program answers, a limit, a format, a price, a right, a version. Each one gets a proof **now**: run it, or read its document or source. What only the person can know becomes a question. **Ready = the list is empty.**

@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 3.1.0
 
 | What | Before | Now |
 |---|---|---|
@@ -11,6 +11,15 @@
 | Wishes in a row | each asked the habits of a new goal again | asked once for 12 actions |
 | Reminders that matter | tips Claude could pass by | questions of the door: task list (with every message that asks for work: does each task stand on it?), notes and texts, are they true right now? Three small tips are left |
 | Current goal | could be one that only waits for you | the first one with work left |
+| Helpers | `light-helper`, `opus-advisor` | `helper` (Haiku), `worker` (Sonnet), `advisor` (Opus, only reads); how many: by the usage |
+| Your own rules | you wrote them into a file again | skill `own-rules`: after an install Claude copies them from your `CLAUDE.md`, memory and rules files into Claude+, in your first new chat. Your files are only read |
+| Your rules in Claude+ | shown after a summary | in every new chat too |
+| Tools | spread over many guides | skill `tools`: every tool with its moment, the browsers Obscura and hands too, and your own list `tools.md`; the door asks for it at every new job and again while working |
+| Updates | by hand | by itself, once a day, released versions only; `setup.py autoupdate off` (`test_update.py`) |
+| Skills | Claude had to think of them | a router: the small model proposes from your own list, the door asks (`test_skill_list.py`) |
+| Something hangs in the background | the chat stayed silent | after 5 minutes without a sign of life Claude is woken (`test_wake.py`) |
+| Background work | belonged to nothing | belongs to a goal; work for another goal is no reason to rest |
+| Questions of the door | could come twice in a row | counted from the last answer |
 | `good-habits` | "correct the old texts" | after every change and before the final report, all texts, rules and notes |
 
 ## 3.0.0
