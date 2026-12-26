@@ -460,7 +460,7 @@ def stop_watchdog():
 def uninstall(everything):
     if (PLUS / "jobs/jobs.py").is_file():
         said = subprocess.run([sys.executable, str(PLUS / "jobs/jobs.py"), "ls"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout
-        if names := re.findall(r"(?m)^(\S+) +running ", said): sys.exit(f"Nothing was changed: these jobs still run: {', '.join(names)}. Wait for them, or stop each one (python \"{(PLUS / 'jobs/jobs.py').as_posix()}\" stop NAME). Then uninstall again.")
+        if names := re.findall(r"(?m)^(\S+) +(?:running|queued) ", said): sys.exit(f"Nothing was changed: these jobs still run: {', '.join(names)}. Wait for them, or stop each one (python \"{(PLUS / 'jobs/jobs.py').as_posix()}\" stop NAME). Then uninstall again.")
     was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog(); shortcut().unlink(missing_ok=True)
     if not WINDOWS: switcher(False)
     for i in OURS: claude("uninstall", i, need=False)
