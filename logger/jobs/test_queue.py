@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import psutil
 T = Path(tempfile.mkdtemp()); H = T / "plus"; bad = []; T0 = time.time()
-(H / "jobs").mkdir(parents=True); shutil.copy(Path(__file__).with_name("jobs.py"), H / "jobs"); REG = H / "jobs/registry.json"
+(H / "jobs").mkdir(parents=True); shutil.copy(Path(__file__).with_name("jobs.py"), H / "jobs"); (H / "hooks").mkdir(); shutil.copy(Path(__file__).parent.parent / "hooks/family.py", H / "hooks"); REG = H / "jobs/registry.json"
 J = str(T / "j.py"); Path(J).write_text(f"import sys; sys.path.insert(0, {str(H / 'jobs')!r}); import jobs; jobs.open_goals = lambda: {{1: 'x'}}; sys.exit(jobs.main(sys.argv[1:]))")
 ENV = {k: v for k, v in os.environ.items() if k != "CLAUDE_PLUS_JOB"}
 (T / "work.py").write_text("import sys, time\nn, s = sys.argv[1], float(sys.argv[2])\nf = open(sys.argv[3], 'a'); f.write(f'{time.time()} + {n}\\n'); f.flush(); time.sleep(s); f.write(f'{time.time()} - {n}\\n')")

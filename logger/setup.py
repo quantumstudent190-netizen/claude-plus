@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 OURS = ("claude-plus@claude-plus", "plus-quiet@claude-plus")      # the add-on has its own name: Claude Code keeps names like ours for itself when a plugin brings a module
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
