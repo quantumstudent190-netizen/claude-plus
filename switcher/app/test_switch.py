@@ -245,7 +245,7 @@ class WaitTests(unittest.TestCase):
         self.assertEqual((who(), S.state()['current']), (before, 'Zeta'))
         a = S.HOME / 'accounts'; os.replace(a / 'Zeta', a / 'Zeta.old'); shutil.copytree(a / 'Zeta.old', a / 'Zeta.tmp')
         self.assertEqual((S.accounts(), S.state()['current']), (['Zeta'], 'Zeta')); self.assertEqual(R('add', 'Alfa'), 0); signin('B'); self.assertEqual(R('switch', 'Zeta'), 0); self.assertEqual(who(), before)
-        for bad in ('R&D', 'a%b', 'x.old', 'x.tmp', 'a^b'): self.assertEqual(R('add', bad), 1)
+        for bad in ('R&D', 'a%b', 'x.old', 'x.tmp', 'a^b', 'zeta', 'ZETA', 'Home.'): self.assertEqual(R('add', bad), 1)
         err = io.StringIO()
         with contextlib.redirect_stderr(err): self.assertEqual(R('switch', 'My', 'Work'), 1)
         self.assertIn('switch "My Work"', err.getvalue())

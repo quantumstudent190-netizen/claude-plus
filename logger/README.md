@@ -18,7 +18,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `door.py` | a few yes or no questions at fixed moments; a yes prints the skill; the gate of the quiet chat; a log of all of it: [the door](../README.md#the-door) |
 | `prompt_memory.py` | with your message Claude sees: a changed account, due timers, your own rules (`hooks/card.txt`, optional), the usage of each account. Once a day it saves a checked copy of the notebook |
 | `logger_guard.py` | only the keeper writes goals and plans; a helper starts no helpers and writes no notes |
-| `folder_guard.py` | one project folder, one writer; others get their own copy (`duplicate PATH`) |
+| `folder_guard.py` | one project folder, one writer; everybody may read, others write in their own copy (`duplicate PATH`) |
 | `own_guard.py` | a change to Claude+ itself asks you first, also in friendly mode |
 | `never.py` | a wish you withdrew does not come back onto the task list |
 | `after_compact.py` | after a summary: your rules and what the notebook holds |
@@ -53,12 +53,12 @@ Chats are kept in a separate full-text index (`transcripts.db`) that reads only 
 
 A message for Claude at a time, after a while, or again and again:
 
-    python logger/logger.py timer 35m "look at the build"
-    python logger/logger.py timer 09:00 "check the overnight jobs" --repeat weekdays
-    python logger/logger.py timer "friday 19:00" "weekly report" --repeat weekly
-    python logger/logger.py timer "2027-03-01 09:00" "renew the domain"
-    python logger/logger.py timer "0 9 * * mon" "plan the week"        # minute hour day month weekday, as in cron
-    python logger/logger.py timers        # and: timer-del ID
+    python "$HOME/.claude-plus/logger/logger.py" timer 35m "look at the build"
+    python "$HOME/.claude-plus/logger/logger.py" timer 09:00 "check the overnight jobs" --repeat weekdays
+    python "$HOME/.claude-plus/logger/logger.py" timer "friday 19:00" "weekly report" --repeat weekly
+    python "$HOME/.claude-plus/logger/logger.py" timer "2027-03-01 09:00" "renew the domain"
+    python "$HOME/.claude-plus/logger/logger.py" timer "0 9 * * mon" "plan the week"        # minute hour day month weekday, as in cron
+    python "$HOME/.claude-plus/logger/logger.py" timers        # and: timer-del ID
 
 `--repeat`: daily, weekly, monthly, yearly, weekdays, weekends, day names (`mon,fri`), `every 3 days`, `every 45m`, or a formula.
 A timer never gets lost: if the PC was off or Claude was closed, it comes as soon as they are back, once. The Claude+ tray program wakes the chat; without it the message comes with your next one.

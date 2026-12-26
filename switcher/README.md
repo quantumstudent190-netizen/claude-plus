@@ -25,8 +25,8 @@ The window shows each account's usage (for example "66% · resets 4:40 PM"), han
 ## For Claude (and scripts)
 
 ```
-python "$LOCALAPPDATA/claude-account-switcher/app/switch.py" json
-python "$LOCALAPPDATA/claude-account-switcher/app/switch.py" switch NAME
+python "$HOME/AppData/Local/claude-account-switcher/app/switch.py" json
+python "$HOME/AppData/Local/claude-account-switcher/app/switch.py" switch NAME
 ```
 `switch.py tell SESSION_ID text` queues a message for any Claude Code session, sent at once when there is usage, else as soon as it is free. `json` lists accounts, the current one and usage.
 
@@ -61,7 +61,7 @@ Safety:
 ```powershell
 irm https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/switcher/uninstall.ps1 | iex
 ```
-Your saved accounts are kept unless you run `uninstall.ps1 -Purge`.
+Your saved accounts are kept. To delete them too, when it came with Claude+: `powershell -ExecutionPolicy Bypass -File "$HOME/.claude-plus/switcher-uninstall.ps1" -Purge`
 
 ## Requirements
 

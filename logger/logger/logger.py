@@ -195,7 +195,10 @@ def goal_done(goal, aside=False):
             if older: raise ValueError(f"first the older goal {older[0]}: close it, or write into its open steps what they wait for ('waits: owner', 'waits: goal N' with a later N)")
         c.execute("UPDATE goals SET done=? WHERE id=?", (time.time(), int(goal)))
         paths = [r["path"] for r in c.execute("SELECT path FROM folders WHERE goal=?", (int(goal),))]
-    safe = [snapshot(x, f"goal {goal} done")["safe"] for x in paths]      # a finished goal = the latest SAFE state
+    safe = []
+    for x in paths:                                                       # a finished goal = the latest SAFE state
+        try: safe.append(snapshot(x, f"goal {goal} done")["safe"])
+        except (OSError, ValueError) as e: safe.append(f"not saved, the goal is done all the same: {e}")      # (a folder that is gone, a full disk)
     return {"goal": int(goal), "done": iso(time.time()), "safe_states": safe}
 
 
@@ -385,7 +388,7 @@ SKIP = ("node_modules", ".codegraph", "__pycache__", ".venv", "venv")
 
 
 def _norm(path):
-    return str(Path(path).expanduser().resolve()).replace("\\", "/").rstrip("/").lower()
+    p = str(Path(path).expanduser().resolve()).replace("\\", "/").rstrip("/"); return p.lower() if os.name == "nt" else p
 
 
 def _drop_quotes(t):
@@ -514,15 +517,15 @@ def snapshot(path, why=""):
 
 
 def duplicate(path, session=None):
-    """Your own copy of a folder's latest SAFE state, to work in (never in the owner's folder)."""
+    """Your own copy of a folder's latest SAFE state, to work in (never in the owner's folder). None yet: of the folder as it is now."""
     import shutil
     k = _norm(path)
     with db() as c: r = c.execute("SELECT safe FROM folders WHERE path=?", (k,)).fetchone()
     if not r: raise ValueError(f"{k} is not acquired: work in it normally")
-    if not r["safe"] or not Path(r["safe"]).is_dir(): raise ValueError(f"{k} has no safe state yet (none of its goals is done)")
+    safe = r["safe"] if r["safe"] and Path(r["safe"]).is_dir() else snapshot(k, "as it was when another chat asked for a copy; no goal was done yet")["safe"]
     dest = WORK / f"{Path(k).name}-{who(session)[:8]}-{time.strftime('%Y%m%d-%H%M%S')}"
-    shutil.copytree(r["safe"], dest)
-    return {"from": r["safe"], "work_in": str(dest)}
+    shutil.copytree(safe, dest)
+    return {"from": safe, "work_in": str(dest)}
 
 
 def folders(path=""):

@@ -239,7 +239,7 @@ They come with the install, without any sign-in; `python "$HOME/.claude-plus/set
 - **[Obscura](https://github.com/h4ckf0r0day/obscura)** (Apache-2.0) reads pages. It is small and quick, but in our test it could not write in a rich text box.
 - **hands** clicks, types and fills in forms: Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) on [Moli](https://github.com/lexmount/moli) (Apache-2.0), a light browser made for agents (about 180 MB of memory in our test). If Moli cannot start, it uses your Edge or Chrome, hidden.
 
-Both use one store of sign-ins. Sign in once in a window (`node ~/.claude-plus/browser/hands/hands.js login https://SITE`), or load our small extension to share your browser's sign-ins, both ways.
+Both use one store of sign-ins. Sign in once in a window (`node "$HOME/.claude-plus/browser/hands/hands.js" login https://SITE`), or load our small extension to share your browser's sign-ins, both ways.
 If a site signs the hidden browser out, your own browser stays signed in.
 Files can be uploaded: 24 MB worked in our test on a page that sends in pieces, as most video sites do. A page that sends more than about 16 MB in one piece makes Moli close.
 

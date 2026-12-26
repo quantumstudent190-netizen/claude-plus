@@ -90,7 +90,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
         """Every row gets its own id; two of the same name are told apart by a number, never dropped."""
         items, seen = [], collections.Counter()
         for id_, title, text, when, *more in rows:
-            seen[id_ := hide(id_)] += 1
+            id_ = hide(id_); seen[id_] += 1
             one = {'id': id_ if seen[id_] == 1 else f'{id_} ({seen[id_]})', 'title': ' '.join(hide(title).split())[:300] or id_, 'text': hide(text).strip(), 'when': when or ''}
             goals = sorted({*map(int, more[0] if more else ()), *map(int, re.findall(r'\bgoals? #?(\d{1,6})\b', f'{title}\n{text}', re.I))})
             if goals:

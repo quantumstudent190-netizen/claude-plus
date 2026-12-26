@@ -216,7 +216,10 @@ def use_test(job):
         say('no text ran as code', J('window.BOOM === undefined') and not J('document.querySelector("#oa img, #oa script")'))
         if not chat:
             say('everything known stands below the map', J('document.querySelectorAll("#every details").length') == len(collect.PLACES) and J('document.querySelectorAll("#every article").length') == 3 and 'NOT READ: Robots' in pg.inner_text('#every-count') and '3 things' in pg.inner_text('#every-count'), pg.inner_text('#every-count'))
-            pg.fill('#every input', 'PINEapple'); pg.wait_for_timeout(350); say('and can be searched', pg.inner_text('#every [role=status]') == '1 found' and J('[...document.querySelectorAll("#every article")].filter(a => a.checkVisibility()).length') == 1); pg.fill('#every input', ''); pg.wait_for_timeout(350); J('scrollTo(0, 0)')      # the map is under the mouse again
+            pg.fill('#every input', 'PINEapple')
+            try: pg.wait_for_function('document.querySelector("#every [role=status]").innerText === "1 found"', timeout=20000)
+            except Exception: pass                                                                        # the next line says what stands there
+            say('and can be searched', pg.inner_text('#every [role=status]') == '1 found' and J('[...document.querySelectorAll("#every article")].filter(a => a.checkVisibility()).length') == 1); pg.fill('#every input', ''); pg.wait_for_timeout(350); J('scrollTo(0, 0)')      # the map is under the mouse again
         say('answer is there from the start', J('document.querySelector(".info h2").textContent === OA.root.n && !document.querySelector(".info").hidden'))
         say('the comment line is in sight and names the whole', J('(() => { const t = document.querySelector(".talk").getBoundingClientRect(), m = document.querySelector(".map").getBoundingClientRect(); return t.top >= m.top && t.bottom <= m.bottom; })()') and pg.inner_text('.talk b').startswith('Your comment on: The whole '), pg.inner_text('.talk b'))
         J('OA.root.e.click()'); rest()
@@ -403,10 +406,14 @@ for p in map(os.path.abspath, sys.argv[1:]):
 def guard(f):
     """A page that hangs or breaks is one named failure, not the end of the test."""
     def run(job):
-        try:
-            return f(job)
-        except Exception as e:
-            return [(f'{job}: the test itself', False, str(e)[:600])]
+        for again in (True, False):
+            try:
+                return f(job)
+            except Exception as e:
+                if again and 'Target crashed' in str(e):                  # the test browser itself broke down (seen three times on a full PC, never twice in a row): once more, and then it counts
+                    print(f'{job}: the browser broke down, tried once more', flush=True)
+                    continue
+                return [(f'{job}: the test itself', False, str(e)[:600])]
     return run
 
 
