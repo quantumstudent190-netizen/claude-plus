@@ -8,10 +8,16 @@ two = [subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) f
 try:
     started = time.strftime("%Y-%m-%d %H:%M:%S"); good = json.dumps({n: {"pid": p.pid, "low": True, "started": started + n} for n, p in zip("ab", two)}); W.REG.write_text(good)
     snap = {p.pid: (0, "python", 0) for p in two}; ram = [95]; real = psutil.virtual_memory; psutil.virtual_memory = lambda: real()._replace(percent=ram[0])
-    halted = lambda: [psutil.Process(p.pid).status() == psutil.STATUS_STOPPED for p in two]
-    W.stopped_some = False; W.pause_jobs(True, snap); assert halted() == [False, True], "the newer job pauses"
-    ram[0] = 50; W.REG.write_text("{half"); W.pause_jobs(True, snap); assert halted() == [False, True]
-    W.REG.write_text(good); W.pause_jobs(True, snap); assert halted() == [False, False], "it goes on as soon as the list can be read"
+    def halted(want):                                          # the system needs a moment until it shows the new state
+        for _ in range(60):
+            now = [psutil.Process(p.pid).status() == psutil.STATUS_STOPPED for p in two]
+            if now == want: return True
+            time.sleep(.05)
+        return False
+    time.sleep(1)                                              # both programs are up
+    W.stopped_some = False; W.pause_jobs(True, snap); assert halted([False, True]), "the newer job pauses"
+    ram[0] = 50; W.REG.write_text("{half"); W.pause_jobs(True, snap); assert halted([False, True])
+    W.REG.write_text(good); W.pause_jobs(True, snap); assert halted([False, False]), "it goes on as soon as the list can be read"
     W.LOG = T; W.log("a folder stands where the log should be")
 finally:
     for p in two: p.kill(); p.wait()
