@@ -25,12 +25,18 @@ def claude(sid):
     return 0
 
 
-def take(note):
+def heard(sid):
+    """all that waits for this chat: messages and timers (SID.*.own, each a file, never too old), then the switcher's "go on" (SID.txt, for a day)"""
+    d = os.path.join(glob.escape(DIR), sid)
+    return "\n\n".join(x for x in [*(take(f, False) for f in sorted(glob.glob(d + ".*.own"))), take(os.path.join(DIR, sid + ".txt"))] if x)
+
+
+def take(note, ends=True):
     """the text of the note, once; None if there is none"""
     mine = f"{note}.{os.getpid()}"
     try: os.replace(note, mine)                                           # of two that listen at once, one gets it
     except OSError: return None
-    old = time.time() - os.path.getmtime(mine) > 86400
+    old = ends and time.time() - os.path.getmtime(mine) > 86400
     with open(mine, encoding="utf-8") as f: text = f.read().strip()
     os.remove(mine); return "" if old else text
 
@@ -110,7 +116,7 @@ class Watch:
 
 
 def main():
-    e = json.load(sys.stdin); sid = re.sub(r"[^\w-]", "", str(e.get("session_id") or "")); note = os.path.join(DIR, sid + ".txt")
+    e = json.load(sys.stdin); sid = re.sub(r"[^\w-]", "", str(e.get("session_id") or ""))
     if not sid or os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli": return
     os.makedirs(DIR, exist_ok=True); ear = os.path.join(DIR, sid + ".ear"); me = str(os.getpid()); n = 0
     with open(ear, "w") as f: f.write(me)
@@ -122,7 +128,7 @@ def main():
         except OSError: return
         pid = pid or claude(sid)
         if pid and not runs(pid) or not pid and n >= 15: return           # this Claude is closed: the note is for the next one, never for a listener left over
-        text = take(note)
+        text = heard(sid)
         if text: sys.stderr.buffer.write(text.encode("utf-8")); sys.stderr.flush(); sys.exit(2)
         if time.time() >= next_:
             next_ = time.time() + LOOK

@@ -31,8 +31,8 @@ e = k.Containers(); e.me = 99; e.path = old; e.sort({1: S[1], 99: S[99], 20: (1,
 box, _ = e.sort({1: S[1], 99: S[99], 21: (20, "child", 6, 0, 0, 1)}, C); assert box[21] in ("apps", "open")      # its Windows parent has just ended: this stopped the whole round (41 times on one PC)
 
 t = lambda **u: {n: len(x) for n, x in k.ceilings(C, u.pop("gaming", False), u, u.get("game", 0)).items()}
-for u in range(0, 101, 5): assert t(windows=u, claude=u, apps=u) == {"claude": 11, "apps": 11, "open": 11, "comet": 3}      # no game: rank decides, one thread stays free
-C["limits"]["claude"] = 40; assert t()["claude"] == 4 and t()["open"] == 11; del C["limits"]["claude"]
+for u in range(0, 101, 5): assert t(windows=u, claude=u, apps=u) == {"claude": 11, "apps": 11, "open": 12, "comet": 3}      # no game: rank decides, one thread stays free for what you see
+C["limits"]["claude"] = 40; assert t()["claude"] == 4 and t()["open"] == 12; del C["limits"]["claude"]
 for u in range(0, 101, 5):                                    # in a game the 60 and 90 rules hold at every load (2 threads always stay)
     r = t(gaming=True, game=u, windows=5); assert r["claude"] == 2 or 5 + u + r["claude"] / 12 * 100 <= 60.01; assert r["apps"] == 2 or 5 + u + r["apps"] / 12 * 100 <= 90.01
     assert r["open"] == 6 or 5 + u + r["open"] / 12 * 100 <= 90.01

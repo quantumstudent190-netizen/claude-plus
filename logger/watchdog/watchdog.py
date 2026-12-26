@@ -68,6 +68,7 @@ def job_procs(snap):
     kids, out = defaultdict(list), []
     for pid, v in snap.items(): kids[v[0]].append(pid)
     for n, j in reg.items():
+        if j.get("queued"): continue                             # it waits for its turn: nothing of it runs yet
         todo, seen = [p for p in (j.get("child"), j.get("pid")) if p in snap], set()
         while todo:
             pid = todo.pop()

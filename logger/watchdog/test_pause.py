@@ -6,8 +6,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent)); import watchdog as W
 T = Path(tempfile.mkdtemp()); W.LOG = T / "w.log"; W.REG = T / "registry.json"; W.HOME = T; W.snapshot = lambda *a: None
 two = [subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) for _ in range(2)]
 try:
-    started = time.strftime("%Y-%m-%d %H:%M:%S"); good = json.dumps({n: {"pid": p.pid, "low": True, "started": started + n} for n, p in zip("ab", two)}); W.REG.write_text(good)
-    snap = {p.pid: (0, "python", 0) for p in two}; ram = [95]; real = psutil.virtual_memory; psutil.virtual_memory = lambda: real()._replace(percent=ram[0])
+    started = time.strftime("%Y-%m-%d %H:%M:%S"); good = json.dumps({n: {"pid": p.pid, "low": True, "started": started + n} for n, p in zip("ab", two)}); good = json.dumps({"waits": {"pid": os.getpid(), "low": True, "queued": True, "started": "2000-01-01 00:00:00"}, **json.loads(good)}); W.REG.write_text(good)      # one that waits in the queue is no running job: the older of the two still goes on
+    snap = {**{p.pid: (0, "python", 0) for p in two}, os.getpid(): (0, "python", 0)}; ram = [95]; real = psutil.virtual_memory; psutil.virtual_memory = lambda: real()._replace(percent=ram[0])
     def halted(want):                                          # the system needs a moment until it shows the new state
         for _ in range(60):
             now = [psutil.Process(p.pid).status() == psutil.STATUS_STOPPED for p in two]

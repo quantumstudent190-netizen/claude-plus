@@ -10,6 +10,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 - **Long jobs** (`jobs/jobs.py`): they keep running if Claude Code closes; Claude only watches them.
   Heavy jobs of all chats stand in a queue: one after another, so each has the whole speed. There are two lines, one for the processor and one (`--gpu`) for the
   graphics card. `--now` is for servers and for jobs that only wait, `--after JOB` for a chain. `jobs.py ls` shows who waits for whom.
+  Jobs go on when Claude Code is closed. When the PC itself was off they are shown as "lost"; Claude starts those that are still needed again, in their order.
 - **Timers** that wake the chat that set them.
 
 | Hook | What it does |

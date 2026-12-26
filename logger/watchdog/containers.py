@@ -155,9 +155,9 @@ def ceilings(c, gaming, used, game_peak=0):
         kept = max(N // 2, math.ceil((game_peak * 1.3 + used.get("windows", 0)) / 100 * N) + 1)
         kept = max(0, min(N - 2, kept))
     elif gaming: kept = min(N - 1, round(N * c["reserve"] / 100))
-    else:                                                            # the rank does it; one thread stays free for Windows
+    else:                                                            # the rank does it; one thread stays free for Windows and the windows on screen
         free = set(range(1 if N > 2 else 0, N))
-        return {"claude": free, "apps": free, "open": free, **{n: set(range(N - min(len(free), threads(p)), N)) for n, p in c["limits"].items()}}
+        return {"claude": free, "apps": free, "open": set(range(N)), **{n: set(range(N - min(len(free), threads(p)), N)) for n, p in c["limits"].items()}}
     free, total = N - kept, sum(used.values())
     claude = min(free, max(min(2, free), threads(c["claude"] - (total - used.get("claude", 0)))))
     others = total - used.get("apps", 0) - used.get("claude", 0)

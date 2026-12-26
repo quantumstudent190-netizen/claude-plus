@@ -32,10 +32,11 @@ def check_wait(current):
     in the app. At a true 100% change() looks for a free account first."""
     import switch as S
     try: mine = json.loads(USAGE.read_text('utf-8')).get(current)
-    except (OSError, ValueError): return
-    if not current or not mine: return                       # cannot be read right now: decide nothing
+    except (OSError, ValueError): mine = None
+    if not current or not mine: S.post(); return             # cannot be read right now: decide nothing
     try: w = json.loads(WAIT.read_text('utf-8'))
     except (OSError, ValueError): w = {}
+    if not w: S.post()                                       # messages that came while nobody knew how full the account is
     def put(d): t = WAIT.with_suffix('.tmp'); t.write_text(json.dumps(d)); os.replace(t, WAIT)
     if blocked_until(mine, FULL):
         if w != {'account': current}: put({'account': current})
@@ -87,10 +88,10 @@ def ring():
     import timers, switch as S
     now = time.strftime('%Y-%m-%dT%H:%M:%S'); waiting = {x['session'] for x in timers.list_timers() if x['at'] <= now}
     if not waiting: return
-    busy = {sid for sid, status, _ in S.live_sessions() if status == 'busy'}
+    busy, shut = {sid for sid, status, _ in S.live_sessions() if status == 'busy'}, S.chats()
     for sid in waiting - busy:
         info = S.session_info(sid)
-        if not info: continue                                             # that chat is gone: the timer stays in the list
+        if not info or shut.get(sid): continue                            # that chat is gone or archived: the timer stays in the list, and rings when it is back
         for x in timers.due(sid): S.resume(info, f"TIMER {x['id']} ({x['repeat']}, due {x['due']}): {x['message']}", own=True)
 
 def watch_posix():

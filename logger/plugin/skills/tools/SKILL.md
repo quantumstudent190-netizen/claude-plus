@@ -5,7 +5,7 @@ description: Every tool Claude+ gives you, with the moment to reach for it, who 
 
 # Tools
 
-Look here before you do it by hand, write a script, or say "I cannot". The person's own list, `~/.claude/claude-plus/tools.md`, is printed below this one when there is one. `P` = `python ~/.claude-plus`.
+Look here before you do it by hand, write a script, or say "I cannot". The person's own list, `~/.claude/claude-plus/tools.md`, is printed below this one when there is one. `P` = `python ~/.claude-plus`; the whole path stands in quotes when it holds a space.
 
 ## Who does it
 | Who | Model | For |
@@ -28,7 +28,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | Something at a day and time, once or every day, also after the PC was off | `timer_set`, `timer_list` |
 | Two files or more to read | `P/mind/mind.py load A B:10-80`; a set with a name: `pack NAME A B` |
 | Something from before a summary | `P/mind/mind.py window N WORD` |
-| A command over 2 minutes | `P/jobs/jobs.py run NAME --goal N -- COMMAND`; it survives a restart and waits its turn behind the heavy jobs of other chats. `--gpu` = needs the graphics card, `--now` = a server or a job that only waits, `--after JOB` = a chain |
+| A command over 2 minutes | `P/jobs/jobs.py run NAME --goal N -- COMMAND`; it goes on when Claude restarts (not when the PC was off) and waits its turn behind the heavy jobs of other chats. `--gpu` = needs the graphics card, `--now` = a server or a job that only waits, `--after JOB` = a chain |
 | Heavy work that needs no Windows and not this PC | `P/kaggle/kaggle_run.py push NAME REPO "COMMAND"`: a free computer of Kaggle |
 | Read a web page | browser **Obscura**: `browser_navigate`, `browser_markdown`; light and hidden |
 | Click, type, fill a form, a page behind a sign-in | browser **hands**: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type` |

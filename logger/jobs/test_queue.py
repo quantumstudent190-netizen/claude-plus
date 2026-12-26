@@ -66,12 +66,23 @@ try:
     # a job inside a job does not wait for its own father
     (T / "father.py").write_text(f"import subprocess, sys, time\nr = [sys.executable, {J!r}]\nsubprocess.run([*r, 'run', 'child', '--goal', '1', '--', sys.executable, '-c', 'pass'])\nwhile subprocess.run([*r, 'done', 'child']).returncode: time.sleep(.2)")
     job("run", "father", "--goal", 1, "--", sys.executable, T / "father.py"); ok("a job inside a job", until(lambda: ls()["father"] == ls().get("child") == "done", 30), ls())
+    # a child that outlives its father keeps the place; stopped with him; a rerun does not trip over a program left behind
+    (T / "short.py").write_text(f"import subprocess, sys\nsubprocess.run([sys.executable, {J!r}, 'run', sys.argv[1], '--goal', '1', '--', sys.executable, {str(T / 'work.py')!r}, sys.argv[1], sys.argv[2], {str(T / 'k')!r}])\nif sys.argv[3:]: import time; time.sleep(60)")
+    job("run", "dad", "--goal", 1, "--", sys.executable, T / "short.py", "kid", 4); until(lambda: rows("k")); work("next", .1, to="k")
+    ok("a child that outlives its father keeps his place", until(lambda: len(rows("k")) == 4, 30) and rows("k")[:2] == [["+", "kid"], ["-", "kid"]], rows("k"))
+    job("run", "pa", "--goal", 1, "--", sys.executable, T / "short.py", "son", 60, "stay"); until(lambda: ls()["son"] == "running"); job("stop", "pa"); ok("stopped with his children", (ls()["pa"], ls()["son"]) == ("stopped", "stopped"), ls())
+    (T / "left.py").write_text("import subprocess, sys\nq = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(40)']); open(sys.argv[1], 'w').write(str(q.pid))")
+    again = lambda: job("run", "leftover", "--goal", 1, "--", sys.executable, T / "left.py", T / "lp"); again(); until(lambda: ls()["leftover"] == "done"); one = int((T / "lp").read_text()); a = again(); ok("a rerun beside a program left behind", until(lambda: ls()["leftover"] == "done" and int((T / "lp").read_text()) != one, 20), a.stdout + a.stderr)
+    for x in (one, int((T / "lp").read_text())): psutil.Process(x).kill()
+    r = reg(); r["clock"] = {"cmd": "x", "started": "2000-01-01 00:00:00", "at": time.time(), "log": "x", "pid": os.getpid()}; REG.write_text(json.dumps(r)); ok("a clock set back does not lose a job", ls()["clock"] == "running", ls()); r = reg(); r.pop("clock"); REG.write_text(json.dumps(r))
     # a program whose shell has ended is stopped with its job
     (T / "far.py").write_text("import subprocess, sys\nq = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(90)']); open(sys.argv[1], 'w').write(str(q.pid))")
     (T / "leave.py").write_text("import subprocess, sys, time\nsubprocess.run([sys.executable, *sys.argv[1:]]); time.sleep(90)")
     job("run", "leaves", "--goal", 1, "--", sys.executable, T / "leave.py", T / "far.py", T / "pid"); until(lambda: int((T / "pid").read_text())); time.sleep(.5)
     far = psutil.Process(int((T / "pid").read_text())); job("stop", "leaves"); psutil.wait_procs([far], 5)
     ok("stop reaches a program without a parent", not far.is_running() or far.status() == psutil.STATUS_ZOMBIE)
+    for x in ("two", "leaves"): (H / f"jobs/{x}.exit").unlink()
+    ok("the result stays when its files are deleted", (ls()["two"], ls()["leaves"]) == ("done", "stopped"), ls())
     # a list written by an older version
     r = reg(); r["old"] = {"cmd": "x", "started": "2099-01-01 00:00:00", "log": "x", "pid": os.getpid()}; REG.write_text(json.dumps(r)); ok("an older list", ls()["old"] == "running", ls())
     work("new"); ok("and nobody waits for its jobs", until(lambda: ls()["new"] == "done", 20), ls())

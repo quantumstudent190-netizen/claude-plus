@@ -207,6 +207,13 @@ def pack(name, on):
     print(f"The pack {name} is {'on' if on else 'off'}. Restart Claude Code once.")
 
 
+def for_this_pc(t):
+    """a guide with the paths of this PC. A user name may hold a space: then each path stands in quotes"""
+    here, q = PLUS.as_posix(), lambda p: f'"{p}"' if " " in p else p
+    t = re.sub(r'(?<!["\w])(?:~|\$HOME)/\.claude-plus((?:/[\w.-]*\w)*/?)', lambda m: q(here + m[1]), t).replace("~/.claude-plus", here).replace("$HOME/.claude-plus", here)
+    return t if WINDOWS else re.sub(rf'\bpython (?="?{re.escape(here)})', lambda m: q(Path(sys.executable).as_posix()) + " ", t)
+
+
 def plugin():
     try:
         with whole(): return plugin_()
@@ -220,7 +227,7 @@ def plugin_():
     shutil.rmtree(out, ignore_errors=True); shutil.rmtree(quiet, ignore_errors=True)
     shutil.copytree(SRC / "plugin", out); shutil.copytree(SRC / "quiet" if SRC != PLUS.resolve() else PLUS / "quiet-addon", quiet, ignore=shutil.ignore_patterns("*.test.ts"))      # run from the installed copy, the source is this folder
     f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
-    for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()).replace("python " + PLUS.as_posix(), ("python" if WINDOWS else sys.executable) + " " + PLUS.as_posix()), encoding="utf-8")
+    for f in out.rglob("*.md"): f.write_text(for_this_pc(f.read_text(encoding="utf-8")), encoding="utf-8")
     p = packs()
     for n in sorted(p.switched() & set(p.packs())): attempt(f"the newer skills of the pack {n} (the ones you have stay)", lambda n=n: p.on(n))      # fetches only what changed
     if left := p.place(out, CLAUDE): print("You have these skills yourself, so yours stay: " + ", ".join(left))
@@ -273,7 +280,7 @@ def install():
         if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
         attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
-    if not (PLUS / "strict").exists(): print(f"It only gives hints (a change to Claude+ itself asks you). Strict mode:  {Path(sys.executable).as_posix() if not WINDOWS else 'python'} {(PLUS / 'setup.py').as_posix()} strict on")
+    if not (PLUS / "strict").exists(): py, me = "python" if WINDOWS else f'"{Path(sys.executable).as_posix()}"', (PLUS / "setup.py").as_posix(); print(f'It only gives hints (a change to Claude+ itself asks you). Strict mode:  {py} "{me}" strict on')
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: delete the lines you do not want in its rules.md, habits.md and tools.md (keep the file rules.md, even empty); Claude also names the timers and never-rules it made, ask it to take them out. All of Claude+ away: setup.py uninstall --all")
 
 

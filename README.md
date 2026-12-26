@@ -4,7 +4,7 @@ Claude+ is **claude-logger** and **claude-account-switcher** merged into one too
 Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free and open source (MIT). See it move: **[lemwright.pages.dev/claude-plus](https://lemwright.pages.dev/claude-plus/)**
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
-  to-dos, notes, timers, live state, and long jobs that survive restarts.
+  to-dos, notes, timers, live state, and long jobs that go on when Claude restarts.
 - **The door** (`logger/hooks/door.py`): one small tip and a few yes or no questions with each message of yours, every 12th action and after a summary. A yes makes Claude load that skill
   before it goes on, a no lets it go on. It checks only facts (was the skill loaded?), it never judges words. [How it works](#the-door)
 - **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds (longer while the PC is very busy). At 100% it goes by itself to a saved account that has room, never while a chat is still answering; a tick box turns that off.

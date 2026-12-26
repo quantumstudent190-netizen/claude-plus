@@ -159,11 +159,14 @@ class UsageTests(unittest.TestCase):
         self.assertTrue(free(None)); self.assertTrue(free({'percent': 99})); self.assertTrue(free({'percent': 100, 'resets_at': at(minutes=-5)}))
         self.assertFalse(free({'percent': 100, 'resets_at': at(hours=2)})); self.assertFalse(free({'percent': 100}))      # unknown: never guess free
 
+def full():
+    (S.HOME / 'state.json').write_text(json.dumps({'current': 'Zeta'})); (S.HOME / 'usage.json').write_text(json.dumps({'Zeta': {'percent': 100, 'hourly': {'percent': 100, 'resets_at': '2099-01-01T00:00'}}}))
+
 class WaitTests(unittest.TestCase):
     def test_outbox_queues(self):
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
         S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda sid: (sid, None, None) if sid != 'nobody' else None
-        S.tell('abc', 'hi'); S.tell('def', 'yo')
+        full(); S.tell('abc', 'hi'); S.tell('def', 'yo')
         self.assertEqual([m['session'] for m in json.loads(S.OUTBOX.read_text())], ['abc', 'def'])
         sent = []; old = S.resume; S.resume = lambda i, t, own=False: sent.append(t)
         try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox()
@@ -180,6 +183,12 @@ class WaitTests(unittest.TestCase):
                 (S.HOME / 'usage.json').write_text(json.dumps({'Zeta': {'percent': pct, 'hourly': {'percent': pct, 'resets_at': '2099-01-01T00:00'}}})); self.assertEqual(S.tell('abc', str(pct)), want)
         finally: S.resume = old
         self.assertEqual(sent, ['100', '10'])
+        import badge as b; keep = b.USAGE, b.WAIT; b.USAGE, b.WAIT = S.HOME / 'usage.json', S.HOME / 'waiting.json'; S.resume = lambda i, t, own=False: sent.append(t)
+        try:
+            b.USAGE.unlink(); self.assertEqual(S.tell('abc', 'no reading yet'), 'sent to abc')                 # not known to be full: sent
+            full(); self.assertEqual(S.tell('abc', 'later'), 'queued for abc'); b.USAGE.write_text(json.dumps({'Zeta': {'percent': 20, 'hourly': {'percent': 20, 'resets_at': '2099-01-01T00:00'}}})); b.check_wait('Zeta')      # room again: the next look sends it
+            self.assertEqual(sent[2:], ['no reading yet', 'later']); self.assertFalse(S.OUTBOX.exists())
+        finally: S.resume = old; b.USAGE, b.WAIT = keep
     def test_power_cut(self):
         """the PC goes off between the two halves of a change: the sign-in from before comes back, and no saved account takes the other's cookie"""
         import shutil, subprocess; shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); self.assertEqual(R('save', 'Zeta'), 0); self.assertEqual(R('add', 'Alfa'), 0); signin('B'); self.assertEqual(R('switch', 'Zeta'), 0)
@@ -209,18 +218,21 @@ class WaitTests(unittest.TestCase):
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); d = S.HOME / 'wake'; olds = {n: getattr(S, n) for n in ('waker', 'chats', 'live_sessions', 'helpers_work', 'open_link', 'entry')}
         S.waker = lambda: False; S.chats = lambda: {'arch': True}; S.helpers_work = lambda s: False; S.open_link = lambda s: None
         try:
-            for sid in ('busy', 'mere', 'term'): S.resume((sid, None, None), 'Claude was reopened. Continue the work where you left off.')
-            for sid in ('busy', 'term'): S.resume((sid, None, None), 'word one', own=True); S.resume((sid, None, None), 'second', own=True); S.resume((sid, None, None), 'Usage. Continue the work where you left off.')
-            S.live_sessions = lambda: [('busy', 'busy', 1), ('mere', 'busy', 2), ('term', 'idle', 3)]; S.entry = lambda pid: 'cli' if pid == 3 else 'claude-desktop'; S.wake_all(tries=1, wait=0)
-            for sid in ('busy', 'term'): t = (d / f'{sid}.txt').read_text(encoding='utf-8'); self.assertTrue(t.index('word one') < t.index('second')); self.assertEqual(t.count(S.GO_ON), 1); self.assertNotIn('Usage', t)
-            self.assertFalse((d / 'mere.txt').exists()); (d / 'busy.txt').unlink(); S.resume(('busy', None, None), 'new'); self.assertNotIn('second', (d / 'busy.txt').read_text(encoding='utf-8')); self.assertFalse((d / 'busy.own').exists())
+            from concurrent.futures import ThreadPoolExecutor; read = lambda sid: [f.read_text(encoding='utf-8') for f in sorted(d.glob(sid + '.*.own'))]
+            for sid in ('busy', 'mere', 'term', 'arch'): S.resume((sid, None, None), 'Claude was reopened. Continue the work where you left off.')
+            for sid in ('busy', 'term', 'arch', 'old'): S.resume((sid, None, None), 'one', own=True); S.resume((sid, None, None), 'two', own=True)
+            for f in d.glob('old.*'): os.utime(f, (1, 1))
+            went = []; S.open_link = went.append; S.live_sessions = lambda: [('busy', 'busy', 1), ('mere', 'busy', 2), ('term', 'idle', 3)]; S.entry = lambda pid: 'cli' if pid == 3 else 'claude-desktop'; S.wake_all(tries=1, wait=0)
+            self.assertEqual([read(x) for x in ('busy', 'term', 'arch', 'old')], [['one', 'two']] * 4); self.assertEqual(list(d.glob('*.txt')), []); self.assertEqual(went, [])
+            with ThreadPoolExecutor(8) as ex: list(ex.map(lambda i: S.resume(('many', None, None), str(i), own=True), range(200)))      # many at the same moment: none is lost
+            self.assertEqual(sorted(map(int, read('many'))), list(range(200))); self.assertEqual(list(d.glob('*.tmp')), [])
             old, S.session_info = S.session_info, lambda s: (s, None, None)
             try: self.assertRaisesRegex(S.Fail, 'archived', S.tell, 'arch', 'x')
             finally: S.session_info = old
         finally: [setattr(S, n, f) for n, f in olds.items()]
     def test_many_letters(self):
         import shutil; from concurrent.futures import ThreadPoolExecutor
-        shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True); S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda sid: (sid, None, None)
+        shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True); S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda sid: (sid, None, None); full()
         with ThreadPoolExecutor(12) as ex: list(ex.map(lambda i: S.tell(f's{i}', 'x'), range(24)))
         self.assertEqual(len(json.loads(S.OUTBOX.read_text())), 24); S.OUTBOX.write_text('[{'); S.tell('b', 'y'); self.assertEqual([m['session'] for m in json.loads(S.OUTBOX.read_text())], ['b']); self.assertEqual((S.HOME / 'outbox.damaged').read_text(), '[{')
     def test_stopped_half_way(self):
@@ -242,7 +254,7 @@ class WaitTests(unittest.TestCase):
     def test_after_switch_skips_stale_reset_notes(self):
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); S.HOME.mkdir(parents=True)
         S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda sid: (sid, None, None) if sid != 'nobody' else None
-        S.tell('abc', 'Usage reset: the Alfa account reset at 8:50 PM.'); S.tell('abc', 'keep me')
+        full(); S.tell('abc', 'Usage reset: the Alfa account reset at 8:50 PM.'); S.tell('abc', 'keep me')
         sent = []; old = S.resume; S.resume = lambda i, t, own=False: sent.append(t)
         try: S.session_info = lambda sid: (sid, None, None); S.flush_outbox(after_switch=True)
         finally: S.resume = old
@@ -366,12 +378,12 @@ class WakeTests(unittest.TestCase):
         log = []; names = ('stopped_sessions', 'close_app', 'open_app', 'sync_chats', 'resume', 'session_info', 'OUTBOX')
         old = {n: getattr(S, n) for n in names}; self.addCleanup(lambda: [setattr(S, n, v) for n, v in old.items()])
         import shutil; shutil.rmtree(S.HOME, ignore_errors=True); signin('A'); R('save', 'One'); R('add', 'Two'); signin('B')
-        S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda s: (s, None, None); S.tell('b', 'own words')
+        S.OUTBOX = S.HOME / 'outbox.json'; S.session_info = lambda s: (s, None, None); S.OUTBOX.write_text(json.dumps([{'session': 'b', 'text': 'own words'}]))
         S.stopped_sessions = lambda: (log.append('list'), [('a', None, None), ('b', None, None), ('c', None, None)])[1]
         S.close_app = lambda: log.append('close'); S.open_app = lambda: log.append('open'); S.sync_chats = lambda: ''
         S.resume = lambda s, text, own=False: log.append((s[0], 'own' if text == 'own words' else 'std'))
         self.assertEqual(S.main(['--here', 'switch', 'One']), 0)          # no flag needed: tray and window clicks count too
-        self.assertEqual(log, ['list', 'close', 'open', ('b', 'own'), ('a', 'std'), ('c', 'std')])
+        self.assertEqual(log, ['list', 'close', 'open', ('b', 'own'), ('a', 'std'), ('b', 'std'), ('c', 'std')])
         log.clear(); S.stopped_sessions = lambda: 1 / 0                   # a broken list never blocks the switch
         self.assertEqual(S.main(['--here', 'switch', 'Two']), 0); self.assertEqual(log, ['close', 'open'])
 

@@ -3,7 +3,7 @@ full_log.py              the programs beside the chats and the long jobs, then e
 full_log.py last [N]     the newest N lines (40)
 full_log.py problems     only what went wrong or did not happen
 full_log.py PART [N]     the newest lines of one part, such as door
-Switch it off:  python ~/.claude-plus/setup.py off full_log"""
+Switch it off:  python "$HOME/.claude-plus/setup.py" off full_log"""
 import json, os, re, sys, time
 from pathlib import Path
 PLUS = Path(__file__).resolve().parent.parent; F = PLUS / "logger/full.log"; LIMIT = 4 << 20

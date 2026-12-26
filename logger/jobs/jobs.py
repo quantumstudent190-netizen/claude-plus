@@ -1,4 +1,4 @@
-"""Detached job runner + registry: jobs keep running if Claude Code is closed; Claude only watches.
+"""Detached job runner + registry: jobs keep running if Claude Code is closed or starts anew (not when the PC itself was off); Claude only watches.
   jobs.py run NAME --goal N [--cwd DIR] [--gpu | --now] [--after JOB] [--low] -- COMMAND...
                                                         start detached (own process group, no Claude parent), log + exit file;
                                                         N = the open logger goal it serves (required: no job without a goal)
@@ -7,7 +7,9 @@
       --now   takes no place and starts at once: for a server that never ends, and for a job that only waits for something
       --after JOB   starts when JOB is done; when JOB fails or is stopped, this one is not started
       --low   low priority. How much of the PC all jobs may use is the PC watchdog's work.
-      A job started by another job belongs to it and starts at once.
+      A job started by another job belongs to it: it starts at once, keeps the place in the line until it ends too, and is
+      stopped with it.
+      The PC was off: jobs that ran or waited are "lost". Start them again, in their order (ls shows them).
   jobs.py ls [--all]                                    every job and its state (queued / running / done / failed / stopped / lost)
   jobs.py status NAME                                   details and the log's last lines
   jobs.py tail NAME [N]                                 last N log lines
@@ -65,13 +67,18 @@ class _Lock:
         s.f.close()
 
 
-def save(r):
+def put(f, text):
+    """the whole file at once: a reader never sees half of it"""
     HOME.mkdir(parents=True, exist_ok=True)
-    tmp = REG.with_suffix(f".{os.getpid()}.tmp"); tmp.write_text(json.dumps(r, indent=1), encoding="utf-8")
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp"); tmp.write_text(text, encoding="utf-8")
     for _ in range(50):
-        try: os.replace(tmp, REG); return
+        try: os.replace(tmp, f); return
         except PermissionError: time.sleep(0.1)   # (Windows: a reader holds it open this instant)
-    raise SystemExit(f"{REG} can not be written")
+    raise SystemExit(f"{f} can not be written")
+
+
+def save(r): put(REG, json.dumps(r, indent=1))
+def ends(name, code): put(HOME / f"{name}.exit", str(code))
 
 
 def update(name, **kw):
@@ -81,28 +88,31 @@ def update(name, **kw):
         if name in r: r[name].update(kw); save(r)
 
 
-def alive(pid, started=None):
+def began(j): return j.get("at") or time.mktime(time.strptime(j["started"], "%Y-%m-%d %H:%M:%S"))      # "at" counts seconds: right also in the hour that comes twice when summer time ends
+
+
+def alive(pid, since=None):
     if not pid:
         return False
     import psutil   # (asks Windows directly: no helper program, so no window ever opens)
     try:
         p = psutil.Process(pid)   # (Windows gives a dead one's number to a new program: that one began long after the job)
-        return p.status() != psutil.STATUS_ZOMBIE and not (started and p.create_time() > time.mktime(time.strptime(started, "%Y-%m-%d %H:%M:%S")) + 60)
+        return (os.name == "nt" or p.status() != psutil.STATUS_ZOMBIE) and not (since and p.create_time() > since + 60)      # Windows has no zombies, and its status() is slow
     except psutil.Error:
         return False
 
 
-def age(j): return time.time() - time.mktime(time.strptime(j["started"], "%Y-%m-%d %H:%M:%S"))
+def age(j): return time.time() - began(j)
 
 
 def state(name, j):
-    ex = HOME / f"{name}.exit"
-    if ex.exists():
-        code = ex.read_text().strip()
+    try: code = (HOME / f"{name}.exit").read_text().strip()
+    except FileNotFoundError: code = j.get("code")          # somebody tidied the files away: the list knows it too
+    if code is not None:
         return "done" if code == "0" else "stopped" if code == "stopped" else f"failed (exit {code})"
-    if j.get("queued"): return "queued" if alive(j.get("pid"), j["started"]) or not j.get("pid") and age(j) < 60 else "lost (it waited in the queue and its runner died)"
+    if j.get("queued"): return "queued" if alive(j.get("pid"), began(j)) or not j.get("pid") and age(j) < 60 else "lost (it waited; the PC was off, or its runner was ended)"
     if not j.get("pid") and age(j) < 60: return "running"   # its runner is starting this instant
-    return "running" if alive(j.get("pid"), j.get("started")) or alive(j.get("child"), j.get("started")) else "lost (the runner died without an exit code)"
+    return "running" if alive(j.get("pid"), began(j)) or alive(j.get("child"), began(j)) else "lost (the PC was off, or its runner was ended)"
 
 
 def blockers(name, r):
@@ -112,9 +122,9 @@ def blockers(name, r):
     if not me.get("line"): return []
     out = []
     for x, j in r.items():
-        if x == name or j.get("line") != me["line"]: continue
+        if x == name or me["line"] not in (j.get("line"), j.get("holds")): continue
         s = state(x, j)
-        if s == "running" or s == "queued" and j.get("turn", 0) < me["turn"] and not (j.get("after") and busy(j["after"])): out.append(x)
+        if s == "running" or s == "queued" and j.get("line") and j.get("turn", 0) < me["turn"] and not (j.get("after") and busy(j["after"])): out.append(x)
     return out
 
 
@@ -129,9 +139,9 @@ def wait_turn(name):
             if not blockers(name, r):
                 first = j.get("after"); how = first and (state(first, r[first]) if first in r else "gone from the list")
                 if first and how != "done":
-                    (HOME / f"{name}.log").write_text(f"not started: it should come after {first}, and that is {how}\n", encoding="utf-8")
-                    (HOME / f"{name}.exit").write_text("125"); return False
-                j.pop("queued"); j["started"] = time.strftime("%Y-%m-%d %H:%M:%S"); j["pid"] = os.getpid(); save(r); return True
+                    Path(j["log"]).write_text(f"not started: it should come after {first}, and that is {how}\n", encoding="utf-8")
+                    ends(name, 125); return False
+                j.pop("queued"); j["started"], j["at"] = time.strftime("%Y-%m-%d %H:%M:%S"), time.time(); j["pid"] = os.getpid(); save(r); return True
 
 
 def group(name, make=False):
@@ -152,13 +162,13 @@ def wrap(name):
     update(name, pid=os.getpid()); held = group(name, make=True)
     if load().get(name, {}).get("queued") and not wait_turn(name): return
     j = load()[name]; os.environ["CLAUDE_PLUS_JOB"] = name
-    log = open(HOME / f"{name}.log", "ab")
+    log = open(j["log"], "ab")
     flags = 0x00004000 if j.get("low") and os.name == "nt" else 0   # BELOW_NORMAL_PRIORITY_CLASS
     p = subprocess.Popen(j["cmd"], shell=True, cwd=j["cwd"], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags | (0x08000000 if os.name == "nt" else 0))
     update(name, child=p.pid)
     code = p.wait()
-    (HOME / f"{name}.exit").write_text(str(code))
-    update(name, ended=time.strftime("%Y-%m-%d %H:%M:%S"))
+    ends(name, code)
+    update(name, ended=time.strftime("%Y-%m-%d %H:%M:%S"), code=str(code))
 
 
 def line(words):
@@ -205,7 +215,8 @@ def main(a):
             else: raise SystemExit(f"unknown option {rest[0]}")
         cmd = line(rest[1:])   # keeps quotes: " ".join turned bash -c "a; b" into a hung python prompt (2026-12-18)
         if not cmd: raise SystemExit("give the command after --")
-        if os.environ.get("CLAUDE_PLUS_JOB") or re.search(r"kaggle_run\.py\W+wait\b", cmd): lane = None      # part of a job that has its place; or it only waits
+        father = os.environ.get("CLAUDE_PLUS_JOB"); waits = not lane or re.search(r"kaggle_run\.py\W+wait\b", cmd)
+        if father or waits: lane = None                                                       # part of a job that has its place; or it only waits
         if not os.path.isdir(cwd): raise SystemExit(f"there is no folder {cwd}")
         if goal is None or goal not in open_goals():
             raise SystemExit(f"every job serves an open goal: --goal N (open goals: {sorted(open_goals())}; the logger-keeper agent sets one)")
@@ -218,11 +229,18 @@ def main(a):
             x = after
             while x in r and x != name and state(x, r[x]) == "queued": x = r[x].get("after")
             if x == name: raise SystemExit(f"--after {after}: that one waits for {name} itself")      # a ring would wait for ever
-          for f in (HOME / f"{name}.log", HOME / f"{name}.exit"):
-            try: f.unlink(missing_ok=True)
-            except OSError: raise SystemExit(f"a program of the last run of {name} still writes its log: end it with jobs.py stop {name}, or take another name")
-          r[name] = {"cmd": cmd, "cwd": cwd, "low": low, "goal": goal, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": str(HOME / f"{name}.log"),
-                     "line": lane, "after": after, "queued": True, "turn": max((j.get("turn", 0) for j in r.values()), default=0) + 1}
+          for k in range(1, 100):                                                               # a program that the last run left behind may still write its log: then the next one gets a log of its own
+            log = HOME / (f"{name}.log" if k == 1 else f"{name}.{k}.log")
+            try: log.unlink(missing_ok=True); break
+            except OSError: pass
+          else: raise SystemExit(f"a hundred programs of earlier runs still write the logs of {name}: take another name")
+          for _ in range(50):
+            try: (HOME / f"{name}.exit").unlink(missing_ok=True); break
+            except PermissionError: time.sleep(0.1)                                             # somebody reads it this instant
+          else: raise SystemExit(f"the end of the last run of {name} cannot be taken away: take another name")
+          up = r.get(father, {})
+          r[name] = {"cmd": cmd, "cwd": cwd, "low": low, "goal": goal, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "at": time.time(), "log": str(log),
+                     "line": lane, "holds": None if waits else up.get("line") or up.get("holds"), "father": father, "after": after, "queued": True, "turn": max((j.get("turn", 0) for j in r.values()), default=0) + 1}
           ahead = blockers(name, r)
           save(r)
         flags = 0
@@ -233,7 +251,7 @@ def main(a):
         except OSError:   # the parent's job object forbids breakaway: still detached and in its own group
             p = subprocess.Popen([sys.executable, __file__, "_wrap", name], creationflags=(flags & ~0x01000000) if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(HOME / f"{name}.runner.log", "ab"), close_fds=True, start_new_session=os.name != "nt")
         update(name, pid=p.pid)
-        print((f"queued {name}: it starts by itself after {', '.join(ahead)}. A server, or a job that only waits: use --now" if ahead else f"started {name}") + f" (runner pid {p.pid}); log {HOME / (name + '.log')}")
+        print((f"queued {name}: it starts by itself after {', '.join(ahead)}. A server, or a job that only waits: use --now" if ahead else f"started {name}") + f" (runner pid {p.pid}); log {log}")
         return 0
     r = load()
     if c == "ls":
@@ -246,7 +264,7 @@ def main(a):
     if c == "rearm":
         for n, j in r.items():
             if state(n, j) in ACTIVE:
-                print(f"{n}: Monitor command -> until python {Path(__file__).as_posix()} done {n}; do sleep 15; done; python {Path(__file__).as_posix()} status {n}")
+                me = Path(__file__).as_posix(); print(f'{n}: Monitor command -> until python "{me}" done {n}; do sleep 15; done; python "{me}" status {n}')
             elif state(n, j) != "done" and not state(n, j).startswith(("failed", "stopped")):
                 print(f"{n}: {state(n, j)}")
         return 0
@@ -268,16 +286,18 @@ def main(a):
     if c == "stop":
         if state(n, j) not in ACTIVE: print(f"{n} is not running: {state(n, j)}"); return 0
         import psutil
-        if not alive(j.get("pid"), j.get("started")) and not alive(j.get("child"), j.get("started")): raise SystemExit(f"{n} is starting this moment: try again in a second")
+        for x, q in r.items():                                                                    # the jobs it started are a part of it
+            if q.get("father") == n and x != n and state(x, q) in ACTIVE: main(["stop", x])
+        if not alive(j.get("pid"), began(j)) and not alive(j.get("child"), began(j)): raise SystemExit(f"{n} is starting this moment: try again in a second")
         tree = []
         for pid in (j.get("pid"), j.get("child")):                                                # the runner may be gone while its command goes on
-            try: p = psutil.Process(pid) if alive(pid, j.get("started")) else None; tree += [p, *p.children(recursive=True)] if p else []
+            try: p = psutil.Process(pid) if alive(pid, began(j)) else None; tree += [p, *p.children(recursive=True)] if p else []
             except psutil.Error: pass
         if os.name != "nt" and j.get("pid"):                                                      # a program whose shell has ended: the session still names it
             for x in psutil.process_iter():
                 try: tree += [x] if os.getsid(x.pid) == j["pid"] and x.pid != os.getpid() else []
                 except OSError: pass
-        tree = list(dict.fromkeys(tree)); (HOME / f"{n}.exit").write_text("stopped")          # said first: nobody takes it for lost in between
+        tree = list(dict.fromkeys(tree)); ends(n, "stopped")          # said first: nobody takes it for lost in between
         if os.name == "nt":                                                                    # all at once, and before the runner ends: the group has its name only as long as that lives
             import ctypes
             k, h = group(n)
@@ -285,7 +305,7 @@ def main(a):
         for x in tree:
             try: x.kill()
             except psutil.Error: pass
-        psutil.wait_procs(tree, 5); (HOME / f"{n}.exit").write_text("stopped"); print(f"stopped {n} ({len(tree)} programs)"); return 0
+        psutil.wait_procs(tree, 5); ends(n, "stopped"); update(n, code="stopped"); print(f"stopped {n} ({len(tree)} programs)"); return 0
     if c == "forget":
         with _Lock():
             r = load()

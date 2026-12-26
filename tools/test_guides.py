@@ -7,7 +7,7 @@ THEIRS = re.compile(r"settings|rules\.md|tools\.md|habits\.md|config\.json|\.cla
 for f in F:
     if not f.endswith(".md") or f.startswith("logger/packs/own") or "CHANGELOG" in f: continue
     t = (ROOT / f).read_text(encoding="utf-8")
-    for m in re.finditer(r"(?:python|py|node)\s+(?:-\w+\s+)*\"?~?/?\.claude-plus/([\w./-]+\.(?:py|js))\"?([^`\n]*)", t):
+    for m in re.finditer(r"(?:python|py|node)\s+(?:-\w+\s+)*\"?(?:~|\$HOME)?/?\.claude-plus/([\w./-]+\.(?:py|js))\"?([^`\n]*)", t):
         n += 1; p = "logger/" + m[1]
         if p not in F: bad.add(f"{f}: no such program: {m[1]}"); continue
         word = (m[2].split() or [""])[0].strip("\"'.,;:)|")

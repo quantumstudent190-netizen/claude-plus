@@ -5,7 +5,7 @@ from pathlib import Path
 import badge as B, switch as S
 h = Path(tempfile.mkdtemp()); shutil.copytree(Path(__file__).resolve().parents[2] / 'logger/logger', h / '.claude-plus/logger', ignore=shutil.ignore_patterns('*.db*', '__pycache__'))
 Path.home = staticmethod(lambda: h); sent = []; busy = ['busy']
-S.resume = lambda i, t: sent.append((i[0], t)); S.live_sessions = lambda: [('chat1', busy[0], 1), ('chat2', 'idle', 2)]; S.session_info = lambda s: None if s == 'gone' else (s, '.', 'default')
+S.resume = lambda i, t, own=False: sent.append((i[0], t)); S.live_sessions = lambda: [('chat1', busy[0], 1), ('chat2', 'idle', 2)]; S.session_info = lambda s: None if s == 'gone' else (s, '.', 'default')
 B.ring(); import timers as T, logger
 for s in ('chat1', 'chat2', 'closed', 'gone'):
     a = T.set_timer('tomorrow 09:00', 'hello ' + s, session=s)['timer']; t = next(x for x in T.all_timers() if x['id'] == a); t['at'] = (datetime.now() - timedelta(days=2)).isoformat(timespec='seconds'); logger.state_set('timer', a, json.dumps(t))
