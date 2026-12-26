@@ -6,7 +6,7 @@ REPO = Path(__file__).parent
 
 class T(unittest.TestCase):
     def setUp(s):
-        s.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); s.addCleanup(s.t.cleanup); s.src = Path(s.t.name) / "src"
+        s.t = tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.version_info >= (3, 10) else {}); s.addCleanup(s.t.cleanup); s.src = Path(s.t.name) / "src"
         shutil.copytree(REPO, s.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "media"))
         s.home = Path(s.t.name) / "a b"; s.c, s.p = s.home / ".claude", s.home / ".claude-plus"; s.c.mkdir(parents=True)
 

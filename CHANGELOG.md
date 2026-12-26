@@ -28,7 +28,7 @@
 - A PC watchdog that has ended, whatever ended it, is started again with your next message (`test_guardian.py`).
 - A Windows user name with a space, an apostrophe or letters of another language: the commands Claude+ prints and writes into its guides stand in quotes, and the watchdog starts (`test_hints.py`).
 - The right-click menu of the switcher is read from a folder that stays. Until now it was the download folder, so the menu was gone after an update.
-- Timers: "friday 19:30" said on a Friday morning is this evening, not next week. A time with an offset (`+01:00`) works. One that you set by hand in a terminal goes to the chat you used last; it never came before (`test_timers.py`, `test_alarm.py`).
+- Timers: "friday 19:30" said on a Friday morning is this evening, not next week. A time with an offset (`+01:00`) works. "09:00" on weekdays, said on a Saturday, begins on Monday, not on Sunday. One that you set by hand in a terminal goes to the chat you used last; it never came before (`test_timers.py`, `test_alarm.py`).
 - Two account names that differ only in capital letters are refused; Windows and macOS keep both in one folder.
 - The guard of an acquired folder, built anew: it cuts a command line into its commands and looks only at the places each one writes to. So nobody else writes there by any everyday command, also when the shell stands inside, and reading or copying out of it is never refused (`test_folder_guard.py`). `duplicate` works before the first goal is done, too.
 - A goal whose folder is gone is closed and says that no safe state was saved. Before it said "Not done" and closed it all the same.

@@ -41,7 +41,7 @@ python "$HOME/.claude-plus/logger/logger.py" search "invoice"
 python "$HOME/.claude-plus/logger/logger.py" -h
 ```
 
-`search` finds every entry with the word: notes, goals, saved facts, tool calls and every Claude Code chat (your words, Claude's replies, tool results), newest first. `"quoted words"` = exact phrase.
+`search` finds every entry with the word: notes, goals, saved facts, tool calls and every Claude Code chat (your words, Claude's replies, tool results), newest first. An exact phrase stands in single quotes inside double ones: `search "'over budget'"` (right in every shell).
 Chats are kept in a separate full-text index (`transcripts.db`) that reads only new lines.
 
 `logger.py state fact shutdown-at 22:00` (your choice): near that time, once every account is out of usage, Claude is told to save everything and shut the PC down.

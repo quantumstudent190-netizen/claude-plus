@@ -6,6 +6,9 @@ import json, os, re, sys
 
 WORD = {"Bash": r"(?:'[^']*'|\"(?:[^\"\\]|\\[\s\S])*\"|\\[\s\S]|[^\s'\"\\;|&<>()])+", "PowerShell": r"(?:'[^']*'|\"[^\"]*\"|[^\s'\";|&<>()])+"}
 OVER = r"\d*>>?&\d|&>>?|\d*>>?\|?|<<-?|<"
+INTO = {"curl": ("-o", "--output"), "wget": ("-o", "-p", "--output-document", "--directory-prefix"), "unzip": ("-d",), "invoke-webrequest": ("-outfile",), "iwr": ("-outfile",), "invoke-restmethod": ("-outfile",), "irm": ("-outfile",), "expand-archive": ("-destinationpath",),
+        "compress-archive": ("-destinationpath",), "gcc": ("-o",), "ffmpeg": ()}      # they write to the place behind this word
+HERE = {"wget", "unzip", "expand-archive", "patch"}                                                             # without it: into the folder they stand in
 GIT = {"add", "am", "apply", "bisect", "checkout", "cherry-pick", "clean", "clone", "commit", "init", "merge", "mv", "pull", "rebase", "reset", "restore", "revert", "rm", "stash", "submodule", "switch"}
 ALL_ = {"rm", "rmdir", "unlink", "mkdir", "touch", "tee", "truncate", "mv", "chmod", "chown", "shred", "del", "erase", "rd", "ri", "md", "remove-item", "new-item", "ni", "move-item", "mi", "move", "ren", "rni", "rename-item", "clear-content", "clc"}      # every place they name is written
 LAST = {"cp", "ln", "rsync", "install", "scp", "copy", "xcopy", "robocopy", "copy-item", "cpi"}                  # they read the first places and write the last one
@@ -58,7 +61,16 @@ def writes(text, cwd, shell="Bash", deep=0):
             if verb and verb[0] in GIT and more[:1] not in (["list"], ["show"], ["status"]) and "--dry-run" not in more:
                 if verb[0] in ("clone", "init"): t = [w for w in more if not w.startswith("-")][verb[0] == "clone":]; out.append(place(t[0], at) if t else at)
                 else: out.append(at)
-        elif name in ALL_: go(plain + [n for _, n in named])
+        elif name in ALL_: to = plain + [n for _, n in named]; go(to or (list(piped) or ["."]) * (shell == "PowerShell"))      # there its places may come through the pipe
+        elif name in INTO or name in HERE:
+            to = [rest[k + 1] for k, w in enumerate(rest[:-1]) if w.lower() in INTO.get(name, ()) or name == "curl" and re.fullmatch(r"-[a-zA-Z]+o", w)] + [m[1] for w in rest for m in [re.match(r"--(?:output|output-document|directory-prefix)=(.+)", w)] if m]
+            if name == "ffmpeg": to = plain[-1:]
+            go([w for w in to if w != "-"] or ["."] * (name in HERE and "-l" not in rest and "-t" not in rest or name == "curl" and any(re.fullmatch(r"-[a-zA-Z]*O[a-zA-Z]*|--remote-name", w) for w in rest)))
+        elif name in ("tar", "bsdtar") and rest:
+            how = "".join(w for w in rest[:1] + [w for w in rest[1:] if re.fullmatch(r"-[a-zA-Z]+", w)]); at = next((rest[k + 1] for k, w in enumerate(rest[:-1]) if w in ("-C", "--directory")), ".")
+            if "x" in how or "--extract" in rest: go([at])
+            elif re.search(r"[cru]", how) and (f := next((rest[k + 1] for k, w in enumerate(rest[:-1]) if re.fullmatch(r"-?[a-zA-Z]*f", w)), None)): go([f])
+        elif name == "dd": go([w[3:] for w in rest if w.startswith("of=")])
         elif name in LAST: to = [n for o, n in named if o in ("-destination", "-t", "--target-directory")]; go(to or plain[-1:] if len(plain) + len(named) > 1 else [])
         elif name in FIRST: go([n for _, n in named] or plain[:1])
         elif name in ("sed", "perl") and any(re.match(r"-[a-zA-Z]*i|--in-place", w) for w in rest): go(plain if any(w in ("-e", "-f") for w in rest) else plain[1:])
@@ -68,11 +80,12 @@ def writes(text, cwd, shell="Bash", deep=0):
                 if re.fullmatch(r"-\w*c|-command", w, re.I): out.extend(writes(" ".join(rest[k + 1:]) if name[0] == "p" else rest[k + 1], cwd, "PowerShell" if name[0] == "p" else "Bash", deep + 1)); break
         return plain
     came = []
-    for m in re.finditer(rf"(?P<over>{OVER})|(?P<end>&&|\|\|?|;|&|\n|[()])|(?P<word>{WORD[shell]})|\s|[\s\S]", text):
+    for m in re.finditer(rf"(?P<note>(?<!\S)#[^\n]*|(?<!\S)<#[\s\S]*?#>)|(?P<over>{OVER})|(?P<end>&&|\|\|?|;|&|\n|[()])|(?P<word>{WORD[shell]})|\s|[\s\S]", text):
+        if m["note"]: continue                                              # words for people; an apostrophe in there opens nothing
         if m["over"]: over = m["over"]; over = None if "&" in over and over[-1].isdigit() else over
         elif m["word"] and over: w = bare(m["word"], shell); out.extend([place(w, cwd)] if ">" in over and w.lower() not in ("/dev/null", "$null", "nul") else []); over = None
         elif m["word"]: words.append(m["word"])
-        elif m["end"]: came = end(came) if m["end"] != "|" else end(came) or came; over = None
+        elif m["end"]: now = end(came); came = came + now if m["end"] == "|" else []; over = None
     end(came); return out
 
 

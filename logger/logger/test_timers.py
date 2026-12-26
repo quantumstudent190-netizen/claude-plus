@@ -21,6 +21,8 @@ class A(unittest.TestCase):
             s.assertEqual(T._cron(f, D.fromisoformat(a)).isoformat(" ", "minutes"), want, f)
         for f in ("0 9 * *", "61 9 * * *", "0 9 31 2 *", "0 9 * * abc", "", "0 9 * * 5-1", "*/0 * * * *", "-1 9 * * *"): s.assertRaises(ValueError, T._cron, f, D.now())
     def test_by_day_once(s):
+        for r, want in (("weekdays", range(5)), ("weekends", (5, 6)), *((d, (i,)) for i, d in enumerate(T.DAYS)), ("mon,fri", (0, 4))):
+            for w in ("09:00", "9pm", "11:59 PM"): x = T.set_timer(w, "x", repeat=r); s.assertIn(D.fromisoformat(x["fires"]).weekday(), want, (w, r)); s.assertLess(D.fromisoformat(x["fires"]) - D.now(), timedelta(days=8)); T.del_timer(x["timer"])
         fri = D(2026, 12, 25, 7); s.assertEqual([T._clock(w, fri) for w in ("friday 19:30", "fri 06:00", "sat 9am")], [D(2026, 12, 25, 19, 30), D(2027, 1, 1, 6), D(2026, 12, 26, 9)])      # on the day itself: today, unless the time is past
         z = D(2027, 3, 1, 9).astimezone(); s.assertEqual(T._clock(z.isoformat(), fri), D(2027, 3, 1, 9)); s.assertEqual(T._clock("2027-03-01T09:00+00:00", fri), D.fromisoformat("2027-03-01T09:00+00:00").astimezone().replace(tzinfo=None))
         day = (D.now() + timedelta(days=3)).date(); a = T.set_timer(f"{day} 7:30pm", "pay the rent", session="me"); s.assertEqual(a["fires"], f"{day}T19:30:00"); s.assertEqual(T.due("me"), [])

@@ -19,7 +19,12 @@ def must(want, *cases, **kw):
 
 IN = ["git commit -am fix", "git reset --hard", "git add -A", "git pull", "rm a.txt", "echo x > file.txt", "echo x >> sub/b", "sed -i s/a/b/ a.txt", "touch new", "mkdir -p x/y", "cp /etc/hosts .", "mv a.txt b.txt", "cat x | tee out.txt", "ls | xargs rm", "find . -name '*.o' -delete",
       "cd sub && rm x", "bash -c 'rm a.txt'", "true\nrm a.txt", "make > log.txt 2>&1", "git stash", "X=1 rm a.txt", "cat > n.txt <<'E'\nhello\nE"]
+IN += ["# don't touch the build\nrm -rf build\necho 'done'", "curl -sLo x.zip https://x/y", "curl -s -o x.zip https://x/y", "curl -O https://x/y", "wget https://x/y", "tar -xzf ../a.tgz", "tar xf ../a.tar", "unzip ../a.zip", "patch -p1 < ../a.diff", "dd if=/dev/zero of=big bs=1M count=1"]
 must(True, *IN, cwd=F)
+must(True, f"tar -C '{P}' -xf a.tar", f"tar -czf '{P}/a.tgz' .", f"unzip a.zip -d '{P}'", f"curl -o '{P}/x' https://x", f"cd '{P}'\r\n# it's mine\r\nrm x\r\n")
+must(False, f"tar -czf mine.tgz -C '{P}' .", f"tar tf '{P}/a.tar'", f"unzip -l '{P}/a.zip'", f"unzip '{P}/a.zip' -d ./here", f"curl -s https://x | head", f"# rm '{P}/a'\nls", f"echo a#b > c", f"curl -o x https://x/y#z")
+must(True, "gci . | Remove-Item", "Invoke-WebRequest https://x -OutFile x.zip", "Expand-Archive ../a.zip", "<# it's\n fine #> rm x", cwd=F, tool="PowerShell"); must(True, f"gci '{P}' -Recurse | ? Name -like '*.o' | Remove-Item", f"iwr https://x -OutFile '{P}/x'", f"Expand-Archive a.zip -DestinationPath '{P}'", tool="PowerShell")
+must(False, f"Expand-Archive '{P}/a.zip' -DestinationPath ./here", f"gci '{P}' | Out-Null; Remove-Item x", f"Compress-Archive '{P}' mine.zip", tool="PowerShell")
 must(True, f"git -C '{P}' commit -am x", f"git -C '{P}' add -A", f'git -c a.b=c -C "{P}" pull', f"rm -rf '{P}'", f"cp mine.txt '{P}/'", f"cp -t '{P}' a b", f"echo 1 > '{P}/x'", f"cd '{P}' && git commit -m x", f"cd '{P}'\ntouch q", f"mv '{P}/a.txt' .", f"rm {P.replace(' ', chr(92) + ' ')}/a.txt",
      f"git clone https://x/y '{P}/y'", f"find '{P}' -type f -exec rm {{}} +", f"sed -i -e s/a/b/ '{P}/a.txt'", f"(cd '{P}'; rm a)", f"echo x &> '{P}/l'")
 must(False, f"ls '{P}' 2>/dev/null", f"cat '{P}/a.txt' 2>&1 | head", f"git -C '{P}' log > log.txt", f"git -C '{P}' stash list", f"cp '{P}/a.txt' ./mine.txt", f"cp -r '{P}' .", f"diff '{P}/a.txt' b > d.txt", f"grep -rn 'rm x > y' '{P}'", f"python logger.py duplicate \"{P}\" 2>&1", f"cat '{P}/a.txt' | tee mine.txt",
@@ -30,7 +35,7 @@ must(True, f"Set-Content -Path '{P}/a.txt' -Value 1", f'Move-Item "{P}/a.txt" b'
 must(False, f"Get-Content '{P}/a.txt' 2>$null", f"Copy-Item '{P}/a.txt' mine.txt", f"Set-Content mine.txt '{P}/a.txt'", f"Get-ChildItem '{P}' | Select-Object Name > list.txt", f"Get-Content '{P}/a.txt' | Out-File mine.txt", tool="PowerShell")
 must(True, {"file_path": f"{P}/new.txt"}, {"file_path": "a.txt"}, tool="Write", cwd=F); must(False, {"file_path": str(M / "a")}, tool="Edit"); must(False, *IN, cwd=F, me="THEM"); must(False, *IN)
 must(False, "", "''", "'", '"', ">", "> ", "rm", "cp", "git", "git -C", "cd", "cd -", "xargs", "&&", "rm \0x", "find -exec", "bash -c", "a" * 9000)
-if os.name == "nt": must(True, f"rm '/{P[0].lower()}{P[2:]}/a.txt'", "rm " + str(F / "a.txt").replace(" ", "' '").join("''") if False else f"rm \"{F / 'a.txt'}\"")
+if os.name == "nt": must(True, f"rm '/{P[0].lower()}{P[2:]}/a.txt'", f"rm \"{F / 'a.txt'}\"")
 # the way out works while nothing of theirs is finished yet; a goal is closed also when its folder is gone, and says so
 w = Path(L.duplicate(F, "ME")["work_in"]); assert (w / "a.txt").read_text() == "x" and L.folders()[0]["safe"], "a copy without a finished goal"
 import shutil; g = L.goal_set("some words", "a meaning", session="THEM")["goal"]; D = T / "Gone"; L.acquire(D, "THEM", goal=g); shutil.rmtree(D); r = L.goal_done(g); assert r["done"] and "not saved" in str(r["safe_states"]), r
