@@ -52,6 +52,7 @@ Nobody looked = `not checked`. A closed goal is not a finished goal: it may be d
 A chat without a goal: give `name` and `parts`.
 
 ## Rules
+- They asked for perfect: no final report while `problems`, `risks` or `left` hold something that can be cured. Cure it first.
 - Real numbers only. A guess gets `~`. Never round up to done.
 - "Yes, done" comes by itself: every part complete with proof, 100 percent, `problems` is `[]`.
 - Plain words, sentences up to 12 words, no text blocks. The detail opens with a click.

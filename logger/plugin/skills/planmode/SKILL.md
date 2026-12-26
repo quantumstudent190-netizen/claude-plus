@@ -19,6 +19,7 @@ A new project starts only when the owner said so.
 
 ## 1. The best result
 Say in one sentence what the person gets when it is perfect. Then what else they may have meant. An example they gave shows the idea; it is not the whole order.
+**They asked for perfect:** the plan begins with the list of every weak point (known limits, notes with "not checked", untried, unmeasured, what a helper can break). Each one gets a step: cured with proof, or proved impossible with the proof. Nobody comes back with "not perfect yet": that is the next step, not a report.
 
 ## 2. Everything it must do
 First everything that is already known: `python ~/.claude-plus/plugin/skills/owner-audit/collect.py PROJECT FACTS.json --name NAME` lists it from 24 places (files, git, notes, goals, chats, the person's words, memory, jobs, robots ...). Medium and big: read goals, steps, words, memory, rules and standing (`collect.py show FACTS.json PLACE`), search the rest for each part you will touch. An old wish, promise, limit or failed try that touches the plan stands in the plan.
@@ -33,7 +34,7 @@ At least two ways, one of them the simplest that could work. An unsafe way is no
 Write down everything you believe about the world outside your own code: how a program answers, a limit, a format, a price, a right, a version. Each one gets a proof **now**: run it, or read its document or source. What only the person can know becomes a question. **Ready = the list is empty.**
 
 ## 5. Questions
-Ask only what changes the plan and has no clear best answer: best option first, all in one go. The person is away: take the best option, mark it "chosen for you", go on. Money, publishing, deleting and passwords always wait.
+Ask only what changes the plan and has no clear best answer: best option first, all in one go. The person is away: take the best option, mark it "chosen for you", go on. Money, publishing that is not part of an approved plan, deleting and passwords always wait.
 
 ## 6. The build sheet
 Goals are small: one thing a person would notice. Many small ones beat a few big ones. For each goal and each step:
@@ -52,7 +53,7 @@ Show it in the chat: show_widget with `{"title": "NAME-plan", "widget_code": "pa
 They click a piece, write in the field on the map and press "Send to chat"; all comments go at once. Change the plan, show it again, until they approve it. They said "do it alone": go on, and leave the page for them.
 
 ## 8. Goals
-After the yes the keeper writes the goals and steps: small, in order, one is current, and it picks the skills for each step. Load those of the current step before you build it. Every later wish goes through the keeper too. The next goal starts when the keeper has checked and closed the current one, its skills included. Then build. Only a new wish of the person changes the plan (through the keeper), never your own change of mind.
+After the yes the keeper writes the goals and steps: small, in order, one is current, and it picks the skills for each step. Load those of the current step before you build it. Every later wish goes through the keeper too. The next goal starts when the keeper has checked and closed the current one, its skills included. Then build. Their yes to the plan is the yes to every step in it, a release too: never ask again at the end, do it and tell. Only money, passwords, codes, sign-ins and deleting what is theirs wait for them. Only a new wish of the person changes the plan (through the keeper), never your own change of mind.
 
 ## 9. After the build
 Second check (skill second-check), clean up, status report.

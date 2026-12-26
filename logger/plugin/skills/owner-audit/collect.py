@@ -17,7 +17,9 @@ PLACES = {'files': 'Files', 'abilities': 'Commands, buttons and other signs', 's
           'jobs': 'Jobs', 'schedules': 'Schedules', 'robots': 'Robots (test machines)', 'releases': 'Releases', 'issues': 'Issues and change requests'}
 KEYS = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----[^-]*|\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|xox[abprs]-[\w-]{12,}|AKIA[0-9A-Z]{16}|AIza[\w-]{35}|ya29\.[\w-]{20,}|KGAT_\w{16,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36}|[sr]k_live_\w{16,}|eyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{10,}|nvapi-[\w-]{20,}|gsk_\w{20,}|xai-\w{20,})"
                   r"|https://(?:hooks\.slack\.com/services|discord(?:app)?\.com/api/webhooks)/\S+|(?i:\bbearer\s+)(?=\S*\d)[\w.~+/=-]{16,}"
-                  r"|(?i:\b(?:password|passwd|passphrase|client_secret|secret|api_?key|access_?token|auth_?token|token|cookie)\b[\"']?\s*[:=]\s*)(?:[\"'][^\"'\s]{8,}[\"']|(?=[^\s\"']*\d)(?=[^\s\"']*[A-Za-z])[^\s\"'(){}<>$,;]{8,})")
+                  r"|\b\d{8,10}:[\w-]{35}(?![\w-])|(?<=://)[^/\s:@\"'<>]{1,80}:[^/\s@\"'<>]{1,200}(?=@)"
+                  r"|(?i:\b[\w-]{0,40}(?:password|passwd|passphrase|secret)[\w-]{0,20}[\"']?\s{0,3}[:=]\s{0,3})(?:[\"'][^\"'\n]{6,}[\"']|[^\s\"'(){}<>$,;]{6,})"
+                  r"|(?i:\b[\w-]{0,40}(?:api_?key|token|cookie)[\"']?\s{0,3}[:=]\s{0,3})(?:[\"'][^\"'\s]{8,}[\"']|(?=[^\s\"']{0,200}\d)(?=[^\s\"']{0,200}[A-Za-z])[^\s\"'(){}<>$,;]{8,})")
 CLOSED = re.compile(r'(^|[/\\])PERMANENT\.md$', re.I)                       # names where keys lie: never opened, like scan.SECRET
 hide = lambda x: KEYS.sub('(a key stood here)', str(x or ''))
 norm = lambda p: os.path.normcase(os.path.realpath(os.path.expanduser(str(p)))).replace('\\', '/').rstrip('/')
@@ -59,8 +61,8 @@ def collect(folders, sessions=(), names=(), home=HOME):
             own.append(r)
         except Unread:
             pass
-    repos = {}
-    for r in own:
+    tops, repos = [r for r in own if not only[r]], {}                         # names, branches and robots of a bigger house belong to that house
+    for r in tops:
         try:
             m = re.search(r'github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$', git(r, 'remote', 'get-url', 'origin').strip())
             if m:
@@ -139,7 +141,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
     place('files', files)
     place('abilities', lambda: not scans and files() or [(f"{at(r, f['path'])}#{s['name']}", f"{s['kind']}: {s['name']}", f"{at(r, f['path'])}, line {s['line']}. {s['text']}", '') for r in live for f in scans[r]['files'] for s in f['signs']])
     place('saves', saves)
-    place('branches', every(lambda r: [(a, a, c, b) for a, b, c in (x.split('\x1f') for x in git(r, 'for-each-ref', '--format=%(refname:short)%1f%(creatordate:format:%Y-%m-%d %H:%M)%1f%(subject)').splitlines())]))
+    place('branches', every(lambda r: [(a, a, c, b) for a, b, c in (x.split('\x1f') for x in git(r, 'for-each-ref', '--format=%(refname:short)%1f%(creatordate:format:%Y-%m-%d %H:%M)%1f%(subject)').splitlines())], tops))
 
     def unsaved(r):
         rows, parts = [], iter(git(r, 'status', '--porcelain', '-z', *only[r]).split('\0'))
@@ -147,7 +149,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
             if x:
                 was = f', it was called {next(parts)}' if x[0] in 'RC' else ''
                 rows.append((x[3:], x[3:], ('new, never saved' if x[:2] == '??' else 'changed since the last save') + was, ''))
-        return rows + [(a, 'Put aside: ' + c, git(r, 'stash', 'show', '--name-only', a).strip(), b[:16]) for a, b, c in (x.split('\x1f') for x in git(r, 'stash', 'list', '--format=%gd%x1f%ci%x1f%s').splitlines())]
+        return rows + [(a, 'Put aside: ' + c, git(r, 'stash', 'show', '--name-only', a).strip(), b[:16]) for a, b, c in (x.split('\x1f') for x in git(r, 'stash', 'list', '--format=%gd%x1f%ci%x1f%s').splitlines() if r in tops)]
 
     place('unsaved', every(unsaved))
 
@@ -177,6 +179,13 @@ def collect(folders, sessions=(), names=(), home=HOME):
     place('timers', lambda: [(k, k, v, day(t)) for kind, k, v, t in state() if kind == 'timer' and (called.search(f'{k}\n{v}') or any(s in v for s in said))])
 
     # the chats themselves
+    elsewhere = {}
+    try:
+        for sid, p in ask('SELECT DISTINCT session, project FROM goals'):
+            if p and not inside(p):
+                elsewhere.setdefault(sid, set()).add(p)
+    except (FileNotFoundError, Unread):
+        pass
     def home_of(p):
         """The folder a chat was opened in, as its own lines say."""
         with open(p, encoding='utf-8', errors='replace') as f:
@@ -221,7 +230,8 @@ def collect(folders, sessions=(), names=(), home=HOME):
                         wrote.append((f'{sid[:8]}:{n}', own_.splitlines()[0], own_, last[:16].replace('T', ' ')))
                     if words:
                         typed.append((f'{sid[:8]}:{n}', words.splitlines()[0], words, last[:16].replace('T', ' ')))
-            rows.append((sid, title or 'A chat without a title', f'{n} lines, from {first[:16]} to {last[:16]} (world time)', last[:16].replace('T', ' ')))
+            also = sorted({os.path.basename(str(g).rstrip('/\\')) for g in elsewhere.get(sid, ())})
+            rows.append((sid, title or 'A chat without a title', f'{n} lines, from {first[:16]} to {last[:16]} (world time)' + (f". It also worked on: {', '.join(also)}. No program can tell which words meant which, so all of them are here" if also else ''), last[:16].replace('T', ' ')))
         return rows
 
     place('chats', chats)

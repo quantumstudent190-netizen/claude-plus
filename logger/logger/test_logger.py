@@ -35,6 +35,10 @@ class Notes(unittest.TestCase):
         for w in ("; waits: a job", "; waits: goal 99999", f"; waits: goal {other}"): step(a, "1-x", w); no(b, f"older goal {a}:")      # not the person, not an open goal of this chat
         step(a, "1-x", f"; waits: goal {c}"); step(a, "2-y"); no(b, f"older goal {a}:"); gone(a, "2-y"); L.goal_done(b); L.goal_done(b)      # everything of the older one waits for a later one
         L.goal_done(c); no(a, "open steps"); gone(a, "1-x"); L.goal_done(a); L.goal_done(other)
+        for words in ("make it perfect", "Perfekt, bitte", "it is flawless when done"):
+            p = new(words); no(p, "asked for perfect"); L.state_set("perfect", f"goal {p}", "asked"); no(p, "asked for perfect"); L.state_set("perfect", f"goal {p}", "clean: x"); no(p, "asked for perfect")
+            L.state_set("perfect", f"goal {p}", "clean: helper 3, 12:00, searched every use and text, nothing found"); L.goal_done(p)
+        p = new("the best there is"); L.state_set("perfect", f"goal {p}", "asked"); no(p, "asked for perfect"); L.goal_done(p, aside=True); L.goal_done(new("imperfect is fine"))
         d, e = new("d"), new("e"); step(d, "1-x"); step(d, "2-y", "; waits: owner"); no(e, f"older goal {d}:"); step(d, "1-x", "; waits: owner"); L.goal_done(e); L.goal_done(d, aside=True)
         f = new("f"); [step(f, f"{i}-s") for i in range(6)]; step(f, "3-s", "; again")                  # small goals: the seventh open step is refused
         with self.assertRaisesRegex(ValueError, "two goals"): step(f, "7-s")

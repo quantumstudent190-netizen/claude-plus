@@ -5,6 +5,7 @@
 - The words after an install tell the whole way back for copied rules: the lines in all three files, and the timers and never-rules. 3.1.0 names only `rules.md`.
 - No gate takes two calls any more. `report=answer` opens at once, also while things run, also how it goes, as often as needed; when a small model says that a message needs only words, it is open by itself. `report=midway` is gone (`test_door.py`).
 - What the two calls showed comes back by itself: what each gate is for with every message, the last list with every 12th action, after a summary and when the final gate opens. The habits `second-check` and `good-habits` are asked in turn with the others.
+- "Perfect" means perfect: a goal in which you ask for it is only closed when a fresh helper searched for weak points and found none. The logger itself refuses before that (`test_logger.py`); keeper, plan, second check and the last list of the door say it.
 - Maps, plans and status pages show everything that is known about a project: `collect.py` asks 24 places (files, git, notebook, chats, your words, memory, jobs, robots ...). A page is refused while one found thing is missing; a place that cannot be read is named (`test_collect.py`).
 - Comments sent from a map count as your own words in the notebook.
 - Comments from a map or status go out as attached quotes: the box is the name, the comment the text (`test_page.py`).

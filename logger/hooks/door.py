@@ -34,7 +34,7 @@ CHANGES = ("Edit", "Write", "NotebookEdit")
 LISTS = ("mcp__ccd_turn__update_plan", "TodoWrite", "TaskCreate", "TaskUpdate")      # the task list, by the names it has in the app and in the terminal
 LOOK = {"Read", "Grep", "Glob", "Skill", "ToolSearch", "AskUserQuestion", "TodoWrite", "mcp__ccd_turn__update_plan"}
 AUTO = ("<task-notification", "<scheduled-task", "<cross-session-message", "<side-sessions-event", "<ci-monitor-event", "<local-command", "<command-", "[SYSTEM NOTIFICATION", "Another Claude session sent")
-LAST = ("Every wish in the newest messages is done, or you name it as not done.",
+LAST = ("Every wish in the newest messages is done, or you name it as not done. They asked for perfect: never come back with a list of what is weak; cure it first, and again, until a fresh helper finds nothing. Only what is proved impossible, or what only they can do, is told.",
         "Everything that tells how it works says the new way: guides, texts, help, change list, skills, memory, rules, notebook, site. Search for the old words, in this project and in every place your change reaches.",
         "A fresh helper checked the result and said complete (skill second-check).",
         "Tests are green for exactly this state. What was not checked, you will say.",

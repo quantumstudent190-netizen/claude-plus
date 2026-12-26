@@ -20,8 +20,8 @@ def write(p, text):
 
 
 KEY = 'ghp_' + 'a1' * 20
-KEPT = [KEY, 'nvapi-' + 'b2' * 20, 'gsk_' + 'c3' * 15, 'hooks.slack.com/services/T1/B2/d4d4', 'e5' * 12, 'hunter2hunter2', 'f6' * 9]
-TOLD = f'{KEPT[0]} {KEPT[1]} {KEPT[2]} https://{KEPT[3]} Authorization: Bearer {KEPT[4]} password={KEPT[5]} "api_key": "{KEPT[6]}" token: short'
+KEPT = [KEY, 'nvapi-' + 'b2' * 20, 'gsk_' + 'c3' * 15, 'hooks.slack.com/services/T1/B2/d4d4', 'e5' * 12, 'hunter2hunter2', 'f6' * 9, 'onlyletters', 'z9z9z9z9z9', 'y8y8y8y8y8', '123456789:' + 'Ab_' * 11 + 'xy', 'urlsecretword']
+TOLD = f'{KEPT[0]} {KEPT[1]} {KEPT[2]} https://{KEPT[3]} Authorization: Bearer {KEPT[4]} password={KEPT[5]} DB_PASSWORD={KEPT[7]} NVIDIA_API_KEY={KEPT[8]} GITHUB_TOKEN={KEPT[9]} {KEPT[10]} https://me:{KEPT[11]}@host/x "api_key": "{KEPT[6]}" token: short'
 SID, OTHER = 'aaaaaaaa-1', 'bbbbbbbb-2'
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     home, pro = Path(tmp) / 'u/.claude', Path(tmp) / 'Lamp Shop'
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     db = sqlite3.connect(home / 'logger/logger.db')
     db.executescript('CREATE TABLE goals (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, words TEXT, meaning TEXT, done REAL, by TEXT); CREATE TABLE logs (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, body TEXT, tags TEXT, folded INTEGER);'
                      'CREATE TABLE state (kind TEXT, key TEXT, value TEXT, at REAL, session TEXT, account TEXT); CREATE TABLE calls (id INTEGER PRIMARY KEY, at REAL, session TEXT, account TEXT, project TEXT, tool TEXT, summary TEXT, ok INTEGER); CREATE TABLE folders (path TEXT PRIMARY KEY, owner TEXT, goal INTEGER, at REAL, safe TEXT, safe_at REAL); CREATE TABLE sessions (session TEXT PRIMARY KEY, first REAL, last REAL, project TEXT, cwd TEXT, doing TEXT, files TEXT); CREATE TABLE tasks (id INTEGER PRIMARY KEY, session TEXT, project TEXT, title TEXT, started REAL, ended REAL, outcome TEXT); CREATE TABLE folds (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, summary TEXT, first REAL, last REAL, n INTEGER, active INTEGER)')
-    db.executemany('INSERT INTO goals VALUES (?,9,?,?,?,?,NULL,NULL)', [(7, SID, str(pro).upper() if os.name == 'nt' else str(pro), 'PLANTgoals', 'm'), (8, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'm')])
+    db.executemany('INSERT INTO goals VALUES (?,9,?,?,?,?,NULL,NULL)', [(7, SID, str(pro).upper() if os.name == 'nt' else str(pro), 'PLANTgoals', 'm'), (8, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'm'), (9, SID, str(Path(tmp) / 'Radio Tower'), 'a second work', 'm')])
     db.executemany('INSERT INTO logs VALUES (?,9,?,?,?,?,NULL,0)', [(1, SID, 'elsewhere', 'PLANTnotes', f'the key is {TOLD}'), (2, OTHER, 'elsewhere', 'by name', 'NAMED the lamp shop is fine'), (3, OTHER, 'elsewhere', 'STRANGER', 'the lamp shopping list'), (4, OTHER, str(Path(tmp) / 'Lamp Shop 2'), 'STRANGER', 'x'), (5, 'eeeeeeee-5', 'Radio', 'STRANGER', 'a name, no folder'), (6, 'ffffffff-6', 'lampshop', 'BYITSNAME', 'x')])
     db.executemany('INSERT INTO state VALUES (?,?,?,9,NULL,NULL)', [('todo', 'goal 7/1-a', 'PLANTsteps'), ('todo', 'goal 8/1-a', 'STRANGER'), ('fact', 'x', 'PLANTstanding of lampshop'), ('timer', 't1', f'PLANTtimers {SID}'), ('schedule', 's1', 'NAMED2 lampshop'), ('fact', 'y', 'STRANGER')])
     db.executemany('INSERT INTO calls VALUES (NULL,9,?,NULL,NULL,?,NULL,?)', [(SID, 'PLANTactions', 1), (SID, 'PLANTactions', 0), (OTHER, 'STRANGER', 1)])
@@ -86,6 +86,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ok('what stands beside the notes', all(w in whole for w in ('KEEPERCHAT', 'ISDOING', 'OLDTASK', 'ANSWERED', 'ASIDE1', 'ASIDE2')))
     ok('both names of a renamed file, with their real letters', 'old name.txt' in whole and 'new \u00f6.txt' in whole and any('Changed: new \u00f6.txt, old name.txt' in i['text'] for i in P['saves']['items']), [i['text'] for i in P['saves']['items']])
     ok('every line that cannot be read is named', '3 lines' in P['chats']['why'] and all(f'line {n}' in P['chats']['why'] for n in (6, 7, 8)), P['chats']['why'])
+    ok('a chat with a second project says so', 'It also worked on: Radio Tower.' in next(i['text'] for i in P['chats']['items'] if i['id'] == SID), P['chats'])
     ok('things know their goal', any(i.get('goals') == [7] for i in P['saves']['items']) and P['jobs']['items'][0]['goals'] == [7])
     ok('the right house is asked', {c[c.index('-R') + 1] for c in asked} == {'me/lampshop'})
     ok('all of it is whole', collect.check(facts) == [], collect.check(facts))
@@ -135,6 +136,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     with mock.patch.object(collect, 'run', silent):
         part = collect.collect([str(pro / 'part')], home=Path(tmp) / 'nobody')
     ok('a folder inside a bigger house: its own saves only', [i['title'] for i in part['places']['saves']['items']] == ['INPART'], part['places']['saves'])
+    ok('and nothing of the bigger house: no name, branch, aside, robot', part['names'] == ['part'] and all(part['places'][k]['state'] == 'none' for k in ('branches', 'robots', 'releases', 'issues')) and 'ASIDE' not in json.dumps(part['places']['unsaved']), {k: part['places'][k]['found'] for k in ('branches', 'robots', 'unsaved')})
     empty = collect.collect([], home=Path(tmp) / 'nobody'); ok('nothing at all: no place, no invention', all(p['state'] == 'none' and p['why'] for p in empty['places'].values()) and collect.check(empty) == [], empty)
     ok('the home folder is no project', collect.collect([Path.home()], home=Path(tmp) / 'nobody')['places']['files']['state'] == 'not read')
 print('ALL OK' if not fails else f'{len(fails)} FAILED')

@@ -179,14 +179,17 @@ def waits(value, ids, me):
 
 
 def goal_done(goal, aside=False):
-    """mark a goal finished (only when the user's goal is completely done). One after the other: refused while it has open steps, or while an older goal of the same chat still has work.
+    """mark a goal finished (only when the user's goal is completely done). One after the other: refused while it has open steps, or while an older goal of the same chat still has work. Asked for perfect = refused until a fresh search found nothing.
     aside: the person set it aside; then nothing is asked"""
     with db() as c:
-        g = c.execute("SELECT session, done FROM goals WHERE id=?", (int(goal),)).fetchone()
+        g = c.execute("SELECT session, done, words FROM goals WHERE id=?", (int(goal),)).fetchone()
         if not g: raise ValueError(f"there is no goal {goal}")
         if not aside and not g["done"]:
             ids = [r["id"] for r in c.execute("SELECT id FROM goals WHERE done IS NULL AND session IS ? ORDER BY id", (g["session"],))]; steps = {i: c.execute("SELECT key, value FROM state WHERE kind='todo' AND key LIKE ?", (f"goal {i}/%",)).fetchall() for i in ids if i <= int(goal)}
             if steps[int(goal)]: raise ValueError(f"goal {goal} still has open steps: " + ", ".join(s["key"].split("/", 1)[1] for s in steps[int(goal)]))
+            if re.search(r"(?i)\bperfe[ck]t|\bflawless", str(g["words"])) or c.execute("SELECT 1 FROM state WHERE kind='perfect' AND key=?", (f"goal {goal}",)).fetchone():
+                r = c.execute("SELECT value FROM state WHERE kind='perfect' AND key=?", (f"goal {goal}",)).fetchone()
+                if not (r and re.match(r"clean: \S+.{20,}", str(r["value"]), re.S)): raise ValueError(f'goal {goal}: they asked for perfect, so nothing less closes it. A fresh helper who did not build it searches for any weak point; each one found is cured, or proved impossible, and then a NEW fresh helper searches again. Only when one finds nothing: state perfect "goal {goal}" "clean: WHO, WHEN, what was searched, nothing found"')
             older = [str(i) for i in ids if i < int(goal) and not (steps[i] and all(waits(s["value"], ids, i) for s in steps[i]))]
             if older: raise ValueError(f"first the older goal {older[0]}: close it, or write into its open steps what they wait for ('waits: owner', 'waits: goal N' with a later N)")
         c.execute("UPDATE goals SET done=? WHERE id=?", (time.time(), int(goal)))

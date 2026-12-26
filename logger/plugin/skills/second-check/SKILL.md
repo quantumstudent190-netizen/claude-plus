@@ -22,4 +22,5 @@ The one who built it does not say alone that it is done.
 
 A piece that was patched together by error and fix counts as not complete, also when its tests pass: build it again from its rules.
 A point you do not agree with: say why in one line, and the person decides.
+**Perfect was asked for:** the helper gets one more order: search for any weak point at all, also outside the request (every use, every system, every text, every "not checked" in the notes). Found something: cure it, then take a **new** fresh helper, not the same one. Go round until one finds nothing. Only then the keeper closes the goal and the report says perfect.
 A plain answer to a question needs no second check.
