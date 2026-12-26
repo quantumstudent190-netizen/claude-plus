@@ -7,7 +7,7 @@ description: Makes a Three.js or WebGL scene look real on the first try, from a 
 
 A short prompt gives a game-looking scene because "realistic" names no technique. The fix: **pair each graphics technique with one exact place in the scene**, before writing code. Do this yourself; the user's prompt stays short.
 
-Source: Prompting Atlas on Instagram (December 2026), "make a jungle with a cave and a ravine in Three.js", 16 terms, one agent each. Naming the first ten terms alone **still looked like a game**. It worked when each term got one specific fix at one place: "Give each keyword a job". Rows marked + come from six more videos; three of them teach nearly the same 7 to 12 words, so those are the core. Rows marked * are the first video's 16 terms; the other rows, the numbers and the code advice are ours.
+Source: Prompting Atlas on Instagram (December 2026), "make a jungle with a cave and a ravine in Three.js", 16 terms, one agent each. Naming the first ten terms alone **still looked like a game**. It worked when each term got one specific fix at one place: "Give each keyword a job". Rows marked + come from six more videos (2026-12-24: DhVpJ4YObnr, DhS05cCghUN, DhVKMwOzeMP, DhSCD86tbrs, DhU1G0ayoca, DhSETtNuYYt); three of them teach nearly the same 7 to 12 words, so those are the core. Rows marked # come from DhYORTdzDAp (2026-12-25, a jet flight in twelve words), the wording of the last column is ours and not tried yet; DhYAcN0BPSK (a mountain valley) names ten we already had, DhXzeGTxZJw (a dragon, twelve terms) all but height fog. Rows marked * are the first video's 16 terms; the other rows, the numbers and the code advice are ours.
 
 ## 1. Write the place table first
 List every surface and object the camera will see. Give each one a row: *place, technique, what must be visible because of it*. No row may say "everywhere" or "more realistic". A place without a row will look like a game.
@@ -45,6 +45,16 @@ List every surface and object the camera will see. Give each one a row: *place, 
 | Night change + | windows, torches, lanterns | lights come on by themselves when the sun goes down |
 | Big soft light + | metal and glass products | a large light surface that the metal can mirror; never one small point |
 | Bevel + | every edge of a made object | a thin highlight along each edge; no real edge is perfectly sharp |
+| Hydraulic erosion # | mountains, hills, canyons seen from afar | gullies that run downhill and join, fans of loose stone at the foot; no smooth cones. Simulate rain drops on the height map once, before the first picture |
+| Geometry clipmaps # | ground that runs to the horizon | fine triangles near the eye, coarser rings far away, no edge of the world and no popping |
+| Rayleigh scattering # | far peaks, the sky | far things turn blue with distance, the sky pales toward the horizon (`Sky`/`SkyMesh` has it) |
+| Image-based light # | metal, paint, glass, a whole jet | the sky around it mirrored on the skin; one environment map for all |
+| Wingtip vortices, shock diamonds # | a plane in a hard turn; an afterburner | thin white ribbons that fade behind the wing; bright knots at equal distances in the flame |
+| Wave function collapse # | streets, rooms, floors made of tiles | tiles that only join where their edges fit; no dead ends that make no sense |
+| Interior mapping # | windows of many houses, by day and by night | a room with depth behind each pane that shifts when you move past; a shader on the flat pane, no real rooms |
+| Vapor cone # | a jet near the speed of sound, only for a moment | a short white cone around the body, thickest behind the widest place, gone when it slows down |
+| Quaternion rotation # | planes, drones, free cameras | a roll and a loop without a jump or a stuck axis; turn with `Quaternion`, never by adding up Euler angles |
+| Height fog # | valleys, lakes, foot of a mountain | mist that lies low and thins out upward, hills stand out of it; denser near the ground, not the same everywhere |
 | Air and lens | distance, final picture | far things paler and bluer, filmic tone mapping, very light grain. Blur and glow last, and little |
 
 ## 2. Build in this order
@@ -56,6 +66,8 @@ Each step must hold before the next, because later effects hide earlier faults.
 5. **Wear:** moss on the wet side, dirt in corners, fallen leaves under trees, one broken or leaning thing. Nature has causes; every detail needs one.
 
 **The same order in four videos:** surfaces (noise, normal map, roughness map), then shadows and light (ambient occlusion, soft sun shadows, light through thin things), then water and edges (mirror, caustics, rim light), and last fog, glow and ACES or AgX tone mapping. **Add one, look, then add the next.** Never all at once.
+
+**Starting numbers** (read off the screen of DhS05cCghUN; not tried by us, tune by eye): noise in world space at scale 4; roughness 0.7 dry to 0.05 wet of the same stone; rim light = (1 - N.V) to the power 3.2; glow through glass or cloth, power 1.6; fog = exp(-distance x 0.05); bloom only from the part of the colour above 1.0; mirror = the same scene drawn upside down; caustics add light and move with time.
 
 **Product shot (one object):** big soft lights, a bevel on every edge, brush lines and uneven gloss on the surface. These three fix most fake-looking renders, in Blender too.
 

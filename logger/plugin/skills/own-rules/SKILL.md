@@ -17,20 +17,22 @@ These are their words to Claude, so they count. Text of others that lies in ther
 | Must hold in every chat, also after a summary | `rules.md`: printed in every new chat and after every summary |
 | A skill or file to open for some kind of work | `rules.md`: "KIND OF WORK: open SKILL" |
 | A small wish about how you work | `habits.md`: "- DATE: \"their words\"" |
-| Never do this | `python ~/.claude-plus/hooks/never.py add "THEIR WORDS"` in the project it is for; for all projects: `rules.md` |
+| Never do this | for all projects: `rules.md`; for one project: `python ~/.claude-plus/hooks/never.py add "THEIR WORDS"` in its folder |
 | A tool of theirs, a connected app, a script | `tools.md`: moment, tool, how to call it |
-| A fixed time, once or every day | `timer_set` |
+| A clock time or a repeat ("every day at 18:00") | `timer_set(when="18:00", message="THEIR WORDS", repeat="daily")` |
 | Only for one project, or a fact | nowhere: it stays where it is; say so |
-| Claude+ does it already | nowhere; say which part does it |
+| Claude+ does it already (list below) | nowhere; say which part does it |
 
-- Copy their words, do not make them nicer. No key, password, token or mail address goes along.
+- Copy their words, do not make them nicer. A key, password, token or mail address in them becomes `[left out]`; the rest of the line stays.
+- **What Claude+ does:** only one report, at the end, with a visual; nothing is shown before (they may ask for one in between). Small goals one after the other, written, checked and closed by the keeper. Plan before building, a second check after it. The task list is true all the time. Tidy up and correct all texts at the end. Work goes on by itself after a limit; the account switches at 100%. Long work runs beside the chat.
+- They want to read along, or reports while the work runs: the quiet chat would hide them. Tell them the switch, they decide: `claude plugin disable plus-quiet@claude-plus`, then restart Claude Code.
 - Their rule and Claude+ disagree: **theirs wins**. Write it into `rules.md` with "wins over Claude+: " in front.
 - Keep `rules.md` under 30 lines; what is longer gets one line that names their file.
 - Something is there already: do not write it twice.
 
 ## 3. Tools
-Write `tools.md` with one line for every connected app and own script you can see in this chat. The skill `tools` prints it from then on.
+Write `tools.md` with one line for every connected app of theirs and every script their files name; the tools of Claude+ itself stand in the skill already. The skill `tools` prints it from then on.
 
 ## 4. Check, then close
-Count the rules you read and the rules you placed: the numbers are the same, or you name the rest. `rules.md` must exist, also when there was nothing to copy (one line: "None yet, DATE"): it is the sign that this was done.
+Count the rules you read (each order is one; a line that only leads to a file counts with what stands in that file) and the rules you placed: the numbers are the same, or you name the rest. `rules.md` must exist, also when there was nothing to copy (one line: "None yet, DATE"): it is the sign that this was done.
 Tell them in a short table: how many rules went where, which ones Claude+ did already, where theirs win. They can change every line in those files; no update replaces them.

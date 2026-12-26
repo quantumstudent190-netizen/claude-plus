@@ -43,6 +43,14 @@ step("goal 1/3-eat", "eat; skills: none"); t = say(""); assert "Skills for it" n
 # the current goal is the oldest one with work left: one that waits for the person or for another open goal is passed over; a circle hides nothing; rest ends with the next action
 n.execute("INSERT INTO goals VALUES (2,'a tea','w','c',2,NULL)"); n.commit()
 for value, first in (("x; waits: owner", 2), ("x; waits: goal 2", 2), ("x; waits: goal 9", 1), ("x; waits: goal 1", 1), ("x; waits: a job", 1), ("x", 1)): step("goal 1/1-x", value); assert d.goal("c").startswith(f"Current goal {first}:"), value
+# what runs belongs to the goal that was current when its round ended; all of it for another goal than the current one: sent back, once
+stop = lambda *ids: d.on({"hook_event_name": "Stop", "session_id": "c", "background_tasks": [{"id": i, "description": "oven"} for i in ids], "session_crons": []})
+def of():
+    with d.Chat("c") as c: return dict(c.v["of"]), c.v["rest"]
+step("goal 1/1-x", "x; skills: none"); say(""); reply(); assert stop("b1") is None and of() == ({"b1": "1"}, True)
+step("goal 1/1-x", "x; waits: owner"); r = stop("b1"); assert "belongs to another goal" in r["stop"] and "b1 oven (goal 1)" in r["stop"] and "Current goal 2" in r["stop"] and of()[1] is False      # the current goal is another one now
+assert stop("b1") is None and of() == ({"b1": "1"}, True)                                            # once; then it may rest
+assert stop("b1", "b2") is None and of()[0] == {"b1": "1", "b2": "2"} and stop() and of()[0] == {}         # one of them is for the current goal; nothing runs: no rest
 n.close()
 with d.Chat("c") as c: c.v["rest"] = True
 d.on({"hook_event_name": "PreToolUse", "session_id": "c", "tool_name": "Read", "tool_input": {}})

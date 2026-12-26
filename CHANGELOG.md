@@ -15,6 +15,7 @@
 | Your own rules | you wrote them into a file again | skill `own-rules`: after an install Claude copies them from your `CLAUDE.md`, memory and rules files into Claude+, in your first new chat. Your files are only read |
 | Your rules in Claude+ | shown after a summary | in every new chat too |
 | Tools | spread over many guides | skill `tools`: every tool with its moment, the browsers Obscura and hands too, and your own list `tools.md`; the door asks for it at every new job and again while working |
+| `photoreal-threejs` (pack web3d) | 31 techniques and more | 10 rows more: erosion, clipmaps, sky scattering, mirrored sky, vortices and shock diamonds, tile worlds, rooms behind windows, vapor cone, free rotation, low mist; not tried by us in a scene yet |
 | Updates | by hand | by itself, once a day, released versions only; `setup.py autoupdate off` (`test_update.py`) |
 | Skills of a step | Claude had to think of them | the keeper picks them with the plan, one or several; the door names them and checks that they were loaded (`test_door.py`, `test_logger.py`) |
 | Next goal | began when Claude thought so | the keeper must close the current one first: steps proved, skills used; at most 6 open steps (`test_logger.py`) |
