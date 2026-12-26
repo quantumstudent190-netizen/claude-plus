@@ -86,6 +86,21 @@ Fake.line, Fake.off = ["other"], 5; assert storm(40, 40, 1) == 0                
 Fake.off, killed, seen, births = 0, [], set(), defaultdict(deque); Fake.now = time.time(); at = lambda s: (Fake.now + s + 11644473600) * 1e7
 w.storm_guard({p: (1, "zig", at(0)) for p in range(39)}, seen, births, KIN); w.storm_guard({p: (1, "zig" if p == 99 else "word", at(1)) for p in [*range(39), 99]}, seen, births, KIN); assert not killed   # reused numbers are not counted
 w.psutil.Process = real
+# the place in line, every case there is: game first, what you see smooth, sound untouched, heavy work last
+import itertools
+for box, chat, front, gaming, heavy, plays in itertools.product(("open", "claude", "apps", "comet"), *[(True, False)] * 5):
+    r = k.rank(box, chat, front, gaming, heavy, lambda: plays); case = (box, chat, front, gaming, heavy, plays, r)
+    if chat: want = k.NORMAL
+    elif box == "open": want = k.NORMAL if front or not gaming else None if plays else k.BELOW      # only a game makes the windows behind step back
+    elif box == "claude": want = k.IDLE if heavy else k.BELOW
+    else: want = None if plays else k.IDLE
+    assert r == want, case
+gave = {}; g = k.Containers(); g.me = 99; g.path = lambda pid, born: ""; g.apply = lambda pid, born, cpus, nice, disk: gave.__setitem__(pid, nice); g.sound = lambda pid, born: pid == 32; g.remember = lambda x: None; g.heavy = {(33, 5): time.time()}
+old_ = k.windows_open, k.config, k.job_pids, k.STATE; k.windows_open = lambda s: (30, {30, 31, 36}); k.config = lambda: dict(k.DEFAULT); k.job_pids = lambda: {34}; k.STATE = pathlib.Path(tempfile.mkdtemp()) / "now.json"
+W = {1: (0, "explorer", 1, 0, 0, 1), 30: (1, "word", 5, 0, 0, 1), 31: (1, "photo", 5, 0, 0, 1), 32: (1, "radio", 5, 0, 0, 1), 36: (1, "spotify", 5, 0, 0, 1), 37: (1, "sync", 5, 0, 0, 1), 2: (1, "claude", 2, 0, 0, 1), 33: (2, "node", 5, 0, 0, 1), 34: (2, "python", 5, 0, 0, 1), 35: (2, "node", 5, 0, 0, 1), 99: (1, "pythonw", 1, 0, 0, 1)}
+g.tick(W); assert gave == {30: k.NORMAL, 31: k.NORMAL, 36: k.NORMAL, 32: None, 37: k.IDLE, 2: k.NORMAL, 33: k.IDLE, 34: k.IDLE, 35: k.BELOW}, gave      # the whole round, no game
+gave.clear(); g.tick({**W, 5: (1, "forza", 5, 0, 0, 1)}); assert gave == {30: k.NORMAL, 31: k.BELOW, 36: None, 32: None, 37: k.IDLE, 2: k.NORMAL, 33: k.IDLE, 34: k.IDLE, 35: k.BELOW}, gave      # beside a game; the game itself is not touched
+k.windows_open, k.config, k.job_pids, k.STATE = old_
 print("rules ok")
 
 if sys.argv[1:] == ["live"]:

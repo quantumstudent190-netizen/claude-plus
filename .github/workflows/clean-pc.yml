@@ -42,6 +42,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: How it feels beside heavy work (numbers only, nothing can fail here; the result stands in logger/watchdog/MEASURED.md)
+        continue-on-error: true
+        run: python -m pip install -q psutil; python logger/watchdog/measure_feel.py
       - name: Every part by itself
         shell: pwsh
         run: |

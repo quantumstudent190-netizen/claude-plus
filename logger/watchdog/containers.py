@@ -188,6 +188,14 @@ def ceilings(c, gaming, used, game_peak=0):
     return out
 
 
+def rank(box, chat, front, gaming, heavy, plays):
+    """the place in line of one program; None = its own stays. chat = Claude Code itself, front = the window in use, plays() = it makes sound"""
+    if chat or box == "open" and (front or not gaming): return NORMAL
+    if box == "claude": return IDLE if heavy else BELOW              # a big build and a small helper share Claude's threads: the build steps back, or the small one waits seconds just to start
+    if plays(): return None
+    return BELOW if box == "open" else IDLE
+
+
 class Containers:
     def __init__(self, log=print):
         self.log, self.kin, self.paths, self.plays, self.done, self.refused = log, {}, {}, {}, {}, set()
@@ -347,12 +355,9 @@ class Containers:
         if time.time() - self.checked > 30: self.done, self.checked = {}, time.time()   # something else may have moved them
         for pid, b in box.items():
             if b in room:
-                name = snap[pid][1]
-                nice = (NORMAL if name == "claude" or b == "open" and (name == front or not gaming) else
-                        # a big build and a small helper share Claude's threads: the build steps back, or the small one waits seconds just to start
-                        (IDLE if pid in work or (pid, snap[pid][2]) in self.heavy else BELOW) if b == "claude" else None if name in SOUND or self.sound(pid, snap[pid][2]) else
-                        BELOW if b == "open" else IDLE)
-                self.apply(pid, snap[pid][2], room[b], nice, 2 if b == "open" else 1)
+                name, born = snap[pid][1:3]
+                nice = rank(b, name == "claude", name == front, gaming, pid in work or (pid, born) in self.heavy, lambda: name in SOUND or self.sound(pid, born))
+                self.apply(pid, born, room[b], nice, 2 if b == "open" else 1)
             elif b == "game" and box.get(snap[pid][0]) in room and (pid, snap[pid][2]) not in self.done:
                 self.apply(pid, snap[pid][2], set(range(N)), NORMAL, 2)   # started from inside a container: let it out
         mem = psutil.virtual_memory()

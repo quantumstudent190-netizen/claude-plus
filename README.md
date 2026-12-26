@@ -65,7 +65,7 @@ The commands work in PowerShell and in every shell of Linux and macOS. In the ol
 | Uninstall | `python "$HOME/.claude-plus/setup.py" uninstall` (your notes and saved accounts stay; add `--all` to delete the notes too) |
 
 Good to know: your hooks and ours both run. `off door` takes the tips and questions away.
-The [PC watchdog](logger/README.md#usage-containers-and-the-pc-watchdog) sets a ceiling for every program on your PC, also at the next start of Windows. `setup.py watchdog off` ends that for good.
+The [PC watchdog](logger/README.md#usage-containers-and-the-pc-watchdog) gives every program on your PC a place in line, and ceilings while a game runs, also at the next start of Windows. `setup.py watchdog off` ends that for good.
 
 ## What is inside
 
@@ -84,7 +84,7 @@ Not inside, on purpose: our own rules, notes and accounts.
 | Account switcher: menu in the app, switch at 100%, chats go on by themselves | yes | yes | yes |
 | Accounts page | a window of its own, and an icon beside the clock | opens in your browser | opens in your browser |
 | Live usage of the account in use | from Claude Code | from Claude Code | from Claude Code |
-| PC watchdog | a ceiling for every program | a ceiling for Claude's own work; other programs are left alone | Claude's heavy work steps back while a game runs or the Mac is busy; macOS has no ceiling for processors |
+| PC watchdog | a place in line for every program, ceilings while a game runs | a ceiling for Claude's own work; other programs are left alone | Claude's heavy work steps back while a game runs or the Mac is busy; macOS has no ceiling for processors |
 
 Needed: Linux with glibc (Ubuntu, Debian, Fedora, Arch and others; not Alpine), or macOS. The account switcher needs the Claude desktop app, which its maker offers for Ubuntu and Debian.
 

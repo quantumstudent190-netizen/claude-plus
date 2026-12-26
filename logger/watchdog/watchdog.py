@@ -3,7 +3,7 @@
 1. Storm guard (always on): when one program is started over and over (e.g. hundreds of console windows), the
    newest copies are stopped and a notice is shown. Programs that normally run many copies (browsers, Windows itself)
    are left alone.
-2. Usage containers (containers.py): every program has a ceiling that moves with the PC, and games keep a reserve.
+2. Usage containers (containers.py): every program has a place in line; while a game runs the others get ceilings too, and the game keeps a reserve.
    Switch: python watchdog.py on | off     python watchdog.py status shows the containers and the last actions.
 Log: ~/.claude-plus/watchdog/watchdog.log"""
 import json, os, sys, time

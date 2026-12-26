@@ -30,7 +30,22 @@ def way(threads, rank, seconds=6):
     time.sleep(1.5); out = window(seconds); return {**out, "work": sum(int(p.communicate()[0]) for p in kids)}
 
 
+def two(together, rounds=400):
+    """two heavy jobs of the same size, each with one program per thread: the second at which each is done, side by side or one after the other"""
+    code = f"b = bytearray(6_000_000)\nfor _ in range({rounds}): c = bytes(b); s = sum(range(20000))"; job = lambda: [subprocess.Popen([sys.executable, "-c", code]) for _ in range(N)]
+    start = time.perf_counter(); done = []
+    if together:
+        jobs = [job(), job()]
+        while jobs:
+            for j in [j for j in jobs if all(p.poll() is not None for p in j)]: jobs.remove(j); done.append(round(time.perf_counter() - start, 1))
+            time.sleep(.02)
+    else:
+        for _ in range(2): [p.wait() for p in job()]; done.append(round(time.perf_counter() - start, 1))
+    return {"done after s": done}
+
+
 if __name__ == "__main__":
     print(f"{sys.platform}, {N} threads")
     for name, a in {"nothing else runs": (0, LAST), "60% of the threads, last in line (3.1)": (max(1, int(N * .6)), LAST), "all but one thread, last in line": (max(1, N - 1), LAST), "all but one thread, middle rank (a helper)": (max(1, N - 1), MIDDLE), "all threads, last in line": (N, LAST), "all threads, same rank as the window": (N, NORMAL)}.items():
         print(f"{name:<43}", json.dumps(way(*a)), flush=True)
+    for name, a in (("two heavy jobs side by side", True), ("two heavy jobs in the queue", False)) * 2: print(f"{name:<43}", json.dumps(two(a)), flush=True)
