@@ -406,10 +406,14 @@ for p in map(os.path.abspath, sys.argv[1:]):
 def guard(f):
     """A page that hangs or breaks is one named failure, not the end of the test."""
     def run(job):
-        try:
-            return f(job)
-        except Exception as e:
-            return [(f'{job}: the test itself', False, str(e)[:600])]
+        for again in (True, False):
+            try:
+                return f(job)
+            except Exception as e:
+                if again and 'Target crashed' in str(e):                  # the test browser itself broke down (seen three times on a full PC, never twice in a row): once more, and then it counts
+                    print(f'{job}: the browser broke down, tried once more', flush=True)
+                    continue
+                return [(f'{job}: the test itself', False, str(e)[:600])]
     return run
 
 
