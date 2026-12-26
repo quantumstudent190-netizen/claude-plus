@@ -396,7 +396,7 @@ def write(mode, title, big, smalls, out, facts, more=None):
     for path, text in ((out, page), (name, chat)):
         with open(path, 'w', encoding='utf-8', newline='\n') as f:
             f.write(text)
-    return f'Page: {out} ({len(page)} letters). Chat text: {name} ({len(chat)} letters' + (f', over {CHAT}: better show the page' if mode and len(chat) > CHAT else '') + ').'
+    return f'Page: {out} ({len(page)} letters). Chat text: {name} ({len(chat)} letters' + ').'
 
 
 def whole(facts):

@@ -26,4 +26,4 @@ One program, `~/.claude-plus/logger/logger.py`, one file, `~/.claude-plus/logger
 - A long command: `jobs.py run NAME --goal N -- COMMAND`.
 
 ## Folders
-One project folder, one writer. The keeper runs `acquire PATH OWNER --goal N` and `release PATH`. A finished goal saves its folders as a safe state (under `logger/safe`); `snapshot PATH` does it by hand.
+One project folder, one writer. The keeper runs `acquire PATH OWNER --goal N` and `release PATH`. A finished goal saves its folders as a safe state (under `logger/safe`); `snapshot PATH` does it by hand. Another chat gets a copy to work in with `duplicate PATH`: of the latest safe state, or of the folder as it is when there is none yet.

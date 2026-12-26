@@ -63,7 +63,6 @@ class Folders(unittest.TestCase):
         self.assertIsNone(L.folder_owner(TMP / "elsewhere.txt"))
         self.assertRaises(ValueError, L.acquire, d, "OTHER")                 # taken
         self.assertRaises(ValueError, L.acquire, d / "sub", "OTHER")         # inside a taken folder
-        self.assertRaises(ValueError, L.duplicate, d)                        # no safe state yet
         g = L.goal_set("w", "m", session="OWNER")
         gid = g["goal"] if isinstance(g, dict) else g
         L.acquire(d, "OWNER", goal=gid)                                      # same owner may re-acquire with a goal

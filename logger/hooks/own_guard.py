@@ -5,7 +5,7 @@ import fnmatch, json, os, re, subprocess, sys
 LOOKS = {"Read", "Grep", "Glob", "LSP", "Skill", "ToolSearch", "WebFetch", "WebSearch", "Agent", "Task", "AskUserQuestion"}
 OURS = re.compile(r"\.claude/?-plus|claude~\d|claude-plus@|plugins/(?:cache|marketplaces)/claude-plus|logger\.db|\.claude/projects/\S*\.jsonl|claude-switch/(state|accounts)", re.I)
 OUR = re.compile(r"""(?:~|\$HOME|\$env:USERPROFILE)/\.claude-plus/(?:(logger/(?:logger|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|improve/issues\.py|watchdog/containers\.py|browser/hands/hands\.\w+|
-    hooks/(?:wakemark|door|never)\.py|(?:\w+/){1,2}test_\w+\.py)|(setup\.py)|(plugin/skills/(?:pstatus/status|owner-audit/(?:build|scan|test_page))\.py))""", re.X | re.I)      # 3: it writes the file you name, so no other word may name ours
+    hooks/(?:wakemark|door|never)\.py|(?:\w+/){1,2}test_\w+\.py)|(setup\.py)|(plugin/skills/(?:pstatus/status|owner-audit/(?:build|collect|scan|test_page))\.py))""", re.X | re.I)      # 3: it writes the file you name, so no other word may name ours
 PYTHON = re.compile(r"(?:python[\d.]*|py|node)(?:\.exe)?|(?:~|\$HOME)/\.claude-plus/python/bin/python3?", re.I)
 OFF = re.compile(r"""setup\.py\s+(?:off|strict|uninstall|browser\s+off|watchdog\s+off)|plugin\s+(?:disable|uninstall|remove)\s+\S*(?:claude-plus|account-switcher)|plugin\s+marketplace\s+(?:remove|rm)\s+\S*(?:claude-plus|account-switcher)|disableAllHooks|claude\b[^|;&\n]*\s--bare\b|
     (?:setx\s+|env:)?(?:CLAUDEPLUS_HOME|CLAUDE_CONFIG_DIR)\s*(?:=|\s)\s*\S+|(?:taskkill\b[^|;&\n]*|pkill\b[^|;&\n]*|killall\b[^|;&\n]*|(?:Stop-Process|spps|kill)\b[^|;&\n]*-Name\s+)python|
@@ -75,7 +75,7 @@ def ours(part, shell):
     i += 1
     while i < len(v) and v[i] in ("-u", "-B", "-X", "utf8"): i += 1
     m = OUR.fullmatch(v[i]) if i < len(v) else None; more = v[i + 1:]
-    if not m or m[2] and more[:1] not in (["pack"], ["status"], ["help"]): return None
+    if not m or m[2] and more[:1] not in (["pack"], ["parts"], ["status"], ["help"]): return None
     if not m[3] and any(re.match(r">>?", x) and not re.fullmatch(QUIET, x) for x in more): return None
     if not v[i].lower().endswith("jobs/jobs.py"): return 3 if m[3] else 1, " ".join(more), ""
     n = more.index("--") if "--" in more else len(more)                     # what stands after the first -- is a command of its own

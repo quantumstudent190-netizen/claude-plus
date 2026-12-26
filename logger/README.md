@@ -15,7 +15,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `door.py` | a few yes or no questions at fixed moments; a yes prints the skill; the gate of the quiet chat; a log of all of it: [the door](../README.md#the-door) |
 | `prompt_memory.py` | with your message Claude sees: a changed account, due timers, your own rules (`hooks/card.txt`, optional), the usage of each account. Once a day it saves a checked copy of the notebook |
 | `logger_guard.py` | only the keeper writes goals and plans; a helper starts no helpers and writes no notes |
-| `folder_guard.py` | one project folder, one writer; others get their own copy (`duplicate PATH`) |
+| `folder_guard.py` | one project folder, one writer; everybody may read, others write in their own copy (`duplicate PATH`) |
 | `own_guard.py` | a change to Claude+ itself asks you first, also in friendly mode |
 | `never.py` | a wish you withdrew does not come back onto the task list |
 | `after_compact.py` | after a summary: your rules and what the notebook holds |
