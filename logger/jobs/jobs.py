@@ -1,13 +1,19 @@
 """Detached job runner + registry: jobs keep running if Claude Code is closed; Claude only watches.
-  jobs.py run NAME --goal N [--cwd DIR] [--low] -- COMMAND...   start detached (own process group, no Claude parent), log + exit
-                                                        file; N = the open logger goal it serves (required: no job without a goal)
-      --low = a heavy job: it runs at low priority. How much of the PC all jobs may use is the PC watchdog's work.
-  jobs.py ls [--all]                                    every job and its state (running / done / failed / lost)
+  jobs.py run NAME --goal N [--cwd DIR] [--gpu | --now] [--after JOB] [--low] -- COMMAND...
+                                                        start detached (own process group, no Claude parent), log + exit file;
+                                                        N = the open logger goal it serves (required: no job without a goal)
+      The queue: jobs of all chats run one after another, so each has the whole speed and the PC stays quick. There are two
+      lines, one for the processor and one (--gpu) for the graphics card.
+      --now   takes no place and starts at once: for a server that never ends, and for a job that only waits for something
+      --after JOB   starts when JOB is done; when JOB fails or is stopped, this one is not started
+      --low   low priority. How much of the PC all jobs may use is the PC watchdog's work.
+      A job started by another job belongs to it and starts at once.
+  jobs.py ls [--all]                                    every job and its state (queued / running / done / failed / stopped / lost)
   jobs.py status NAME                                   details and the log's last lines
   jobs.py tail NAME [N]                                 last N log lines
-  jobs.py done NAME                                     exit 0 when finished (for a watcher loop), 1 while running
-  jobs.py rearm                                         prints, for each running job, the Monitor command that watches it
-  jobs.py stop NAME                                     end a running job and everything it started
+  jobs.py done NAME                                     exit 0 when finished (for a watcher loop), 1 while it runs or waits in the queue
+  jobs.py rearm                                         prints, for each running or queued job, the Monitor command that watches it
+  jobs.py stop NAME                                     end a job and everything it started, or take it out of the queue
   jobs.py forget NAME                                   drop a finished job from the registry
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
 import json, os, re, shlex, sqlite3, subprocess, sys, time
@@ -15,6 +21,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent / "jobs"
 REG = HOME / "registry.json"
+ACTIVE = ("running", "queued")
 
 
 DB = Path(__file__).resolve().parent.parent / "logger" / "logger.db"
@@ -48,8 +55,8 @@ class _Lock:
         if os.name == "nt":
             import msvcrt
             while True:
-                try: s.f.seek(0); msvcrt.locking(s.f.fileno(), msvcrt.LK_LOCK, 1); break
-                except OSError: pass
+                try: s.f.seek(0); msvcrt.locking(s.f.fileno(), msvcrt.LK_NBLCK, 1); break
+                except OSError: time.sleep(0.03)          # LK_LOCK would sleep a whole second each time
         else:
             import fcntl; fcntl.flock(s.f, fcntl.LOCK_EX)
     def __exit__(s, *e):
@@ -85,17 +92,66 @@ def alive(pid, started=None):
         return False
 
 
+def age(j): return time.time() - time.mktime(time.strptime(j["started"], "%Y-%m-%d %H:%M:%S"))
+
+
 def state(name, j):
     ex = HOME / f"{name}.exit"
     if ex.exists():
         code = ex.read_text().strip()
         return "done" if code == "0" else "stopped" if code == "stopped" else f"failed (exit {code})"
-    if not j.get("pid") and time.time() - time.mktime(time.strptime(j["started"], "%Y-%m-%d %H:%M:%S")) < 60: return "running"   # its runner is starting this instant
+    if j.get("queued"): return "queued" if alive(j.get("pid"), j["started"]) or not j.get("pid") and age(j) < 60 else "lost (it waited in the queue and its runner died)"
+    if not j.get("pid") and age(j) < 60: return "running"   # its runner is starting this instant
     return "running" if alive(j.get("pid"), j.get("started")) or alive(j.get("child"), j.get("started")) else "lost (the runner died without an exit code)"
 
 
+def blockers(name, r):
+    """the jobs that this queued one waits for: the one it comes after, else whoever runs in its line, and those who came first and could start themselves"""
+    me, busy = r[name], lambda x: x in r and state(x, r[x]) in ACTIVE
+    if me.get("after") and busy(me["after"]): return [me["after"]]
+    if not me.get("line"): return []
+    out = []
+    for x, j in r.items():
+        if x == name or j.get("line") != me["line"]: continue
+        s = state(x, j)
+        if s == "running" or s == "queued" and j.get("turn", 0) < me["turn"] and not (j.get("after") and busy(j["after"])): out.append(x)
+    return out
+
+
+def wait_turn(name):
+    """True: this job may start, and the list says that it runs. Asked and written under one lock, so two can never start together"""
+    while True:
+        r = load()
+        if name in r and blockers(name, r) and not (HOME / f"{name}.exit").exists(): time.sleep(1); continue        # a look without the lock: many who wait hold up nobody
+        with _Lock():
+            r = load(); j = r.get(name)
+            if not j or not j.get("queued") or (HOME / f"{name}.exit").exists(): return False                # stopped or taken off the list
+            if not blockers(name, r):
+                first = j.get("after"); how = first and (state(first, r[first]) if first in r else "gone from the list")
+                if first and how != "done":
+                    (HOME / f"{name}.log").write_text(f"not started: it should come after {first}, and that is {how}\n", encoding="utf-8")
+                    (HOME / f"{name}.exit").write_text("125"); return False
+                j.pop("queued"); j["started"] = time.strftime("%Y-%m-%d %H:%M:%S"); j["pid"] = os.getpid(); save(r); return True
+
+
+def group(name, make=False):
+    """Windows: the group that holds a job and everything it starts, also a program whose shell has ended. Linux and macOS: the session of the runner does that"""
+    if os.name != "nt": return None
+    import ctypes, hashlib
+    k = ctypes.WinDLL("kernel32", use_last_error=True); k.CreateJobObjectW.restype = k.OpenJobObjectW.restype = k.GetCurrentProcess.restype = ctypes.c_void_p
+    title = "claude-plus-" + hashlib.sha256(f"{HOME}|{name}".lower().encode()).hexdigest()[:32]
+    if not make: return k, k.OpenJobObjectW(0x0008, False, title)                # the right to end it
+    h = k.CreateJobObjectW(None, title)
+    if h:
+        limits = (ctypes.c_byte * 144)(); limits[16:20] = (0x0800).to_bytes(4, "little")          # a program that wants out of it (another job started here) may leave
+        k.SetInformationJobObject(ctypes.c_void_p(h), 9, limits, 144); k.AssignProcessToJobObject(ctypes.c_void_p(h), ctypes.c_void_p(k.GetCurrentProcess()))
+    return k, h                                                                   # stays open as long as the runner lives
+
+
 def wrap(name):
-    j = load()[name]
+    update(name, pid=os.getpid()); held = group(name, make=True)
+    if load().get(name, {}).get("queued") and not wait_turn(name): return
+    j = load()[name]; os.environ["CLAUDE_PLUS_JOB"] = name
     log = open(HOME / f"{name}.log", "ab")
     flags = 0x00004000 if j.get("low") and os.name == "nt" else 0   # BELOW_NORMAL_PRIORITY_CLASS
     p = subprocess.Popen(j["cmd"], shell=True, cwd=j["cwd"], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags | (0x08000000 if os.name == "nt" else 0))
@@ -127,47 +183,61 @@ def main(a):
     if c == "run":
         name, rest = (a[1:] or [""])[0], a[2:]
         if not re.fullmatch(r"\w[\w.-]*", name): raise SystemExit("give the job a name: letters, digits, . _ - (jobs.py --help)")
-        cwd, low, goal = os.getcwd(), False, None
+        cwd, low, goal, lane, after = os.getcwd(), False, None, "processor", None
         while rest and rest[0] != "--":
             if rest[0] in ("--cwd", "--goal") and (len(rest) < 2 or rest[0] == "--goal" and not rest[1].isdigit()): raise SystemExit(f"{rest[0]} needs {'a folder' if rest[0] == '--cwd' else 'the number of an open goal'} behind it")
             if rest[0] == "--cwd": cwd = rest[1]; rest = rest[2:]
             elif rest[0] == "--goal": goal = int(rest[1]); rest = rest[2:]
+            elif rest[0] == "--gpu": lane = "graphics"; rest = rest[1:]
+            elif rest[0] == "--now": lane = None; rest = rest[1:]
+            elif rest[0] == "--after":
+                if len(rest) < 2 or rest[1].startswith("--"): raise SystemExit("--after needs the name of a job behind it")
+                after = rest[1]; rest = rest[2:]
             elif rest[0] == "--low": low = True; rest = rest[1:]
             else: raise SystemExit(f"unknown option {rest[0]}")
         cmd = line(rest[1:])   # keeps quotes: " ".join turned bash -c "a; b" into a hung python prompt (2026-12-18)
         if not cmd: raise SystemExit("give the command after --")
+        if os.environ.get("CLAUDE_PLUS_JOB") or re.search(r"kaggle_run\.py\W+wait\b", cmd): lane = None      # part of a job that has its place; or it only waits
         if not os.path.isdir(cwd): raise SystemExit(f"there is no folder {cwd}")
         if goal is None or goal not in open_goals():
             raise SystemExit(f"every job serves an open goal: --goal N (open goals: {sorted(open_goals())}; the logger-keeper agent sets one)")
         with _Lock():
           r = load()
-          if name in r and state(name, r[name]) == "running": raise SystemExit(f"job {name} is still running")
+          if name in r and state(name, r[name]) in ACTIVE: raise SystemExit(f"job {name} is still {state(name, r[name])}")
           if twin := next((x for x in r if x != name and x.lower() == name.lower()), None): raise SystemExit(f"there is a job {twin} already: Windows takes both names for one file")
+          if after:
+            if after not in r: raise SystemExit(f"--after {after}: there is no such job (all names: jobs.py ls --all)")
+            x = after
+            while x in r and x != name and state(x, r[x]) == "queued": x = r[x].get("after")
+            if x == name: raise SystemExit(f"--after {after}: that one waits for {name} itself")      # a ring would wait for ever
           for f in (HOME / f"{name}.log", HOME / f"{name}.exit"):
             try: f.unlink(missing_ok=True)
             except OSError: raise SystemExit(f"a program of the last run of {name} still writes its log: end it with jobs.py stop {name}, or take another name")
-          r[name] = {"cmd": cmd, "cwd": cwd, "low": low, "goal": goal, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": str(HOME / f"{name}.log")}
+          r[name] = {"cmd": cmd, "cwd": cwd, "low": low, "goal": goal, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": str(HOME / f"{name}.log"),
+                     "line": lane, "after": after, "queued": True, "turn": max((j.get("turn", 0) for j in r.values()), default=0) + 1}
+          ahead = blockers(name, r)
           save(r)
         flags = 0
         if os.name == "nt":
             flags = 0x00000008 | 0x00000200 | 0x01000000   # DETACHED_PROCESS | NEW_PROCESS_GROUP | BREAKAWAY_FROM_JOB
         try:
-            p = subprocess.Popen([sys.executable, __file__, "_wrap", name], creationflags=flags, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(HOME / f"{name}.runner.log", "ab"), close_fds=True)
+            p = subprocess.Popen([sys.executable, __file__, "_wrap", name], creationflags=flags, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(HOME / f"{name}.runner.log", "ab"), close_fds=True, start_new_session=os.name != "nt")
         except OSError:   # the parent's job object forbids breakaway: still detached and in its own group
-            p = subprocess.Popen([sys.executable, __file__, "_wrap", name], creationflags=(flags & ~0x01000000) if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(HOME / f"{name}.runner.log", "ab"), close_fds=True)
+            p = subprocess.Popen([sys.executable, __file__, "_wrap", name], creationflags=(flags & ~0x01000000) if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(HOME / f"{name}.runner.log", "ab"), close_fds=True, start_new_session=os.name != "nt")
         update(name, pid=p.pid)
-        print(f"started {name} (runner pid {p.pid}); log {HOME / (name + '.log')}")
+        print((f"queued {name}: it starts by itself after {', '.join(ahead)}. A server, or a job that only waits: use --now" if ahead else f"started {name}") + f" (runner pid {p.pid}); log {HOME / (name + '.log')}")
         return 0
     r = load()
     if c == "ls":
         for n, j in r.items():
             s = state(n, j)
-            if "--all" in a or s.startswith(("running", "lost")):
+            if s == "queued" and (ahead := blockers(n, r)): s = "queued behind " + ", ".join(ahead)
+            if "--all" in a or s.startswith(("running", "queued", "lost")):
                 print(f"{n:24} {s:34} goal {j.get('goal', '-')!s:4} started {j['started']}  {j['cmd'][:70]}")
         return 0
     if c == "rearm":
         for n, j in r.items():
-            if state(n, j) == "running":
+            if state(n, j) in ACTIVE:
                 print(f"{n}: Monitor command -> until python {Path(__file__).as_posix()} done {n}; do sleep 15; done; python {Path(__file__).as_posix()} status {n}")
             elif state(n, j) != "done" and not state(n, j).startswith(("failed", "stopped")):
                 print(f"{n}: {state(n, j)}")
@@ -179,7 +249,7 @@ def main(a):
     if n not in r: raise SystemExit(f"no job named {n}")
     j = r[n]
     if c == "done":
-        return 1 if state(n, j) == "running" else 0
+        return 1 if state(n, j) in ACTIVE else 0
     if c == "tail":
         if len(a) > 2 and not a[2].isdigit(): raise SystemExit("how many lines? a number, please")
         k = int(a[2]) if len(a) > 2 else 20
@@ -188,22 +258,32 @@ def main(a):
         print(json.dumps(j | {"state": state(n, j)}, indent=1)); print("--- log tail ---")
         main(["tail", n, "15"]); return 0
     if c == "stop":
-        if state(n, j) != "running": print(f"{n} is not running: {state(n, j)}"); return 0
+        if state(n, j) not in ACTIVE: print(f"{n} is not running: {state(n, j)}"); return 0
         import psutil
         if not alive(j.get("pid"), j.get("started")) and not alive(j.get("child"), j.get("started")): raise SystemExit(f"{n} is starting this moment: try again in a second")
         tree = []
         for pid in (j.get("pid"), j.get("child")):                                                # the runner may be gone while its command goes on
-            try: p = psutil.Process(pid) if alive(pid, j.get("started")) else None; tree += [*p.children(recursive=True), p] if p else []
+            try: p = psutil.Process(pid) if alive(pid, j.get("started")) else None; tree += [p, *p.children(recursive=True)] if p else []
             except psutil.Error: pass
-        tree = list(dict.fromkeys(tree))                                                      # its runner first told it to end would write an exit code: end all at once
+        if os.name != "nt" and j.get("pid"):                                                      # a program whose shell has ended: the session still names it
+            for x in psutil.process_iter():
+                try: tree += [x] if os.getsid(x.pid) == j["pid"] and x.pid != os.getpid() else []
+                except OSError: pass
+        tree = list(dict.fromkeys(tree)); (HOME / f"{n}.exit").write_text("stopped")          # said first: nobody takes it for lost in between
+        if os.name == "nt":                                                                    # all at once, and before the runner ends: the group has its name only as long as that lives
+            import ctypes
+            k, h = group(n)
+            if h: k.TerminateJobObject(ctypes.c_void_p(h), 1); k.CloseHandle(ctypes.c_void_p(h))
         for x in tree:
             try: x.kill()
             except psutil.Error: pass
         psutil.wait_procs(tree, 5); (HOME / f"{n}.exit").write_text("stopped"); print(f"stopped {n} ({len(tree)} programs)"); return 0
     if c == "forget":
-        if state(n, j) == "running": raise SystemExit("still running")
         with _Lock():
-            r = load(); r.pop(n, None); save(r)
+            r = load()
+            if n in r and state(n, r[n]) in ACTIVE: raise SystemExit(f"still {state(n, r[n])}")
+            if waits := [x for x, q in r.items() if q.get("after") == n and state(x, q) == "queued"]: raise SystemExit(f"{', '.join(waits)} waits for the result of {n}")
+            r.pop(n, None); save(r)
         return 0
 
 
