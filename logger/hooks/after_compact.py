@@ -25,10 +25,19 @@ try:
     ours = re.sub(r"~/\.claude-plus/([\w/.-]+)", lambda m: '"' + ROOT.replace("\\", "/") + "/" + m[1] + '"', ours)      # where it really stands, in quotes: right in every shell
 except OSError: pass
 rules = "\n".join(l for l in rules.splitlines() if not l.startswith("- ") or l[2:].strip() not in ours)      # an older version wrote four of ours into your file: said once is enough
-print("\n\n".join(x for x in (ours, SKILLS, rules and "Mid-task rules:\n" + rules) if x))
-for name, words in ((MINE, "The person's own rules, they win over Claude+:"), (os.path.join(os.path.dirname(MINE), "habits.md"), "How they like it, in their own words (habits.md):")):
-    if os.path.isfile(name):
-        with open(name, encoding="utf-8", errors="replace") as f: print(f"\n{words}\n" + f.read().strip())
+def fit(text, most, *files):
+    """Claude Code keeps about 10,000 letters of what one hook says and puts the rest into a file nobody opens: so it is cut here, at a line, and says where the rest stands"""
+    return text if len(text) <= most else text[:most].rsplit("\n", 1)[0] + "\n(cut here: read the rest now, in " + " and ".join(files) + ")"
+
+
+if sys.argv[1:] == ["theirs"]:                                             # a call of its own, so that long rules never push the directives out
+    out = []
+    for name, words in ((MINE, "The person's own rules, they win over Claude+:"), (os.path.join(os.path.dirname(MINE), "habits.md"), "How they like it, in their own words (habits.md):")):
+        if os.path.isfile(name):
+            with open(name, encoding="utf-8", errors="replace") as f: out.append(f"{words}\n" + f.read().strip())
+    if out: print(fit("\n\n".join(out), 9000, MINE, os.path.join(os.path.dirname(MINE), "habits.md")))
+    sys.exit()
+print(fit("\n\n".join(x for x in (ours, SKILLS, rules and "Mid-task rules:\n" + rules) if x), 8500, os.path.join(H, "directives.md")))
 if new:
     try:
         with open(os.path.join(ROOT, "updated.txt"), encoding="utf-8") as f: print("\n" + f.read() + " Tell the person in one line with your next answer.")

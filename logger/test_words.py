@@ -67,7 +67,7 @@ bash = shutil.which("bash") if os.name != "nt" else next((x for x in (r"C:\Progr
 try: import psutil
 except ImportError: psutil = None
 if bash and psutil:
-    (T / "s.sh").write_text(f"('{Path(sys.executable).as_posix()}' -c 'import time; time.sleep(77.5)' > s2.log 2>&1 &)\nsleep 60\n"); p = subprocess.Popen([sys.executable, "-c", job("sh", f'"{bash}" s.sh'), str(H / "jobs")], env=env, cwd=T); there = lambda: [q.pid for q in psutil.process_iter(["cmdline"]) if any("sleep(77.5)" in c for c in (q.info["cmdline"] or [])[1:3])]
+    (T / "s.sh").write_text(f"('{Path(sys.executable).as_posix()}' -c 'import time; time.sleep(77.5)' > s2.log 2>&1 &)\nsleep 60\n"); p = subprocess.Popen([sys.executable, "-c", job("sh", f'"{bash}" s.sh'), str(H / "jobs")], env=env, cwd=T, start_new_session=True)      # as `run` starts it; there = lambda: [q.pid for q in psutil.process_iter(["cmdline"]) if any("sleep(77.5)" in c for c in (q.info["cmdline"] or [])[1:3])]
     end = time.time() + 60
     while not there() and time.time() < end: time.sleep(.2)
     began = there(); r = subprocess.run([sys.executable, str(J), "stop", "sh"], env=ENV, capture_output=True, text=True, timeout=60); time.sleep(.5)

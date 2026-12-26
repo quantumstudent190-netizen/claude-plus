@@ -43,7 +43,7 @@ try:
     bash = shutil.which("bash") if os.name != "nt" else next((x for x in (r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files\Git\usr\bin\bash.exe") if os.path.exists(x)), None)
     zz = T / "zz.py"; zz.write_text("import time; time.sleep(120)"); py = f"'{Path(sys.executable).as_posix()}' '{zz.as_posix()}'"; mine = lambda w: [p for p in psutil.process_iter(["cmdline"]) if any(w in a for a in p.info["cmdline"] or [])]
     for n, line in enumerate((f"{py} W | tail -3", f"sleep .1; timeout 90 {py} W; echo", f"{py} W & sleep 100; wait", f"timeout 90 {py} W 2>&1 | tail", f"({py} W &); sleep 100", f"exec {py} W", f"timeout 90 bash -c \"({py} W &) ; sleep 90\"") if bash else ()):      # every shape in which a shell lets its programs go
-        word = f"zz{n}x{os.getpid()}"; i = f"s{n}"; line = line.replace("W", word)
+        word = f"zz{n}x{os.getpid()}"; i = f"s{n}"; line = line.replace("W", word).replace("timeout 90 ", "timeout 90 " if os.name == "nt" or shutil.which("timeout") else "")      # macOS has no such command
         with open(OUT / f"{i}.output", "wb") as f: p = subprocess.Popen([bash, "-c", line], stdout=f, stderr=f, stdin=subprocess.DEVNULL, start_new_session=True)
         all_.append(p); t = {"id": i, "type": "shell", "status": "running", "command": line, "p": p}; end = time.time() + 60
         while not any("zz.py" in " ".join(q.info["cmdline"][1:2]) for q in mine(word)) and time.time() < end: time.sleep(.2)

@@ -18,7 +18,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `folder_guard.py` | one project folder, one writer; everybody may read, others write in their own copy (`duplicate PATH`) |
 | `own_guard.py` | a change to Claude+ itself asks you first, also in friendly mode |
 | `never.py` | a wish you withdrew does not come back onto the task list |
-| `after_compact.py` | a chat starts or was summarized: the directives (`claude-plus.md`), your rules and what the notebook holds |
+| `after_compact.py` | a chat starts or was summarized: the directives (`claude-plus.md`), your rules and habits (a call of its own: `theirs`), and what the notebook holds |
 | `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. A new install only gives Claude this as a hint; `setup.py strict on` makes it act |
 | `wake.py` | goes on with a chat after a reset or a switch; wakes Claude when what it waits for shows no sign of life for 5 minutes |
 | `helper_end.py` | a helper that ends takes the commands it started with it: told once, then ended; jobs, the chat's own commands and those of other helpers stay |

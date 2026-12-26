@@ -149,6 +149,14 @@
         ]
       },
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude-plus/hooks/after_compact.py theirs"
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {

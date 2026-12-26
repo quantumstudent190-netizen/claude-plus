@@ -83,7 +83,7 @@ def shell():
     bash = next((x for x in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash") if os.path.exists(x)), None)
     if not psutil or not bash: return
     c = Case("shell")
-    with open(c.out, "ab") as out: p = subprocess.Popen([bash, "-c", f"sleep 1; timeout 60 '{sys.executable}' -c 'while True: sum(range(9999))'; echo"], stdout=out)
+    with open(c.out, "ab") as out: p = subprocess.Popen([bash, "-c", f"sleep 1; {'timeout 60 ' * (os.name == 'nt' or bool(shutil.which('timeout')))}'{sys.executable}' -c 'while True: sum(range(9999))'; echo"], stdout=out)
     try: assert c.wait([B], secs=16) is None
     finally: import family; [x.kill() for x in family.family(psutil.Process(p.pid))]
 shell()

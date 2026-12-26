@@ -43,7 +43,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | A part of Claude+ on or off | `P/setup.py parts`; the newest version now: `P/setup.py update` |
 
 ## Skills
-`planmode` before building; `laziness`, `ponytail` (pack code), `generalize`, `robustness`, `one-piece` while planning and building; `second-check`, `good-habits`, `pstatus` at the end; `ship-everywhere` after a change to a product; `normalize` after a job with many rounds, so the next one is right at once; `owner-audit` to see all of a project; `resume-jobs` after a restart; `own-rules` to take the person's rules into Claude+; `keeper` is typed by the person only.
+`planmode` before building; `laziness`, `ponytail` (pack code), `generalize`, `robustness`, `one-piece` while planning and building; `second-check`, `good-habits`, `pstatus` at the end; `perfect` for the search round after round, on any target; `ship-everywhere` after a change to a product; `normalize` after a job with many rounds, so the next one is right at once; `owner-audit` to see all of a project; `resume-jobs` after a restart; `own-rules` to take the person's rules into Claude+; `keeper` is typed by the person only.
 
 ## Beside Claude+
 Look at the tools of this chat too, also those that are only listed by name (ToolSearch loads them): connected apps, a browser inside the app, pictures in the chat, planned runs, other chats. A tool for exactly this app beats a browser, a browser beats clicking on the screen.
