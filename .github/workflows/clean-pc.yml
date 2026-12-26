@@ -143,3 +143,12 @@ jobs:
           if ((Get-FileHash "$c\settings.json").Hash -ne (Get-FileHash "$env:RUNNER_TEMP\before.json").Hash) { Get-Content "$c\settings.json"; throw 'settings are not byte for byte the same' }
           if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
           Write-Host 'all theirs, byte for byte'
+      - name: It updates itself to the newest release
+        shell: powershell
+        run: |
+          $env:GH_TOKEN = '${{ github.token }}'; $new = (gh release view -R quantumstudent190-netizen/claude-plus --json tagName -q .tagName).TrimStart('v'); $p = "$HOME\.claude-plus"
+          .\install.ps1; $f = "$p\installed.json"; [IO.File]::WriteAllText($f, ((Get-Content $f -Raw) -replace '"version": "[\d.]+"', '"version": "2.9.9"'))
+          python "$p\setup.py" update; if ($LASTEXITCODE) { throw 'the update went wrong' }
+          if ((Get-Content $f -Raw | ConvertFrom-Json).version -ne $new) { throw "not at $new" }
+          if ((claude plugin list | Out-String) -notmatch 'claude-plus@claude-plus') { throw 'the plugin is gone after the update' }
+          python "$p\setup.py" uninstall --all; if ($LASTEXITCODE) { throw 'uninstall failed after the update' }

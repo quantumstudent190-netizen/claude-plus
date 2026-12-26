@@ -64,6 +64,13 @@ jobs:
           $PY $P/setup.py uninstall --all
           test -z "$(pgrep -f 'badge.py|watchdog.py')" && test -z "$(ls ~/Library/LaunchAgents ~/.config/autostart 2>/dev/null | grep claude-plus)"
           cmp ~/.claude/settings.json /tmp/before.json && test ! -e $P && echo "everything as before"; test ! -e /tmp/trouble
+      - name: it updates itself to the newest release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -eu
+          NEW=$(gh release view -R quantumstudent190-netizen/claude-plus --json tagName -q .tagName | sed s/^v//); P=~/.claude-plus; PY=$P/python/bin/python3
+          sh ./install.sh; $PY -c "import json,os;f=os.path.expanduser('~/.claude-plus/installed.json');d=json.load(open(f));d['version']='2.9.9';json.dump(d,open(f,'w'))"
+          $PY $P/setup.py update; grep -q "\"version\": \"$NEW\"" $P/installed.json; claude plugin list | grep claude-plus@claude-plus; $PY $P/setup.py uninstall --all
   switch:
     strategy:
       fail-fast: false
