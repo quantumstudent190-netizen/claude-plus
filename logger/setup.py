@@ -44,6 +44,30 @@ def save(p, d):
     t = Path(f"{p}.tmp-claudeplus"); t.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8"); os.replace(t, p)
 
 
+def put(files):
+    """{path: bytes}, while chats are at work: every reader finds a file whole, the old or the new one, never a half. First all are written beside their places, then they change places in one go"""
+    ready = []
+    for p, new in files.items():
+        if p.is_file() and p.read_bytes() == new: continue
+        p.parent.mkdir(parents=True, exist_ok=True); t = Path(f"{p}.tmp-claudeplus"); t.write_bytes(new); ready.append((t, p))
+        if p.exists() and not WINDOWS: shutil.copymode(p, t)
+    for t, p in ready:
+        for wait in range(200):                            # Windows lets nobody take the place of a file that is being read: try again, up to 10 seconds
+            try: os.replace(t, p); break
+            except PermissionError: time.sleep(0.05)
+        else: p.write_bytes(t.read_bytes()); t.unlink()
+
+
+def mirror(new, old):
+    """the folder old becomes like the folder new, file by file, never empty in between"""
+    want = {f.relative_to(new) for f in new.rglob("*") if f.is_file()}
+    put({old / f: (new / f).read_bytes() for f in sorted(want)})
+    for f in [f for f in old.rglob("*") if f.is_file() and f.relative_to(old) not in want and "__pycache__" not in f.parts]: f.unlink()
+    for d in sorted((d for d in old.rglob("*") if d.is_dir()), reverse=True):
+        if d.name == "__pycache__" and not (new / d.relative_to(old).parent).is_dir(): shutil.rmtree(d, ignore_errors=True)
+        elif not any(d.iterdir()): d.rmdir()
+
+
 def app_claude():
     """the Claude Code inside the desktop app, for somebody who never installed the command itself; the newest one"""
     if not WINDOWS:
@@ -66,14 +90,15 @@ def claude(*a, need=True):
 
 def copy_code():
     """the program files; a file you changed is kept beside the new one"""
-    was = read(PLUS / "installed.json").get("files", {}); now = {}
+    was = read(PLUS / "installed.json").get("files", {}); now, fresh = {}, {}
     for f in [SRC / "run.py", SRC / "setup.py", SRC / "settings.example.json"] + [f for d in CODE for f in sorted((SRC / d).rglob("*")) if f.is_file() and "__pycache__" not in f.parts and not DATA.search(f.name) and not OWN.match(f.relative_to(SRC).as_posix())]:
         name = f.relative_to(SRC).as_posix(); to = PLUS / name; new = f.read_bytes(); now[name] = hash_(new)
         if to.exists():
             old = to.read_bytes()
             if old == new or name in YOURS: continue
             if hash_(old) != was.get(name): keep(to)
-        to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(new)
+        fresh[to] = new
+    put(fresh)
     if SRC != PLUS.resolve():                                             # what an older version brought and this one does not
         for name in set(was) - set(now) - {"switcher-uninstall.ps1"}:
             f = PLUS / name
@@ -81,7 +106,7 @@ def copy_code():
                 if hash_(f.read_bytes()) != was[name]: keep(f)
                 f.unlink()
     remover = SRC.parent / "switcher/uninstall.ps1"       # so that uninstalling needs no download
-    if remover.is_file(): (PLUS / "switcher-uninstall.ps1").write_bytes(remover.read_bytes()); now["switcher-uninstall.ps1"] = hash_(remover.read_bytes())
+    if remover.is_file(): put({PLUS / "switcher-uninstall.ps1": remover.read_bytes()}); now["switcher-uninstall.ps1"] = hash_(remover.read_bytes())
     return now
 
 
@@ -143,10 +168,10 @@ def pack(name, on):
 
 def plugin():
     """the plugin that switches everything on, written for this PC"""
-    out = PLUS / "plugin"
-    if SRC != PLUS.resolve(): shutil.rmtree(out, ignore_errors=True); shutil.copytree(SRC / "plugin", out)      # run from the installed copy, the source is this folder
-    if SRC != PLUS.resolve(): shutil.rmtree(PLUS / "quiet-addon", ignore_errors=True); shutil.copytree(SRC / "quiet", PLUS / "quiet-addon", ignore=shutil.ignore_patterns("*.test.ts"))
-    f = PLUS / "quiet-addon/hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
+    out, quiet = PLUS / "plugin.new", PLUS / "quiet-addon.new"                # made ready here, then put in place file by file: running chats read the old ones until then
+    shutil.rmtree(out, ignore_errors=True); shutil.rmtree(quiet, ignore_errors=True)
+    shutil.copytree(SRC / "plugin", out); shutil.copytree(SRC / "quiet" if SRC != PLUS.resolve() else PLUS / "quiet-addon", quiet, ignore=shutil.ignore_patterns("*.test.ts"))      # run from the installed copy, the source is this folder
+    f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()), encoding="utf-8")
     for f in out.rglob("*.md"): f.write_text(f.read_text(encoding="utf-8").replace("~/.claude-plus", PLUS.as_posix()).replace("python " + PLUS.as_posix(), ("python" if WINDOWS else sys.executable) + " " + PLUS.as_posix()), encoding="utf-8")
     if left := packs().place(out, CLAUDE): print("You have these skills yourself, so yours stay: " + ", ".join(left))
     want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
@@ -161,7 +186,8 @@ def plugin():
         server["obscura"] = {"command": next((f for f in sorted((b / "obscura").rglob("obscura" + EXE)) if f.is_file()), b / "obscura/obscura").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
     (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "MIT", "mcpServers": server}, indent=1), encoding="utf-8")
-    (PLUS / ".claude-plugin/marketplace.json").write_text(json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}, {"name": "plus-quiet", "source": "./quiet-addon", "description": "Claude+: only the final report shows"}]}, indent=1), encoding="utf-8")
+    mirror(out, PLUS / "plugin"); mirror(quiet, PLUS / "quiet-addon"); shutil.rmtree(out, ignore_errors=True); shutil.rmtree(quiet, ignore_errors=True)
+    put({PLUS / ".claude-plugin/marketplace.json": json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}, {"name": "plus-quiet", "source": "./quiet-addon", "description": "Claude+: only the final report shows"}]}, indent=1).encode()})
     return want
 
 
@@ -187,7 +213,7 @@ def install():
                 if n not in s.get("env", {}): s.setdefault("env", {})[n] = x; mine[f"env.{n}"] = x
         elif k != "hooks" and k not in s: s[k] = v; mine[k] = v
     if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
-    (PLUS / "installed.json").write_text(json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1), encoding="utf-8")
+    put({PLUS / "installed.json": json.dumps({"version": VERSION, "files": files, "settings": mine}, indent=1).encode()})
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
     for i in OURS: claude("uninstall", i, need=False); claude("install", i)
     if real:
