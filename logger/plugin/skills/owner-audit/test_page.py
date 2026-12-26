@@ -256,7 +256,12 @@ def use_test(job):
             pg.click('.go >> nth=0'); say('after sending: no scroll bar', not J(TIGHT), J(TIGHT))
             got = J('SENT.at(-1)') if chat else pg.input_value('.out textarea'); say('it says what to do next', 'the chat' in pg.inner_text('.talk small'), pg.inner_text('.talk small'))
             want = J('[OA.root, G, F, N].map((o, i) => (i + 1) + ". " + ["The whole plan", G.n, G.n + " > " + F.n, G.n + " > " + F.n + " > " + N.n][i] + ": " + o.c.trim().replace(/\\n/g, "\\n   "))')
+            if chat: want = J('[OA.root, G, F, N].map((o, i) => "<!-- attach: " + ["The whole plan", G.n, G.n + " > " + F.n, G.n + " > " + F.n + " > " + N.n][i].replace(/\\s+/g, " ").replace(/\\||-->/g, " ") + " -->\\n> " + o.c.trim().replace(/\\n/g, "\\n> "))')      # each comment an attached quote, as the app writes one
             say('one text holds every piece name with its comment', all(w in got for w in want) and J('OA.root.n') in got, got[:300])
+            if chat:
+                was = J('G.c'); J('OA.pick(G)'); pg.fill('.talk textarea', 'one\n\n \n\n\ntwo --> | <!-- attach -->'); pg.press('.talk textarea', 'Enter'); one = J('SENT.at(-1)')
+                say('empty lines are drawn together, and a mark in a comment ends no quote', '\n> one\n> \n> two --> | <!-- attach -->\n' in one and one.count('\n<!-- attach: ') == 4 and '\n\n\n' not in one, one[:400])
+                pg.fill('.talk textarea', was)
             pg.click('.go:text-is("I approve this plan")'); got = J('SENT.at(-1)') if chat else pg.input_value('.out textarea')
             say('approve says so, tells what is open and takes the comments along', got.startswith('I approve this plan: "' + J('OA.root.n') + '".') and ('open point' in got) == ('open point' in J('OA.root.s')) and want[3] in got, got[:200])
             if not chat:

@@ -223,7 +223,9 @@ function tell(o) {
 const mark = o => o.e.classList.toggle('c', !!(o.c && o.c.trim())), keep = () => { if (D.k) try { localStorage[D.k] = JSON.stringify(all.map(o => o.c || 0)); } catch (e) { } };
 // the comment line: always in sight on the map, for the picked box or for all of it
 const talk = mk('div', 'talk'), who = mk('b'), pen = mk('textarea'), heard = mk('small'), many = () => (typeof sendPrompt === 'function' ? 'Send to chat' : 'Copy for the chat') + (said().length ? ` (${said().length})` : '');
-const list = () => said().map((o, i) => `${i + 1}. ${flat(o)}: ${o.c.trim().replace(/\n/g, '\n   ')}`).join('\n');
+// in the chat each comment is one attached quote, in the form the app itself writes: the box is its name, the comment its text; more than three line ends in a row the app would refuse
+const tight = o => o.c.trim().replace(/\r\n?/g, '\n').replace(/\n\s*\n/g, '\n\n'), quote = o => `${['<', '!-- attach: '].join('')}${flat(o).replace(/\s+/g, ' ').replace(/\||-->/g, ' ')} -->\n${tight(o).split('\n').map(l => '> ' + l).join('\n')}`;
+const list = () => typeof sendPrompt === 'function' ? '\n' + said().map(quote).join('\n\n') : said().map((o, i) => `${i + 1}. ${flat(o)}: ${tight(o).replace(/\n/g, '\n   ')}`).join('\n');
 const send = go2(many(), b => { if (said().length) say(`My comments on the ${KIND_} "${D.n}":\n${list()}`, b); else { heard.textContent = 'Write something in the field first.'; pen.focus(); } });
 const aim = () => { const o = sel || root; who.textContent = 'Your comment on: ' + flat(o); pen.value = o.c || ''; attr(pen, 'aria-label', who.textContent); heard.textContent = ''; send.textContent = many(); grow(pen); };
 pen.rows = 1; pen.placeholder = 'Click a box, then write here'; attr(heard, 'role', 'status');

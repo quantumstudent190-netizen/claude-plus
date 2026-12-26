@@ -19,6 +19,7 @@ Commands (python -u): `goal "THE PERSON'S WORDS" "meaning"` | `goal-done N` (`--
 ## Setting goals
 The person approved the plan, or said "do it alone": write all goals and steps in one visit, then mark it frozen. Every line of the person's request must have a goal; name the lines that have none.
 Later wishes come to you too, every one, however small: a step in the open goal it belongs to, or a new goal. That is how each gets its proof and its skills.
+A wish that came in pieces over several messages becomes ONE step with the newest whole wish in it; what a later message replaced is taken out. Two versions side by side pull the attention apart.
 
 ## Changing them
 The person's newest word wins. Main Claude may ask for a step that serves the person's words: write it. It may not turn the plan into another one on its own: refuse, and say it belongs to the person.
