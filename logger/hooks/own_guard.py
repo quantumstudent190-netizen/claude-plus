@@ -1,7 +1,7 @@
 """Claude+ guards itself (owner 2026-12-24: "consider yourself as the enemy"): a call that touches its files, its switches or the chat records is shown to the person, who
 says yes or no; no model can answer that. Only looking, and the known commands of Claude+, pass. A guard inside Claude Code reads what a call says: a program that hides
 what it does and names nothing of ours cannot be seen here, see "What no guard can do" in the README."""
-import fnmatch, json, os, re, sys
+import fnmatch, json, os, re, subprocess, sys
 LOOKS = {"Read", "Grep", "Glob", "LSP", "Skill", "ToolSearch", "WebFetch", "WebSearch", "Agent", "Task", "AskUserQuestion"}
 OURS = re.compile(r"\.claude/?-plus|claude~\d|claude-plus@|plugins/(?:cache|marketplaces)/claude-plus|logger\.db|\.claude/projects/\S*\.jsonl|claude-switch/(state|accounts)", re.I)
 OUR = re.compile(r"""(?:~|\$HOME|\$env:USERPROFILE)/\.claude-plus/(?:(logger/(?:logger|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|improve/issues\.py|watchdog/containers\.py|browser/hands/hands\.\w+|
@@ -159,8 +159,19 @@ def judge(tool, given, cwd=""):
     return "yes", ""
 
 
+def in_time(said, limit=8):
+    """a long call is judged by a program of its own, which can be stopped: no call is ever so long that nobody judged it"""
+    try: r = subprocess.run([sys.executable, "-X", "utf8", __file__, "--judge"], input=said, capture_output=True, text=True, encoding="utf-8", timeout=limit, creationflags=0x08000000 if os.name == "nt" else 0); r.check_returncode(); print(r.stdout, end="")
+    except (subprocess.SubprocessError, OSError): tell("ask", "a call too long or too tangled to read in time")
+
+
 def main():
-    e = json.load(sys.stdin); how, why = judge(str(e.get("tool_name") or ""), e.get("tool_input") or {}, str(e.get("cwd") or ""))
+    said = sys.stdin.read()
+    if len(said) > 6000 and sys.argv[1:] != ["--judge"]: return in_time(said)
+    e = json.loads(said); tell(*judge(str(e.get("tool_name") or ""), e.get("tool_input") or {}, str(e.get("cwd") or "")))
+
+
+def tell(how, why):
     if how != "yes": print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": how, "permissionDecisionReason": why if how == "deny" else f"Claude wants to change Claude+ itself: {why}. Say yes only if you asked for it."}}))
 
 

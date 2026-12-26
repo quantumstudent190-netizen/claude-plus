@@ -10,7 +10,7 @@
   jobs.py stop NAME                                     end a running job and everything it started
   jobs.py forget NAME                                   drop a finished job from the registry
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
-import json, os, sqlite3, subprocess, sys, time
+import json, os, re, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent / "jobs"
@@ -32,7 +32,9 @@ def open_goals():
 def load():
     for _ in range(50):   # (a writer may be replacing the file this instant: read again, never mistake it for empty)
         try:
-            return json.loads(REG.read_text(encoding="utf-8")) if REG.exists() else {}
+            r = json.loads(REG.read_text(encoding="utf-8")) if REG.exists() else {}
+            if not isinstance(r, dict) or not all(isinstance(j, dict) and {"cmd", "started", "log"} <= set(j) for j in r.values()): raise SystemExit(f"{REG} is no list of jobs. Move it away; the logs beside it stay.")
+            return r
         except (OSError, ValueError):
             time.sleep(0.1)
     raise SystemExit(f"{REG} can not be read")
@@ -105,15 +107,17 @@ def wrap(name):
 
 def main(a):
     HOME.mkdir(parents=True, exist_ok=True)
-    if not a:
+    if not a or a[0] in ("-h", "--help", "help"):
         print(__doc__); return 0
     c = a[0]
     if c == "_wrap":
         wrap(a[1]); return 0
     if c == "run":
-        name = a[1]; rest = a[2:]
+        name, rest = (a[1:] or [""])[0], a[2:]
+        if not re.fullmatch(r"\w[\w.-]*", name): raise SystemExit("give the job a name: letters, digits, . _ - (jobs.py --help)")
         cwd, low, goal = os.getcwd(), False, None
         while rest and rest[0] != "--":
+            if rest[0] in ("--cwd", "--goal") and (len(rest) < 2 or rest[0] == "--goal" and not rest[1].isdigit()): raise SystemExit(f"{rest[0]} needs {'a folder' if rest[0] == '--cwd' else 'the number of an open goal'} behind it")
             if rest[0] == "--cwd": cwd = rest[1]; rest = rest[2:]
             elif rest[0] == "--goal": goal = int(rest[1]); rest = rest[2:]
             elif rest[0] == "--low": low = True; rest = rest[1:]
@@ -153,12 +157,15 @@ def main(a):
             elif state(n, j) != "done" and not state(n, j).startswith("failed"):
                 print(f"{n}: {state(n, j)}")
         return 0
-    n = a[1] if len(a) > 1 else None
+    if c not in ("status", "tail", "done", "stop", "forget"): raise SystemExit(f"unknown command {c}\n\n{__doc__}")
+    if len(a) < 2: raise SystemExit(f"which job? jobs.py {c} NAME (all names: jobs.py ls --all)")
+    n = a[1]
     if n not in r: raise SystemExit(f"no job named {n}")
     j = r[n]
     if c == "done":
         return 1 if state(n, j) == "running" else 0
     if c == "tail":
+        if len(a) > 2 and not a[2].isdigit(): raise SystemExit("how many lines? a number, please")
         k = int(a[2]) if len(a) > 2 else 20
         print("\n".join(Path(j["log"]).read_text(encoding="utf-8", errors="replace").splitlines()[-k:]) if Path(j["log"]).exists() else "(no log yet)"); return 0
     if c == "status":
@@ -178,7 +185,6 @@ def main(a):
         with _Lock():
             r = load(); r.pop(n, None); save(r)
         return 0
-    raise SystemExit(__doc__)
 
 
 if __name__ == "__main__":

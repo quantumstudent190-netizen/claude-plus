@@ -360,6 +360,7 @@ def show(sid="", hours="24"):
 
 def main():
     if sys.argv[1:2] == ["log"]: return show(*sys.argv[2:4])
+    if sys.argv[1:] and not all(re.fullmatch(r"[\w-]+=(yes|no)|report=\w+", x) for x in sys.argv[1:]): print(__doc__); return
     if sys.argv[1:]:
         with Chat(os.environ.get("CLAUDE_CODE_SESSION_ID", "")) as c:
             v, room = c.v or new(), ROOM

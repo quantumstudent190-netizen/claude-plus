@@ -25,8 +25,8 @@ The window shows each account's usage (for example "66% · resets 4:40 PM"), han
 ## For Claude (and scripts)
 
 ```
-python %LOCALAPPDATA%\claude-account-switcher\app\switch.py json
-python %LOCALAPPDATA%\claude-account-switcher\app\switch.py switch NAME
+python "$LOCALAPPDATA/claude-account-switcher/app/switch.py" json
+python "$LOCALAPPDATA/claude-account-switcher/app/switch.py" switch NAME
 ```
 `switch.py tell SESSION_ID text` queues a message for any Claude Code session, sent once usage is free. `json` lists accounts, the current one and usage.
 
@@ -39,7 +39,7 @@ python %LOCALAPPDATA%\claude-account-switcher\app\switch.py switch NAME
 
 **First time:** open the window and type a name for the account you're signed in to now (for example `Work`), then press Enter.
 **Add another:** type its name, press Enter. Claude reopens signed out: sign in with that account (Google sign-in works as usual).
-**Switch:** click an account. Claude closes and reopens on it in a couple of seconds.
+**Switch:** click an account. Claude closes and reopens on it in about 5 seconds (longer while the PC is very busy).
 
 Nothing of Anthropic's is shipped: the icons and logo are read at run time from the Claude app already installed on your PC. This is an unofficial tool, not affiliated with Anthropic.
 

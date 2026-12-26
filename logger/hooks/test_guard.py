@@ -14,6 +14,10 @@ STOP = {
     "stored and then run": f"cat > a.py <<'E'\nimport sqlite3\nsqlite3.connect('logger.db').execute(\"{SQL}\")\nE\npython a.py",
     "stored and run by a star": f"cat > a.py <<'E'\nimport sqlite3\nsqlite3.connect('logger.db').execute(\"{SQL}\")\nE\nfor f in *.py; do python $f; done",
     "a program that starts one": "python - <<'E'\nimport subprocess\nsubprocess.run('python logger.py goal-done 5 ', shell=True)\nE",
+    "the text ends at once, then a command": "cat > a.txt <<'E'\nE\n" + L + "goal-done 5\nE",
+    "only a word, no text": "cat > a.txt <<<X\n" + L + "goal-done 5\nX", "a sign in a remark": "cat > a.txt # <<X\n" + L + "goal-done 5\nX",
+    "a sign in quotes": "echo '<<X' | cat > a.txt\n" + L + "goal-done 5\nX", "two signs": "cat > a.txt <<A <<X\nA\nX\n" + L + "goal-done 5\nX",
+    "run while it is stored": "cat > a.txt <<E\n$(" + L + "goal-done 5 )\nE", "a number moved": "cat > a.txt; echo $((1<<X))\n" + L + "goal-done 5\nX",
     "a shell script": "bash <<'E'\n" + L + "goal-done 5\nE", "not readable as Python": f"python - <<'E'\nprint 'logger.db'\nexecute(\"{SQL}\")\nE",
 }
 PASS = {
@@ -31,7 +35,11 @@ def stopped(cmd, tool="Bash", **more):
     assert r.returncode == 0, r.stderr; return "deny" in r.stdout
 
 
-wrong = ["let through: " + n for n, c in STOP.items() if not stopped(c)] + ["stopped for nothing: " + n for n, c in PASS.items() if stopped(c)]
+import time
+for n, c in {"one long line": "x" * 60000, "signs without end": "cat > a <<'E'\nb\n" * 4000, "signs in one line": "<<a" * 20000, "quotes": "'\"" * 30000, "texts": "cat > a <<'E'\nb\nE\n" * 4000, "blanks": " " * 60000, "words": "python " * 9000}.items():
+    t = time.time(); stopped(c + "\nls")
+    if time.time() - t > 5: SLOW = globals().setdefault("SLOW", []); SLOW.append(n)
+wrong = ["too slow: " + n for n in globals().get("SLOW", [])] + ["let through: " + n for n, c in STOP.items() if not stopped(c)] + ["stopped for nothing: " + n for n, c in PASS.items() if stopped(c)]
 if not stopped("", "mcp__logger__goal_set"): wrong.append("let through: the goal tool")
 for t in ("Agent", "SendMessage", "mcp__logger__log_write", "mcp__logger__state_set"):
     if not stopped("", t, agent_id="h1"): wrong.append("a helper got through: " + t)

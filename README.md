@@ -91,7 +91,7 @@ How it was tested: every test runs on Linux and on Macs with Apple and Intel chi
 
 ### What no guard can do
 
-In strict mode Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 82 ways around it, listed in `logger/hooks/WAYS.md`). Two honest limits:
+In strict mode Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 230 ways around it, listed in `logger/hooks/WAYS.md`). Two honest limits:
 
 - Claude's programs run as **you**. A program that hides what it does and names nothing of Claude+ cannot be recognised beforehand. Only Windows can stop that: a separate Windows user for Claude.
 - In friendly mode (a new install) only a change to Claude+ itself asks you; everything else is a hint.

@@ -1,7 +1,7 @@
 """Only the logger-keeper subagent may create, change, delete or set what depends on: PLANS, TODOS (and their waits),
 GOALS and the FINAL GOAL, plus folder acquire/release (owner 2026-12-19). Every other agent may only save and read
 notes, facts, heartbeats and timers. A helper reports only to main Claude."""
-import ast, json, re, sys
+import ast, bisect, json, re, sys
 DOES = {"execute", "executescript", "executemany", "run", "Popen", "call", "check_call", "check_output", "system", "popen", "exec", "eval"}
 
 
@@ -15,16 +15,46 @@ def acts(code):
     return "\n".join(ast.get_source_segment(code, n) or "" for n in calls) + ("\nlogger.db" if calls and "logger.db" in code else "")
 
 
+def heredocs(lines):
+    """[(line, column of <<, column behind the word, word in quotes?, line of the end)]: only what the shell surely reads as text. In doubt it is no text, and the guard looks at it.
+    One walk through the letters, so a long command costs no time"""
+    ends, found, quote, i = {}, [], "", 0
+    for n, l in enumerate(lines): ends.setdefault((re.match(r"[ \t]*(\w+)(?=\s|$)", l) or [0, None])[1], []).append(n)
+    while i < len(lines):
+        l, k, here = lines[i], 0, []
+        while k < len(l):
+            ch = l[k]
+            if ch == "\\" and quote != "'": k += 2; continue
+            if quote:
+                if ch == quote: quote = ""
+                elif quote == '"' and l.startswith("$(", k): return found      # a command inside a text: nobody can tell from here on
+            elif ch in "'\"`": quote = ch
+            elif ch == "#" and (not k or l[k - 1].isspace()): break
+            elif l.startswith("((", k): return found
+            elif l.startswith("<<<", k): k += 3; continue
+            elif m := re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1(?=[\s;&|<>)]|$)").match(l, k): here.append((k, m.end(), bool(m[1]), m[2])); k = m.end(); continue
+            k += 1
+        if here:
+            if quote or len(here) > 1: return found
+            a, b, exact, word = here[0]; at = ends.get(word, []); end = at[bisect.bisect_right(at, i)] if at and at[-1] > i else None
+            if end is None: return found
+            found.append((i, a, b, exact, end)); i = end
+        i += 1
+    return found
+
+
 def really(cmd):
-    """a shell command without the text it only stores: `cat > FILE <<E ... E` that nothing here runs, and the strings of a Python program"""
-    out, at = "", 0
-    for m in re.finditer(r"([^\n]*)<<-?[ \t]*(['\"]?)(\w+)\2([^\n]*)\n(.*?)\n[ \t]*\3(?=\s|$)", cmd, re.S):
-        line, body = m[1] + m[4], m[5]; to = re.search(r"\b(?:cat|tee)\b[^|;&\n]*?(?:>>?|\btee\b)\s*[\"']?([^\s\"'<>|;&]+)", line)
-        name = re.split(r"[/\\]", to[1])[-1] if to else ""; others = cmd[:m.start()] + line.replace(to[1], "", 1) + cmd[m.end():] if to else ""
-        if to and not re.search(r"\$|`", name) and name not in others and not re.search(r"\b(?:python[\w.]*|bash|sh|source|xargs|find)\b[^\n]*[*$]|\bpytest\b|\bunittest\b", others): body = ""      # stored, and nothing in this command runs it
-        elif to and name.endswith(".py") or not to and re.search(r"\bpython[\w.]*\b[^|;&]*$", m[1]): body = acts(body)
-        out += cmd[at:m.start()] + m[1] + m[4] + "\n" + body + "\n"; at = m.end()
-    return out + cmd[at:]
+    """a shell command without the text it only stores: `cat > FILE <<'E' ... E` that nothing here runs, and the strings of a Python program"""
+    lines, out, at = cmd.split("\n"), [], 0; found = heredocs(lines)
+    if len(found) > 50: return cmd
+    for i, a, b, exact, end in found:
+        first, body = lines[i][:a], "\n".join(lines[i + 1:end]); line = first + lines[i][b:]; to = re.search(r"\b(?:cat|tee)\b[^|;&\n]*?(?:>>?|\btee\b)\s*[\"']?([^\s\"'<>|;&]+)", line)
+        name = re.split(r"[/\\]", to[1])[-1] if to else ""; others = "\n".join([*lines[:i], line.replace(to[1], "", 1), lines[end], *lines[end + 1:]]) if to else ""
+        if not exact and re.search(r"\$\(|`", body): pass                      # the shell runs what stands in there
+        elif to and not re.search(r"\$|`", name) and name not in others and not re.search(r"\b(?:python[\w.]*|bash|sh|source|xargs|find)\b[^\n]*[*$]|\bpytest\b|\bunittest\b", others): body = ""      # stored, and nothing in this command runs it
+        elif to and name.endswith(".py") or not to and re.search(r"\bpython[\w.]*\b[^|;&]*$", first): body = acts(body)
+        out += [*lines[at:i], line, body, lines[end]]; at = end + 1
+    return "\n".join(out + lines[at:])
 
 
 K = r"(todo|plan|final|goalmeaning)"   # the keeper-only containers

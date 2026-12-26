@@ -165,11 +165,11 @@ def collect(folders, sessions=(), names=(), home=HOME):
     except Unread as e:
         torn = str(e)                                                        # so nobody knows which chats belong to it
     mine = {str(g[0]) for g in goals}
-    place('goals', lambda: ask('SELECT 1') and [(g[0], g[4] or '?', f"Means: {g[5] or '?'}\n" + (f'Closed {day(g[6])}' if g[6] else 'Open'), day(g[1]), (g[0],)) for g in goals])
+    place('goals', lambda: ask('SELECT count(*) FROM sqlite_master') and [(g[0], g[4] or '?', f"Means: {g[5] or '?'}\n" + (f'Closed {day(g[6])}' if g[6] else 'Open'), day(g[1]), (g[0],)) for g in goals])
     state = lambda: ask('SELECT kind, key, value, at FROM state ORDER BY kind, key')
     table = lambda name, cols: ask(f'SELECT {cols} FROM {name}') if ask('SELECT 1 FROM sqlite_master WHERE type=? AND name=?', 'table', name) else []
     place('steps', lambda: [(k, k, v, day(t), (m[1],)) for kind, k, v, t in state() if kind == 'todo' and (m := re.match(r'goal (\d+)/', k)) and m[1] in mine])
-    place('notes', lambda: ask('SELECT 1') and [(n[0], n[4], n[5], day(n[1])) for n in notes])
+    place('notes', lambda: ask('SELECT count(*) FROM sqlite_master') and [(n[0], n[4], n[5], day(n[1])) for n in notes])
     place('summaries', lambda: [(i, t, s, day(a)) for i, a, p, t, s in ask('SELECT id, at, project, title, summary FROM folds ORDER BY id') if inside(p) or called.search(f'{t}\n{s}')])
     place('standing', lambda: [(f'{kind} {k}', f'{kind}: {k}', v, day(t)) for kind, k, v, t in state()
                                if kind not in ('todo', 'timer', 'schedule') and (called.search(f'{k}\n{v}') or (m := re.match(r'goal (\d+)\b', k)) and m[1] in mine)]

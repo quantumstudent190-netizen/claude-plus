@@ -73,6 +73,7 @@ def who(session):
 
 def log_write(title, body="", session=None, project=None, tags=""):
     """write a short note that every chat can find again: a fact, a decision, a milestone; never a secret"""
+    if not str(title).strip(): raise ValueError("a note needs a title")
     with db() as c:
         i = c.execute("INSERT INTO logs (at, session, project, title, body, tags) VALUES (?,?,?,?,?,?)",
                       (time.time(), who(session), project or os.getcwd(), title, body, tags)).lastrowid
@@ -668,4 +669,9 @@ def cli(argv):
 
 
 if __name__ == "__main__":
-    cli(sys.argv[1:])
+    try: cli(sys.argv[1:])
+    except sqlite3.OperationalError as e: sys.exit(f"The notebook could not do that: {e}")
+    except sqlite3.DatabaseError as e:
+        good = sorted((DB.parent / "backups").glob("notebook-*.db"))
+        sys.exit(f"The notebook {DB} is damaged ({e}). Nothing was changed. " + (f"The newest checked copy: {good[-1]}. With the person's yes: close Claude, keep the damaged file under another name, delete {DB.name}-wal and {DB.name}-shm, put the copy in its place." if good else "There is no checked copy yet."))
+    except ValueError as e: sys.exit(f"Not done: {e}")

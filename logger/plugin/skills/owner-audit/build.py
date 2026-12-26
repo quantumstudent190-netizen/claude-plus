@@ -431,6 +431,9 @@ def make(use, d, out, facts):
 def main(inv_path, map_path, out, facts=None):
     if facts:
         whole(facts)
+    for p in (inv_path, map_path):
+        if not os.path.isfile(p):
+            sys.exit(f'REFUSED: there is no file {p}')
     with open(inv_path, encoding='utf-8') as f:
         inv = json.load(f)
     with open(map_path, encoding='utf-8') as f:
@@ -456,6 +459,8 @@ if __name__ == '__main__':
     if len(sys.argv) != (4 if sys.argv[-1] == '--report' else 5):
         sys.exit(__doc__)
     if sys.argv[1] in ('status', 'plan'):
+        if not os.path.isfile(sys.argv[2]):
+            sys.exit(f'REFUSED: there is no file {sys.argv[2]}')
         with open(sys.argv[2], encoding='utf-8-sig') as f:
             try:
                 data = json.load(f)
