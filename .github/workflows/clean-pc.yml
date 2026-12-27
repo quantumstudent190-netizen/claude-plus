@@ -36,7 +36,7 @@ jobs:
           $u = (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames'); foreach ($w in 'Python313', 'nodejs') { if ($u -notmatch $w) { throw "$w is not in your own Path: $u" } }
           $s = Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json; if (-not $s.enabledPlugins.'claude-plus@claude-plus') { throw 'the plugin is not on' }
           python "$HOME\.claude-plus\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook does not start' }
-          python "$HOME\.claude-plus\browser\hands\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
+          python "$HOME\.claude-plus\browser\gunwale\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
   parts:                                                                 # every test file there is; a new one is taken along by itself
     runs-on: windows-latest
     timeout-minutes: 15
@@ -108,7 +108,7 @@ jobs:
         shell: powershell
         run: |
           $p = "$HOME\.claude-plus"
-          python "$p\browser\hands\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
+          python "$p\browser\gunwale\test_browser.py"; if ($LASTEXITCODE) { throw 'the clicking browser failed' }
           $o = (& "$p\browser\obscura\obscura.exe" fetch https://example.com --dump text | Out-String); if ($o -notmatch 'documentation examples') { throw "the reading browser failed: $o" }
           claude plugin disable claude-plus@claude-plus; if ((Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json).enabledPlugins.'claude-plus@claude-plus' -ne $false) { throw 'disable did not switch it off' }
           claude plugin enable claude-plus@claude-plus; if ($LASTEXITCODE) { throw 'enable failed' }
@@ -134,12 +134,12 @@ jobs:
         shell: powershell
         run: |
           $p = "$HOME\.claude-plus"; $f = "$p\setup.py"; $was = Get-Content $f -Raw
-          [IO.File]::WriteAllText($f, $was.Replace('lexmount/moli/releases/download/', 'lexmount/moli/releases/not-there/')); Remove-Item -Recurse -Force "$p\browser\moli"
+          [IO.File]::WriteAllText($f, $was.Replace('Hansolox80/gunwale/releases/download/', 'Hansolox80/gunwale/releases/not-there/')); Remove-Item -Recurse -Force "$p\browser\gunwale-app"
           $o = (& python $f install | Out-String); $c = $LASTEXITCODE; $o; [IO.File]::WriteAllText($f, $was)
-          if ($c -or $o -notmatch 'Left out, the hidden browsers: The moli download failed' -or $o -notmatch 'Claude\+ is on') { throw 'a failed download was not named, or broke the install' }
+          if ($c -or $o -notmatch 'Left out, the hidden browsers: The gunwale download failed' -or $o -notmatch 'Claude\+ is on') { throw 'a failed download was not named, or broke the install' }
           if ((claude plugin list | Out-String) -notmatch 'claude-plus') { throw 'the plugin is gone after a failed download' }
           python "$p\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook broke' }
-          python $f browser on; if ($LASTEXITCODE -or -not (Get-ChildItem "$p\browser\moli" -Recurse -Filter moli.exe)) { throw 'the browser did not come back later' }
+          python $f browser on; if ($LASTEXITCODE -or -not (Get-ChildItem "$p\browser\gunwale-app" -Recurse -Filter gunwale.exe)) { throw 'the browser did not come back later' }
       - name: Uninstall, and everything of theirs is back
         shell: powershell
         run: |

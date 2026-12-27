@@ -60,7 +60,7 @@ jobs:
           $PY $P/logger/logger.py write "hello" "from $(uname -s)" && $PY $P/logger/logger.py list "$(date +%F)" | grep hello
           echo '{"session_id":"t","prompt":"hello","hook_event_name":"UserPromptSubmit"}' | $PY $P/run.py hooks/prompt_memory.py hooks/door.py | tee /tmp/said; grep -q "new-goal=" /tmp/said
           $PY $P/watchdog/watchdog.py status | tail -4
-          cp logger/browser/hands/test_browser.py logger/browser/hands/test_again.py $P/browser/hands/; (cd $P/browser/hands && $PY test_browser.py && $PY test_again.py) || { echo "TROUBLE browser"; touch /tmp/trouble; }
+          cp logger/browser/gunwale/test_browser.py logger/browser/gunwale/test_again.py $P/browser/gunwale/; (cd $P/browser/gunwale && $PY test_browser.py && $PY test_again.py) || { echo "TROUBLE browser"; touch /tmp/trouble; }
           sh ./install.sh
           $P/switcher/app/python $P/switcher/app/switch.py json 2>&1 | grep -E "accounts|Claude data not found"; claude plugin list | grep -E "account-switcher|usage-feed"; ls ~/Library/LaunchAgents ~/.config/autostart 2>/dev/null | grep claude-plus; pgrep -fl "badge.py|watchdog.py"
           $PY $P/setup.py uninstall --all

@@ -240,14 +240,16 @@ For a daily check, make a scheduled task in the Claude app that runs it and send
 They come with the install, without any sign-in; `python "$HOME/.claude-plus/setup.py" browser off` removes them. Claude gets two browsers without a window, so it leaves yours alone:
 
 - **[Obscura](https://github.com/h4ckf0r0day/obscura)** (Apache-2.0) reads pages. It is small and quick, but in our test it could not write in a rich text box.
-- **hands** clicks, types and fills in forms: Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) on [Moli](https://github.com/lexmount/moli) (Apache-2.0), a light browser made for agents (about 180 MB of memory in our test). If Moli cannot start, it uses your Edge or Chrome, hidden.
+- **gunwale** clicks, types and fills in forms, with Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0). Until 3.3.1 it was called `hands`.
+  - **Windows:** on [Gunwale](https://github.com/Hansolox80/gunwale) (MIT), a young browser, still a beta, on the Edge engine of Windows. The install brings one checked version; it does not update itself and does not touch a Gunwale of your own. It runs on a hidden desktop of its own: no window on your screen, and it never takes the keyboard. About 500 MB of memory in our test. If it cannot start: your Edge or Chrome, hidden.
+  - **Linux and macOS:** on [Moli](https://github.com/lexmount/moli) (Apache-2.0), a light browser made for agents (about 180 MB in our test), because Gunwale cannot be driven from outside there. If it cannot start: your Edge or Chrome, hidden.
 
-Both use one store of sign-ins. Sign in once in a window (`node "$HOME/.claude-plus/browser/hands/hands.js" login https://SITE`), or load our small extension to share your browser's sign-ins, both ways.
+Both use one store of sign-ins. Sign in once in a window (`node "$HOME/.claude-plus/browser/gunwale/gunwale.js" login https://SITE`), or load our small extension to share your browser's sign-ins, both ways.
 If a site signs the hidden browser out, your own browser stays signed in.
-Files can be uploaded: 24 MB worked in our test on a page that sends in pieces, as most video sites do. A page that sends more than about 16 MB in one piece makes Moli close.
+Files can be uploaded: 24 MB worked in our test on a page that sends in pieces, as most video sites do. A page that sends more than about 16 MB in one piece makes Moli close (Linux, macOS).
 
 **Know this first:** the sign-ins are a plain file on your PC, and Claude can act as you on those sites. `browser off` and uninstalling delete that copy.
-The clicking browser says openly that it is an automated agent, so a site can refuse it. We do not try to get around that. Some sites forbid automation in their rules: X does, and it can suspend the account. Check a site's rules first.
+On Linux and macOS the clicking browser says openly that it is an automated agent, so a site can refuse it. On Windows it shows itself as the Edge engine it is and says nothing about an agent. Either way Claude stops at a robot check: that one is yours. Some sites forbid automation in their rules: X does, and it can suspend the account. Check a site's rules first.
 
 ## Old repos
 claude-logger and claude-account-switcher now live only here (their old repos were removed).

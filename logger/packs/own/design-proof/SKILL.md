@@ -45,6 +45,19 @@ One builder per piece. Builders disagree, so mixing them makes mud.
 | Poster, banner, store picture | Claude Design canvas | read it at the size it is shown |
 | Critique only | impeccable `critique` | part 5 here |
 
+**Ready moving parts** (free, in code; seen in three videos of December 2026, licenses read at their source on 2026-12-27). Look here before you write an effect by hand. Take one or two for a page, never one of each: that is mud too. Every one gets the still version for people who switch motion off, and part 5 measures it.
+| Need | Library | License |
+|---|---|---|
+| Move things in React, springs | Motion (motion.dev) | MIT |
+| Scroll scenes, split text | GSAP (gsap.com), all plugins | its own free license: read it before it goes into a site builder |
+| Drawn art made by rules | p5.js | LGPL-2.1 |
+| 3D in the page | Three.js: skill photoreal-threejs | MIT |
+| Finished animated React parts | Magic UI (magicui.design), beUI (`starc007/ui-components`, React Native too) | MIT; beUI also sells a Pro part |
+| Screens for AI agents: tool calls, approvals, chat | affectUI (`flohoeller/affectui`), OrbUI (`designeraashish/orbui`) | the free parts MIT, the rest is paid |
+| Backgrounds, text effects, galleries | Originkit (originkit.dev) | its plugin is MIT; the code of a part needs a free key: the person makes it |
+
+Paid only: HorizonX (horizonx.so). Not taken.
+
 ## 4. Rules by kind
 
 Numbers and sources: [references/evidence.md](references/evidence.md). Read it when a choice is disputed or a number is quoted.

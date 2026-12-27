@@ -48,7 +48,7 @@ def due():
 # the programs that run beside the chats keep a log of their own; here is only whether they run, and their last word. name: (its script or exe, its log, its off mark, must it always run?)
 SWITCH = Path.home() / ".claude/claude-switch"
 BESIDE = {"account switcher": ("claude-account-switcher/app/", SWITCH / "tray.log", None, True), "PC watchdog": ("watchdog/watchdog.py", PLUS / "watchdog/watchdog.log", PLUS / "watchdog/no", True),
-          "sign-in bridge": ("obscura-sync/server.py", None, PLUS / "browser/no", False), "hidden browser": ("hands/hands.js", None, PLUS / "browser/no", False)}
+          "sign-in bridge": ("obscura-sync/server.py", None, PLUS / "browser/no", False), "hidden browser": ("gunwale/gunwale.js", None, PLUS / "browser/no", False)}
 
 
 def beside(cmdlines=None):

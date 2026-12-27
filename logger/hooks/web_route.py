@@ -13,7 +13,7 @@ def main():
     except OSError: again = False
     if again: f.unlink(missing_ok=True); return
     f.write_text("")
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Read web pages with the hidden browser: mcp__obscura__browser_navigate, then browser_markdown (ToolSearch loads them); clicks and forms: the hands tools. It cannot open this page, or the tools are not there: call this again, then it goes through."}}))
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Read web pages with the hidden browser: mcp__obscura__browser_navigate, then browser_markdown (ToolSearch loads them); clicks and forms: the gunwale tools. It cannot open this page, or the tools are not there: call this again, then it goes through."}}))
 
 
 if __name__ == "__main__": main()

@@ -1,4 +1,4 @@
-"""Local bridge: the browser extension posts its cookies; Obscura and hands keep them in cookies.json.
+"""Local bridge: the browser extension posts its cookies; Obscura and gunwale keep them in cookies.json.
 Both ways: changes Obscura made since the last sync go back to the browser. Listens on 127.0.0.1 only, token checked."""
 import json, os, socket, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,7 +35,7 @@ def merge(browser):
         return to_set, []
 
 def change(cookies):
-    """the clicking browser (tools/hands) got new or renewed cookies: only these change, the next sync takes them to the browser"""
+    """the clicking browser (gunwale) got new or renewed cookies: only these change, the next sync takes them to the browser"""
     with LOCK:
         d = load(FILE); d.update({key(c): c for c in cookies}); save(FILE, d)
 
@@ -59,4 +59,4 @@ class Server(ThreadingHTTPServer):
         super().server_bind()
 
 if __name__ == '__main__':
-    Server(('127.0.0.1', int(os.environ.get('HANDS_PORT', 8765))), H).serve_forever()
+    Server(('127.0.0.1', int(os.environ.get('GUNWALE_PORT', 8765))), H).serve_forever()

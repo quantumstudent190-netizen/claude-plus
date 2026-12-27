@@ -4,7 +4,8 @@ import http.server, json, os, queue, re, subprocess, tempfile, threading, time
 from pathlib import Path
 import psutil
 HERE = Path(__file__).resolve().parent
-if not list((HERE.parent / "moli").rglob("moli*")) or not (HERE / "node_modules").is_dir(): print("left out: the hidden browsers are not installed here (`setup.py browser on`)"); raise SystemExit
+WIN = os.name == "nt"; APP = [f for f in (HERE.parent / "gunwale-app/gunwale.exe", Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Gunwale/gunwale.exe") if f.is_file()] if WIN else [f for f in (HERE.parent / "moli").rglob("moli") if f.is_file()]
+if not APP or not (HERE / "node_modules").is_dir(): print("left out: the hidden browsers are not installed here (`setup.py browser on`)"); raise SystemExit
 wait = 0.0; asked = threading.Event()
 PAGE = b"<title>lab</title><input type=file id=f aria-label=film><script>f.onchange=async()=>{let n=0,F=f.files[0];for(let i=0;i<F.size;i+=4e6){const d=new FormData();d.append('m',F.slice(i,i+4e6));await fetch('/',{method:'POST',body:d});n++}document.title='sent '+F.size+' in '+n}</script>"
 
@@ -25,7 +26,7 @@ class Bridge(Site):
 web, bridge = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), h) for h in (Site, Bridge)]
 for w in (web, bridge): threading.Thread(target=w.serve_forever, daemon=True).start()
 work = tempfile.mkdtemp(); Path(work, "token.txt").write_text("t"); got = queue.Queue(); n = 0
-p = subprocess.Popen(["node", str(HERE / "hands.js")], cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", env={**os.environ, "HANDS_SYNC": work, "HANDS_PORT": str(bridge.server_address[1])})
+p = subprocess.Popen(["node", str(HERE / "gunwale.js")], cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", env={**os.environ, "GUNWALE_SYNC": work, "GUNWALE_PORT": str(bridge.server_address[1])})
 threading.Thread(target=lambda: [got.put(x) for x in p.stdout], daemon=True).start()
 def ask(method, **params):
     global n; n += 1; p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": n, "method": method, "params": params}) + "\n"); p.stdin.flush()

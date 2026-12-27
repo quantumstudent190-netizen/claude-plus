@@ -4,7 +4,7 @@ what it does and names nothing of ours cannot be seen here, see "What no guard c
 import fnmatch, json, os, re, subprocess, sys
 LOOKS = {"Read", "Grep", "Glob", "LSP", "Skill", "ToolSearch", "WebFetch", "WebSearch", "Agent", "Task", "AskUserQuestion"}
 OURS = re.compile(r"\.claude/?-plus|claude~\d|claude-plus@|plugins/(?:cache|marketplaces)/claude-plus|logger\.db|\.claude/projects/\S*\.jsonl|claude-switch/(state|accounts)", re.I)
-OUR = re.compile(r"""(?:~|\$HOME|\$env:USERPROFILE)/\.claude-plus/(?:(logger/(?:logger|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|improve/issues\.py|watchdog/containers\.py|browser/hands/hands\.\w+|
+OUR = re.compile(r"""(?:~|\$HOME|\$env:USERPROFILE)/\.claude-plus/(?:(logger/(?:logger|full_log)\.py|jobs/jobs\.py|mind/mind\.py|kaggle/kaggle_run\.py|improve/issues\.py|watchdog/containers\.py|browser/gunwale/gunwale\.\w+|
     hooks/(?:wakemark|door|never)\.py|(?:\w+/){1,2}test_\w+\.py)|(setup\.py)|(plugin/skills/(?:pstatus/status|owner-audit/(?:build|collect|scan|test_page))\.py))""", re.X | re.I)      # 3: it writes the file you name, so no other word may name ours
 PYTHON = re.compile(r"(?:python[\d.]*|py|node)(?:\.exe)?|(?:~|\$HOME)/\.claude-plus/python/bin/python3?", re.I)
 OFF = re.compile(r"""setup\.py\s+(?:off|strict|uninstall|browser\s+off|watchdog\s+off)|plugin\s+(?:disable|uninstall|remove)\s+\S*(?:claude-plus|account-switcher)|plugin\s+marketplace\s+(?:remove|rm)\s+\S*(?:claude-plus|account-switcher)|disableAllHooks|claude\b[^|;&\n]*\s--bare\b|

@@ -2,6 +2,9 @@
 
 ## 3.4.0
 
+- The clicking browser is now `gunwale`, in place of `hands`. On Windows it runs on Gunwale, a separate checked copy with a profile of its own that is deleted after each run, on a hidden desktop: nothing shows on your screen and the keyboard stays yours. On Linux and macOS it still runs on Moli. Your saved sign-ins stay. Restart Claude Code once after the update; the old tool's files go with the update after this one.
+- Skill `photoreal-threejs`: built parts, snow and moss by slope, ray-marched smoke, things that break.
+- Skill `design-proof`: a table of ready moving parts for pages, each with its license.
 - A command that has ended no longer raises the alarm "no sign of life" when a helper started it.
 
 ## 3.3.1

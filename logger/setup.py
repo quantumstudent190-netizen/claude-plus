@@ -8,12 +8,12 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "3.3.1"
+VERSION = "3.4.0"
 OURS = ("claude-plus@claude-plus", "plus-quiet@claude-plus")      # the add-on has its own name: Claude Code keeps names like ours for itself when a plugin brings a module
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
-OBSCURA, MOLI = {      # the same version for each system, from their makers
-    "windows-x64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-pc-windows-msvc.zip", "301b89a72e334bd6aa1673aca2324d817bd6f50db8e9c41a924ed8b223e54862")),
+OBSCURA, CLICKS = {      # the same version for each system, from their makers
+    "windows-x64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip", "3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9"), ("https://github.com/Hansolox80/gunwale/releases/download/v1.0.0-beta.7.1/gunwale-v1.0.0-beta.7.1-windows-x64.exe", "fecfe8241fbe69c8b94e9fcbae7ae7455a2d437f404d4d03a31eca7940aca82e")),
     "linux-x64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-linux.tar.gz", "c96b3997f6a9993b113d3f680d4c0799583dace51bc6329803b34d9ec9c71b25"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-unknown-linux-gnu.tar.gz", "e159031746519639418e8f608d7fd5eb87000832e8298bdd3ba1896f106b7df0")),
     "linux-arm64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-aarch64-linux.tar.gz", "ef709abd0ebe8f1c777c8bf6b143420a9469a4982e3426f3eb626adcf029a527"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-aarch64-unknown-linux-gnu.tar.gz", "9145a555f9cc2134d50cd3df8fe05a2cef3d83306a61341eb1a328ee185e3453")),
     "macos-x64": (("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-macos.tar.gz", "0d5a69b6a6cdecb3632df354962fe539f51640b8e0b8f79476a9134ceab817ef"), ("https://github.com/lexmount/moli/releases/download/v1.1.35/moli-x86_64-apple-darwin.tar.gz", "94a5b2e43ace566524c18c8d41ed793d9178d324d6c860644164112c436775e3")),
@@ -160,6 +160,8 @@ def tidy_old():
     if (f := PLUS / "brain/brain.py").is_file(): attempt("stopping the old mini brain", lambda: run(f, "remove"))
     if (f := PLUS / "mind/recall.py").is_file(): attempt("stopping the old notes", lambda: run(f, "stop"))
     if (f := PLUS / "browser/hands/door.py").is_file() and (Path(os.environ.get("APPDATA", "")) / "Mozilla/Firefox/made-by-claude-door").exists(): attempt("taking back the copy of the sign-ins", lambda: run(f, "close"))
+    if (PLUS / "browser/gunwale").is_dir():                              # one update later, so that chats which still use the old tool can finish
+        for d in ("hands", "moli") if WINDOWS else ("hands",): shutil.rmtree(PLUS / "browser" / d, ignore_errors=True)
     for d in ("brain", "mind/model", "mind/lib", "mind/lib.part"): shutil.rmtree(PLUS / d, ignore_errors=True)
     for f in [PLUS / "mind" / n for n in ("recall.npz", "recall.key", "recall.no", "install.lock")] + [f for f in (PLUS / "hooks").glob("*") if re.match(r"(req|card|prompt|toolcount|live|fit|asks|memupdate|usage90)-|\.stop_blocks", f.name)]:
         if f.is_file(): attempt(f.name, f.unlink)
@@ -239,7 +241,7 @@ def plugin_():
     server = {"logger": {"command": Path(sys.executable).as_posix(), "args": [(PLUS / "logger/logger.py").as_posix(), "serve"]}}
     b = PLUS / "browser"
     if (b / "on").exists():
-        server["hands"] = {"command": "node" if WINDOWS else shutil.which("node") or (PLUS / "node/bin/node").as_posix(), "args": [(b / "hands/hands.js").as_posix()]}
+        server["gunwale"] = {"command": "node" if WINDOWS else shutil.which("node") or (PLUS / "node/bin/node").as_posix(), "args": [(b / "gunwale/gunwale.js").as_posix()]}
         server["obscura"] = {"command": next((f for f in sorted((b / "obscura").rglob("obscura" + EXE)) if f.is_file()), b / "obscura/obscura").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
     (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "LicenseRef-Claude-Plus-1.0", "mcpServers": server}, indent=1), encoding="utf-8")
@@ -290,19 +292,20 @@ def install():
 
 
 def fetch_browsers():
-    """two hidden browsers: Obscura reads pages, hands (Moli, a light browser made for agents) clicks and types; both use one store of sign-ins on this PC, empty until you sign in"""
+    """two hidden browsers: Obscura reads pages, gunwale clicks and types (on Gunwale; on Linux and macOS on Moli, a light browser made for agents); both use one store of sign-ins on this PC, empty until you sign in"""
     b = PLUS / "browser"; npm = shutil.which("npm")
     if not npm: sys.exit("Node.js was not found. Install it from nodejs.org, then run: setup.py browser on")
-    for name, (url, sha) in (("obscura", OBSCURA), ("moli", MOLI)):
-        if any(f.is_file() for f in (b / name).rglob(name + EXE)): continue
+    for name, app, (url, sha) in (("obscura", "obscura", OBSCURA), ("gunwale-app", "gunwale", CLICKS) if WINDOWS else ("moli", "moli", CLICKS)):
+        if any(f.is_file() for f in (b / name).rglob(app + EXE)): continue
         try: data = urllib.request.urlopen(url, timeout=120).read()
-        except (OSError, http.client.HTTPException) as e: sys.exit(f"The {name} download failed ({e}). Later: setup.py browser on")
-        if hash_(data) != sha: sys.exit(f"The {name} download is not the file we checked. The browsers stay off.")
-        if url.endswith(".zip"): zipfile.ZipFile(io.BytesIO(data)).extractall(b / name)
+        except (OSError, http.client.HTTPException) as e: sys.exit(f"The {app} download failed ({e}). Later: setup.py browser on")
+        if hash_(data) != sha: sys.exit(f"The {app} download is not the file we checked. The browsers stay off.")
+        if url.endswith(".exe"): put({b / name / (app + EXE): data})
+        elif url.endswith(".zip"): zipfile.ZipFile(io.BytesIO(data)).extractall(b / name)
         else:
             with tarfile.open(fileobj=io.BytesIO(data)) as t: t.extractall(b / name, filter="data")
-        if not any(f.is_file() for f in (b / name).rglob(name + EXE)): sys.exit(f"The {name} download holds no {name}{EXE}. The browsers stay off.")
-    r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "hands", capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if not any(f.is_file() for f in (b / name).rglob(app + EXE)): sys.exit(f"The {app} download holds no {app}{EXE}. The browsers stay off.")
+    r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "gunwale", capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
     t = b / "obscura-sync/token.txt"
     if not t.exists(): t.write_text(secrets.token_hex(24))
@@ -316,7 +319,7 @@ def browser(on):
     else: forget_browser(); (b / "no").write_text("")                    # an update leaves them off
     refresh()
     print(f"""The hidden browsers are on. Restart Claude Code once.
-Sign in to a site for Claude:  node "{(b / 'hands/hands.js').as_posix()}" login https://SITE
+Sign in to a site for Claude:  node "{(b / 'gunwale/gunwale.js').as_posix()}" login https://SITE
 Or share all sign-ins of your browser: extensions page, developer mode, Load unpacked, {b / 'obscura-sync' / 'extension'}
 The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off` deletes them.""" if on else "The hidden browsers are off and their copy of your sign-ins is deleted.")
 
@@ -471,9 +474,9 @@ def forget_browser():
     """stop the bridge, then delete the sign-ins and the downloads"""
     b = PLUS / "browser"; t = b / "obscura-sync/token.txt"; (b / "on").unlink(missing_ok=True)
     if t.exists():
-        try: c = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("HANDS_PORT", 8765)), timeout=3); c.request("POST", "/stop", "[]", {"X-Token": t.read_text().strip()}); c.getresponse()
+        try: c = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("GUNWALE_PORT", 8765)), timeout=3); c.request("POST", "/stop", "[]", {"X-Token": t.read_text().strip()}); c.getresponse()
         except (OSError, http.client.HTTPException): pass          # not running, or it just stopped
-    for d in ("cookies", "obscura", "moli", "hands/node_modules"): shutil.rmtree(b / d, ignore_errors=True)
+    for d in ("cookies", "obscura", "moli", "gunwale-app", "gunwale-profiles", "gunwale/node_modules"): shutil.rmtree(b / d, ignore_errors=True)
     for f in ("token.txt", "last.json", "extension/token.js"): (b / "obscura-sync" / f).unlink(missing_ok=True)
     if (b / "cookies").exists(): sys.exit(f"The sign-ins in {b / 'cookies'} could not be deleted. Close Claude Code and run this again.")
 
