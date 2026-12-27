@@ -70,12 +70,12 @@ class T(unittest.TestCase):
         srv = {"mcpServers": {"logger": {"args": [f"{s.c.as_posix()}/logger/logger.py", "serve"]}}}; (s.home / ".claude.json").write_text(json.dumps(srv))
         s.assertNotIn("Moved the old", s.ps("install.ps1")); s.assertEqual(json.loads((s.c / "settings.json").read_text())["hooks"], mine["hooks"]); s.assertEqual(json.loads((s.home / ".claude.json").read_text())["mcpServers"], srv["mcpServers"])
 
-    def test_friendly_and_strict(s):
-        """a new install stops nothing; one command makes it strict; an update of an older, strict one never loosens it; the log tells what ran"""
+    def test_strict_and_friendly(s):
+        """a new install holds Claude to the rules; one command makes it give hints only, and an update keeps that; the log tells what ran"""
         def py(*a, **k): return subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "CLAUDEPLUS_HOME": str(s.home), "USERPROFILE": str(s.home), "HOME": str(s.home)}, **k)
-        s.ps("install.ps1"); f = s.p / "strict"; s.assertFalse(f.exists()); (s.p / "hooks/planted.py").write_text("import sys; print('do the goal first', file=sys.stderr); sys.exit(2)")
+        s.ps("install.ps1"); f = s.p / "friendly"; s.assertFalse(f.exists()); (s.p / "hooks/planted.py").write_text("import sys; print('do the goal first', file=sys.stderr); sys.exit(2)")
         call = lambda: py(s.p / "run.py", "hooks/planted.py", input='{"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "t"}')
-        r = call(); s.assertEqual(r.returncode, 0); s.assertIn("do the goal first", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+        s.assertEqual(call().returncode, 2); py(s.p / "setup.py", "strict", "off"); s.assertTrue(f.exists()); r = call(); s.assertEqual(r.returncode, 0); s.assertIn("do the goal first", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
         py(s.p / "setup.py", "strict", "on"); s.assertEqual(call().returncode, 2); py(s.p / "setup.py", "strict", "off"); s.assertEqual(call().returncode, 0)
         q = s.p / "quiet"; q.mkdir(exist_ok=True); (q / "t").write_text(""); py(s.p / "setup.py", "off", "door"); s.assertFalse(q.exists()); py(s.p / "setup.py", "on", "door")      # without the door no chat stays silent
         s.assertIn((s.p.as_posix() + "/quiet/").lower(), (s.p / "quiet-addon/hooks/register.ts").read_text(encoding="utf-8").lower())

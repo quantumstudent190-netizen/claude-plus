@@ -2,7 +2,7 @@
 and gives the hooks the short names of the notebook tools and the agents (inside a plugin Claude Code makes them longer).
 run.py a.py b.py c.py runs several in one go (starting Python costs more than the checks): the first refusal wins, notes are put together.
 What each part did goes to the full log (logger/full_log.py).
-Friendly mode (no file named strict beside this one): a part never stops anything, Claude reads its reason as a hint; only a change to Claude+ itself still asks you. setup.py strict on|off"""
+Friendly mode (a file named friendly beside this one: somebody asked for it): a part never stops anything, Claude reads its reason as a hint; only a change to Claude+ itself still asks you. setup.py strict on|off"""
 import contextlib, io, json, os, re, runpy, sys, time, traceback
 from pathlib import Path
 
@@ -86,7 +86,7 @@ def main():
             note(part=s.stem, id=me, what=what, ms=round((time.time() - t) * 1000), text=" ".join(text.split())[-230:] if what == "failed" else text)      # the log may be off: nothing here may need it (a guard that crashes is a guard that is gone)
 
     if not todo: return
-    easy = not (PLUS / "strict").exists() and todo[0].stem not in ("wake", "helper_end")        # wake: its exit code 2 wakes a chat, it refuses nothing; helper_end speaks to a helper about its own commands
+    easy = (PLUS / "friendly").exists() and todo[0].stem not in ("wake", "helper_end")        # wake: its exit code 2 wakes a chat, it refuses nothing; helper_end speaks to a helper about its own commands
     if len(todo) == 1 and not easy: return run(todo[0])
     notes, event, yes = [], "", {}
     for s in todo:

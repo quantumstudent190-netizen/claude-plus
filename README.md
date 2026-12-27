@@ -42,7 +42,7 @@ There it brings its own Python. Wherever this page says `python`, write `~/.clau
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
 Two hidden browsers, the PC watchdog and the search through your old chats are part of it. If one of them cannot be fetched, the installer names it and goes on.
 
-**You are never stopped.** The door is for Claude alone: it answers a few yes or no questions, then works. The guards of a new install only give Claude hints. One exception: a change to Claude+ itself always asks you. An update keeps the strict mode of older versions.
+**You are never stopped.** The door is for Claude alone: it answers a few yes or no questions, then works. The guards hold Claude to its rules on every PC in the same way. Only a change to Claude+ itself asks you.
 
 **Your own setup stays yours.** Your hooks, agents, skills, commands and `CLAUDE.md` are not changed, even when they have the same names as ours: ours are called
 `claude-plus:NAME`. Only three numbers go into your `settings.json`, and only if you have none there (when a long chat is summarized, how much output Claude may see, and how long skill descriptions may be).
@@ -53,7 +53,7 @@ The commands work in PowerShell and in every shell of Linux and macOS. In the ol
 
 | You want to | Do this |
 |---|---|
-| Let the guards really stop Claude, not only hint | `python "$HOME/.claude-plus/setup.py" strict on` (`off` goes back to hints) |
+| Let the guards only give Claude hints | `python "$HOME/.claude-plus/setup.py" strict off` (`on` holds it to the rules again) |
 | Add skills | `python "$HOME/.claude-plus/setup.py" pack list`, then `pack on NAME` (see [Skill packs](#skill-packs)) |
 | See what ran, and what did not | `python "$HOME/.claude-plus/logger/full_log.py"` |
 | Switch one part off | `python "$HOME/.claude-plus/setup.py" off door` (`on` brings it back) |
@@ -93,10 +93,10 @@ How it was tested: every test runs on Linux and on Macs with Apple and Intel chi
 
 ### What no guard can do
 
-In strict mode Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 230 ways around it, listed in `logger/hooks/WAYS.md`). Two honest limits:
+Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 230 ways around it, listed in `logger/hooks/WAYS.md`). Two honest limits:
 
 - Claude's programs run as **you**. A program that hides what it does and names nothing of Claude+ cannot be recognised beforehand. Only Windows can stop that: a separate Windows user for Claude.
-- In friendly mode (a new install) only a change to Claude+ itself asks you; everything else is a hint.
+- After `strict off` only a change to Claude+ itself asks you; everything else is a hint.
 
 **What we use beside it**, from its makers (each is your choice):
 

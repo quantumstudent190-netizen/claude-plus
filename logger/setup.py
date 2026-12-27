@@ -260,7 +260,7 @@ def install():
     read(ROOT / ".claude.json")          # a broken file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
     had = read(PLUS / "installed.json").get("version")
-    if had and tuple(map(int, had.split("."))) < (2, 7): (PLUS / "strict").write_text("", encoding="utf-8")      # it was strict until now: an update never loosens it
+    (PLUS / "strict").unlink(missing_ok=True); newly = had and tuple(map(int, had.split("."))) < (3, 3)      # until 3.2 a new install only gave hints, and a Claude that only gets hints behaves otherwise on each PC
     move_old(); remember(); tidy_old(); real = not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")
     with whole():                                                        # the new version comes whole, or the old one stays
         files = copy_code()
@@ -281,7 +281,7 @@ def install():
         if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
         attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
-    if not (PLUS / "strict").exists(): py, me = "python" if WINDOWS else f'"{Path(sys.executable).as_posix()}"', (PLUS / "setup.py").as_posix(); print(f'It only gives hints (a change to Claude+ itself asks you). Strict mode:  {py} "{me}" strict on')
+    py, me = "python" if WINDOWS else f'"{Path(sys.executable).as_posix()}"', (PLUS / "setup.py").as_posix(); print("It only gives hints, as you chose." if (PLUS / "friendly").exists() else f'{"New: the" if newly else "The"} guards really hold Claude to its rules, you are never stopped. Only hints instead:  {py} "{me}" strict off')
     if switched_off(): print(f"Still off, as you left it: {switched_off()}. On again: setup.py on NAME")
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: delete the lines you do not want in its rules.md, habits.md and tools.md (keep the file rules.md, even empty); Claude also names the timers and never-rules it made, ask it to take them out. All of Claude+ away: setup.py uninstall --all")
 
@@ -502,13 +502,13 @@ def uninstall(everything):
             if f.is_file() and hash_(f.read_bytes()) == h: f.unlink()
         for d in ("plugin", "quiet-addon", "quiet", ".claude-plugin", "packs/kept"): shutil.rmtree(PLUS / d, ignore_errors=True)
         if not WINDOWS: shutil.rmtree(PLUS / "node", ignore_errors=True); shutil.rmtree(PLUS / "python", ignore_errors=True)      # fetched by install.sh; the program that runs now goes on without its files
-        (PLUS / "installed.json").unlink(missing_ok=True); (PLUS / "strict").unlink(missing_ok=True)
+        (PLUS / "installed.json").unlink(missing_ok=True); (PLUS / "friendly").unlink(missing_ok=True)
     print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; delete that folder when you do not want them any more."))
     if everything and PLUS.exists(): print(f"Some files in {PLUS} are still in use and stayed. Close Claude Code, then delete that folder.")
 
 
 def strict(on):
-    f = PLUS / "strict"; f.write_text("", encoding="utf-8") if on else f.unlink(missing_ok=True)
+    f = PLUS / "friendly"; f.unlink(missing_ok=True) if on else f.write_text("", encoding="utf-8")
     print("Strict: Claude answers the door first, and the guards really stop it." if on else "Friendly: Claude only reads the hints; a change to Claude+ itself still asks you.")
 
 

@@ -10,7 +10,7 @@ class T(unittest.TestCase):
     def setUpClass(c):
         c.home = Path(tempfile.mkdtemp())
         for d in ("hooks", "logger", "jobs"): shutil.copytree(SRC / d, c.home / d, ignore=shutil.ignore_patterns("*.db*", ".*", "req-*", "__pycache__", "*.log", "registry.json"))
-        shutil.copy(SRC / "run.py", c.home); (c.home / "strict").write_text(""); (c.home / "none.jsonl").write_text("")
+        shutil.copy(SRC / "run.py", c.home); (c.home / "none.jsonl").write_text("")
     @classmethod
     def tearDownClass(c): shutil.rmtree(c.home, ignore_errors=True)
     def go(s, *parts, tool="Bash", **i):
@@ -59,14 +59,14 @@ class T(unittest.TestCase):
         try: s.assertEqual(jobs.main(["stop", "long"]), 0); s.assertFalse(any(x.is_running() for x in below)); s.assertEqual(jobs.state("long", jobs.load()["long"]), "stopped"); s.assertEqual(jobs.main(["stop", "long"]), 0)
         finally: jobs.load = old; p.wait(5)
     def test_the_door_is_real_where_guards_only_hint(s):
-        (s.home / "strict").unlink(); skill = s.home / "plugin/skills/ponytail"; skill.mkdir(parents=True); (skill / "SKILL.md").write_text("x")
+        (s.home / "friendly").write_text(""); skill = s.home / "plugin/skills/ponytail"; skill.mkdir(parents=True); (skill / "SKILL.md").write_text("x")
         try:
             e = lambda **k: subprocess.run([sys.executable, str(s.home / "run.py"), "hooks/door.py", "hooks/logger_guard.py"], input=json.dumps({"session_id": "easy", "transcript_path": "", **k}), env={**os.environ, "HOME": str(s.home), "USERPROFILE": str(s.home)}, capture_output=True, text=True, encoding="utf-8").stdout
             s.assertIn("new-goal=yes|no", e(hook_event_name="UserPromptSubmit", prompt="build it"))
             s.assertEqual(json.loads(e(hook_event_name="PreToolUse", tool_name="Edit", tool_input={}))["hookSpecificOutput"]["permissionDecision"], "deny")
             r = e(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": f'python "{(s.home / "hooks/door.py").resolve().as_posix()}" new-goal=no tasks-true=yes'}); s.assertEqual(json.loads(r)["hookSpecificOutput"]["permissionDecision"], "allow", r)
             s.assertIn("HINT", s.go("hooks/logger_guard.py", command="python logger.py goal-done 3")[1])
-        finally: (s.home / "strict").write_text("")
+        finally: (s.home / "friendly").unlink()
     def test_a_new_chat_gets_the_persons_rules(s):
         """a new chat: our rules, and a note until theirs were taken over; then theirs, in every chat; writing them asks nobody"""
         p = s.home / "Own/.claude-plus"; p.mkdir(parents=True); shutil.copytree(s.home / "hooks", p / "hooks"); mine = s.home / "Own/.claude/claude-plus/rules.md"

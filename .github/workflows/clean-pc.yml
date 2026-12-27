@@ -88,12 +88,12 @@ jobs:
           if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
           python -c "import sys; sys.path.insert(0, r'$app'); import switch, badge; print('switcher loads')"; if ($LASTEXITCODE) { throw 'switcher does not load' }
           (Get-Content "$HOME\.claude\plugins\known_marketplaces.json" -Raw | ConvertFrom-Json).PSObject.Properties | Where-Object { $_.Value.source.path } | ForEach-Object { "$($_.Name): $($_.Value.source.path)"; if (-not (Test-Path $_.Value.source.path) -or $_.Value.source.path -match '\\Temp\\|cas-|claudeplus-') { throw "$($_.Name) is read from a folder that goes away" } }
-      - name: The one line gave everything, and it only gives hints
+      - name: The one line gave everything, and the rules hold
         shell: powershell
         run: |
           $p = "$HOME\.claude-plus"; $vbs = "$([Environment]::GetFolderPath('Startup'))\Claude+ PC watchdog.vbs"
           foreach ($f in "$p\browser\on", $vbs, "$p\kaggle\kaggle_run.py", "$p\packs\packs.json") { if (-not (Test-Path $f)) { throw "missing after install: $f" } }
-          if (Test-Path "$p\strict") { throw 'a new install must be friendly' }
+          if (Test-Path "$p\friendly") { throw 'a new install must hold Claude to the rules' }
           Start-Sleep 5; $dog = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'watchdog\.py' }); if (-not $dog) { throw 'the PC watchdog does not run' }
           python "$p\logger\test_full_log.py"; if ($LASTEXITCODE) { throw 'the full log went wrong' }
           python "$p\kaggle\test_kaggle.py"; if ($LASTEXITCODE) { throw 'the Kaggle runner went wrong' }

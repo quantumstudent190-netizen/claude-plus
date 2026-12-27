@@ -8,7 +8,7 @@ P = {"quiet": "", "says": "print('hello token=abcd1234efgh')", "plain": "import 
      "stops": "import sys;print('first the list',file=sys.stderr);sys.exit(2)", "breaks": "x = 1/0", "raw": "import sys;sys.stdout.reconfigure(encoding='utf-8');sys.stderr.buffer.write('go \\u00fc'.encode());sys.stderr.flush();sys.exit(2)",
      "blocks": "import json;print(json.dumps({'decision':'block','reason':'work left'}))", "hangs": "import time;time.sleep(60)", "away": "print('never')", "reads": "import json,sys;print(json.load(sys.stdin)['tool_name'])"}
 for n, c in P.items(): (T / f"hooks/{n}.py").write_text(c, encoding="utf-8")
-(T / "off.txt").write_text("away"); (T / "strict").write_text("")
+(T / "off.txt").write_text("away")
 def run(*names, **ev): return subprocess.run([sys.executable, str(T / "run.py"), *[f"hooks/{n}.py" for n in names]], input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "chat-1234", **ev}).encode(), capture_output=True)
 def last(part): return [x for x in L.lines() if x["part"] == part][-1]
 
@@ -30,7 +30,7 @@ assert "away" in show("problems") and "forgotten (PreToolUse)" in show("problems
 for s in ("sk-ant-REDACTED", "ghp_abcdefghijklmnopqrstuvwxyz0123456789", 'password: "hunter22x"', "Authorization: Bearer abcdefgh1234", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc", "aB3" * 16): assert "[hidden]" in L.clean("x " + s) and s.split()[-1].strip('"') not in L.clean("x " + s), L.clean(s)
 assert L.clean("Read C:/Users/me/project/src/components/header.tsx first") == "Read C:/Users/me/project/src/components/header.tsx first"
 L.LIMIT = 2000; [L.write(part="p", id=str(i), what="quiet") for i in range(200)]; assert L.F.stat().st_size + L.F.with_suffix(".old.log").stat().st_size < 4400                                     # it stays small
-(T / "strict").unlink(); L.LIMIT = 4 << 20                                                                                # friendly: the same parts, nothing is stopped
+(T / "friendly").write_text(""); L.LIMIT = 4 << 20                                                                                # friendly: the same parts, nothing is stopped
 for part, why in (("denies", "not this"), ("stops", "first the list"), ("blocks", "work left")):
     r = run(part); h = json.loads(r.stdout)["hookSpecificOutput"]; assert r.returncode == 0 and not r.stderr and "permissionDecision" not in h and why in h["additionalContext"] and "HINT" in h["additionalContext"], r; assert last(part)["what"] == "stopped"
 r = run("blocks", hook_event_name="Stop"); assert r.returncode == 0 and list(json.loads(r.stdout)) == ["systemMessage"], r
