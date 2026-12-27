@@ -8,10 +8,10 @@ POSIX = os.name != 'nt'
 from usage_store import USAGE
 STATE = Path.home() / '.claude' / 'claude-switch' / 'state.json'
 
-def blocked_until(entry, full=100):
+def blocked_until(entry, full=100, rest=0):
     """None if the account has room now; else when its last full meter frees up (datetime, or datetime.max if unknown).
     Each meter (5-hour, weekly) counts on its own: a passed 5-hour reset never frees an account whose weekly meter is
-    full (owner 2026-12-20: never switch to an account whose weekly limit is used up)."""
+    full (owner 2026-12-20: never switch to an account whose weekly limit is used up). rest: minutes that must have gone by since its reset."""
     import datetime as D
     if not entry: return None
     meters = [entry[k] for k in ('hourly', 'weekly') if isinstance(entry.get(k), dict)] or [entry]
@@ -20,10 +20,12 @@ def blocked_until(entry, full=100):
         if m.get('percent', 0) < full: continue
         try: r = D.datetime.fromisoformat(m['resets_at']) if m.get('resets_at') else None
         except Exception: r = None
+        if r: r += D.timedelta(minutes=rest)
         if r and now >= r: continue                      # that meter's reset has passed
         until = max(until or D.datetime.min, r or D.datetime.max)
     return until
 
+REST = 5                                                     # minutes after its reset until the program changes to an account that was full (owner 2026-12-26)
 FULL = 95                                                    # so near the limit a chat stops by itself, or is stopped soon
 WAIT = STATE.with_name('waiting.json')
 
@@ -63,13 +65,13 @@ def answering():
     except Exception: return True
 
 def change(current):
-    """At 100% the program alone goes to a saved account that has room, the emptiest one; no model is asked or told (owner 2026-12-24). No free account: it looks again at
+    """At 100% the program alone goes to a saved account that has room, the emptiest one; one that was full only 5 minutes after its reset; no model is asked or told (owner 2026-12-24). No free account: it looks again at
     every scan, however long that takes. The switch closes and opens the app and wakes the marked chats. Off: "autoSwitch": false in state.json, a tick box in the window."""
     import switch as S
     s = S.state()
     if s.get('autoSwitch') is False or time.time() - TRIED[0] < 600: return
     u = json.loads(USAGE.read_text('utf-8')); level = lambda e: max((e[k].get('percent', 0) for k in ('hourly', 'weekly') if isinstance(e.get(k), dict) and blocked_until({'hourly': e[k]}, 0)), default=0)
-    can = [a for a in S.accounts() if a != current and a not in s.get('ended', []) and u.get(a) and blocked_until(u[a], FULL) is None]
+    can = [a for a in S.accounts() if a != current and a not in s.get('ended', []) and u.get(a) and blocked_until(u[a], FULL, REST) is None]
     if not can or answering(): return
     to = min(can, key=lambda a: level(u[a])); TRIED[0] = time.time()
     try: S.run_checks('switch', to); S.detach(['switch', to])

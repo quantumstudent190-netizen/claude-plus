@@ -364,6 +364,10 @@ class WakeTests(unittest.TestCase):
         self.assertEqual(look(A=m(10, 100), B=m(50)), 'B')                         # the week counts too
         self.assertIsNone(look(A=m(100), B=m(100)))                                # nobody free: waits
         self.assertEqual(look(A=m(100), B=m(100, r=past)), 'B')                    # and goes once its reset has passed
+        ago = lambda **k: (D.datetime.now() - D.timedelta(**k)).isoformat()
+        for r, to in ((ago(seconds=1), None), (ago(minutes=4, seconds=50), None), (ago(minutes=5, seconds=1), 'B')): self.assertEqual(look(A=m(100), B=m(100, r=r)), to, r)      # 5 minutes after it, not earlier
+        self.assertEqual(look(A=m(100), B=m(100, r=ago(minutes=1)), C=m(80)), 'C')      # meanwhile another one with room is taken at once
+        self.assertEqual(look(A=m(100), B=m(40, r=ago(minutes=1))), 'B')           # it was never full: nothing to wait for
         self.assertIsNone(look(A=m(100), B=m(0, 97)))                              # its week is nearly full
         self.assertIsNone(look(A=m(100)))                                          # never measured: not known to be free
         self.assertIsNone(look(A=m(100, r=past), B=m(0)))                          # its own reset has passed
