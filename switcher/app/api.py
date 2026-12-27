@@ -22,4 +22,6 @@ class Api:
         s = S.state()
         if on is not None: s['autoSwitch'] = bool(on); S.put_state(s)
         return s.get('autoSwitch') is not False
-    def logo(self): return None
+    def logo(self):
+        import base64; from pathlib import Path
+        return 'data:image/png;base64,' + base64.b64encode((Path(__file__).parent / 'icon-64.png').read_bytes()).decode()

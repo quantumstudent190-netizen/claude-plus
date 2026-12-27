@@ -8,17 +8,11 @@ if sys.stdout is None or sys.stderr is None:      # pythonw has no console: keep
 import faulthandler; faulthandler.enable(sys.stderr)
 from pathlib import Path
 import pystray
-from PIL import Image, ImageDraw
+from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 HERE = Path(__file__).parent
 
-def icon():
-    from claude_look import claude_logo
-    im = claude_logo()
-    if im is not None: return im.resize((64, 64))
-    im = Image.new('RGBA', (64, 64), (0, 0, 0, 0)); d = ImageDraw.Draw(im)   # Claude not found: a plain neutral dot
-    d.ellipse((6, 6, 58, 58), fill=(128, 128, 128, 255))
-    return im
+def icon(): return Image.open(HERE / 'icon.ico')
 
 def open_window(*_):
     from claude_look import show_window; show_window()

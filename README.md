@@ -1,5 +1,7 @@
 # Claude+
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="media/name-dark.svg"><img alt="Claude+: an open door" src="media/name-light.svg" height="120"></picture>
+
 Claude+ is **claude-logger** and **claude-account-switcher** merged into one tool for Claude Code on Windows, Linux and macOS.
 Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free, and all of its source is here to read, change and share. Use it for any work; only do not sell it or build it into a closed or paid product ([license](LICENSE)). See it move: **[lemwright.pages.dev/claude-plus](https://lemwright.pages.dev/claude-plus/)**
 

@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Accounts</title><style>
 /* Glass x neumorphism: frosted tiles (translucent fill, backdrop blur, top-lit hairline) that still cast soft
-   twin neumorphic shadows; pressed states sink in. Clay accent is Claude Code's own. One easing curve (quint out). */
-:root{--bg:#24221f;--hi:rgb(255 255 255/.05);--lo:rgb(0 0 0/.55);--text:rgb(255 255 255/.92);--mute:rgb(255 255 255/.5);
- --groove:rgb(0 0 0/.28);--clay:#d97757;--clay-deep:#b9583a;--danger:#f08a8a;
+   twin neumorphic shadows; pressed states sink in. Marigold and soot are the Claude+ colors: marigold is a ground or a light, never text on white. One easing curve (quint out). */
+:root{--bg:#1b1a17;--hi:rgb(255 255 255/.05);--lo:rgb(0 0 0/.55);--text:rgb(255 255 255/.92);--mute:#c9c3b4;
+ --groove:rgb(0 0 0/.28);--accent:#ffc32b;--accent-deep:#f0ad0a;--on-accent:#1b1a17;--accent-text:#ffc32b;--on-danger:#1b1a17;--danger:#f08a8a;
  --spring:cubic-bezier(.22,1,.36,1);--ease:cubic-bezier(.22,1,.36,1);--glass:rgb(255 255 255/.045);--edge:rgb(255 255 255/.09);--fast:.18s;--mid:.32s;--slow:.6s}
-body.light{--bg:#ecebe7;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:rgb(30 25 20/.5);--groove:rgb(70 60 50/.1);--danger:#cf3b3b;--glass:rgb(255 255 255/.55);--edge:rgb(255 255 255/.9)}
+body.light{--bg:#ffffff;--accent-text:#1b1a17;--on-danger:#ffffff;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:#5c584e;--groove:rgb(70 60 50/.1);--danger:#cf3b3b;--glass:rgb(255 255 255/.55);--edge:rgb(255 255 255/.9)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
 body{background:var(--bg);color:var(--text);font:13.5px/1.4 ui-sans-serif,system-ui,"Segoe UI Variable Text","Segoe UI",sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-font-smoothing:antialiased;
@@ -28,13 +28,13 @@ button.tile:active,.tile.add:active{--lift:0px;--sc:.98}
 button.tile:active,button.tile:focus-visible{box-shadow:inset -3px -3px 7px var(--hi),inset 4px 4px 9px var(--lo)}
 .top{display:flex;align-items:center;gap:10px;min-width:0}
 .av{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:650;font-size:13px;color:var(--text);box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
-.hero .av{width:44px;height:44px;font-size:18px;color:#fff;background:linear-gradient(150deg,var(--clay),var(--clay-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo)}
+.hero .av{width:44px;height:44px;font-size:18px;color:var(--on-accent);background:linear-gradient(150deg,var(--accent),var(--accent-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo)}
 .nm{font-weight:600;min-width:0;overflow-wrap:anywhere;flex:1}
 .hero .nm{font-size:17px;letter-spacing:-.01em}
-.cur{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--clay);font-weight:600}
+.cur{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--accent-text);font-weight:600}
 .cur::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .bar{height:8px;border-radius:5px;margin-top:12px;background:var(--groove);box-shadow:inset 1px 1px 3px var(--lo),inset -1px -1px 2px var(--hi);overflow:hidden}
-.bar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--clay-deep),var(--clay));transition:transform .9s var(--ease);transform-origin:left;transform:scaleX(var(--w,0));width:100%}
+.bar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--accent-deep),var(--accent));transition:transform .9s var(--ease);transform-origin:left;transform:scaleX(var(--w,0));width:100%}
 .bar.full i{background:linear-gradient(90deg,#b84a4a,var(--danger))}
 .use{margin-top:7px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px}
 .use b{font-weight:600;color:var(--text)}
@@ -44,13 +44,13 @@ button.tile:active,button.tile:focus-visible{box-shadow:inset -3px -3px 7px var(
 .confirm{position:absolute;inset:0;border-radius:16px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:12.5px;animation:rise var(--mid) var(--ease) both}
 .confirm div{display:flex;gap:8px}
 .chip{padding:6px 14px;border-radius:10px;font-size:12px;font-weight:600}
-.chip.yes{color:#fff;background:var(--danger)}
+.chip.yes{color:var(--on-danger);background:var(--danger)}
 .addin{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:104px;width:100%;color:var(--mute);border-radius:inherit;background:none;box-shadow:none;transition:color .2s var(--ease)}
 .addin .plus{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
-.tile.add:hover .addin{color:var(--text)}.addin .plus{transition:color var(--fast) var(--ease)}.addin:focus-visible{outline:none}.tile.add:focus-within{box-shadow:-6px -6px 14px var(--hi),8px 10px 20px var(--lo),0 0 0 2px rgb(217 119 87/.45)}
+.tile.add:hover .addin{color:var(--text)}.addin .plus{transition:color var(--fast) var(--ease)}.addin:focus-visible{outline:none}.tile.add:focus-within{box-shadow:-6px -6px 14px var(--hi),8px 10px 20px var(--lo),0 0 0 2px rgb(255 195 43/.45)}
 form{display:none;flex-direction:column;gap:10px}form.open{display:flex}
 input{width:100%;background:var(--bg);border:0;border-radius:12px;color:var(--text);font:inherit;padding:10px 12px;outline:none;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo)}
-.btn{border-radius:12px;padding:10px;color:#fff;font-weight:600;background:linear-gradient(150deg,var(--clay),var(--clay-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo),inset 0 1px 0 rgb(255 255 255/.18);transition:transform var(--fast) var(--ease),opacity var(--fast) var(--ease)}
+.btn{border-radius:12px;padding:10px;color:var(--on-accent);font-weight:600;background:linear-gradient(150deg,var(--accent),var(--accent-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo),inset 0 1px 0 rgb(255 255 255/.18);transition:transform var(--fast) var(--ease),opacity var(--fast) var(--ease)}
 .btn:hover{transform:translateY(-1px)}.btn:active{transform:scale(.98)}.btn:disabled{opacity:.4;cursor:default}
 .opt{display:flex;align-items:center;gap:14px;cursor:pointer}
 .opt .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -58,8 +58,8 @@ input{width:100%;background:var(--bg);border:0;border-radius:12px;color:var(--te
 .tg{appearance:none;flex:none;width:46px;height:26px;border-radius:13px;position:relative;cursor:pointer;outline:none;background:var(--bg);box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo);transition:background .3s var(--ease)}
 .tg::after{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--bg);box-shadow:-2px -2px 4px var(--hi),2px 3px 5px var(--lo);transition:transform .45s var(--spring),width .3s var(--spring),background .3s var(--ease)}
 .tg:active::after{width:24px}.tg:checked:active::after{transform:translateX(14px)}
-.tg:checked{background:rgb(217 119 87/.22)}
-.tg:checked::after{transform:translateX(20px);background:var(--clay)}
+.tg:checked{background:rgb(255 195 43/.45)}
+.tg:checked::after{transform:translateX(20px);background:var(--accent-text)}
 footer{flex:none;padding:8px 20px 14px;font-size:12px;color:var(--mute);min-height:40px}
 footer.err{color:var(--danger)}
 body.busy main{opacity:.5;pointer-events:none;transition:opacity .3s var(--ease)}
@@ -67,7 +67,7 @@ body.in header,body.in main,body.in footer{animation:enter var(--slow) var(--eas
 @keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 input,textarea,.inset{border:1px solid transparent!important;transition:box-shadow .3s cubic-bezier(.22,1,.36,1),border-color .3s cubic-bezier(.22,1,.36,1)}
-input:focus,textarea:focus,.inset:focus{border-color:rgb(217 119 87/.55)!important;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo),0 0 0 4px rgb(217 119 87/.12)!important}
+input:focus,textarea:focus,.inset:focus{border-color:rgb(255 195 43/.55)!important;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo),0 0 0 4px rgb(255 195 43/.12)!important}
 .gear{margin-right:-4px}.gear svg{transition:transform var(--slow) var(--ease)}body.set .gear svg{transform:rotate(90deg)}
 </style></head><body>
 <header><img class="mark" id="logo" alt="" hidden><h1 id="title">Accounts</h1><button class="close gear" id="gear" aria-label="Settings" title="Settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5h6M12 5h2M2 11h2M8 11h6"/><circle cx="10" cy="5" r="2"/><circle cx="6" cy="11" r="2"/></svg></button><button class="close" id="x" aria-label="Close" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>

@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "3.4.0"
+VERSION = "3.4.1"
 OURS = ("claude-plus@claude-plus", "plus-quiet@claude-plus")      # the add-on has its own name: Claude Code keeps names like ours for itself when a plugin brings a module
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
@@ -396,7 +396,7 @@ def switcher(on):
         shutil.rmtree(d, ignore_errors=True); return
     shutil.rmtree(d, ignore_errors=True); (d / "app").mkdir(parents=True)
     for f in (new / "app").iterdir():
-        if f.suffix in (".py", ".html") and not f.name.startswith("test_") and f.name not in ("ui.py", "tray.py", "claude_look.py"): shutil.copy2(f, d / "app")
+        if f.suffix in (".py", ".html", ".png") and not f.name.startswith("test_") and f.name not in ("ui.py", "tray.py", "claude_look.py"): shutil.copy2(f, d / "app")
     for x in (".claude-plugin", "plugin"): shutil.copytree(new / x, d / x)
     for x in (".claude-plugin", "usage-feed"): shutil.copytree(SRC.parent / x, d / "feed" / x)
     py = d / "app/python"; py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n'); py.chmod(0o755)

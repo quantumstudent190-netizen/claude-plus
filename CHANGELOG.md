@@ -1,5 +1,9 @@
 # Changes
 
+## 3.4.1
+
+- Claude+ has a brand of its own: a door that opens (big things wait for your yes) and a checked plus as the small icon, in marigold and soot. The accounts window, the tray icon and this page wear it. Before, they borrowed Claude's logo and its clay color.
+
 ## 3.4.0
 
 - The clicking browser is now `gunwale`, in place of `hands`. On Windows it runs on Gunwale, a separate checked copy with a profile of its own that is deleted after each run, on a hidden desktop: nothing shows on your screen and the keyboard stays yours. On Linux and macOS it still runs on Moli. Your saved sign-ins stay. Restart Claude Code once after the update; what the old tool had downloaded goes with the update after this one.

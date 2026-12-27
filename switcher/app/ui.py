@@ -26,7 +26,6 @@ HTML = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8')
 
 from api import Api as Base
 class Api(Base):
-    def logo(self): return logo_data_url()
     def close(self):
         for w in webview.windows: w.hide()                     # stay ready: the next open is instant
         back_to_claude()
@@ -35,23 +34,13 @@ class Api(Base):
         subprocess.run(['clip'], input=str(text).encode('utf-16-le'), creationflags=0x08000000)
         return True
 
-from claude_look import claude_logo, own_by_claude, claude_window
-
-def logo_data_url():
-    """Claude's logo from this PC as a data URL for the header, or None."""
-    im = claude_logo()
-    if im is None: return None
-    import base64, io
-    buf = io.BytesIO(); im.resize((64, 64)).save(buf, format='PNG')
-    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+from claude_look import own_by_claude, claude_window
 
 def logo_icon():
-    """Claude's own logo from its install folder, as a WinForms icon (nothing is shipped)."""
-    im = claude_logo()
-    if im is None: return None
-    import io, System, System.Drawing as D
-    buf = io.BytesIO(); im.save(buf, format='ICO', sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)])
-    return D.Icon(System.IO.MemoryStream(buf.getvalue()))
+    """The checked plus, as a WinForms icon."""
+    import System.Drawing as D
+    from pathlib import Path
+    return D.Icon(str(Path(__file__).parent / 'icon.ico'))
 
 def drop_taskbar_button(hwnd):
     """Claude not open: remove only the taskbar button (ITaskbarList::DeleteTab)."""
@@ -138,7 +127,7 @@ def make_window():
     theme = json.loads(S.run('json', '', False)).get('theme', 'system')
     win = webview.create_window(TITLE, html=HTML, js_api=Api(), width=W, height=H, x=x, y=y,
                                 resizable=False, frameless=True, easy_drag=False, on_top=True, hidden=HIDDEN,
-                                background_color='#f9f9f9' if theme == 'light' else '#1f1f1f')
+                                background_color='#ffffff' if theme == 'light' else '#1b1a17')
     win.events.shown += lambda: on_shown(win)
     win.events.loaded += lambda: (on_shown(win), watch_visible(win))
     return win

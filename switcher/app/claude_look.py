@@ -1,5 +1,5 @@
-"""Claude's own window and logo, found on this PC at run time (nothing of Anthropic's is shipped)."""
-import ctypes, glob, os
+"""Claude's own window, found on this PC at run time (nothing of Anthropic's is shipped)."""
+import ctypes, os
 from ctypes import wintypes as W
 
 def claude_exe():
@@ -18,20 +18,6 @@ def claude_exe():
         exe = os.path.join(loc[0], 'app', 'claude.exe') if loc else ''
         return exe if os.path.exists(exe) else None
     except Exception: return None
-
-def claude_logo():
-    """Claude's logo PNG from its own install folder, as a PIL image, or None."""
-    exe = claude_exe()
-    if not exe: return None
-    pkg = os.path.dirname(os.path.dirname(exe))
-    for pat in ('assets/Square44x44Logo.targetsize-256_altform-unplated.png', 'assets/Square44x44Logo.targetsize-256.png',
-                'assets/*256*.png', 'app/resources/*.png'):
-        for f in sorted(glob.glob(os.path.join(pkg, pat))):
-            try:
-                from PIL import Image
-                return Image.open(f).convert('RGBA')
-            except Exception: pass
-    return None
 
 _u = ctypes.windll.user32
 _u.GetWindowLongPtrW.restype = ctypes.c_ssize_t

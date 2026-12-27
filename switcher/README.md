@@ -41,7 +41,7 @@ python "$HOME/AppData/Local/claude-account-switcher/app/switch.py" switch NAME
 **Add another:** type its name, press Enter. Claude reopens signed out: sign in with that account (Google sign-in works as usual).
 **Switch:** click an account. Claude closes and reopens on it in about 5 seconds (longer while the PC is very busy).
 
-Nothing of Anthropic's is shipped: the icons and logo are read at run time from the Claude app already installed on your PC. This is an unofficial tool, not affiliated with Anthropic.
+Nothing of Anthropic's is shipped or shown: the symbol, a checked plus, is our own. This is an unofficial tool, not affiliated with Anthropic.
 
 ## How it works
 
