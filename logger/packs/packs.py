@@ -1,8 +1,8 @@
 """Skill packs: skills by other people, fetched from their makers when you switch a pack on, at one exact version, with their licence. Your own skills are never touched.
-packs.py list | on PACK | off PACK        all are on after an install; each skill that is on adds one line to every chat, a pack that is off costs nothing"""
+packs.py list | on PACK | off PACK        all are on after an install; skills that belong together share one line in every chat (groups.json), a pack that is off costs nothing"""
 import hashlib, http.client, importlib.metadata, io, json, os, re, shutil, subprocess, sys, tarfile, urllib.request, zlib
 from pathlib import Path, PurePosixPath
-HERE = Path(__file__).resolve().parent; KEPT = HERE / "kept"; ON = HERE / "on.txt"; LIMIT = 300 << 20
+HERE = Path(__file__).resolve().parent; GROUPS = HERE / "groups.json"; KEPT = HERE / "kept"; ON = HERE / "on.txt"; LIMIT = 300 << 20
 LICENCE = re.compile(r"^(licen[cs]e|copying)(\.\w+)?$", re.I)
 
 
@@ -102,18 +102,51 @@ def place(plugin, claude):
     """puts the skills that are on into the plugin; one you have yourself stays the only one. Returns the names left out"""
     left = []; all_ = packs(); note = Path(plugin) / "packs.txt"; there = Path(plugin) / "skills"
     for n in note.read_text(encoding="utf-8").split() if note.exists() else []: shutil.rmtree(there / n, ignore_errors=True)      # what an earlier call put there
-    put = []
+    put = {}
     for name in sorted(switched() & set(all_)):
         for d in [HERE / "own" / s for s in all_[name].get("own", [])] + sorted(p for p in (KEPT / name).glob("*") if (p / "SKILL.md").is_file() and p.suffix != ".new"):
             if d.name in put: continue                                  # two packs that both need it
             if (Path(claude) / "skills" / d.name).exists() or (Path(plugin) / "skills" / d.name).exists(): left.append(d.name)
             else:
-                shutil.copytree(d, there / d.name, ignore=shutil.ignore_patterns("node_modules")); put.append(d.name); f = there / d.name / "SKILL.md"; text = f.read_text(encoding="utf-8", errors="replace")
+                shutil.copytree(d, there / d.name, ignore=shutil.ignore_patterns("node_modules")); put[d.name] = d; f = there / d.name / "SKILL.md"; text = f.read_text(encoding="utf-8", errors="replace")
                 if all_[name].get("short"): text = short(text)
                 if d.name in all_[name].get("program", {}): text += f"\n\nOn this PC the command is `\"{Path(sys.executable).as_posix()}\" -m {all_[name]['program'][d.name][1]}`.\n"
                 f.write_text(text, encoding="utf-8")
+    if put: put = group(there, put, Path(claude) / "skills")
     if put or note.exists(): note.write_text("\n".join(put), encoding="utf-8")
     return left
+
+
+def about(text):
+    m = re.match(r"\ufeff?---\r?\n(.*?\n)---", text, re.S); d = m and re.search(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", m[1], re.M)
+    if not d: return ""
+    if d[1].startswith('"'):
+        try: return json.loads(d[1])
+        except ValueError: pass
+    return " ".join(re.sub(r"^[>|][+-]?\s", "", d[1] + "\n").split()).strip("\"' ")
+
+
+def group(there, put, theirs):
+    """skills that belong together stand as ONE in the list of every chat: LEAD/parts/NAME/GUIDE.md holds each one whole. Returns the names that stand in the list"""
+    names = set(put)
+    for lead, g in json.loads(GROUPS.read_text(encoding="utf-8")).items():
+        new, home = g.get("new"), there / lead
+        parts = [n for n in sorted(put) if n in names and n != lead and n not in g.get("not", []) and any(n == p or p[0] == "@" and (n.startswith(p[1:]) or n.endswith(p[1:])) for p in g["parts"])]
+        if not parts or (lead not in names if not new else len(parts) < 2 or (theirs / lead).exists() or (home.exists() and lead not in names)): continue      # no home for them: they stay as they are
+        if new and lead in names: parts.insert(0, lead)
+        box = there / (lead + ".parts"); lines = []
+        for n in parts:
+            shutil.move(there / n, box / n); names.discard(n); f = box / n / "SKILL.md"; text = f.read_text(encoding="utf-8", errors="replace"); lines.append((n, about(text).replace("|", "/"))); f.rename(box / n / "GUIDE.md")
+        for f in box.rglob("*.md"):
+            t = f.read_text(encoding="utf-8", errors="surrogateescape"); n = f.relative_to(box).parts[0]
+            u = re.sub(r"((?:\.\./)+(?:(?:" + "|".join(map(re.escape, parts)) + r")/)?)SKILL\.md", r"\1GUIDE.md", t).replace("${CLAUDE_SKILL_DIR}", put[n].as_posix())      # only a skill of its own gets that word filled in
+            if u != t: f.write_text(u, encoding="utf-8", errors="surrogateescape")
+        home.mkdir(exist_ok=True); shutil.move(box, home / "parts"); f = home / "SKILL.md"
+        if new: text = f"---\nname: {lead}\ndescription: {json.dumps(new['description'], ensure_ascii=False)}\n---\n\n# {new['title']}\n\n{new['first']}\n"
+        else:
+            text = f.read_text(encoding="utf-8"); m = re.search(r"^description:[ \t]*.*(?:\n[ \t]+.*)*", text, re.M); text = text[:m.start()] + "description: " + json.dumps(f"{about(text)} {g['also']}", ensure_ascii=False) + text[m.end():]
+        f.write_text(text.rstrip() + "\n\n## The parts\nEach is a whole guide: `parts/NAME/GUIDE.md` in the folder of this skill, its files beside it. Read only the one or two you need. Where a text says \"skill NAME\" or \"/NAME\" and NAME is not in your list, that file is meant.\n\n| Part | For |\n|---|---|\n" + "".join(f"| `{n}` | {a if len(a) <= 170 else a[:170].rsplit(' ', 1)[0] + ' ...'} |\n" for n, a in lines), encoding="utf-8"); names.add(lead)
+    return sorted(names)
 
 
 def show():

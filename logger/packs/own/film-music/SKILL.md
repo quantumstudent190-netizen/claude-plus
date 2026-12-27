@@ -65,6 +65,15 @@ A calm song order alone tends to sound sad: also ask for a major key, light and 
 
 Say openly: numbers prove timing and loudness, never taste.
 
+## 6b. Rules from clients of launch films (motion-video-kit by echris6, MIT)
+- **One piece, never cut**: lay the song so that its own last hit falls on the last scene, and let it play through. Move the picture onto the beats, not the music.
+- Offer 3 or more songs **under the same picture**, equally loud: people choose by ear in one go.
+- The music fits the person who watches, not "a tech launch". Calm still needs a pulse.
+- A disliked sound is replaced by a cleaner one, not removed. Screen sounds: one soft family. Whooshes short, without rumble, only on real changes of scene.
+- The big moment must be heard over the music: about 8 to 10 dB more in its own range; small sounds 3 to 4 dB.
+- A pause just before the result holds more attention than one more effect.
+- The song's pause comes too early or late: order the length of the part BEFORE the comeback too.
+
 ## 7. When the user says it does not match
 Ask nothing, change the family (section 2) first, the seed last.
 

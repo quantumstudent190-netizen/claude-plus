@@ -76,7 +76,17 @@ Numbers and sources: [references/evidence.md](references/evidence.md). Read it w
 
 **Never:** a hidden cost, a pre-ticked box, a shaming "no" button, false hurry, a fake review, or leaving made harder than joining.
 
+**Taste rules that came back again and again** (makers' opinions, not studies)
+- One line shouts, the rest is quiet. Delete until half is empty. You do not need more colours, only one that stands out.
+- Colours in threes: two that agree and one that wakes them up (navy, cobalt, red; ink, warm ivory, electric teal; burnt orange, ivory, black). No second colour at hand: turn the hue of the main one by 137.5 degrees for the accent, and take the main one at about 40 % of its strength as the calm third. Then measure the contrast.
+- Look at the page for two seconds, then away: what stays? It must be the thing, then the price.
+- A button looks lit from above: thin light line on top, darker one below, tight dark shadow, soft wide glow in its own colour; pressed, the light goes and the shadow moves inside. A glow only here, never as decoration.
+- Six laws of a clear screen: let the next card peek in; dim what is behind the focus; important things must not look like adverts; fill in what is known already; draw a line between the steps of a flow; show fewer choices first.
+- "Make it realistic" or "more professional" says nothing: name the exact word (type scale, grid, light, movement) and the place where it goes.
+
 ## 5. Prove it
+After the measuring below comes skill **visual-critic**: fresh critics, one sheet per round, until two in a row find nothing that matters.
+
 
 Do all that apply, in this order.
 

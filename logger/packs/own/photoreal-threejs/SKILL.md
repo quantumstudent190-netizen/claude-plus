@@ -86,7 +86,7 @@ Look in the installed version (`node_modules/three/examples/jsm`) before writing
 ## 4. Stay fast
 Instances for anything repeated, 3 detail levels for trees and rocks, shadows only near the camera, textures at most 2048, pixel ratio at most 2. Phones get fewer plants and no light shafts, never a different scene. Aim for 60 frames a second and measure on a quiet PC.
 
-## 5. Prove it by numbers
+## 5. Prove it: by numbers, then by eyes
 Write a small test that reads the scene and a few drawn frames in code:
 - every row of the place table names an object that exists, is inside the camera view and uses its technique
 - turn each technique off and on: the drawn picture must change at its place, and hardly elsewhere
@@ -98,3 +98,9 @@ Say openly that no person has judged the look yet, and ask the user to look.
 
 ## When it still looks like a game
 Do not add "more realistic". Name the worst spot, name what gives it away (same copies, clean edges, no contact shadow, same roughness, flat light), choose the row that fixes it, and change only that place. One place per round.
+
+## A sky that lives
+One still sky picture looks like a game. Give the scene a time of day (the sun moves, its colour changes with it), weather as ONE system (rain, snow, fog, and the ground gets wet or white with it), and let the world answer: windows and torches light up when it gets dark.
+
+## The eyes
+After the numbers skill **visual-critic** (pack design): one sheet per round (close, far, from both sides, in its light), until two fresh critics in a row find nothing that matters. Numbers alone let flat, empty and toy-like pictures through.

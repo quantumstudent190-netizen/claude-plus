@@ -315,6 +315,16 @@ class WakeTests(unittest.TestCase):
         self.assertEqual({g[0] for g in S.stopped_sessions()}, {'on', 'limit', 'busy-off'})
         det, S.detach = S.detach, lambda a: None; self.addCleanup(setattr, S, 'detach', det); opened = []; ol, S.open_link = S.open_link, opened.append; self.addCleanup(setattr, S, 'open_link', ol)
         S.resume(('gone', None, None), 'x'); S.wake_all(tries=1, wait=0); self.assertEqual(opened, []); self.assertFalse((S.HOME / 'wake/gone.txt').exists())      # archived while it waited
+    def test_every_account_gets_the_newest_chat_list(self):
+        keep = S.DATA; self.addCleanup(setattr, S, 'DATA', keep); S.DATA = self.home / 'data'; a, b, c = (S.DATA / 'claude-code-sessions' / x for x in ('a/1', 'b/1', 'c/1'))
+        def put(d, n, at, text=None, **kw): d.mkdir(parents=True, exist_ok=True); f = d / f'local_{n}.json'; f.write_text(text if text is not None else json.dumps({'sessionId': n, 'title': 'é', **kw}), 'utf-8'); os.utime(f, (at, at))
+        get = lambda d, n: json.loads((d / f'local_{n}.json').read_text('utf-8'))
+        put(a, 'only', 100, bridgeSessionIds=['A']); self.assertEqual(S.sync_chats(), ''); self.assertEqual(len(list(a.iterdir())), 1)        # one account: nothing to do
+        put(b, 'both', 200, v=2, bridgeSessionIds=['B']); put(a, 'both', 100, v=1, bridgeSessionIds=['A']); put(a, 'bad', 300, text='{half'); put(b, 'bad', 100, v=1); put(a, 'lost', 100, text='{'); c.mkdir(parents=True); put(a, 'same', 50, v=1); put(b, 'same', 50, v=2); put(c, 'same', 50, v=3)
+        self.assertEqual(S.sync_chats(), '')
+        self.assertEqual([get(d, 'both')['v'] for d in (a, b, c)], [2, 2, 2]); self.assertEqual([get(d, 'both')['bridgeSessionIds'] for d in (a, b, c)], [['A'], ['B'], []])      # the link to a phone stays each account's own
+        self.assertEqual(get(b, 'only')['title'], 'é'); self.assertEqual(get(b, 'only')['bridgeSessionIds'], []); self.assertEqual(get(a, 'bad')['v'], 1); self.assertEqual((a / 'local_lost.json').read_text(), '{')      # unreadable everywhere: left alone
+        self.assertEqual([get(d, 'same')['v'] for d in (a, b, c)], [1, 2, 3]); self.assertEqual({d.joinpath('local_both.json').stat().st_mtime for d in (a, b, c)}, {200}); self.assertEqual(list(S.DATA.rglob('*.synctmp')), [])
     def test_reset_wakes_the_marked_chats(self):
         """2026-12-24: no switch by itself any more; when the limit of the account in use resets, the marked chats go on"""
         import badge as b, importlib, shutil, datetime as D

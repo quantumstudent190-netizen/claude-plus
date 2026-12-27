@@ -200,12 +200,32 @@ def close_app():
         if pids and time.time() > end: raise Fail(f'Claude would not close ({len(pids)} parts still run); nothing was changed')
 
 def sync_chats():
-    """Claude is closed: copy the newest chat list to every account (the chat sync's own script, when it is installed)."""
+    """Claude is closed: copy the newest chat list to every account (by a sync script of their own, when there is one)."""
     script = Path.home() / '.claude' / 'skills' / 'port-sessions' / 'sync.ps1'; pwsh = shutil.which('pwsh')
-    if not script.exists() or not pwsh: return ''
+    if not script.exists() or not pwsh: return same_lists()
     try: r = subprocess.run([pwsh, '-NoProfile', '-NonInteractive', '-File', str(script)], capture_output=True, timeout=10, creationflags=NO_WIN)
     except subprocess.TimeoutExpired: return '; chat sync took too long, it goes on in the background'
     return '' if r.returncode == 0 else '; chat sync failed, it is tried again in the background'
+
+def same_lists():
+    """The chats themselves are shared on this PC, only the list belongs to one account: each account gets the newest readable entry of every chat.
+    What links a chat to a phone or another PC (bridgeSessionIds) stays each account's own."""
+    dirs = [d for d in DATA.glob('claude-code-sessions/*/*') if d.is_dir()]; bad = 0
+    def read(f):
+        try: d = json.loads(f.read_text('utf-8')); return d if isinstance(d, dict) and d.get('sessionId') else None
+        except (OSError, ValueError): return None
+    for name in sorted({f.name for d in dirs for f in d.glob('local_*.json')}) if len(dirs) > 1 else ():
+        at = {d: (d / name).stat().st_mtime if (d / name).is_file() else 0 for d in dirs}
+        if len(set(at.values())) == 1: continue                  # the same everywhere: not even opened
+        all_ = {d: read(d / name) for d in dirs}; good = [d for d in dirs if all_[d]]
+        if not good: continue
+        new = max(good, key=at.get)
+        for d in dirs:
+            if d == new or all_[d] and at[d] >= at[new]: continue
+            t = d / (name + '.synctmp')
+            try: t.write_text(json.dumps({**all_[new], 'bridgeSessionIds': (all_[d] or {}).get('bridgeSessionIds') or []}, ensure_ascii=False, separators=(',', ':')), 'utf-8'); os.utime(t, (at[new], at[new])); os.replace(t, d / name)
+            except OSError: bad += 1; t.unlink(missing_ok=True)
+    return f'; {bad} chats could not be put into the list of the other account' if bad else ''
 
 def launch(*link):
     """Linux and macOS: the app, or a link in it, free of what a chat's own programs carry in their environment"""

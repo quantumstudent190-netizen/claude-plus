@@ -60,9 +60,12 @@ def said(prompt):
 def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "shell": False, "what": {}, "read": -1, "afk": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "commands": [], "warned": [], "ended": [], "over": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "grace": 0, "more": "", "fit": [], "pick": [], "sent": []}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
+def where(n):
+    """the file of a skill, or of a part that lies inside a bigger skill"""
+    n = glob.escape(str(n)); return next((f for d in FOLDERS for w in ((n, "SKILL.md"), ("*", "parts", n, "GUIDE.md")) for f in sorted(glob.glob(os.path.join(glob.escape(d), *w)))), "")
 def text(n):
     """a skill as it stands on this PC, without its head"""
-    f = next(os.path.join(d, n, "SKILL.md") for d in FOLDERS if os.path.isfile(os.path.join(d, n, "SKILL.md")))
+    f = where(n)
     with open(f, encoding="utf-8") as x: return f"===== {n} ({f}) =====\n" + re.sub(r"\A---\n.*?\n---\n", "", x.read(), count=1, flags=re.S).strip() + "\n" + theirs(n)
 def theirs(n):
     out = ""
@@ -72,7 +75,7 @@ def theirs(n):
         except OSError: continue
         out += f"\n===== their own list ({f}) =====\n" + t[:12000] + ("\n(cut here: read the rest in the file)" if len(t) > 12000 else "") + "\n"
     return out
-def there(names): return [n for n in names if any(os.path.isfile(os.path.join(d, n, "SKILL.md")) for d in FOLDERS)]
+def there(names): return [n for n in names if where(n)]
 
 
 def hush(sid, on):

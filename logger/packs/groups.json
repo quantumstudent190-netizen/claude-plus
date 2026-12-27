@@ -1,0 +1,87 @@
+{
+ "blender-core": {
+  "parts": [
+   "@blender-",
+   "procedural-modeling",
+   "prop-artist"
+  ],
+  "also": "Holds every Blender part: modeling, UV, texturing, rigging, animation, cloth, hair, simulation, geometry nodes, lighting, rendering, films, export, asset QA."
+ },
+ "roblox": {
+  "parts": [
+   "@roblox-",
+   "setup-roblox-skills",
+   "game-ui-ux"
+  ],
+  "not": [
+   "roblox-game-foundations",
+   "roblox-stylized-world"
+  ],
+  "new": {
+   "title": "Roblox",
+   "description": "Everything for Roblox work after roblox-game-foundations - Luau, UI, maps, 3D objects, VFX, animation, audio, data stores, networking, security, NPC AI, physics, input, camera, monetization, analytics, performance, debugging, Studio MCP, publishing. Use for any Roblox or Luau question or job; it says which part to read.",
+   "first": "Load `roblox-game-foundations` first. Then pick from the table. Two parts for one subject: the longer one explains, the shorter one is a checklist."
+  }
+ },
+ "hyperframes": {
+  "parts": [
+   "hyperframes-cli",
+   "hyperframes-registry",
+   "media-use",
+   "figma",
+   "slideshow",
+   "style-sampling",
+   "remotion-to-hyperframes",
+   "reverse-any-video"
+  ],
+  "new": {
+   "title": "HyperFrames",
+   "description": "HyperFrames, video made from HTML - make, edit, animate, render, captions, slideshow to present live, Figma or Remotion import, rebuild any video, ready blocks, voice, music and media, an episode in a known style, the command line and its errors. Use for any video or slideshow with HyperFrames; it says which part to read.",
+   "first": "Start with the part `hyperframes`; it sends you on. A motion graphics film: skill `film-recipe`."
+  }
+ },
+ "ponytail": {
+  "parts": [
+   "@ponytail-"
+  ],
+  "also": "Also holds ponytail-review (quality review of a change), ponytail-audit (audit of a whole repo), ponytail-debt, ponytail-gain, ponytail-help."
+ },
+ "make-music": {
+  "parts": [
+   "film-music",
+   "@-pytheory"
+  ],
+  "also": "Also holds film-music (which music fits a film, read it BEFORE making a song for pictures) and PyTheory: chords, keys, scales, tunings, guitar tabs, notation, transcription."
+ },
+ "photoreal-threejs": {
+  "parts": [
+   "build-threejs-scroll-worlds"
+  ],
+  "also": "Also holds the guide for a 3D world that moves with the scroll of a page."
+ },
+ "film-recipe": {
+  "parts": [
+   "release-video",
+   "morph-promo",
+   "epic-edit",
+   "film-series",
+   "brag",
+   "brag-slim"
+  ],
+  "also": "Also holds release-video (which film a release gets), morph-promo, epic-edit, film-series, brag (a site or project as launch video)."
+ },
+ "design-proof": {
+  "parts": [
+   "unslop",
+   "hallmark",
+   "impeccable",
+   "frontend-design",
+   "animate",
+   "choreograph",
+   "review-animations",
+   "break-ui",
+   "fix-layout-shift"
+  ],
+  "also": "Also holds the builders: unslop, hallmark, impeccable, frontend-design, animate, choreograph, review-animations, break-ui, fix-layout-shift - for any website, UI, redesign, polish or animation."
+ }
+}

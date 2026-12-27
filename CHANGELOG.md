@@ -1,5 +1,12 @@
 # Changes
 
+## 3.5.0
+
+- A short list of skills: what belongs together shares one line, so 130 skills of the packs take 21 lines in every chat instead of 130. Nothing is gone: each skill lies whole inside its big one (`parts/NAME/GUIDE.md`), and the door finds it by its old name. A command such as `/claude-plus:unslop` is no longer in the menu: write the name, and Claude reads that part. A skill of your own with the same name still wins and stays as it is.
+- After a change of account your chats stand in the list of the new account too. Before, that needed a script of its own that only the maker's PC had.
+- New skills: `release` (a new version, step by step) and `switch` (what to look at after a change of account).
+- Skills `design-proof` (taste rules, eyes after the numbers), `film-music` (rules from clients of launch films) and `photoreal-threejs` (a sky that lives) brought up to what we use ourselves.
+
 ## 3.4.1
 
 - Claude+ has a brand of its own: a door that opens (big things wait for your yes) and a checked plus as the small icon, in marigold and soot. The accounts window, the tray icon and this page wear it. Before, they borrowed Claude's logo and its clay color.
