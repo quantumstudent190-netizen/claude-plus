@@ -8,7 +8,7 @@ PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "3.4.1"
+VERSION = "3.4.2"
 OURS = ("claude-plus@claude-plus", "plus-quiet@claude-plus")      # the add-on has its own name: Claude Code keeps names like ours for itself when a plugin brings a module
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
@@ -291,6 +291,12 @@ def install():
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: delete the lines you do not want in its rules.md, habits.md and tools.md (keep the file rules.md, even empty); Claude also names the timers and never-rules it made, ask it to take them out. All of Claude+ away: setup.py uninstall --all")
 
 
+def browser_apps(): return ("obscura", "obscura", OBSCURA), (("gunwale-app", "gunwale", CLICKS) if WINDOWS else ("moli", "moli", CLICKS))
+def fetched(name, app, sha):
+    """is exactly the file this version of Claude+ names here?"""
+    d = PLUS / "browser" / name; f = d / "from.txt"; return f.is_file() and f.read_text() == sha and any(x.is_file() for x in d.rglob(app + EXE))
+
+
 def fetch_browsers():
     """two hidden browsers: Obscura reads pages, gunwale clicks and types (on Gunwale; on Linux and macOS on Moli, a light browser made for agents); both use one store of sign-ins on this PC, empty until you sign in"""
     b = PLUS / "browser"; npm = shutil.which("npm")
@@ -298,25 +304,31 @@ def fetch_browsers():
     # first the tool itself: without its own browser it still takes Edge or Chrome
     r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "gunwale", capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
-    for name, app, (url, sha) in (("obscura", "obscura", OBSCURA), ("gunwale-app", "gunwale", CLICKS) if WINDOWS else ("moli", "moli", CLICKS)):
-        if any(f.is_file() for f in (b / name).rglob(app + EXE)): continue
+    for name, app, (url, sha) in browser_apps():
+        if fetched(name, app, sha): continue
         try: data = urllib.request.urlopen(url, timeout=120).read()
         except (OSError, http.client.HTTPException) as e: sys.exit(f"The {app} download failed ({e}). Later: setup.py browser on")
-        if hash_(data) != sha: sys.exit(f"The {app} download is not the file we checked. The browsers stay off.")
-        if url.endswith(".exe"): put({b / name / (app + EXE): data})
-        elif url.endswith(".zip"): zipfile.ZipFile(io.BytesIO(data)).extractall(b / name)
+        if hash_(data) != sha: sys.exit(f"The {app} download is not the file we checked. The browsers stay as they were.")
+        new, old = b / (name + ".new"), b / (name + ".old"); shutil.rmtree(new, ignore_errors=True); shutil.rmtree(old, ignore_errors=True)      # beside it first: a half copy is never used
+        if url.endswith(".exe"): put({new / (app + EXE): data})
+        elif url.endswith(".zip"): zipfile.ZipFile(io.BytesIO(data)).extractall(new)
         else:
-            with tarfile.open(fileobj=io.BytesIO(data)) as t: t.extractall(b / name, filter="data")
-        if not any(f.is_file() for f in (b / name).rglob(app + EXE)): sys.exit(f"The {app} download holds no {app}{EXE}. The browsers stay off.")
+            with tarfile.open(fileobj=io.BytesIO(data)) as t: t.extractall(new, filter="data")
+        if not any(f.is_file() for f in new.rglob(app + EXE)): shutil.rmtree(new, ignore_errors=True); sys.exit(f"The {app} download holds no {app}{EXE}. The browsers stay as they were.")
+        (new / "from.txt").write_text(sha)
+        try:
+            if (b / name).exists(): (b / name).rename(old)
+            new.rename(b / name)
+        except OSError: sys.exit(f"{app} is in use, so its new version waits. The next update check tries again, or: setup.py browser on")
+        shutil.rmtree(old, ignore_errors=True)
     t = b / "obscura-sync/token.txt"
     if not t.exists(): t.write_text(secrets.token_hex(24))
     (b / "obscura-sync/extension/token.js").write_text(f"export const TOKEN = '{t.read_text().strip()}';\n"); (b / "on").write_text("")
 
 
 def lacking_browsers():
-    """wanted, but a download failed before"""
-    b = PLUS / "browser"; there = lambda n, a: any(f.is_file() for f in (b / n).rglob(a + EXE))
-    return not (b / "no").exists() and not ((b / "on").exists() and (b / "gunwale/node_modules/playwright").is_dir() and there("obscura", "obscura") and (there("gunwale-app", "gunwale") if WINDOWS else there("moli", "moli")))
+    """wanted, but a download failed before, or this version names a newer one"""
+    b = PLUS / "browser"; return not (b / "no").exists() and not ((b / "on").exists() and (b / "gunwale/node_modules/playwright").is_dir() and all(fetched(n, a, sha) for n, a, (_, sha) in browser_apps()))
 
 
 def browser(on):
