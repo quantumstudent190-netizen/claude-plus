@@ -61,7 +61,7 @@ function gunwale() {
 }
 function stop() { const e = engine; engine = undefined; if (!e) return; if (e.own) e.stdin.end(); else e.kill(); }     // desk.py ends all of it and deletes the profile
 async function connect(port) {
-  for (let i = 0; ; i++) { try { return await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 8000, isLocal: true }); } catch (e) { if (i > 40 || !engine || engine.exitCode !== null) { stop(); throw e; } await sleep(250); } }
+  for (let i = 0; ; i++) { try { return await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 8000, isLocal: true }); } catch (e) { if (i > 40 || !engine || engine.exitCode !== null) { const c = engine?.exitCode; stop(); throw c === 3 ? new Error('Claude runs as administrator') : e; } await sleep(250); } }
 }
 function start(exe, args, more) { const e = engine = spawn(exe, args, { stdio: 'ignore', windowsHide: true, ...more }); e.on('error', x => { say(x.message); if (engine === e) engine = undefined; }); return e; }
 // Windows: a separate copy of Gunwale, never the person's window. A new profile for each run, so chats do not collide and no old cookie comes back.

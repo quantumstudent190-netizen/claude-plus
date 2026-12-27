@@ -34,17 +34,19 @@ try:
     do("type", target=ref('textbox "rich"'), element="rich", text="long text")
     end = do("evaluate", function="() => document.title + ' / ' + document.querySelector('[contenteditable]').textContent + ' / ' + navigator.userAgent")
     assert "hello|true / long text / " in end, end
-    assert ("Edg/" if WIN else "automated") in end, "its own browser is here but was not used: " + end
+    ADMIN = False
+    if WIN: import ctypes; ADMIN = bool(ctypes.windll.shell32.IsUserAnAdmin())      # then it takes Edge or Chrome, hidden
+    assert ("Chrome/" if ADMIN else "Edg/" if WIN else "automated") in end, "its own browser is here but was not used: " + end
     mine = HERE.parent / "gunwale-profiles" / f"{p.pid}-1"
     if WIN:                                                         # never on the screen, never the keyboard
-        import ctypes, psutil
+        import psutil
         from ctypes import wintypes as w
         u = ctypes.windll.user32; kin = {c.pid for c in psutil.Process(p.pid).children(recursive=True)}; seen = []
         def one(h, _):
             d = w.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(d))
             if d.value in kin and u.IsWindowVisible(h): seen.append(h)
             return True
-        u.EnumWindows(ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)(one), 0); assert len(kin) > 4 and not seen and mine.is_dir(), (len(kin), seen, mine)
+        u.EnumWindows(ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)(one), 0); assert len(kin) > 4 and not seen and mine.is_dir() != ADMIN, (len(kin), seen, mine)
     p.stdin.close(); assert p.wait(30) == 0; end = time.time() + 20
     while WIN and (mine.exists() or any(map(psutil.pid_exists, kin))): assert time.time() < end, "something stayed behind"; time.sleep(.2)
     assert os.listdir(work) == [], os.listdir(work)
