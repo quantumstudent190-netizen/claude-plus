@@ -3,6 +3,7 @@
 ## 3.3.1
 
 - New skill `fast-route` (`/claude-plus:fast-route`): when the work goes round in circles, Claude drops what only proves things again and takes the shortest way to the end. It says what it left out.
+- New flag `userafk`: say that you are away ("afk"), Claude switches it on, tells you, and works alone. No question card opens, and it only stops when nothing is left that can go on without you. Money, publishing, deleting and passwords still wait for you. Your next message ends it.
 - The status page shows only jobs that run or wait, no longer those that ended days ago, and Claude looks at the finished page before it shows it.
 - `report=done` is no longer refused because of a command nobody started: Claude Code keeps a shell ready for the next command, and the door took it for work. A helper that is back no longer counts as running.
 - The accounts page on Linux and macOS answers a stranger with a clean refusal; before, the line was sometimes just cut.

@@ -7,6 +7,7 @@ The gate: a chat you wrote in is quiet. The add-on (quiet/hooks/register.ts) hol
     python door.py report=done       everything is finished: the final report, with its visual. Commands and jobs of this chat that still run are named once; the same command again ends them all, then the gate opens
     python door.py report=blocked    only you can solve it, and nothing can go on before
     python door.py rounds=yes        a search for perfect may have more than 5 rounds, 10 at most (asked for when round 6 is refused)
+    python door.py userafk=yes       you said that you are away: Claude works alone. No question card opens and report=blocked waits until nothing else is left to do; your next message ends it (userafk=no does too)
     python door.py report=answer     you asked or told it something: it answers at once, also in the middle of the work and while things run
 The log: every question, answer, printed skill, refusal, gate and end is written down with its time, never the words of a person:
     python door.py log [SESSION or all] [HOURS]
@@ -56,7 +57,7 @@ def said(prompt):
     return "" if p.startswith(AUTO + ("<system-reminder",)) else p
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "shell": False, "what": {}, "read": -1, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "commands": [], "warned": [], "ended": [], "over": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "grace": 0, "more": "", "fit": [], "pick": [], "sent": []}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "shell": False, "what": {}, "read": -1, "afk": False, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "commands": [], "warned": [], "ended": [], "over": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "grace": 0, "more": "", "fit": [], "pick": [], "sent": []}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def text(n):
@@ -180,6 +181,7 @@ def left(sid):
 
 PY = "python" if os.name == "nt" else "python3"
 def command(names): return f'{PY} "{ME}" ' + " ".join(f"{n}=yes|no" for n in names)
+AFK = "userafk is on: they are away, work alone. Never ask: take the safest best way yourself, note it as chosen for you, and name it in the final report. Paying, publishing or deleting without their yes, passwords and codes still wait for them: have the keeper mark that step \"waits: owner\" and take the next one."
 NEED = "This message needs a goal, or a step in an open one: the logger-keeper writes it small, with a proof that can be measured and the skills for it. While the rounds of a search for perfect run: a goal of its own, at the end of the queue."
 GATE = f'{PY} "{ME}" report=done|blocked|answer'
 RULE = f"This chat is quiet: they see nothing you write until you open the gate with {GATE} (one call, alone in its command. answer = they asked or told you something: answer at once in a few lines, also in the middle of the work and while things run; how the work goes only when they asked; then go on. done = everything is finished; what this chat still has running is named once, then ended. blocked = nothing at all can go on before they decide). To wait for something that runs, end your turn with the one word \"waiting\"; an empty end makes the program ask again."
@@ -236,6 +238,7 @@ def report(v, sid, kind, live):
     others = v["what"] if live is None or kind != "done" else {k: x for k, x in v["what"].items() if k not in v["commands"]}      # helpers and chats: only Claude can end them
     if kind == "answer": pass
     elif v["runs"] or v["shell"] and live is None or others or kind != "done" and any(w.startswith("command") for w, _ in (live or {}).values()): return "deny", "Something you started may still run" + (f" (at the last look: {'; '.join(f'{k} {x}' for k, x in others.items())})" if others else "") + ". Wait for it: end your turn with the one word \"waiting\" (nobody sees it), you are called when it is back; if nothing runs, you are asked right away. Not needed any more, or hanging: stop it (TaskStop; a chat you started: archive it), then end your turn. They asked you something: report=answer opens now."
+    elif kind == "blocked" and v["afk"] and (g := left(sid)): return "deny", f"{AFK} Goals that can still go on: {', '.join(g)}."
     elif kind == "done" and v["ask"]: return "deny", WAIT + command(v["ask"])
     elif kind == "done" and v["owed"]: return "deny", owes(v)
     elif kind == "done" and (g := left(sid)): return "deny", f"Goals still open: {', '.join(g)}. Do them, or have the keeper close what is proved. A step that only the person can do gets \"waits: owner\" from the keeper."
@@ -290,6 +293,8 @@ def before(v, sid, tool, inp, live=None):
         kind = {"midway": "answer", "midway-asked": "answer", "done-checked": "done"}.get(cmd[m.end():], cmd[m.end():])      # the names of before: a running chat may still know them
         return report(v, sid, kind, live) if kind in ("done", "blocked", "answer") else ("deny", f"The gate opens only with this command alone, nothing before or behind it: {GATE} (one of the words). Send it again so.")
     if re.fullmatch(r"(?:python3?|py) " + re.escape(f'"{ME}"') + r" rounds=yes", cmd): v["more"] = goal(sid)[:20] or "-"; return "allow", f"Up to round {CAP[1]}, for this goal."
+    if m := re.fullmatch(r"(?:python3?|py) " + re.escape(f'"{ME}"') + r" userafk=(yes|no)", cmd): v["afk"] = m[1] == "yes"; return "allow", AFK + " Tell them in one line that the flag is on and what you will do meanwhile." if v["afk"] else "userafk is off: they are here again."
+    if v["afk"] and tool == "AskUserQuestion": return "deny", AFK
     if tool in ("Agent", "Task") and (m := re.match(r"(?i)round (\d+)\b", str(inp.get("description", "")))) and int(m[1]) > CAP[bool(v["more"]) and v["more"] == (goal(sid)[:20] or "-")]:
         return "deny", f"{CAP[int(m[1]) > CAP[1]]} rounds of searching are over. " + ("That is the end: cure what is important, name the rest in the report." if int(m[1]) > CAP[1] else f"Decide now, honestly. Only small, not very significant points were left in the last round: it is good enough, stop here. Something important still turned up: go on, at most to round {CAP[1]}: python \"{ME}\" rounds=yes, then start this helper again.")
     if tool in SHOWN and not v["gate"]: return "deny", RULE
@@ -326,7 +331,7 @@ def before(v, sid, tool, inp, live=None):
     if v["calm"] < EVERY: return None, ""                                     # counted from the last answer, so nothing is asked twice in a row
     v["calm"], v["grace"] = 0, GRACE
     k = v["turn"] // 2; v["turn"] += 2; more = ("on-goal", "tasks-true", ("notes-true", "texts-true", "skills-fit")[k % 3])
-    return None, ask(v, [ROUND[2 * k % len(ROUND)], ROUND[(2 * k + 1) % len(ROUND)]], "", goal(sid), more) + (" " + NEED if v["need"] and not served(sid, v["need"]) else "") + f" {RULE} {LIST}"
+    return None, ask(v, [ROUND[2 * k % len(ROUND)], ROUND[(2 * k + 1) % len(ROUND)]], "", goal(sid), more) + (" " + NEED if v["need"] and not served(sid, v["need"]) else "") + f" {AFK}" * v["afk"] + f" {RULE} {LIST}"
 
 
 def on(e):
@@ -367,7 +372,7 @@ def event(c, sid, what, e):
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None); c.v["over"] = x in c.v["ended"]      # that one is back
             return {"text": "This is only what the program ended for your final report. Nothing to do and nothing to say: end your turn."} if c.v and c.v["over"] else None
         c.v = v = c.v or {**new(), "read": size(e)}; v.update(grace=0, shown=False, **{"more": ""} if re.match(r"/(?:[\w-]+:)?perfect\b", p) else {}, gate="", again=0, told=False, warned=[]); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
-        rule = RULE
+        rule = "userafk is off now, for they wrote. They are still away: switch it on again. " * v["afk"] + (f'They say they are away? Then first: {PY} "{ME}" userafk=yes (alone in its command). ' if re.search(r"(?i)\bafk\b", p) else "") + RULE; v["afk"] = False
         if need == "no": v["gate"] = "answer"; rule = "Words are enough here, so it seems: the gate is open for your answer until the next piece of work. Afterwards: " + RULE
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
         if m and m[1] in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], m[1]})

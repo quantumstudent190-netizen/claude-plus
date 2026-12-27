@@ -212,6 +212,18 @@ def round_(n, sid="Z"): return ev("PreToolUse", sid, tool_name="Agent", tool_inp
 start("Z"); assert not any(no(round_(n)) for n in range(1, 6)); r = round_(6); assert no(r) and "rounds=yes" in r["say"] and "good enough" in r["say"] and no(round_(6))
 assert use(sid="Z", command=f'python "{d.ME}" rounds=yes')["do"] == "allow" and not any(no(round_(n)) for n in range(6, 11)) and "the end" in round_(11)["say"] and not no(ev("PreToolUse", "Z", tool_name="Agent", tool_input={"description": "Look at round 12"}))
 ev("UserPromptSubmit", "Z", prompt="/claude-plus:perfect my site"); use(sid="Z", command=reply(open_q("Z"))); assert not no(round_(1)) and no(round_(6))
+# userafk: no question card, no "blocked" while work is left; a message ends it; it lets nothing else through
+r = ev("UserPromptSubmit", "AF", prompt="i'll be AFK now"); assert "userafk=yes" in r["text"] and "userafk=yes" not in ev("UserPromptSubmit", "AF", prompt="the word afkar")["text"]
+card = lambda: ev("PreToolUse", "AF", tool_name="AskUserQuestion", tool_input={}); flag = lambda x: use(sid="AF", command=f'python "{d.ME}" userafk={x}')
+use("TodoWrite", "AF"); use(sid="AF", command=reply(open_q("AF"), ("tasks-true",))); assert gate("answer", "AF")["do"] == "allow" and not no(card())
+assert flag("yes")["do"] == "allow"; gate("answer", "AF"); r = card(); assert no(r) and "still wait for them" in r["say"] and not no(use(sid="AF")) and no(ev("PreToolUse", "AF", tool_name="SendUserFile", tool_input={}))
+was_, d.left = d.left, lambda sid: ["7"]; r = gate("blocked", "AF"); assert no(r) and "7" in r["say"]; d.left = lambda sid: []; assert gate("blocked", "AF")["do"] == "allow"; d.left = was_
+assert any(d.AFK in (use(sid="AF") or {"say": ""})["say"] for _ in range(d.EVERY + 1))
+assert "off now" in ev("UserPromptSubmit", "AF", prompt="here")["text"] and "off now" not in ev("UserPromptSubmit", "AF", prompt="here")["text"]; flag("yes"); assert "off" in flag("no")["say"]
+with d.Chat("AF") as c: assert c.v["afk"] is False
+flag("yes"); ev("UserPromptSubmit", "AF", prompt="<task-notification>x")
+with d.Chat("AF") as c: assert c.v["afk"] is True      # a notice is no person
+for bad in ("yes; ls", "maybe", "yes "): flag("no"); flag(bad + "x"); c = d.Chat("AF"); c.__enter__(); assert not c.v["afk"]; c.__exit__(None)
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid, every=False: ""; d.there = list
 for run in range(4000):

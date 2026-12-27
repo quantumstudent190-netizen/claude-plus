@@ -155,6 +155,7 @@ Claude forgets good habits in long work. Older versions tried to guess from word
 | a new goal is needed | `planmode`, `laziness`, `tools` (is there a tool for it?), `ponytail`, `generalize`, `robustness`, `one-piece`, and the task list; wishes in a row: once for 12 actions |
 | every 12th action | two of these habits, in turn, and: still on the goal? Is the task list true? And in turn: is all that is new saved in the notes; does every text say the new way; is every skill that fits loaded? |
 | a chat was summarized | the six habits again, for their texts are gone, and all the "is it true?" questions |
+| You say you are away ("afk") | the flag `userafk`: Claude works alone and asks nothing until you write again |
 | Claude says a job is done | `second-check`, `good-habits` |
 
 - A question stays until it is answered: no new message, summary or report drops it.

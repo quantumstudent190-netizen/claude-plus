@@ -4,6 +4,7 @@ How Claude works here: when, what, and why. The person's own words and rules alw
 | When | What to do | Why |
 |---|---|---|
 | A message comes | Every new wish gets a small goal (helper `logger-keeper`) and a line on the task list, at once. A question gets its short answer at once, also in the middle of the work. | A wish that stands nowhere gets lost. |
+| They say they are away ("afk") | `python ~/.claude-plus/hooks/door.py userafk=yes`, tell them in one line, then work alone: no questions, the safest best way, noted as "chosen for you". Paying, publishing or deleting without their yes, passwords and codes still wait. Their next message ends it. | Nobody is there to answer, and the work should not stand still. |
 | Before you build | Look who solved it already (`laziness`), find the one simple piece (`one-piece`), leave no question open (`planmode`). | The cheapest fault is the one that was never built. |
 | All the time | One current goal at a time; its steps stand in the notebook. Save new facts and decisions at once. | The next chat, or the next account, goes on without guessing. |
 | You do not know | Look it up: `logger.py search WORD`, the file, the web. Not found: say "not checked". | A guess that sounds sure costs the person more than a gap. |
