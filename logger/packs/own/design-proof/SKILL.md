@@ -35,6 +35,7 @@ One builder per piece. Builders disagree, so mixing them makes mud.
 
 | Work | Build with | Also |
 |---|---|---|
+| A site that shows or sells something | a film to touch, with header and footer: [references/page-film.md](references/page-film.md) | photoreal-threejs (pack web3d) for the 3D |
 | New site or page | hallmark (or frontend-design) | build-threejs-scroll-worlds for a 3D journey |
 | Existing screen that looks cheap | unslop | impeccable `polish` |
 | App window, tool, dashboard | unslop + impeccable `mode-operate` | dataviz for charts |

@@ -6,9 +6,7 @@
 - After a change of account your chats stand in the list of the new account too. Before, that needed a script of its own that only the maker's PC had.
 - New skills: `release` (a new version, step by step) and `switch` (what to look at after a change of account).
 - Skills `design-proof` (taste rules, eyes after the numbers), `film-music` (rules from clients of launch films) and `photoreal-threejs` (a sky that lives) brought up to what we use ourselves.
-
-## 3.4.1
-
+- Skill `design-proof` knows how to make a site that plays like a film: scrolling moves the story, flat drawings get depth, every scene can be touched, and the same words stand ready as a normal page.
 - Claude+ has a brand of its own: a door that opens (big things wait for your yes) and a checked plus as the small icon, in marigold and soot. The accounts window, the tray icon and this page wear it. Before, they borrowed Claude's logo and its clay color.
 - An update also brings the newer copy of a hidden browser when Claude+ names one; before, the first copy stayed for good. While the browser is in use, the new copy waits for the next check.
 - The accounts window shows where the keyboard is.

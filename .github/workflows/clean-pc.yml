@@ -101,7 +101,7 @@ jobs:
           $six = Get-Content "$HOME\.claude\plugins\installed_plugins.json" -Raw; foreach ($n in 'claude-md-management', 'claude-code-setup', 'feature-dev', 'pr-review-toolkit', 'code-simplifier', 'session-report') { if ($six -notmatch "$n@claude-plugins-official") { throw "$n did not come with the install" } }
           python -m claude_real_video --help | Out-Null; if ($LASTEXITCODE) { throw 'the video program is missing' }
           if (-not (Test-Path "$p\plugin\skills\claude-real-video\SKILL.md")) { throw 'claude-real-video is missing' }
-          $k = (Get-ChildItem "$p\plugin\skills" -Directory).Count; if ($k -lt 95) { throw "only $k skills after the install" }
+          $k = (Get-ChildItem "$p\plugin\skills" -Directory).Count; $n = $k + (Get-ChildItem "$p\plugin\skills\*\parts\*\GUIDE.md").Count; if ($n -lt 140 -or $k -gt 60) { throw "$n skills after the install, $k lines in the list" }; "$n skills, $k lines"
           foreach ($n in 'design', 'code', 'video', 'blender', 'roblox', 'music', 'web3d') { python "$p\setup.py" pack off $n }
           python "$p\logger\full_log.py"; python "$p\logger\full_log.py" problems
       - name: Hidden browsers work, and the off switch works

@@ -19,6 +19,8 @@ It makes one look: shapes that move, change into each other and go from flat to 
 6. Think of three different story lines on paper, take the one a stranger follows.
 7. Screens show made-up data that looks lived in, never real people's.
 
+8. Leave fast, arrive slowly; real motion blur on what rushes past; one take without a cut, one thing becomes the next; 40 to 80 ms between things; a sound of its own for each movement in the key of the song, never a stock whoosh; one small thing is there the whole film and is named in the last line, so people start again.
+
 ## 2. The plan: one table before any code
 One row for every 2 to 4 s: `from beat | flat or deep | what becomes what | camera | what else moves | sound`.
 The row is right only when:
