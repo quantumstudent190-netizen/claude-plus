@@ -14,6 +14,7 @@ addEventListener('load',()=>dispatchEvent(new Event('pywebviewready')));setInter
 
 
 class Page(http.server.BaseHTTPRequestHandler):
+    timeout = 10      # a caller that names a length and sends nothing
     def answer(s, code, body=b'', kind='application/json'):
         s.send_response(code)
         for k, v in (('Content-Type', kind + '; charset=utf-8'), ('Content-Length', str(len(body))), ('Cache-Control', 'no-store'), ('Referrer-Policy', 'no-referrer'), ('X-Frame-Options', 'DENY')): s.send_header(k, v)
@@ -24,8 +25,9 @@ class Page(http.server.BaseHTTPRequestHandler):
         FIRST.clear(); html = (Path(__file__).parent / 'ui.html').read_text(encoding='utf-8'); shim = SHIM.replace('KEY', KEY).replace('NAMES', json.dumps(list(CAN)))
         s.answer(200, (html.replace('<head>', '<head>' + shim, 1) if '<head>' in html else shim + html).encode(), 'text/html')
     def do_POST(s):
+        size = s.headers.get('Content-Length', ''); said = s.rfile.read(min(int(size), 100000) if size.isascii() and size.isdigit() else 0)      # read before any answer: Windows cuts the line of a caller whose words nobody read, and the 403 never arrives
         if not s.ours() or not secrets.compare_digest(s.headers.get('X-Key', ''), KEY): return s.answer(403)
-        SEEN[0] = time.time(); n, a = json.loads(s.rfile.read(min(int(s.headers.get('Content-Length', 0)), 100000)))
+        SEEN[0] = time.time(); n, a = json.loads(said)
         s.answer(200, json.dumps(CAN[n](*a) if n in CAN else None).encode())
     def log_message(s, *a): pass
 
