@@ -48,7 +48,7 @@ class Notes(unittest.TestCase):
 
     def test_every_command_runs(self):
         import re, subprocess; run = lambda *a: subprocess.run([sys.executable, L.__file__, "--session", "S", *a], capture_output=True, text=True, encoding="utf-8")
-        names = re.search(r"\{([\w,-]+)\}", run("-h").stdout)[1].split(","); self.assertEqual(len(names), 29)
+        names = re.search(r"\{([\w,-]+)\}", run("-h").stdout)[1].split(","); self.assertEqual(len(names), 32)
         for a in (["time"], ["list"], ["list", "2026-12-24..2026-12-25"], ["goals", "--all"], ["states"], ["calls", "3"], ["timers"], ["folders"], ["folders", str(TMP)], ["sessions"], ["read", "1"], ["write", "日本 'x'"], ["search", "gamma", "--where", "notes"]):
             r = run(*a); self.assertEqual(r.returncode, 0, r.stderr); json.loads(r.stdout)
         shown = json.loads(subprocess.run([sys.executable, L.__file__, "serve"], input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', capture_output=True, text=True, encoding="utf-8").stdout)["result"]["tools"]

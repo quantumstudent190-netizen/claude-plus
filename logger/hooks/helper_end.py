@@ -5,6 +5,7 @@ Exact on both sides. Whose task: the helper's own chat holds the very command, a
 import glob, json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import family
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logger"))
 try: import psutil
 except ImportError: psutil = None
 
@@ -43,9 +44,30 @@ def end(sid, tasks):
             if p := family.first(sid, t["id"], home): family.end(p)
 
 
+def mine_is(chat):
+    """the goal that the brief of this helper hands over: only its first message counts"""
+    try:
+        with open(far(chat), encoding="utf-8", errors="replace") as f:
+            for l in f:
+                m = json.loads(l)
+                if m.get("type") == "user": import handover; return handover.of_helper(json.dumps(m.get("message"), ensure_ascii=False))
+    except (OSError, ValueError, AttributeError): pass
+
+
 def main():
     e = json.load(sys.stdin); what, sid = e.get("hook_event_name"), re.sub(r"[^\w-]", "", str(e.get("session_id") or "")); all_ = [t for t in e.get("background_tasks") or [] if isinstance(t, dict) and t.get("id")]
     run = [{**t, "id": str(t["id"]), "command": str(t.get("command") or "")} for t in all_ if t.get("status", "running") == "running"]
+    if what == "SubagentStop" and (g := mine_is(str(e.get("agent_transcript_path") or ""))):
+        import handover, logger as L
+        if str(g) in handover.handed(L):
+            if not e.get("stop_hook_active"): print(json.dumps({"decision": "block", "reason": f"Goal {g} is yours and not delivered. Finished: commit, run logger.py deliver {g}, then give your whole answer again. Not finished: commit what is good, and begin your answer with NOT DONE and what is missing."})); return
+            handover.take_back(L, g)                                    # the main chat has it again; the work so far stays in its folder
+    if what == "Stop" and all(t["command"] for t in run):                  # no helper is at work any more: one that was stopped or broke down never gave its goal back
+        try:
+            import handover, logger as L
+            for g, h in handover.handed(L).items():
+                if h["session"] == e.get("session_id"): handover.take_back(L, g)
+        except Exception as x: print(f"goals of helpers: {x!r}", file=sys.stderr)
     if not run: return
     if what == "SubagentStop":
         mine = started(str(e.get("agent_transcript_path") or ""), run)

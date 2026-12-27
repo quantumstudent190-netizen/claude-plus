@@ -1,0 +1,57 @@
+"""python test_handover.py    goals handed to helpers, with real git and a throwaway notebook (the real one is never touched): apart from each other, merged at delivery, nothing left behind, nothing lost"""
+import json, os, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+T = Path(tempfile.mkdtemp()).resolve(); os.environ.update(LOGGER_DB=str(T / "t.db"), GIT_CONFIG_GLOBAL=str(T / "gitconfig"), GIT_CONFIG_NOSYSTEM="1")
+(T / "gitconfig").write_text("[user]\nname=t\nemail=t@example.com\n[init]\ndefaultBranch=main\n[core]\nautocrlf=false\n")
+H = Path(__file__).resolve().parent; sys.path[:0] = [str(H), str(H.parent / "hooks")]
+import logger as L, handover as V
+assert L.DB == T / "t.db"; L.WORK = T / "work"
+sh = lambda at, *a: subprocess.run(["git", "-C", str(at), *a], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def no(f, *say):
+    try: f()
+    except ValueError as e: assert all(x in str(e) for x in say), e; return
+    raise AssertionError(f"not refused: {say}")
+
+
+up, r = T / "up.git", T / "my app"; r.mkdir(); subprocess.run(["git", "init", "-q", "--bare", str(up)], check=True); sh(r, "init", "-q"); (r / "a.txt").write_text("1\n"); (r / ".gitignore").write_text("junk\n")
+g = [L.goal_set(f"wish {i} \u00fc", "m", session="chat")["goal"] for i in range(5)]; no(lambda: V.hand_over(L, g[0], r, "chat"), "rev-parse")      # no commit yet
+sh(r, "add", "."); sh(r, "commit", "-qm", "1"); sh(r, "remote", "add", "origin", str(up)); sh(r, "push", "-qu", "origin", "main")
+no(lambda: V.hand_over(L, 999, r, "chat"), "no open goal"); no(lambda: V.hand_over(L, g[0], r, "other"), "another chat"); no(lambda: V.hand_over(L, g[0], T, "chat"), "rev-parse"); no(lambda: V.deliver(L, g[0]), "no helper")
+L.state_set("todo", f"goal {g[0]}/1-do", "do it; skills: none", "chat"); (r / "open.txt").write_text("x")
+o = [V.hand_over(L, x, r, "chat") for x in g[:4]]; f = [Path(x["folder"]) for x in o]
+assert len(set(f)) == 4 and "do it" in o[0]["brief"] and "wish 0" in o[0]["brief"] and "1 changed files" in o[0]["note"] and V.of_helper(json.dumps({"content": o[1]["brief"]})) == g[1]
+no(lambda: V.hand_over(L, g[0], r, "chat"), "already"); no(lambda: V.deliver(L, g[0]), "nothing to deliver")
+import door; door.NOTEBOOK = str(L.DB); assert door.left("chat") == [str(g[4])] and f"goal {g[4]}:" in door.goal("chat"), door.goal("chat")      # the main chat works on the one that is left
+
+
+def hook(name, **e):
+    """one hook as Claude Code runs it, on this notebook"""
+    code = f"import sys; sys.path[:0]={[str(H), str(H.parent / 'hooks')]!r}; import logger as L; L.WORK=L.Path({str(L.WORK)!r}); import {name} as G; G.main()"
+    p = subprocess.run([sys.executable, "-c", code], input=json.dumps({"session_id": "chat", **e}), capture_output=True, text=True); assert not p.returncode and not p.stderr, p; return p.stdout
+
+
+guard = lambda path, **k: "deny" in hook("folder_guard", **{"tool_name": "Write", "tool_input": {"file_path": str(path)}, "cwd": str(T), **k})
+assert guard(f[0] / "x") and guard(f[0] / "x", session_id="other", agent_id="h") and not guard(f[0] / "x", agent_id="h") and not guard(r / "x")
+(f[0] / "b.txt").write_text("b"); no(lambda: V.deliver(L, g[0]), "not everything is committed")
+for i, x in enumerate(f): (x / f"n{i}.txt").write_text(str(i)); (x / "junk").write_text("j"); sh(x, "add", "."); sh(x, "commit", "-qm", f"n{i}")
+(f[3] / "a.txt").write_text("3\n"); sh(f[3], "commit", "-qam", "a3"); sh(f[0], "push", "-q", "origin", f"goal-{g[0]}")
+with ThreadPoolExecutor(3) as ex: d = list(ex.map(lambda x: V.deliver(L, x), g[:3]))      # three in the same moment
+assert not any("left behind" in x for x in d), d
+assert all((r / f"n{i}.txt").read_text() == str(i) for i in range(3)) and (r / "open.txt").exists() and not any(x.exists() for x in f[:3])
+assert sorted(sh(r, "branch", "--format=%(refname:short)").split()) == [f"goal-{g[3]}", "main"] and "goal" not in sh(r, "ls-remote", "--heads", "origin") and "n0" in sh(up, "log", "--format=%s", "main")
+(r / "a.txt").write_text("me\n"); no(lambda: V.deliver(L, g[3]), "could not take it"); assert (r / "a.txt").read_text() == "me\n"      # open work of the main chat is never written over
+sh(r, "commit", "-qam", "me"); no(lambda: V.deliver(L, g[3]), "clash in: a.txt"); (f[3] / "a.txt").write_text("me 3\n"); sh(f[3], "commit", "-qam", "both"); sh(r, "checkout", "-qb", "side")      # the main line is not checked out
+assert "left behind" not in V.deliver(L, g[3]) and sh(r, "show", "main:a.txt") == "me 3" and (r / "a.txt").read_text() == "me\n"; sh(r, "checkout", "-q", "main")
+assert set(door.left("chat")) == {str(x) for x in g}                       # delivered: the main chat checks and closes them
+
+# a helper that ends without delivering is told once; then the goal goes back, its work stays
+o = V.hand_over(L, g[4], r, "chat"); w = Path(o["folder"]); (w / "half").write_text("h"); chat = T / "agent-1.jsonl"; chat.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": o["brief"]}}, ensure_ascii=False) + "\n", encoding="utf-8")
+end = lambda what, **k: hook("helper_end", hook_event_name=what, **{"background_tasks": [], **k})
+assert "deliver" in end("SubagentStop", agent_transcript_path=str(chat)) and V.handed(L); assert not end("Stop", background_tasks=[{"id": "a1", "status": "running", "prompt": "x"}]) and V.handed(L)      # still at work
+assert not end("SubagentStop", agent_transcript_path=str(chat), stop_hook_active=True) and not V.handed(L) and (w / "half").exists()
+o = V.hand_over(L, g[4], r, "chat"); assert Path(o["folder"]) == w and (w / "half").exists(); end("Stop", session_id="other"); assert V.handed(L); end("Stop"); assert not V.handed(L)      # broken off: back too, and only for its own chat
+(w / "half").unlink(); V.hand_over(L, g[4], r, "chat"); assert V.take_back(L, g[4]) == {"taken back": g[4]} and not w.exists() and "goal" not in sh(r, "branch")
+print("ok: goals handed over, delivered, taken back")

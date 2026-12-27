@@ -45,6 +45,14 @@ for code in ("0", "3", "124"):
     answer["code"] = code
     try: K.wait("job")
     except SystemExit as e: assert e.code == int(code), e.code
+import time
+K.push("job", str(r), "x", True, 0, True); f = K.HOME / "k/job/or-cpu"; meta = lambda: json.loads((K.HOME / "k/job/kernel-metadata.json").read_text())["enable_gpu"]; assert f.exists() and meta() is True
+answer["kernels status"] = 'has status "queued"'; assert not K.without_card("job", True) and meta() is True      # 5 minutes are not over
+old = time.time() - 301; os.utime(f, (old, old)); assert not K.without_card("job", False) and meta() is True       # it runs already
+answer["kernels list"] = "ref title\n" + "\n".join(f"ann/plus-cpu-j{n} x" for n in range(5)); assert not K.without_card("job", True) and meta() is True; answer["kernels list"] = ""      # no place free
+answer["kernels delete fails"] = 1; assert not K.without_card("job", True) and meta() is True and f.exists(); del answer["kernels delete fails"]      # not taken back: never two at once
+said.clear(); assert K.without_card("job", True) and meta() is False and not f.exists() and [a[2] for a in said if a[2] in ("delete", "push")] == ["delete", "push"], said
+assert not K.without_card("job", True); K.push("job", str(r), "x", True); assert not f.exists()                    # once only; and plain --gpu waits for its card
 answer["kernels status"] = "404"; stops(lambda: K.wait("job"), "LOST")
 os.environ.pop("KAGGLE_USERNAME", None); K.shutil.which = lambda n: "kaggle"; answer["config view"] = "- username: None"; stops(K.user, "Not signed in"); answer["config view"] = "- username: ann\n- path: None"; assert K.user() == "ann"
 K.shutil.which = lambda n: None; stops(K.user, "pip install kaggle")

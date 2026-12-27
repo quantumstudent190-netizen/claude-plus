@@ -162,13 +162,15 @@ def waits(value, ids, me):
 
 
 def left(sid):
-    """the open goals of this chat, without those whose open steps all wait for the person or for a later open goal"""
+    """the open goals of this chat, without those a helper has and those whose open steps all wait for the person or for a later open goal"""
     try:
         c = sqlite3.connect("file:" + NOTEBOOK.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=2)
         try:
             out = []
             ids = [g for (g,) in c.execute("SELECT id FROM goals WHERE done IS NULL AND session=? ORDER BY id", (sid,)).fetchall()]
+            away = {k for k, in c.execute("SELECT key FROM state WHERE kind='handed'").fetchall()}      # a helper has it: not ours until it is delivered or taken back
             for g in ids:
+                if str(g) in away: continue
                 k = f"goal {g}/"; steps = [x[0] for x in c.execute("SELECT value FROM state WHERE kind='todo' AND substr(key,1,?)=?", (len(k), k)).fetchall()]
                 if not steps or any(not waits(x, ids, g) for x in steps): out.append(str(g))
             return out

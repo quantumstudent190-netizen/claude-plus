@@ -599,6 +599,11 @@ def folders(path=""):
                  "safe": r["safe"], "safe_at": iso(r["safe_at"]) if r["safe_at"] else None} for r in c.execute("SELECT * FROM folders ORDER BY at")]
 
 
+def _handover(name, *a):
+    sys.path.insert(0, str(Path(__file__).parent)); import handover
+    return getattr(handover, name)(sys.modules[__name__], *a)
+
+
 OPS = {"helper_brief": helper_brief, "owner_said": owner_said, "folders": folders, "snapshot": snapshot, "duplicate": duplicate, "search": search, "tx_index": tx_index, "goal_get": goal_get, "log_write": log_write, "log_list": log_list, "log_read": log_read, "heartbeat": heartbeat,
        "sessions": sessions, "time_context": time_context,
        "state_set": state_set, "state_get": state_get, "state_del": state_del, "calls_recent": calls_recent, "call_log": call_log}
@@ -716,6 +721,9 @@ def cli(argv):
     du = s.add_parser("duplicate", help="your own copy of a folder's latest safe state"); du.add_argument("path")
     fd = s.add_parser("folders", help="acquired folders, owners, safe states; with a PATH: who owns the folder that holds it"); fd.add_argument("path", nargs="?", default="")
     hb = s.add_parser("helper-brief", help="HELPERS: head of a helper brief: the todo's done-when word for word + the proof rule"); hb.add_argument("key")
+    ho = s.add_parser("hand-over", help="HELPERS: give a goal to one helper, with its own folder and branch; prints the head of its brief"); ho.add_argument("goal", type=int); ho.add_argument("repo", nargs="?", default=".")
+    dl = s.add_parser("deliver", help="HELPER: merge the finished goal into the main line, clear folder and branch away"); dl.add_argument("goal", type=int)
+    tb = s.add_parser("take-back", help="a goal handed over is the main chat's again"); tb.add_argument("goal", type=int)
     osd = s.add_parser("owner-said", help="PROOF: copy the owner's own chat message holding WORDS into a note (OWNER WORDS) with file+line"); osd.add_argument("words"); osd.add_argument("--no-log", action="store_true")
     o = a.parse_args(argv)
     try: [s.reconfigure(encoding="utf-8", errors="replace") for s in (sys.stdout, sys.stderr)]   # chat text holds arrows etc.; a Windows console code page must not crash a command
@@ -725,7 +733,7 @@ def cli(argv):
     if o.cmd == "serve":
         return serve()
     S = o.session
-    out = {"helper-brief": lambda: helper_brief(o.key), "owner-said": lambda: owner_said(o.words, S, not o.no_log), "write": lambda: log_write(o.title, o.body, S, o.project, o.tags),
+    out = {"helper-brief": lambda: helper_brief(o.key), "hand-over": lambda: _handover("hand_over", o.goal, o.repo, S), "deliver": lambda: _handover("deliver", o.goal), "take-back": lambda: _handover("take_back", o.goal), "owner-said": lambda: owner_said(o.words, S, not o.no_log), "write": lambda: log_write(o.title, o.body, S, o.project, o.tags),
            "search": lambda: search(o.keyword, o.where, o.limit, o.insession, o.budget), "tx-index": lambda: tx_index(),
            "acquire": lambda: acquire(o.path, o.owner, o.goal), "release": lambda: release(o.path),
            "snapshot": lambda: snapshot(o.path, o.why), "duplicate": lambda: duplicate(o.path, S),

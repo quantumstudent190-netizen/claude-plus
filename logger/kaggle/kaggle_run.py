@@ -1,5 +1,5 @@
 """Runs a long command on a free Kaggle notebook of your own account instead of on your PC. Needs once: pip install kaggle, and your sign-in (kaggle auth login, or kaggle.json).
-kaggle_run.py push NAME FOLDER "COMMAND" [--gpu] [--limit MINUTES]     packs the files git tracks (without git: all) as a private dataset and starts a private notebook; --gpu counts against your weekly GPU hours
+kaggle_run.py push NAME FOLDER "COMMAND" [--gpu | --gpu-or-cpu] [--limit MINUTES]     packs the files git tracks (without git: all) as a private dataset and starts a private notebook; --gpu counts against your weekly GPU hours; --gpu-or-cpu: no card after 5 minutes in the queue, and wait NAME starts the same command without one
 kaggle_run.py status NAME | get NAME | wait NAME      get: log and exit code to out/NAME; wait: the same, once it has ended
 Files that look like keys or sign-ins are never sent. The command runs in /kaggle/working/src with internet; --limit MINUTES ends it after that time with exit code 124 (without it Kaggle's own limit counts).
 settings.json beside this file, if you want: {"prefix": "plus", "places": 5}    places: how many notebooks may run at once"""
@@ -22,7 +22,7 @@ def busy(but=""):   # our CPU notebooks at work right now
     from concurrent.futures import ThreadPoolExecutor
     mine = [w for l in sh("kaggle", "kernels", "list", "--mine", "--sort-by", "dateRun", "--page-size", "14").stdout.splitlines() for w in l.split()[:1] if w.startswith(f"{U}/{P}-cpu-") and w != f"{U}/{P}-cpu-{but}"]
     with ThreadPoolExecutor(7) as ex: return [k for k, w in zip(mine, ex.map(word, mine)) if w in ("running", "queued")]
-def push(name, repo, cmd, gpu=False, limit=0):
+def push(name, repo, cmd, gpu=False, limit=0, or_cpu=False):
     if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", name): sys.exit("NAME: small letters, digits and - only, 30 at most (Kaggle's rule).")
     if not gpu and len(b := busy(name)) >= SET["places"]: sys.exit(f"{len(b)} notebooks are at work ({', '.join(k.split('-cpu-')[-1] for k in b)}) and {SET['places']} may be. Push again when one has ended.")
     d = HOME / "ds" / name; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
@@ -79,12 +79,25 @@ for f in os.listdir("/kaggle/working"):
     if f not in ("run.log", "exit.txt"): shutil.rmtree(os.path.join("/kaggle/working", f), ignore_errors=True) if os.path.isdir(os.path.join("/kaggle/working", f)) else os.remove(os.path.join("/kaggle/working", f))
 ''', encoding="utf-8")
     compile((k / "run.py").read_text(encoding="utf-8"), "run.py", "exec")   # (a broken notebook script fails here, not on Kaggle)
+    (k / "or-cpu").write_text("") if or_cpu else (k / "or-cpu").unlink(missing_ok=True)
+    shutil.rmtree(HOME / "out" / name, ignore_errors=True)      # the answer of an older run must never stand for this one
+    start(name, gpu)
+def start(name, gpu):
+    k = HOME / "k" / name
     (k / "kernel-metadata.json").write_text(json.dumps({"id": f"{U}/{P}-cpu-{name}", "title": f"{P}-cpu-{name}", "code_file": "run.py",
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": gpu, "enable_internet": True,
-        "dataset_sources": [f"{U}/{slug}"]}))
-    shutil.rmtree(HOME / "out" / name, ignore_errors=True)      # the answer of an older run must never stand for this one
+        "dataset_sources": [f"{U}/{P}-src-{name}"]}))
     r = sh("kaggle", "kernels", "push", "-p", str(k), *(["--accelerator", "NvidiaTeslaT4"] if gpu else [])); print(r.stdout, r.stderr, flush=True)
     if r.returncode or "successfully pushed" not in r.stdout.lower(): sys.exit("Kaggle did not start the notebook; its answer stands above.")
+def without_card(name, queued):
+    """the notebook still stands in the queue for a card after 5 minutes: it goes away, and the same command starts without one. True when that was done"""
+    f = HOME / "k" / name / "or-cpu"
+    if not queued or not f.exists() or time.time() - f.stat().st_mtime < 300: return False
+    if len(busy(name)) >= SET["places"]: print("no card yet, and no place free without one: it stays in the queue", flush=True); return False
+    if word(f"{U}/{P}-cpu-{name}") != "queued": return False      # it got its card in this moment
+    r = sh("kaggle", "kernels", "delete", "-y", f"{U}/{P}-cpu-{name}")
+    if r.returncode: print("the queued notebook could not be taken back, it stays in the queue:", r.stdout.strip()[-200:], r.stderr.strip()[-200:], flush=True); return False
+    f.unlink(); print("NO CARD after 5 minutes in the queue: it runs without one now", flush=True); start(name, False); return True
 def word(k):
     """the status word of a notebook as Kaggle gives it ('... has status "KernelWorkerStatus.RUNNING"'), '' when it gives none; the notebook's own name never counts"""
     m = re.search(r'has status "(?:\w+\.)?(\w+)"', sh("kaggle", "kernels", "status", k).stdout); return m[1].lower() if m else ""
@@ -108,6 +121,7 @@ def wait(name):   # a jobs.py job: stays running while the notebook runs, so the
     while True:
         w = word(f"{U}/{P}-cpu-{name}"); print(name, w or "no status", flush=True)
         if w in ENDED: break
+        if without_card(name, w == "queued"): lost = 0; time.sleep(20); continue
         lost = 0 if w else lost + 1
         if lost == 15: sys.exit(f"LOST: Kaggle has given no status for {name} for 15 minutes: push it again")
         time.sleep(60)
@@ -128,6 +142,6 @@ if __name__ == "__main__":
         k = more.index("--limit"); n = more[k + 1:k + 2]
         if not n or not n[0].isdigit() or not int(n[0]): sys.exit("--limit needs a number of minutes, for example --limit 90")
         limit = int(n[0]); del more[k:k + 2]
-    if odd := [x for x in more if a[0] != "push" or x != "--gpu"]: sys.exit(f"not understood: {' '.join(odd)}. The command stands in quotes, as one word: push NAME FOLDER \"python test.py --all\" --limit 90")
+    if odd := [x for x in more if a[0] != "push" or x not in ("--gpu", "--gpu-or-cpu")]: sys.exit(f"not understood: {' '.join(odd)}. The command stands in quotes, as one word: push NAME FOLDER \"python test.py --all\" --limit 90")
     U = user()
-    {"push": lambda: push(a[1], a[2], a[3], "--gpu" in a[4:], limit), "status": lambda: status(a[1]), "get": lambda: get(a[1]), "wait": lambda: wait(a[1])}[a[0]]()
+    {"push": lambda: push(a[1], a[2], a[3], any(x in more for x in ("--gpu", "--gpu-or-cpu")), limit, "--gpu-or-cpu" in more), "status": lambda: status(a[1]), "get": lambda: get(a[1]), "wait": lambda: wait(a[1])}[a[0]]()
