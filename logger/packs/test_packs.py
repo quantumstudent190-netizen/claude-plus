@@ -25,7 +25,7 @@ listed("0" * 64); stops("not the version"); assert not P.KEPT.exists() and not P
 listed(P.mark(one)); P.LIMIT = 1; stops("larger than"); P.LIMIT = 1 << 20
 def broken(u, timeout): raise OSError("no internet")
 ok, P.urllib.request.urlopen = P.urllib.request.urlopen, broken; stops("could not be fetched"); assert not P.ON.exists(); P.urllib.request.urlopen = ok
-P.on("x"); assert P.switched() == {"x"} and (P.KEPT / "x/a/LICENSE").read_bytes() == b"MIT"; n = len(asked); P.on("x"); assert len(asked) == n        # there already: not fetched again
+P.ON.write_text("x"); assert P.lacking() == ["x"]; P.on("x"); assert P.switched() == {"x"} and not P.lacking() and (P.KEPT / "x/a/LICENSE").read_bytes() == b"MIT"; n = len(asked); P.on("x"); assert len(asked) == n        # there already: not fetched again
 assert P.place(T / "plugin", T / "claude") == [] and (T / "plugin/skills/a/sub/t.py").exists()
 assert P.place(T / "plugin", T / "claude") == [] and (T / "plugin/skills/a/SKILL.md").exists()                                                        # a second time in the same folder
 (T / "plugin/skills/ours").mkdir(); KEEP = P.ON.read_text(); P.ON.write_text(""); assert P.place(T / "plugin", T / "claude") == [] and [p.name for p in (T / "plugin/skills").iterdir()] == ["ours"]; P.ON.write_text(KEEP)

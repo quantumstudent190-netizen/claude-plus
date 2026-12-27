@@ -1,5 +1,5 @@
 """PreToolUse: a folder acquired by one session (logger acquire, keeper only) may be written only by that session. Reading is free for everybody.
-The folder of a goal that was handed to a helper (logger hand-over) may be written only by helpers of that chat.
+The folder of a goal that was handed to a helper (logger hand-over) may be written only by that helper.
 Two answers. A write that is certain is refused, with the way out: `logger.py duplicate PATH` (a copy of their own). Certain: a file tool with a path there, a
 redirect, and the commands that change files and nothing else (copy, move, delete, make, git, sed -i), when the place can be read from the line.
 Every other shell line that stands in the folder or names it goes through with one sentence beside it: whose folder it is. A program with a hundred
@@ -142,9 +142,11 @@ def main():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logger"))
     try:
         import logger as L
-        for h in (json.loads(r["value"]) for r in L.state_get("handed")):
-            home = L._norm(h["folder"])
-            if (i.get("session_id") != h["session"] or not i.get("agent_id")) and any(L._norm(p) == home or L._norm(p).startswith(home + "/") for p in paths):
+        for r in L.state_get("handed"):
+            h = json.loads(r["value"]); home, who = L._norm(h["folder"]), i.get("agent_id")
+            if not any(L._norm(p) == home or L._norm(p).startswith(home + "/") for p in paths): continue
+            if who and i.get("session_id") == h["session"] and not h.get("agent"): L.state_set("handed", r["key"], json.dumps({**h, "agent": who}), h["session"])      # the first helper that writes there is the one it was given to
+            elif not who or i.get("session_id") != h["session"] or h["agent"] != who:
                 return say(permissionDecision="deny", permissionDecisionReason=f"{h['folder']} belongs to the helper that has goal {h['branch'][5:]}. Leave it alone until it delivers; to work on that goal yourself: logger.py take-back {h['branch'][5:]}")
         theirs = [f["folder"] for f in L.folders() if f["owner"] != me]
     except Exception: return                                             # no notebook: nothing is acquired

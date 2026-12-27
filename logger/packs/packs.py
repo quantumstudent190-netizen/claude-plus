@@ -61,6 +61,11 @@ def on(name):
     ON.write_text("\n".join(sorted(switched() | {name})), encoding="utf-8")
 
 
+def lacking():
+    """packs that are on, but not all here: there was no net when they were to be fetched"""
+    all_ = packs(); return [n for n in sorted(switched() & set(all_)) if any(not (KEPT / n / s / "SKILL.md").is_file() for d in all_[n]["from"].values() for s in d["skills"])]
+
+
 def program(skill, what):
     """a skill that needs a program: it is installed too, for this Python. When that fails the skill stays and the way to do it by hand is said"""
     name, _, version = re.sub(r"\[.*?\]", "", what).partition("==")

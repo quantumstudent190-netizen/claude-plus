@@ -34,7 +34,7 @@ def hook(name, **e):
 
 
 guard = lambda path, **k: "deny" in hook("folder_guard", **{"tool_name": "Write", "tool_input": {"file_path": str(path)}, "cwd": str(T), **k})
-assert guard(f[0] / "x") and guard(f[0] / "x", session_id="other", agent_id="h") and not guard(f[0] / "x", agent_id="h") and not guard(r / "x")
+assert guard(f[0] / "x") and guard(f[0] / "x", session_id="other", agent_id="h") and not guard(f[0] / "x", agent_id="h") and not guard(f[0] / "x", agent_id="h") and guard(f[0] / "x", agent_id="other helper") and not guard(f[1] / "x", agent_id="other helper") and not guard(r / "x")
 (f[0] / "b.txt").write_text("b"); no(lambda: V.deliver(L, g[0]), "not everything is committed")
 for i, x in enumerate(f): (x / f"n{i}.txt").write_text(str(i)); (x / "junk").write_text("j"); sh(x, "add", "."); sh(x, "commit", "-qm", f"n{i}")
 (f[3] / "a.txt").write_text("3\n"); sh(f[3], "commit", "-qam", "a3"); sh(f[0], "push", "-q", "origin", f"goal-{g[0]}")
@@ -45,6 +45,12 @@ assert sorted(sh(r, "branch", "--format=%(refname:short)").split()) == [f"goal-{
 (r / "a.txt").write_text("me\n"); no(lambda: V.deliver(L, g[3]), "could not take it"); assert (r / "a.txt").read_text() == "me\n"      # open work of the main chat is never written over
 sh(r, "commit", "-qam", "me"); no(lambda: V.deliver(L, g[3]), "clash in: a.txt"); (f[3] / "a.txt").write_text("me 3\n"); sh(f[3], "commit", "-qam", "both"); sh(r, "checkout", "-qb", "side")      # the main line is not checked out
 assert "left behind" not in V.deliver(L, g[3]) and sh(r, "show", "main:a.txt") == "me 3" and (r / "a.txt").read_text() == "me\n"; sh(r, "checkout", "-q", "main")
+
+# the main folder in the middle of a rebase: refused, nothing lost; a server that is away: said; standing in the folder: refused
+o = V.hand_over(L, g[4], r, "chat"); w = Path(o["folder"]); (w / "late.txt").write_text("l"); sh(w, "add", "."); sh(w, "commit", "-qm", "late"); sh(r, "checkout", "-q", "main"); (r / "a.txt").write_text("x\n"); sh(r, "commit", "-qam", "x"); sh(r, "branch", "far", "main~1"); sh(r, "checkout", "-q", "far"); (r / "a.txt").write_text("y\n"); sh(r, "commit", "-qam", "y"); sh(r, "checkout", "-q", "main")
+assert subprocess.run(["git", "-C", str(r), "rebase", "far"], capture_output=True).returncode; no(lambda: V.deliver(L, g[4]), "in the middle of something"); sh(r, "rebase", "--abort"); assert w.exists() and sh(r, "log", "-1", "--format=%s") == "x"
+old = os.getcwd(); os.chdir(w); no(lambda: V.deliver(L, g[4]), "Step out first"); os.chdir(old); sh(r, "remote", "set-url", "origin", str(T / "gone.git"))
+d = V.deliver(L, g[4]); assert "could not be reached" in d["left behind"][0] and len(d["left behind"]) == 1 and (r / "late.txt").exists() and not w.exists(), d; sh(r, "remote", "set-url", "origin", str(up))
 assert set(door.left("chat")) == {str(x) for x in g}                       # delivered: the main chat checks and closes them
 
 # a helper that ends without delivering is told once; then the goal goes back, its work stays

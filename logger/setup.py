@@ -266,7 +266,7 @@ def install():
         files = copy_code()
         if real and not (PLUS / "browser/no").exists(): print("Fetching the two hidden browsers..."); attempt("the hidden browsers", fetch_browsers)
         p = packs()
-        if real and not p.ON.exists(): print(f"Fetching the skills of {len(p.packs())} packs (a few minutes)..."); p.ON.write_text("\n".join(p.packs()), encoding="utf-8")      # all on, once: whoever switches one off keeps it so
+        if real and (newly or not p.ON.exists()): print(f"Fetching the skills of {len(p.packs())} packs (a few minutes)..."); p.ON.write_text("\n".join(p.packs()), encoding="utf-8")      # all on, once: whoever switches one off keeps it so
         want = plugin()
         s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
         for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none, or still ours
@@ -437,7 +437,10 @@ def update(itself=False):
         with urllib.request.urlopen(urllib.request.Request(NEWEST, headers={"User-Agent": "claude-plus"}), timeout=30) as r: new = r.geturl().rpartition("/tag/v")[2]
     except (OSError, ValueError, http.client.HTTPException) as e: sys.exit(f"The newest version could not be read ({e}). Nothing was changed.")
     if not number(new): sys.exit("The newest version could not be read. Nothing was changed.")
-    if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"): print(f"Claude+ {have} is the newest version."); return
+    if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"):
+        print(f"Claude+ {have} is the newest version.")
+        if gone := packs().lacking(): print("Skills that could not be fetched before: " + ", ".join(gone)); refresh()
+        return
     tmp = Path(tempfile.mkdtemp(prefix="claudeplus-")); began = False
     try:
         with urllib.request.urlopen(CODE_AT.format(new), timeout=120) as r, zipfile.ZipFile(io.BytesIO(r.read())) as z: z.extractall(tmp)

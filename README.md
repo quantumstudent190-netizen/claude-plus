@@ -15,7 +15,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free, a
 - **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 467,000 tokens, repeated and very long command output is
   cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
 
-- **Skill packs** (`logger/packs/`): 92 skills in 7 packs, off until you want them. [Which ones](#skill-packs)
+- **Skill packs** (`logger/packs/`): 129 skills in 7 packs, on from the start; switch off what you do not need. [Which ones](#skill-packs)
 - **Kaggle runner** (`logger/kaggle/`): long work runs on a free Kaggle notebook of your own account, and your PC stays free. [How](#kaggle-runner)
 - **Full log** (`logger/logger/full_log.py`): what every part did, and what did not happen. [How to read it](#full-log)
 

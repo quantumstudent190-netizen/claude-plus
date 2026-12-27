@@ -17,6 +17,7 @@ class Answer(io.BytesIO):
 s.urllib.request.urlopen = urlopen
 def installer(a, **k): ran.append(a); installer.does(); return types.SimpleNamespace(returncode=installer.code)
 s.subprocess = types.SimpleNamespace(run=installer, DEVNULL=-3)
+lack, again = [], []; s.packs = lambda: types.SimpleNamespace(lacking=lambda: lack); s.refresh = lambda: again.append(1)
 def have(v): (P / "installed.json").write_text(json.dumps({"version": v}))
 def go(new, code=0, does=None, itself=False, body=None):
     """its words, and how often the installer ran"""
@@ -31,6 +32,7 @@ def go(new, code=0, does=None, itself=False, body=None):
 assert go("3.2.0") == ("Claude+ is not installed here.\n", 0)
 have("3.1.0"); before = set(Path(tempfile.gettempdir()).glob("claudeplus-*"))
 for same in ("3.1.0", "3.0.9", "2.99.0"): t, n = go(same); assert n == 0 and "newest" in t, same
+assert not again; lack.append("music"); t, n = go("3.1.0"); assert n == 0 and "music" in t and again == [1]; lack.clear()      # a pack that had no net at the install is fetched by the daily look
 for odd in ("", "4", "3.2.0-beta", "../../x", "3.2.0; rm x"): t, n = go(odd); assert n == 0 and "Nothing was changed" in t, odd
 assert "Nothing was changed" in go(None)[0] and "Nothing was changed" in go("3.2.0", body=False)[0]                                       # no net
 for body in (b"", b"no archive", pack("9.9.9")): t, n = go("3.2.0", body=body); assert n == 0 and "Nothing was changed" in t, body[:9]      # a broken or a wrong download

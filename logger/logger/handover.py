@@ -40,13 +40,28 @@ What it means: {g['meaning']}
 {('Its steps:' + chr(10) + steps) if steps else 'It has no steps.'}
 - Work only in {to.as_posix()} (branch {branch}, made from {base}); there you may commit. Jobs of jobs.py get --goal {goal}.
 - Goals and steps are closed by the main chat, never by you.
-- Finished, tests green, all committed: run  {me_} deliver {goal}  It brings your work into {base} and clears your folder and branch away. It names files that clash: put both sides together there, test, commit, run it again.
+- Finished, tests green, all committed: run  cd "{top.as_posix()}" && {me_} deliver {goal}  It brings your work into {base} and clears your folder and branch away. It names files that clash: put both sides together there, test, commit, run it again.
 - You cannot finish it: commit what is good, do not deliver, and begin your answer with NOT DONE and what is missing.
 - Your answer: what changed, and the proof lines you saw yourself."""}
 
 
+def holder(top, base):
+    """the folder where the main line is checked out (None: nowhere). Refused while any folder of this project is in the middle of a rebase, a merge or a search: that would put the old state back over the delivery"""
+    at = None
+    for part in out(top, "worktree", "list", "--porcelain").split("\n\n"):
+        lines = part.splitlines(); path = lines[0][9:]
+        if "prunable" in part or not Path(path).is_dir(): continue
+        if f"branch refs/heads/{base}" in lines: at = path
+        d = Path(path) / out(path, "rev-parse", "--git-dir")
+        if busy := [n for n in ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG") if (d / n).exists()]: raise ValueError(f"{path} is in the middle of something ({busy[0]}): that has to end first, then deliver again. Nothing was changed")
+    return at
+
+
 def deliver(L, goal):
     h = handed(L, goal)[str(goal)]; to, top, base, branch = h["folder"], h["repo"], h["base"], h["branch"]
+    here = Path.cwd().resolve()
+    if here == Path(to).resolve() or Path(to).resolve() in here.parents: raise ValueError(f"you stand in the folder that goes away. Step out first: cd \"{top}\"")
+    holder(top, base)
     if out(to, "status", "--porcelain"): raise ValueError(f"not everything is committed in {to}")
     if out(to, "rev-parse", "HEAD") != out(top, "rev-parse", f"refs/heads/{branch}"): raise ValueError(f"{to} does not stand on its branch {branch}")
     if out(to, "rev-list", "--count", f"refs/heads/{base}..HEAD") == "0": raise ValueError(f"nothing to deliver: {branch} holds no new commit. Give the goal back: take-back {goal}")
@@ -56,15 +71,16 @@ def deliver(L, goal):
             clash = out(to, "diff", "--name-only", "--diff-filter=U").splitlines()
             if clash: raise ValueError(f"your work and {base} clash in: {', '.join(clash)}. Put both sides together in {to}, test, commit, deliver again")
             git(to, "merge", "--abort", ok=True); continue
-        here = git(top, "symbolic-ref", "-q", "--short", "HEAD", ok=True).stdout.strip() == base
-        r = git(top, "merge", "--ff-only", branch, ok=True) if here else git(top, "update-ref", f"refs/heads/{base}", f"refs/heads/{branch}", was, ok=True)
+        at = holder(top, base); r = git(at, "merge", "--ff-only", branch, ok=True) if at else git(top, "update-ref", f"refs/heads/{base}", f"refs/heads/{branch}", was, ok=True)
         if not r.returncode: break
-        if out(top, "rev-parse", f"refs/heads/{base}") == was and "lock" not in r.stderr: raise ValueError(f"{base} in {top} could not take it, nothing was changed there: {r.stderr.strip()[-400:]}")
+        if out(top, "rev-parse", f"refs/heads/{base}") == was and "lock" not in r.stderr: raise ValueError(f"{base} in {at or top} could not take it, nothing was changed there: {r.stderr.strip()[-400:]}")
         import time; time.sleep(.2)
     else: raise ValueError(f"{base} was busy the whole time; deliver again")
     new = out(top, "rev-parse", "--short", f"refs/heads/{base}"); said = []
     remote = git(top, "config", f"branch.{base}.remote", ok=True).stdout.strip() or "origin"
-    if git(top, "ls-remote", "--exit-code", "--heads", remote, branch, ok=True).returncode == 0:      # its branch went online too: first the work is there in the main line, then the branch goes
+    online = git(top, "ls-remote", "--exit-code", "--heads", remote, branch, ok=True).returncode if remote in out(top, "remote").split() else 2      # 2: not there
+    if online not in (0, 2): said.append(f"{remote} could not be reached: if the branch {branch} went online, it is still there. Later: git push {remote} {base}, then git push {remote} --delete {branch}")
+    if online == 0:      # its branch went online too: first the work is there in the main line, then the branch goes
         r = git(top, "push", remote, f"refs/heads/{base}", ok=True) if git(top, "merge-base", "--is-ancestor", f"refs/heads/{branch}", f"refs/heads/{base}", ok=True).returncode == 0 else None
         r = git(top, "push", remote, "--delete", branch, ok=True) if r and not r.returncode else r
         if not r or r.returncode: said.append(f"the online branch {branch} is still there: {r.stderr.strip()[-200:] if r else ''}")
