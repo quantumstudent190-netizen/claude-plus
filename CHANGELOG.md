@@ -1,5 +1,9 @@
 # Changes
 
+## 3.4.0
+
+- A command that has ended no longer raises the alarm "no sign of life" when a helper started it.
+
 ## 3.3.1
 
 - New skill `fast-route` (`/claude-plus:fast-route`): when the work goes round in circles, Claude drops what only proves things again and takes the shortest way to the end. It says what it left out.

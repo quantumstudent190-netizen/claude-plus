@@ -67,6 +67,15 @@ class Watch:
             except OSError: pass
         return r
 
+    def over(self, i):
+        """Claude Code writes the end of a command into its output; one that a helper started stays in the chat's list although it has ended"""
+        for f in family.outputs(self.sid, str(i)):
+            try:
+                with open(f, "rb") as h: h.seek(0, 2); h.seek(max(0, h.tell() - 60)); end = h.read()
+            except OSError: continue
+            if re.search(rb"\n\[exited with code -?\d+\]\s*$", end): return True
+        return False
+
     def work(self, pid):
         """the processor seconds each task used, with everything it started; without psutil only the traces count"""
         try: import psutil
@@ -101,7 +110,7 @@ class Watch:
         """the words for Claude when something shows no sign of life, else nothing"""
         if not self.tasks: return ""
         if pid: self.work(pid)
-        now = time.time(); still = []
+        now = time.time(); still = []; self.tasks = [t for t in self.tasks if not self.over(t["id"])]
         for t in self.tasks:
             i = t["id"]; new = self.trace(t)
             if new != self.files[i] or self.used.get(i, 0) >= STILL * WORK: self.files[i], self.used[i], self.sign[i] = new, 0, now; self.told.pop(i, None)

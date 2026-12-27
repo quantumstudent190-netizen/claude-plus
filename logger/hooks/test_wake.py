@@ -66,6 +66,8 @@ def one_of_two(): c = Case("two"); assert "b1" in c.wait([B, A], lambda: add(c.h
 def late_line(): c = Case("late"); once = []; assert c.wait([B], lambda: once or (once.append(1), time.sleep(1), add(c.chat, '{"type":"assistant"}')), 60)      # Claude's own last words reach the chat file late: still told
 def at_work(): c = Case("work"); assert c.wait([B], lambda: rest("work", False)) is None                                    # Claude is at work again
 def no_rest(): assert Case("norest", False).wait([B]) is None
+def ended(): c = Case("ended"); add(c.out, "x\n\n[exited with code 0]\n"); assert c.wait([B]) is None                       # over, though the chat still lists it
+def only_said(): c = Case("said"); add(c.out, "[exited with code 0]\nand on\n"); assert c.wait([B], secs=60)
 def odd_memory():
     c = Case("odd"); add(os.path.join(W, "wake", "odd.still"), '{"b1": 5}'); assert c.wait([B], secs=60)
 def program(code):
@@ -77,7 +79,7 @@ def program(code):
         finally: p.kill()
     return f
 with ThreadPoolExecutor(5) as pool:
-    for r in [pool.submit(f) for f in (hangs, works, nothing, helper, one_of_two, late_line, at_work, no_rest, odd_memory)]: r.result()
+    for r in [pool.submit(f) for f in (hangs, works, nothing, helper, one_of_two, late_line, at_work, no_rest, odd_memory, ended, only_said)]: r.result()
 def shell():
     """at work inside a shell that lets it go: Windows alone does not know it as the shell's child"""
     bash = next((x for x in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash") if os.path.exists(x)), None)
