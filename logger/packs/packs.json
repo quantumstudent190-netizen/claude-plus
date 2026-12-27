@@ -75,7 +75,7 @@
   }
  },
  "code": {
-  "what": "Review, tidy up, test web apps, build MCP servers",
+  "what": "Review, tidy up, test web apps, build MCP servers, find more skills",
   "own": [],
   "from": {
    "DietrichGebert/ponytail": {
@@ -143,6 +143,16 @@
      "handoff": [
       "skills/productivity/handoff",
       "7f80e01253a48cdbf8bfe8de447d57b0eb130f5e7950bb5d5ca30b4b3c7a0fb2"
+     ]
+    }
+   },
+   "vercel-labs/skills": {
+    "commit": "cf40f6eb937e8ec9212250622e95d59b276f6802",
+    "licence": "MIT",
+    "skills": {
+     "find-skills": [
+      "skills/find-skills",
+      "c02e891396b46ec5b58a53caf06ef8bd167d55a2d6c232d717bbe80f63c14d6c"
      ]
     }
    }

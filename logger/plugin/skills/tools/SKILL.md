@@ -40,6 +40,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | This chat must, or must not, go on after a limit resets | `P/hooks/wakemark.py on` or `off` |
 | What did every part do, what did not happen | `P/logger/full_log.py`; the door alone: `P/hooks/door.py log` |
 | The end of a job: what went wrong most | `P/improve/issues.py round` |
+| No skill of yours fits, and others surely did this work before | skill `find-skills`: it searches the open directory skills.sh (more than a million skills by strangers). First your own list. Then, before one goes in: read every file of it (does it load programs, send something out, ask for keys?), look at its licence, and ask the person. Needs Node.js; `DISABLE_TELEMETRY=1` before the command keeps the search tool from reporting its use |
 | Watch a video (link or file) | skill `claude-real-video` |
 | Skills for design, code, video, Blender, Roblox, music, 3D web | on after an install: `P/setup.py pack list`; `pack off NAME` or `pack on NAME` |
 | A part of Claude+ on or off | `P/setup.py parts`; the newest version now: `P/setup.py update` |
