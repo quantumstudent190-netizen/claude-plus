@@ -18,7 +18,7 @@ Skills come in packs that may be off. Look for `SKILL.md` in `~/.claude/skills/N
 
 | Work | Skills, in this order | Pack |
 |---|---|---|
-| Film of a launch or a product | film-music, epic-edit, then hyperframes (brag for a quick one) | video |
+| Film of a launch or a product | release-video, film-recipe, film-music with a song | video |
 | Song or soundtrack | film-music if it goes under pictures, then make-music | video, music |
 | New page or site | design-proof, then hallmark or frontend-design | design |
 | A page that looks cheap | design-proof, then unslop | design |
@@ -30,14 +30,14 @@ One builder per piece: two design skills on one page make mud. `hallmark` for a 
 
 ## 3. Plan before you build
 - Say in one line what a viewer remembers tomorrow. Take the object from the product's own world, not from a template.
-- Write the film as a list of seconds: a real trouble first, a breath, ONE big moment, shorter scenes, a long hold with name and link.
+- Write the film as one table before any code (film-recipe, section 2), one row for every 2 to 4 s: `from beat | flat or deep | what becomes what | camera | what else moves | sound`. A real trouble first, a breath, ONE big moment, shorter scenes, a long hold with name and link.
 - Choose the music from the story, not from taste. Make the song first, measure its beats and its opening, then cut the film to them.
 - Build the big moment alone, small and short. Only then the whole film.
 
 ## 4. Build
 - Every movement eased or a spring, never linear. A viewer's scroll is never taken away.
-- Words in a film: 2 to 5 per line, at least 28 px at 1080p, on screen at least 2 s after they land. Name and link at least 2.2 s.
-- Small sounds (a click, a landing) are written in code, in the key of the song. The film ends on the song's real last chord.
+- Words in a film: 2 to 5 per line, 50 px or more of 1920, on screen 0.5 s + 0.3 s a word from the moment the line is whole. Name and link at least 2.2 s.
+- Small sounds (a click, a landing) are a recorded body plus air and weight made in code. The film ends on the song's real last chord.
 - Keep the source: scenes, scripts, song recipe with its seed. The film can then be made again.
 
 ## 5. Check by numbers

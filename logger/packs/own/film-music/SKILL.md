@@ -46,6 +46,8 @@ Not sure: take the calmer one. Less music often makes the product look surer of 
 - Let the motif come from the film's idea (three threads: three notes that become one chord).
 - Worn out, avoid: the huge orchestra crescendo, the club build that lands exactly where everyone expects, trailer booms.
 
+A calm song order alone tends to sound sad: also ask for a major key, light and relief, and compare the seeds under the picture before choosing.
+
 ## 4. Set the numbers
 - Length of the film = beats x 60 / BPM. 68 beats: 31 s at 131, 39 s at 104. A calmer song makes the film longer: check it is still short enough.
 - Beat of the reveal x 60 / BPM = second of the reveal. The maker puts the reveal late: at 15 to 18 s in 5 of 6 songs of 42 s, where the film needed it at 9 s. So what counts is the music AFTER the reveal: it must last as long as the film after its reveal, plus 2 s. Order `duration` = 18 + that time (a 39 s film with its reveal at 9 s: 18 + 30 + 2 = 50).
@@ -57,6 +59,7 @@ Not sure: take the calmer one. Less music often makes the product look surer of 
 ## 6. Check the fit (Claude cannot hear)
 1. `python SOUND measure SONG@BPM...` (the BPM you ordered; without it soft songs are read 1.5 times too fast): tempo, where the reveal is, loudness before and after it, how steady the beat is. SOUND = `sound.py` in the folder of the skill make-music. Drop a song whose reveal is not clearly louder than its breath, or whose tempo is far from the order. A low steadiness means the tempo may be misread: say so.
 2. Move the song so that its reveal lands on the picture's reveal, not the film to the song.
+   Films made with film-recipe: its `scripts/fit.py` instead (brings any song to 120 BPM with its comeback on the moment); below likeness 0.7 tell the user where the join may be heard.
 3. After the render compare every scene change with its beat: within 2 frames.
 4. **Always judge on the picture.** Send the user the film, not only the song. Send the other songs beside it.
 

@@ -5,6 +5,8 @@ description: Cuts a film like the epic fan edits people make of one great scene 
 
 # Epic edit
 
+How a film is made stands in skill `film-recipe`; this one gives the pace of an epic edit.
+
 What such an edit is: **one idea, one song, one moment.** Everything before the moment makes you want it. Not a list of features with music under it.
 
 Never use a real film's pictures or a known song in the video. Take the way of cutting, not the material.
@@ -12,7 +14,7 @@ Never use a real film's pictures or a known song in the video. Take the way of c
 ## 1. Find the one moment
 Finish this: "The viewer gets chills when ...". One picture, one meaning (the lost thread is caught and the rope runs on). If two moments compete, one goes.
 
-## 2. Choose the kind
+## 2. Choose the kind, one only
 | Kind | For | Pace |
 |---|---|---|
 | **Emotional** (the Loki kind) | reveal, story, a beautiful object | long shots, slow pushes, few words, soft opening |
@@ -24,12 +26,12 @@ For product reveals: emotional, unless the film-music skill says the product is 
 | Part | Share | Rule |
 |---|---|---|
 | Build | about a third | long shots, each one closer than the last; the trouble grows |
-| Breath | 4 beats | no words, almost no sound, the movement stops |
+| Breath | 2 to 4 beats | no words, nearly no sound, one small movement goes on (never a dead picture) |
 | **The moment** | 12 beats | biggest change of picture and sound on ONE frame; picture first, words 1 beat later |
 | Climb | shots get shorter: 8, 6, 6, 8 beats | one thought each, nothing to read twice |
 | Hold | 12 to 16 beats | one last slow shot, name, link, the song's real last chord |
 
-Same length for every scene feels flat.
+Scenes of equal length feel flat.
 
 ## 4. What makes the chills
 - **Contrast**: small to wide, still to moving, quiet to full, all at the same instant.
@@ -65,7 +67,7 @@ From product-motion-video (MIT) and video-shotcraft (Apache-2.0, 28,800 stars). 
 Build only the big moment: 6 to 10 s, small size, with its music. The user says yes or no. Only then the whole film.
 
 ## 8. Check
-- Words readable: a line of 4 to 6 words at least 2.5 s, a card at least 2 s after it lands.
+- Words readable: 0.5 s + 0.3 s a word, counted from the moment the line is whole; 50 px or more of 1920.
 - No words in the breath, cuts within 2 frames of the beat.
 - Claude cannot see or hear it. The user watches it with sound and says if the chills are there.
 

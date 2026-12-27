@@ -1,28 +1,91 @@
 ---
 name: film-recipe
-description: The standard way to make our animated films right in one go with one review - a ready kit (drawing tools, sounds, builder), a check program for the usual faults, and the notes from every critic so far. Use for every new launch, release or feature film drawn in code, before storyboarding, and for "make a video like the last one".
+description: The one method for a short motion graphics film - launch, release, feature, promo, teaser, sample - with all rules in one place (story, motion, transitions, 2D that turns into 3D, sound, words, checks) and a ready kit. Use for every new film or motion graphics piece, before any storyboard, and for "make a video", "motion graphics", "launch film", "film like the last one".
 ---
 
-# Film recipe
+# The film method
 
-The long way was paid once. This is what came out of it, so that the next film is right in one go with one review.
-Made with the skill **normalize**. release-video decides which film, facts and place; this decides how it is made.
+Which film, which facts, where it goes: **release-video**. Which song: **film-music**. Every fault critics found, with its cure: [NOTES.md](NOTES.md).
 
-## The way (one go)
-0. **Series**: skill film-series says what stays, what must be new, and which part goes into the feature film.
-1. **Facts**: every sentence the film may say, each with its place on the page, in the README or in the order.
-2. **Story on paper**: one storyline, one line per scene: `what goes wrong > who touches what > what is seen afterwards > caption`. Read [NOTES.md](NOTES.md), all "Rule" lines, against it. Cheapest place to repair.
-3. **Places on paper**: per scene the camera (middle x, zoom), so the view is x ± 960 / zoom, and world y above 950 - 600 / zoom is kept free for the caption. While the name plate stands it covers x 170 to 1750, y 250 to 720 of the picture: hero and new things come in after it leaves. Write each thing's place down before drawing.
-   All of 1 to 3 goes into one file, `SPEC.md`, in the film's folder.
-4. **Kit**: once `npm install --prefix ~/.claude-plus/packs/own/film-recipe` (Node 20, ffmpeg and Chrome are needed). `mkdir -p FOLDER; cp -r ~/.claude-plus/packs/own/film-recipe/kit/. FOLDER`; the check stays in the skill, call it by its path. Lengths go into `timeline.json`, drawing into `film.js`, sounds into `score.py`; `node build.mjs` makes `film.html`. Every time counts from its scene's start: `T('scene', beat)`. `film.js` must hold `SKY` (colour of the ground by beat; `say` reads it to choose light or dark letters) and `frame(b)`. Another product's colours: `Object.assign(C, { ... })` at the top of `film.js` (the names stand in `pencils.js`). In `pencils.js` change address, systems and small print of the end card for another product, give your own `line` to `namePlate` and `endCard` (else they say "What it is, in one line") (long names get smaller by themselves). `frame(b)` calls `namePlate(...)` after `front()`; in `score.py` the line `DROP`. Scenes in `film.js` and `score.py` carry the names from `timeline.json`.
-   `pencils.js`: `sp` spring, `seg`/`io`/`inn` ways, `track` many targets, `words`, `say` caption, `bubble`, `arrow` (you, Claude), `visitor`, `stamp`, `skill`, `prop` thing from-to, `view` camera.
-5. **Check until it is silent**: `node ~/.claude-plus/packs/own/film-recipe/scripts/check.mjs film.html` (under a minute). SHORT, CUT, COVERED, POP and JUMP are cured; SMALL, STILL and SEAM are cured or have a reason.
-6. **One look**: `node ~/.claude-plus/packs/own/film-recipe/scripts/stills.mjs film.html PICS 0.5-END:STEP` (END and STEP in beats; END / STEP = about 63), then `python -X utf8 ~/.claude-plus/packs/own/visual-critic/scripts/sheet.py SHEET.jpg PICS/*.png`; 64 pictures on one sheet. Look for what the check cannot see: does the name plate hide the hero, does each change of an object show clearly, does the first second move? Cure it, check again, and draw only the changed places once more (`stills.mjs film.html PICS A-B:STEP`).
-7. **Song**: order it at step 2 (film-music, make-music). 120 BPM. `python -X utf8 ~/.claude-plus/packs/own/film-recipe/scripts/fit.py SONG FIT.wav MOMENT_OF_THE_FILM LENGTH` brings any song to exactly 120 BPM, puts its comeback on the big moment, repeats or drops whole bars and lets the last chord ring out; it lists all comebacks, so a second one can land on the end card (move the card by half a second for it). Then `python score.py FIT.wav MIX.wav MOMENT`, and `fit.py finish MIX.wav SOUND.wav` for -14 LUFS.
-8. **One review**: one fresh strong critic (visual-critic, section 2) gets the sheet, the code, the facts and NOTES.md. Cure all but SMALL, run the check again.
-9. **Render** (`node ~/.claude-plus/packs/own/film-recipe/scripts/render.mjs film.html SOUND.wav FILM.mp4 --n 8`, about 60 pictures in 4 s; draw with the sounds alone while the song is still being made, then `ffmpeg -i FILM -i SOUND -map 0:v -map 1:a -c:v copy`), `sheet.py` numbers of the real film, loudness -14 LUFS.
-10. **Give back**: every new fault goes into NOTES.md; one that a program can see goes into check.mjs.
+It makes one look: shapes that move, change into each other and go from flat to deep, with a camera that never stands. Reference for ways of working (learn them, copy nothing): https://showreel.design/launch/
 
-A new KIND of film (other look, 3D, real footage) is not covered: it needs the full search of visual-critic (two clean critics in a row) once, then its notes come here.
-More than 3 faults above SMALL in the one review: the recipe has a hole. Cure the film, close the hole, one more review.
+## 1. Story
+1. One thing to remember, in one line. One trouble everybody knows, seen before it is named; the product acts; the same trouble comes back solved.
+2. **No characters, no places.** Shapes carry the story: a dot, a field, a block, a card, a ring, a plus. The product's own words and screens are the content.
+3. Each thing is caused by the one before: a click, a hit, a roll. Show it first, a beat later the words.
+4. Every sentence has its source on the page or in the README. No sentence, no caption. Read all captions in a row: one word for one thing, no second meaning, the product is named, never "it".
+5. Name and what it is ("Free add-on for ...") large, and the address. The end is whole 3 s before the last picture.
 
+6. Think of three different story lines on paper, take the one a stranger follows.
+7. Screens show made-up data that looks lived in, never real people's.
+
+## 2. The plan: one table before any code
+One row for every 2 to 4 s: `from beat | flat or deep | what becomes what | camera | what else moves | sound`.
+The row is right only when:
+- the thing of this row **grows out of** the thing of the last one;
+- the next movement starts **before** the last one ends (0.3 to 1 beat);
+- at least **three layers** move: lead (the shape), support (parts, letters), camera. A fourth, small one (waves, bits, a breath) keeps holds alive;
+- flat and deep change at least every 8 s, 4 changes or more in 30 s;
+- **every line of words has its reading time in the table** (section 6). Too long: shorter words, or the line moves aside and stays while the next thing already happens.
+
+A fresh critic reads the table before anything is built (cheapest round of all).
+
+## 3. Motion
+- Every movement is a spring or an ease chosen by its job: arrive = ease out, leave = ease in, travel = S-curve, land = small bounce. Never linear.
+- Before a big move a small one the other way (80 to 150 ms). Soft things squash on landing, stretch in flight.
+- Letters come one by one (`letters`), each on its own spring; a line that stands gets one hop through its letters (`wave`). It never stands dead.
+- Rows and groups start a little apart, never all at the same distance in time and strength.
+- One hit on the whole picture at most every 8 s; the others move only their object.
+- Speed changes: slow into the thing to read, fast out of it.
+- One point leads the eye: the next thing starts where the eye is.
+
+## 4. Changes of scene (take 6 or more different ones in 30 s)
+| Change | How in the kit |
+|---|---|
+| Flat drawing gets depth | `F` to 0 while the camera tips and shapes get thick; light and shadow come by themselves |
+| Depth seen from exactly above or in front is a flat board | `F` to 1, camera angles to 0 |
+| A colour floods the picture, then it was only the face of a card | shape grows over the edge, ground changes behind it, shape shrinks and turns |
+| Fly through a thing | camera goes on through a ring; the next scene stands far behind it |
+| Sheets shut, open again as cards that slide into one stack; the stack turns as ONE piece and its back is the next card | `sheets` |
+| A card rolls up into a line, a second line crosses it: a sign | `card`, `la`, `lb` |
+| New ground opens as a circle from what caused it | `G0` |
+| A shape becomes the next (dot, field, block) | one `solid`, new size, corner, thickness |
+Opening circles and floods uncover the next scene, never the old one on a new colour. Something must hide or cause each change. No bare cut, no fade to empty: the new thing is there before the old one is gone.
+
+**Things that move together keep their room**: neighbours stand edge to edge, never over each other; a stack has more air between its cards than a card and what stands on it are thick; several things turn around ONE middle, never each around its own.
+
+## 5. Flat and deep (2D and 3D)
+One number for the whole film, `flat`: 1 = drawing (no light, no shadow, far lens), 0 = real depth. The camera's lens goes with it, so nothing jumps. In the flat parts use what is flat by nature: rings, loaders, waves, full colour sheets, big letters. In the deep parts use what needs depth: thick letters, blocks that rise, a camera that goes around, things flying past.
+
+## 6. Words
+0.5 s + 0.3 s a word, counted from the moment the line is whole. 2 to 5 words a line. 50 px or more of 1920. Nothing over other words, 40 px of air, a letter of room on both sides in a box. English everybody knows. The main thing fills 60 to 85 % of the picture.
+
+## 7. Sound
+- **The film names its own sounds**: `cue(beat, name, left-right, loudness)` stands beside the movement in `main.js`. What moves is heard: jumps, rolls, letters, sheets, turns of the camera.
+- Each sound has layers: **a recorded body** (`sfx/`, CC0, see `sfx/SOURCE.txt`) + **moving air** (`air`, its pitch follows the movement) + **a low push** for weight. Bare computer tones alone sound poor.
+- One shared room (`room`) for all, so they belong together. Left and right follow the picture.
+- Repeats take another take and another pitch; a row climbs. Words get one soft sound each, not one for every letter; only huge words get a hit per letter.
+- A thing that is gone makes no sound any more.
+- Sound tells the story too: what runs hums, and its hum falls when it is stopped.
+- A movement's sound starts with it; a hit sits on the frame of the hit (`mid`).
+- No long silence outside the end; -14 to -16 LUFS, peak under -1 dB. Say openly: measured, not heard.
+- With a song: film-music picks it, the song steps back 4 to 7 dB under big hits.
+
+## 8. Make it
+Once: `npm install --prefix "${CLAUDE_SKILL_DIR}"` (Node 20, ffmpeg and Chrome are needed; `score.py` and `fit.py` need Python with numpy and scipy).
+
+1. Facts, story line, table (1 and 2) into `SPEC.md` in the film's folder.
+2. `mkdir -p FOLDER; cp -r "${CLAUDE_SKILL_DIR}"/kit/{src,sfx,score.py,letters.css} FOLDER/`. All commands below run inside FOLDER. The kit is a complete 30 s example film about an invented helper: write your scenes in `src/main.js` in its place, keep `F`, `cam`, `eye`, `ground`, `cue`. `src/things.js` has `solid` (ball, pill, card, sheet), `letters`, `words`, `arc`, `wave`, `pointer`, `tick`, `tr` (a value with many springs), `step`, `bump`, `vis`. Every picture comes from the beat alone. `BEATS` in `src/core.js`, 120 a minute. The letters are three free fonts (`LETTERS.txt` in the kit).
+3. `node "${CLAUDE_SKILL_DIR}/kit/build.mjs"` makes `film.html`. Then one sheet of 64 pictures (numbers are beats):
+   `node "${CLAUDE_SKILL_DIR}/scripts/stills.mjs" film.html PICS 0.02-59.8:0.94`, then `python -X utf8 ~/.claude-plus/packs/own/visual-critic/scripts/sheet.py SHEET.jpg PICS/*.png`. Cure, look again.
+4. `node "${CLAUDE_SKILL_DIR}/kit/overlap.mjs"` (4 s; `... overlap.mjs" 13 21` = only these seconds): measures every thing 30 times a second and names what CUTS THROUGH another, COVERS WORDS, STICKS OUT of its sheet or LEAVES the PICTURE. Ticks and buttons get `key = true` and count like words. It must say "silent". Something meant so (a field that grows out of a dot) gets a line in `window.MEANT` in `main.js` with its reason and seconds; those are printed too. Give new things a name there. It knows only what `solid`, `letters` and `ring` make; anything drawn another way (the white tick, `picture`) it does not see, and cards that lie behind each other in depth are no fault to it: look at the sheet for those. Run it again after every small nudge: a small repair can make two new faults. Changed the checker itself: `bash "${CLAUDE_SKILL_DIR}/kit/overlap.test.sh"` (one planted fault of each kind, on the example film).
+   `node "${CLAUDE_SKILL_DIR}/kit/still.mjs"`: names every stretch where hardly anything moves. It must say none before the end card.
+5. `node "${CLAUDE_SKILL_DIR}/kit/cues.mjs"`, then `python -X utf8 score.py score.wav`: a sound without a maker stops it by name; quiet stretches are listed. `score.py` belongs to the film: its length (`N`, 30 s; change it with `BEATS`) and its long sounds (hums, a fly-by) are the example's, set them for yours.
+6. One fresh critic (visual-critic, section 2) with sheet, table, numbers and [NOTES.md](NOTES.md). Cure all but small things.
+7. With a song: `python -X utf8 "${CLAUDE_SKILL_DIR}/scripts/fit.py" SONG song.wav MOMENT LENGTH` puts its comeback on the big moment at exactly 120 BPM (seconds). Lay the sounds over it, the song 6 dB down, then set the loudness:
+   `ffmpeg -y -i song.wav -i score.wav -filter_complex "[0]volume=-6dB[s];[s][1]amix=inputs=2:duration=shortest:normalize=0" -c:a pcm_f32le mix.wav` and `python -X utf8 "${CLAUDE_SKILL_DIR}/scripts/fit.py" finish mix.wav sound.wav`.
+8. Render through jobs.py, about 5 minutes for 30 s: `node "${CLAUDE_SKILL_DIR}/scripts/render.mjs" film.html sound.wav FILM.mp4 --n 16` (without a song: `score.wav`).
+   Then `ffmpeg -i FILM.mp4 -vf "blackdetect=d=0.1" -f null -`; letters against their ground at least 4.5 to 1.
+9. Send it. Each new fault goes into NOTES.md.
+
+A new KIND of film (another look, real footage) is not covered: it needs the full search of visual-critic (two clean critics in a row) once, then its notes go into NOTES.md.

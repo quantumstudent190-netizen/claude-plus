@@ -2,7 +2,7 @@
 its speed becomes exactly 120, whole bars are repeated or left out before and after the big moment where both sides sound most alike,
 MOMENT = which comeback, in seconds at 120 BPM as this program lists them (0 = the strongest);
 KEEP = seconds after the big moment that stay as they are (a second stop and hit that shall land on the end card);
-so that the big moment lies on FILM_DROP and the song's own last chord ends the film. Then: score.py OUT.wav MIX.wav FILM_DROP, and
+so that the big moment lies on FILM_DROP and the song's own last chord ends the film. Then lay the film's sounds over it (SKILL.md, step 7), and
 python fit.py finish MIX.wav OUT.wav   sets the finished sound to -14 LUFS"""
 import subprocess, sys
 import numpy as np

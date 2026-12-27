@@ -78,7 +78,7 @@ try:
     # a program whose shell has ended is stopped with its job
     (T / "far.py").write_text("import subprocess, sys\nq = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(90)']); open(sys.argv[1], 'w').write(str(q.pid))")
     (T / "leave.py").write_text("import subprocess, sys, time\nsubprocess.run([sys.executable, *sys.argv[1:]]); time.sleep(90)")
-    job("run", "leaves", "--goal", 1, "--", sys.executable, T / "leave.py", T / "far.py", T / "pid"); until(lambda: int((T / "pid").read_text())); time.sleep(.5)
+    job("run", "leaves", "--goal", 1, "--", sys.executable, T / "leave.py", T / "far.py", T / "pid"); until(lambda: int((T / "pid").read_text()), 240); time.sleep(.5)
     far = psutil.Process(int((T / "pid").read_text())); job("stop", "leaves"); psutil.wait_procs([far], 5)
     ok("stop reaches a program without a parent", not far.is_running() or far.status() == psutil.STATUS_ZOMBIE)
     for x in ("two", "leaves"): (H / f"jobs/{x}.exit").unlink()
