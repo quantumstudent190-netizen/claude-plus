@@ -41,6 +41,7 @@ button.tile:active,button.tile:focus-visible{box-shadow:inset -3px -3px 7px var(
 .use b{font-weight:600;color:var(--text)}
 .go{font-size:12px;color:var(--mute);margin-top:9px}
 .rm{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:var(--mute);opacity:0;transition:opacity .25s var(--ease),color .2s var(--ease)}
+button:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
 .tile:hover .rm,.rm:focus-visible{opacity:1}.rm:hover{color:var(--danger)}
 .confirm{position:absolute;inset:0;border-radius:16px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:12.5px;animation:rise var(--mid) var(--ease) both}
 .confirm div{display:flex;gap:8px}
@@ -48,7 +49,7 @@ button.tile:active,button.tile:focus-visible{box-shadow:inset -3px -3px 7px var(
 .chip.yes{color:var(--on-danger);background:var(--danger)}
 .addin{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:104px;width:100%;color:var(--mute);border-radius:inherit;background:none;box-shadow:none;transition:color .2s var(--ease)}
 .addin .plus{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 6px var(--lo)}
-.tile.add:hover .addin{color:var(--text)}.addin .plus{transition:color var(--fast) var(--ease)}.addin:focus-visible{outline:none}.tile.add:focus-within{box-shadow:-6px -6px 14px var(--hi),8px 10px 20px var(--lo),0 0 0 2px rgb(255 195 43/.45)}
+.tile.add:hover .addin{color:var(--text)}.addin .plus{transition:color var(--fast) var(--ease)}.tile.add:focus-within{box-shadow:-6px -6px 14px var(--hi),8px 10px 20px var(--lo),0 0 0 2px rgb(255 195 43/.45)}
 form{display:none;flex-direction:column;gap:10px}form.open{display:flex}
 input{width:100%;background:var(--bg);border:0;border-radius:12px;color:var(--text);font:inherit;padding:10px 12px;outline:none;box-shadow:inset -2px -2px 5px var(--hi),inset 3px 3px 7px var(--lo)}
 .btn{border-radius:12px;padding:10px;color:var(--on-accent);font-weight:600;background:linear-gradient(150deg,var(--accent),var(--accent-deep));box-shadow:-3px -3px 8px var(--hi),4px 5px 12px var(--lo),inset 0 1px 0 rgb(255 255 255/.18);transition:transform var(--fast) var(--ease),opacity var(--fast) var(--ease)}
