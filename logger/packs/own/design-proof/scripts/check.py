@@ -77,8 +77,8 @@ def main():
             if not n:                                                # once is enough: the same at every size
                 say("FAIL", "works with a mouse only, not with the keyboard", pg.evaluate(MOUSE), size); say("FAIL", "the hint inside the field is its only label", pg.evaluate(FORM), size)
                 say("NOTE", "look at", pg.evaluate(NOTES), size); say("CAN'T TELL", "outside this check", pg.evaluate(BLIND), size)
-                all_ = pg.evaluate(MARK); got, blind, hid, last, stuck = set(), [], [], None, 0; end = min(len(all_) + 8, TABS); pg.evaluate("document.activeElement?.blur()")
-                for _ in range(end):
+                all_ = pg.evaluate(MARK); got, blind, hid, last, stuck, new = set(), [], [], None, 0, 0; pg.evaluate("document.activeElement?.blur()")
+                for press in range(TABS):      # more stops may come with scrolling: the walk ends at the end of the page, or when it is stuck
                     pg.keyboard.press("Tab"); pg.wait_for_timeout(20); e = pg.evaluate(NOW)
                     if e is None: 
                         if got: break
@@ -87,14 +87,14 @@ def main():
                     if stuck > 2: say("FAIL", "the keyboard gets stuck", [last], size); break
                     if e["i"] in got: continue
                     if e["i"] >= 0:
-                        got.add(e["i"])
+                        got.add(e["i"]); new = press
                         if e["same"]:                                # a slow change may still come
                             pg.wait_for_timeout(350); e = pg.evaluate(NOW) or e
                         if e["same"]: blind.append(e["name"])
                     if e["hid"]: hid.append(e["name"])
                 say("FAIL", "no visible sign when the keyboard is on it", blind, size); say("FAIL", "covered when the keyboard is on it", hid, size); groups = {all_[i][1] for i in got}
                 there = set(pg.evaluate("__dp.acts().map(e => e.getAttribute('data-dp')).filter(x => x !== null).map(Number)")); miss = [(i, nm) for i, (nm, g) in enumerate(all_) if g not in groups]
-                say("CAN'T TELL" if len(all_) + 8 > TABS else "FAIL", "the keyboard does not reach it", [nm for i, nm in miss if i in there], size); say("CAN'T TELL", "comes and goes with scrolling, not reached by keyboard: is there another way to it?", [nm for i, nm in miss if i not in there], size)
+                say("CAN'T TELL" if TABS - new <= 8 else "FAIL", "the keyboard does not reach it", [nm for i, nm in miss if i in there], size); say("CAN'T TELL", "comes and goes with scrolling, not reached by keyboard: is there another way to it?", [nm for i, nm in miss if i not in there], size)
                 still = br.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce", bypass_csp=True).new_page(); still.goto(url); still.wait_for_timeout(1500); still.evaluate(HELP)
                 say("FAIL", "still moves when the person asked for less motion", still.evaluate("document.getAnimations().filter(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity && a.effect.getKeyframes().some(k => ['transform', 'translate', 'scale', 'rotate', 'left', 'top'].some(p => p in k))).map(a => __dp.name(a.effect.target))"), size); still.context.close()
             ctx.close()

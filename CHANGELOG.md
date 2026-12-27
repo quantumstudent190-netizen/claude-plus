@@ -12,6 +12,7 @@
 - Claude+ has a brand of its own: a door that opens (big things wait for your yes) and a checked plus as the small icon, in marigold and soot. The accounts window, the tray icon and this page wear it. Before, they borrowed Claude's logo and its clay color.
 - An update also brings the newer copy of a hidden browser when Claude+ names one; before, the first copy stayed for good. While the browser is in use, the new copy waits for the next check.
 - The accounts window shows where the keyboard is.
+- The page check of `design-proof` walks to the end of a page whose buttons come with scrolling; before, it stopped early and called the rest unreachable.
 
 ## 3.4.0
 

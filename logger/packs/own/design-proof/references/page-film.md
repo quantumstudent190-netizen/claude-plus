@@ -22,4 +22,8 @@ A test by code at about ten sizes: words on words, a thing under words, every bu
 | A scene's words could not be pressed | a layer that is off for the mouse is switched on again by name (`pointer-events: auto`) |
 | A flat floor looked like steps from the front | depth itself shrinks to nearly nothing in the flat state |
 | Black things looked like holes | a little light on dark edges and tops |
-| The test said "too slow" on a busy PC | tests wait for the state, not for a time |
+| The test said "too slow" on a busy PC | tests wait for the state, not for a time; at most four pages at a time |
+| Scrolling opened the door without the visitor's yes | only a yes opens it |
+| A long jump rushed through every scene | jump close to the place, then glide |
+| The page was made small in the middle of the film | the film's handlers stop; the normal page keeps its words and the last answers |
+| After the film the header was gone | it stays, with a solid ground |

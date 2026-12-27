@@ -27,6 +27,7 @@ CASES = {  # name: (css, html, words that must be in the answer; None = no FAIL 
  "vague link": ("", '<a href="#a">Learn more</a>', "says nothing on its own"),
  "endless motion": ("@keyframes s{to{transform:translateX(40px)}}p{animation:s 1s infinite alternate}", "<p>Moving words</p>", "less motion"),
  "jumps": ("", '<div id="t"></div><p>Words that move</p><div style="height:400px;background:#eee"></div><script>setTimeout(()=>{t.style.height="300px"},700)</script>', "jumps while it loads"),
+ "clean, more stops come on the way": ("button{margin:8px;min-height:32px}", '<button id="k">Show sizes</button><div id="more"></div><p><a href="#a">See all prices</a></p><script>k.onfocus=()=>{if(!more.children.length)for(let i=1;i<31;i++)more.insertAdjacentHTML("beforeend","<button>Size "+i+"</button> ")}</script>', None),
  "keyboard trap": ("", '<button id="k">Trap</button> <a href="#a">See all prices</a><script>k.onkeydown=e=>{if(e.key=="Tab")e.preventDefault()}</script>', "gets stuck"),
  "keyboard skips": ("", '<button id="k">One</button> <button id="n">Never</button><script>n.onfocus=()=>n.blur();k.onkeydown=e=>{if(e.key=="Tab"){e.preventDefault();z.focus()}}</script><a id="z" href="#a">See all prices</a>', "does not reach it"),
  "program error": ("", "<p>Words</p><script>nope()</script>", "program error"),

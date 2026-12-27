@@ -221,7 +221,7 @@ The chat holds your messages and the true final report, nothing else. While Clau
 | asked by you how it goes, in the middle of the work | a short report, through the same gate as an answer |
 
 In a visual: turn the mouse wheel to zoom. Click a box, write in the field at the bottom of the map and press "Send to chat".
-Visuals, sent files, notices to your phone and question cards wait for the same gate; it shuts again at the next piece of work. Pages published as artifacts do not wait for it. Three empty stops in a row open it, so a chat never falls silent for good. Helpers and planned runs are never held back, and if the add-on has a fault you see everything.
+Claude's thoughts, visuals, sent files, notices to your phone and question cards wait for the same gate; it shuts again at the next piece of work. Pages published as artifacts do not wait for it. Three empty stops in a row open it, so a chat never falls silent for good. Helpers and planned runs are never held back, and if the add-on has a fault you see everything.
 Chats that were open during the installation become quiet after a restart of Claude. You want the talk back: `claude plugin disable plus-quiet@claude-plus`.
 
 ### Resting on something that hangs
