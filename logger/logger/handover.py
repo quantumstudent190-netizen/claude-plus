@@ -1,7 +1,7 @@
 """A goal handed to a helper: it has the goal alone, a folder of its own and a branch of its own, so several goals go on at the same time and nobody meets anybody.
 logger.py hand-over GOAL REPO   prints the head of the brief | deliver GOAL   the helper: merges its branch and clears away folder and branch, here and online | take-back GOAL   the main chat works on it itself again
 While a goal is handed over it is not the current goal of the chat (door.py), and only a helper may write in its folder (folder_guard.py)."""
-import json, os, re, subprocess
+import contextlib, json, os, re, subprocess, time
 from pathlib import Path
 MARK = "GOAL {} IS YOURS"
 
@@ -59,7 +59,27 @@ def holder(top, base):
     return at
 
 
+@contextlib.contextmanager
+def alone(top):
+    """one delivery at a time in a project: git itself stumbles when two merges change one folder at the same moment. The system frees the lock when the program ends, however it ends"""
+    f = open(Path(top) / out(top, "rev-parse", "--git-common-dir") / "handover.lock", "a+b")
+    try:
+        for again in range(1200):
+            try:
+                if os.name == "nt": import msvcrt; f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                else: import fcntl; fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError: time.sleep(.1)
+        else: raise ValueError("another delivery has been going on for 2 minutes; deliver again")
+        yield
+    finally: f.close()
+
+
 def deliver(L, goal):
+    with alone(handed(L, goal)[str(goal)]["repo"]): return deliver_(L, goal)
+
+
+def deliver_(L, goal):
     h = handed(L, goal)[str(goal)]; to, top, base, branch = h["folder"], h["repo"], h["base"], h["branch"]
     here = Path.cwd().resolve()
     if here == Path(to).resolve() or Path(to).resolve() in here.parents: raise ValueError(f"you stand in the folder that goes away. Step out first: cd \"{top}\"")
@@ -76,7 +96,7 @@ def deliver(L, goal):
         at = holder(top, base); r = git(at, "merge", "--ff-only", branch, ok=True) if at else git(top, "update-ref", f"refs/heads/{base}", f"refs/heads/{branch}", was, ok=True)
         if not r.returncode: break
         if out(top, "rev-parse", f"refs/heads/{base}") == was and "lock" not in r.stderr: raise ValueError(f"{base} in {at or top} could not take it, nothing was changed there: {r.stderr.strip()[-400:]}")
-        import time; time.sleep(.2)
+        time.sleep(.2)
     else: raise ValueError(f"{base} was busy the whole time; deliver again")
     new = out(top, "rev-parse", "--short", f"refs/heads/{base}"); said = []
     remote = git(top, "config", f"branch.{base}.remote", ok=True).stdout.strip() or "origin"

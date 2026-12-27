@@ -443,7 +443,7 @@ def update(itself=False):
     if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"):
         print(f"Claude+ {have} is the newest version.")
         if gone := packs().lacking(): print("Skills that could not be fetched before: " + ", ".join(gone)); refresh()
-        theirs()
+        if "theirs" in read(PLUS / "installed.json"): theirs()
         return
     tmp = Path(tempfile.mkdtemp(prefix="claudeplus-")); began = False
     try:
