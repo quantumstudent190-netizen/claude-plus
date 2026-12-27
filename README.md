@@ -113,10 +113,10 @@ All packs are on after an install, so every PC works the same way. Each skill ad
 | Pack | Skills | For | Made by |
 |---|---|---|---|
 | `design` | 10 | better looking pages and motion | emilkowalski/skills, pbakaus/impeccable, Nutlope/hallmark, heydamir/unslop, anthropics/skills, Claude+ |
-| `code` | 10 | review, tidy up, test web apps, build MCP servers | DietrichGebert/ponytail, caldoai/skills, anthropics/skills |
+| `code` | 11 | review, tidy up, test web apps, build MCP servers, hand work over | DietrichGebert/ponytail, caldoai/skills, anthropics/skills, mattpocock/skills |
 | `video` | 16 | videos made in code, and watching videos | heygen-com/hyperframes, latent-spaces/brag, HUANGCHIHHUNGLeo/claude-real-video, Claude+ |
-| `blender` | 31 | models, light, rigs and export | EL4CTEO/blender-skills, mromidev/claude-blender-skills |
-| `roblox` | 18 | Roblox games | AshExplained/roblox-skills, Claude+ |
+| `blender` | 35 | models, light, rigs and export | EL4CTEO/blender-skills, mromidev/claude-blender-skills, arjun988/blender-skills, majidmanzarpour/blender-game-skills |
+| `roblox` | 42 | Roblox games, game menus | AshExplained/roblox-skills, TabooHarmony/roblox-brain, gamedev-skills/awesome-gamedev-agent-skills, Claude+ |
 | `music` | 8 | songs and music theory | kennethreitz/pytheory-skill, Claude+ |
 | `web3d` | 2 | 3D web pages | MengTo/Skills, Claude+ |
 

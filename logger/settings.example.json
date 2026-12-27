@@ -1,6 +1,6 @@
 {
   "env": {
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "500000"
   },
   "bashOutputMaxChars": 150000,
   "skillListingMaxDescChars": 300,
@@ -76,7 +76,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/run.py hooks/door.py hooks/logger_guard.py hooks/folder_guard.py hooks/own_guard.py"
+            "command": "python ~/.claude-plus/run.py hooks/door.py hooks/logger_guard.py hooks/folder_guard.py hooks/own_guard.py hooks/web_route.py"
           }
         ]
       },

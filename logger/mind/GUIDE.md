@@ -6,7 +6,7 @@ All commands: `python "$HOME/.claude-plus/mind/mind.py" ...` (one file, only Pyt
 ## Works by itself
 | What | When | What Claude sees |
 |---|---|---|
-| Small chat | about 33,000 tokens below `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (300000: near 267,000 tokens) | The chat is summarized |
+| Small chat | about 33,000 tokens below `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (500000: near 467,000 tokens) | The chat is summarized |
 | Save card | before each summary | "SAVE CARD": the person's exact words, plan, files. Trust it over the summary |
 | Work pack | during each summary | Claude writes a PACK (files with line ranges, notes, next step) while it still sees everything. With its first action afterwards the notes and the real text of those lines come by themselves. One hook may bring 10,000 characters, so a longer pack comes in numbered parts: up to three with a message, one with each action |
 | Read guard | after shell and MCP calls | "Same output as ..." for a repeat; long shell and logger output keeps its start and its end, with the path of the full copy (kept 2 days) |

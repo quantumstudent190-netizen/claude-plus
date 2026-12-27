@@ -134,6 +134,16 @@
       "3ded4688bd2037c39fe7f604a7e0ae8abac53fd95861e6b3c829baad25b29482"
      ]
     }
+   },
+   "mattpocock/skills": {
+    "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+    "licence": "MIT",
+    "skills": {
+     "handoff": [
+      "skills/productivity/handoff",
+      "7f80e01253a48cdbf8bfe8de447d57b0eb130f5e7950bb5d5ca30b4b3c7a0fb2"
+     ]
+    }
    }
   }
  },
@@ -363,6 +373,34 @@
       "0a725c8ac6faa3a669c74f090389f70ec54bcd3464c73a86b273512c965fca35"
      ]
     }
+   },
+   "arjun988/blender-skills": {
+    "commit": "357fc8f940ecebb71ded65d114c1f4b8ee115c26",
+    "licence": "MIT",
+    "skills": {
+     "blender-modeler": [
+      ".claude/skills/blender-modeler",
+      "6c204fb6abb918ed0f944b74d3cbab64390d1863a56ac715047a71d3fef285b9"
+     ],
+     "procedural-modeling": [
+      ".claude/skills/procedural-modeling",
+      "e79c90ee959fb4a09bed96984251b09e62d8d8ab7103d2e5745e137f3c6efcc0"
+     ],
+     "prop-artist": [
+      ".claude/skills/prop-artist",
+      "2c71c95d02bab2136a7fb71b4696e74ea79f67d91ad41f13b355bdcb73b786f1"
+     ]
+    }
+   },
+   "majidmanzarpour/blender-game-skills": {
+    "commit": "f5a1a73aad4a75911185df76dcafd60b1a506c6d",
+    "licence": "MIT",
+    "skills": {
+     "blender-image-to-3d": [
+      "skills/blender-image-to-3d",
+      "395b4c5b7547f791caca701d4a9ef6190ec591334eac292f0d1b28ce0be16baf"
+     ]
+    }
    }
   }
  },
@@ -444,6 +482,114 @@
      "zoom-out": [
       "zoom-out",
       "e413a24e19fe6de57e7d0c1b58d5f0a2430d8a2a28d3add6ca3bb32b86f4c493"
+     ]
+    }
+   },
+   "TabooHarmony/roblox-brain": {
+    "commit": "df19f2545ec5eae64022cf22754b0ee29d6b6aa9",
+    "licence": "MIT",
+    "skills": {
+     "roblox-analytics": [
+      "skills/design/roblox-analytics",
+      "ac120085f707eb00f8c5a593e39e3453680c5c4e1c404d215ba5a121a5b3116a"
+     ],
+     "roblox-animation-vfx": [
+      "skills/gameplay/roblox-animation-vfx",
+      "007d32cc83d5d2982b4c5e9d180d4542dbba8327c3de1617e649fc273c4d9abd"
+     ],
+     "roblox-architecture": [
+      "skills/core/roblox-architecture",
+      "619f9bde9f56124d74fafd6cfab7bb8f7015f7e3436e0ad6132758f5dd605294"
+     ],
+     "roblox-audio": [
+      "skills/gameplay/roblox-audio",
+      "74751ed36ca134dfdbe5417d06295b9c6cee33022435f1e37870721575daef7c"
+     ],
+     "roblox-building": [
+      "skills/gameplay/roblox-building",
+      "a9b4851e5db46d41e91a28ca88f10ba9602594f4418cbf8278cccc1911b1b763"
+     ],
+     "roblox-camera": [
+      "skills/gameplay/roblox-camera",
+      "3e17ccbd77881a93b755e2b5ff620a784fd8ecbd43c23b2e3c5ca4e0aabf8f1c"
+     ],
+     "roblox-cloud": [
+      "skills/tools/roblox-cloud",
+      "833dc88e92ebc0774e2a4efa423f20df0a7e38a75240aac3a309d8a3d5cd9df1"
+     ],
+     "roblox-data": [
+      "skills/core/roblox-data",
+      "34adc16ee3daa8bdfc91c7294c78cce123093d95e4c1336f8019e0f049c899f5"
+     ],
+     "roblox-debugging": [
+      "skills/tools/roblox-debugging",
+      "af20daf3732854138709e3c9cd1b0049b01f764d95f9fcefb5db4b6573d32020"
+     ],
+     "roblox-growth": [
+      "skills/design/roblox-growth",
+      "14533b3850febe00cb2e24124639b23e76206186c632279afef89cb0b954e332"
+     ],
+     "roblox-input": [
+      "skills/gameplay/roblox-input",
+      "a2cc3e5a13de987174d73965717daf54bf62ced902d8872eb1c1d622414b7bc5"
+     ],
+     "roblox-luau": [
+      "skills/core/roblox-luau",
+      "00f78052a2ad7d200b0fdd40a65aa44d721b6034e8d8f234a7d20ef9787b8e8c"
+     ],
+     "roblox-monetization": [
+      "skills/design/roblox-monetization",
+      "66a5bfe786a9b15387e870bceafc62eb7558e063832c1f1bc747511ef28eca0b"
+     ],
+     "roblox-networking": [
+      "skills/core/roblox-networking",
+      "334bb48695c05dd6ee930d71c60d96c093d7831594612e7682f30d5b70b4402f"
+     ],
+     "roblox-npc-ai": [
+      "skills/gameplay/roblox-npc-ai",
+      "a3b4994035d727ea082016f7a1bf1e9dd9231f875b7c76e33deb662ea7ef90e7"
+     ],
+     "roblox-performance": [
+      "skills/core/roblox-performance",
+      "374056b2a06795ad3a1bcd07a98969e058edf5186bb9c4e2b61d206f84a2ff17"
+     ],
+     "roblox-physics": [
+      "skills/gameplay/roblox-physics",
+      "86a154216c6c97121374481a6c5d8192e3f28310c11336f5950ab04804418fc1"
+     ],
+     "roblox-publish-checklist": [
+      "skills/tools/roblox-publish-checklist",
+      "71c6691a5b95a410c79fe01979b81162f0dbcb5bbb630c26b77cd81926bb547c"
+     ],
+     "roblox-security": [
+      "skills/core/roblox-security",
+      "9f30b6c57c21bb8a6c7fe3dcd3bb71f495586b85e757fc2ab257728e828d912d"
+     ],
+     "roblox-studio-mcp": [
+      "skills/tools/roblox-studio-mcp",
+      "b7d394dec4d8132a796cd559c10fc57248dedde0274a7f0838ec4bd2143327a7"
+     ],
+     "roblox-text": [
+      "skills/gameplay/roblox-text",
+      "6c35c11cb4d244a1d5964d708bd6c753df224a15df2aa56605eca4391654b273"
+     ],
+     "roblox-tooling": [
+      "skills/tools/roblox-tooling",
+      "185b26bea14d9ecde312d6408f0666376e375cfc29eeaa394b1e3c6d985ecfef"
+     ]
+    }
+   },
+   "gamedev-skills/awesome-gamedev-agent-skills": {
+    "commit": "2edd54a2af7234030770e862b155057df79988be",
+    "licence": "Apache-2.0",
+    "skills": {
+     "game-ui-ux": [
+      "skills/disciplines/game-ui-ux",
+      "f6e76862eebac13debe6326bda499098aa9e9a61c5cbcbe395228bea84032ab5"
+     ],
+     "roblox-ui": [
+      "skills/other-engines/roblox-ui",
+      "a3a223e30f2f57985e558c2ce64d9ae5a0a78bc8370c781f4a28155795934a69"
      ]
     }
    }

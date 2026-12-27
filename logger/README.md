@@ -20,6 +20,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `logger_guard.py` | only the keeper writes goals and plans; a helper starts no helpers and writes no notes |
 | `folder_guard.py` | one project folder, one writer; everybody may read, others write in their own copy (`duplicate PATH`); the folder of a goal that a helper has is the helper's alone |
 | `own_guard.py` | a change to Claude+ itself asks you first, also after `strict off` |
+| `web_route.py` | web pages are read with the hidden browser instead of WebFetch; the second try goes through |
 | `never.py` | a wish you withdrew does not come back onto the task list |
 | `after_compact.py` | a chat starts or was summarized: the directives (`claude-plus.md`), your rules and habits (a call of its own: `theirs`), and what the notebook holds |
 | `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. After `setup.py strict off` it is only a hint |
