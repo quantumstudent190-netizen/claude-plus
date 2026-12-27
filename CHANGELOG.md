@@ -1,5 +1,9 @@
 # Changes
 
+## 3.3.1
+
+- The accounts page on Linux and macOS answers a stranger with a clean refusal; before, the line was sometimes just cut.
+
 ## 3.3.0
 
 - New license, [Claude+ License 1.0](LICENSE): free to use at any work, to change and to share. Not allowed: selling it, or building it into a product that is closed or costs money. Versions up to 3.2.0 stay under MIT.
@@ -13,7 +17,6 @@
 - Heavy jobs of all chats stand in one queue: one after another, so each has the whole speed. Two lines, one for the processor and one (`--gpu`) for the graphics card. `--now` is for servers and jobs that only wait, `--after JOB` makes a chain; `jobs.py ls` shows who waits for whom (`test_queue.py`). Measured: of two equal jobs the first is done in half the time, the second no later (`watchdog/MEASURED.md`).
 - The containers are simpler. Without a game nobody has a ceiling any more: the place in line decides, one thread stays free, and what you see goes first. While a game runs, Claude fills the PC up to 60% and background programs up to 90%, never on the threads of the game. Measured nine times on empty Windows PCs with 4 threads: no late picture, and 54% to 66% more work done than under the old ceiling (`watchdog/measure_feel.py`).
 - The switcher changes to an account that was full only 5 minutes after its reset, not in the same second.
-- The accounts page on Linux and macOS answers a stranger with a clean refusal; before, the line was sometimes just cut.
 - The README names the way back for copied rules, timers and never-rules too.
 
 ## 3.2.0
