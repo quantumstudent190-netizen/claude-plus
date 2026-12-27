@@ -134,6 +134,13 @@ class Line:
         t = [w for w in more if not w.startswith("-")][verb == "clone":] if verb in ("clone", "init") else []; s.write(t[:1] or ["."], at)
 
 
+def whose(i):
+    """the goal of the helper that asks, 0 for a helper without one, None when its chat file is not to be found"""
+    import glob, handover
+    d = str(i.get("transcript_path") or "").removesuffix(".jsonl"); f = next(iter(glob.glob(os.path.join(glob.escape(d), "**", f"agent-{glob.escape(str(i['agent_id']))}.jsonl"), recursive=True)), None) if d else None
+    return None if not f else handover.goal_of(f) or 0
+
+
 def main():
     i = json.load(sys.stdin); t, ti, me, cwd = i.get("tool_name", ""), i.get("tool_input") or {}, i.get("session_id", ""), str(i.get("cwd") or os.getcwd())
     x = Line(str(ti.get("command") or ""), cwd, t) if t in ("Bash", "PowerShell") else None
@@ -145,8 +152,7 @@ def main():
         for r in L.state_get("handed"):
             h = json.loads(r["value"]); home, who = L._norm(h["folder"]), i.get("agent_id")
             if not any(L._norm(p) == home or L._norm(p).startswith(home + "/") for p in paths): continue
-            if who and i.get("session_id") == h["session"] and not h.get("agent"): L.state_set("handed", r["key"], json.dumps({**h, "agent": who}), h["session"])      # the first helper that writes there is the one it was given to
-            elif not who or i.get("session_id") != h["session"] or h["agent"] != who:
+            if not (who and i.get("session_id") == h["session"] and whose(i) in (int(r["key"]), None)):      # None: its chat cannot be read, so nobody is refused for a guess
                 return say(permissionDecision="deny", permissionDecisionReason=f"{h['folder']} belongs to the helper that has goal {h['branch'][5:]}. Leave it alone until it delivers; to work on that goal yourself: logger.py take-back {h['branch'][5:]}")
         theirs = [f["folder"] for f in L.folders() if f["owner"] != me]
     except Exception: return                                             # no notebook: nothing is acquired

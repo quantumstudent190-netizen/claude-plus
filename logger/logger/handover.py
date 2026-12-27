@@ -40,20 +40,22 @@ What it means: {g['meaning']}
 {('Its steps:' + chr(10) + steps) if steps else 'It has no steps.'}
 - Work only in {to.as_posix()} (branch {branch}, made from {base}); there you may commit. Jobs of jobs.py get --goal {goal}.
 - Goals and steps are closed by the main chat, never by you.
-- Finished, tests green, all committed: run  cd "{top.as_posix()}" && {me_} deliver {goal}  It brings your work into {base} and clears your folder and branch away. It names files that clash: put both sides together there, test, commit, run it again.
+- Finished, tests green, all committed: run, from outside your folder:  {me_} deliver {goal}  It brings your work into {base} and clears your folder and branch away. It names files that clash: put both sides together there, test, commit, run it again.
 - You cannot finish it: commit what is good, do not deliver, and begin your answer with NOT DONE and what is missing.
 - Your answer: what changed, and the proof lines you saw yourself."""}
 
 
 def holder(top, base):
-    """the folder where the main line is checked out (None: nowhere). Refused while any folder of this project is in the middle of a rebase, a merge or a search: that would put the old state back over the delivery"""
+    """the folder where the main line is checked out (None: nowhere). Refused only while the main line itself is being rebased, in whatever folder: git puts its old state back over the delivery when that ends. A merge there git refuses by itself; what goes on in other branches is nobody's hurdle"""
     at = None
     for part in out(top, "worktree", "list", "--porcelain").split("\n\n"):
         lines = part.splitlines(); path = lines[0][9:]
-        if "prunable" in part or not Path(path).is_dir(): continue
+        if not Path(path).is_dir(): continue
         if f"branch refs/heads/{base}" in lines: at = path
+        if not (Path(path) / ".git").exists(): continue
         d = Path(path) / out(path, "rev-parse", "--git-dir")
-        if busy := [n for n in ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG") if (d / n).exists()]: raise ValueError(f"{path} is in the middle of something ({busy[0]}): that has to end first, then deliver again. Nothing was changed")
+        for n in ("rebase-merge/head-name", "rebase-apply/head-name"):
+            if (d / n).is_file() and (d / n).read_text(encoding="utf-8").strip() == f"refs/heads/{base}": raise ValueError(f"{base} is being rebased in {path}: that has to end first, then deliver again. Nothing was changed")
     return at
 
 
@@ -108,3 +110,13 @@ def take_back(L, goal):
 def of_helper(text):
     """the goal a brief hands over, or None"""
     m = re.search(MARK.format(r"(\d+)"), text); return int(m[1]) if m else None
+
+
+def goal_of(chat):
+    """the goal that the brief of this helper hands over: only the first message of its chat file counts. None: no such brief"""
+    try:
+        with open(chat, encoding="utf-8", errors="replace") as f:
+            for l in f:
+                m = json.loads(l)
+                if m.get("type") == "user": return of_helper(json.dumps(m.get("message"), ensure_ascii=False))
+    except (OSError, ValueError, AttributeError): pass

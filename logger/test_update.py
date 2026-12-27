@@ -17,7 +17,7 @@ class Answer(io.BytesIO):
 s.urllib.request.urlopen = urlopen
 def installer(a, **k): ran.append(a); installer.does(); return types.SimpleNamespace(returncode=installer.code)
 s.subprocess = types.SimpleNamespace(run=installer, DEVNULL=-3)
-lack, again = [], []; s.packs = lambda: types.SimpleNamespace(lacking=lambda: lack); s.refresh = lambda: again.append(1)
+lack, again = [], []; s.packs = lambda: types.SimpleNamespace(lacking=lambda: lack); s.refresh = lambda: again.append(1); real_theirs, s.theirs = s.theirs, lambda: None
 def have(v): (P / "installed.json").write_text(json.dumps({"version": v}))
 def go(new, code=0, does=None, itself=False, body=None):
     """its words, and how often the installer ran"""
@@ -57,4 +57,12 @@ R = T / "r"; (R / "hooks").mkdir(parents=True); m.__file__ = str(R / "hooks/prom
 m.update("c"); assert not began                                                                                                        # not an install
 (R / "installed.json").write_text("{}"); m.update("c"); m.update("c"); assert len(began) == 1 and began[0][-2:] == ["update", "itself"]
 os.utime(R / "update.log", (time.time() - 90000,) * 2); (R / "autoupdate-off").write_text(""); m.update("c"); assert len(began) == 1; (R / "autoupdate-off").unlink(); m.update("c"); assert len(began) == 2
+# Anthropic's plugins: once, only what is missing; no net = later; one the person took out never comes back
+s.CLAUDE = P / "claude"; (s.CLAUDE / "plugins").mkdir(parents=True); book = s.CLAUDE / "plugins/installed_plugins.json"; mine = s.THEIRS[0]; book.write_text(json.dumps({"plugins": {mine: []}})); called, online = [], []
+def fake(*a, need=True):
+    called.append(a)
+    if a[0] == "install" and online: d = json.loads(book.read_text()); d["plugins"][a[1]] = []; book.write_text(json.dumps(d))
+s.claude = fake; have("3.3.0"); state = lambda: json.loads((P / "installed.json").read_text())["theirs"]
+with contextlib.redirect_stdout(io.StringIO()): real_theirs(); assert state()["left"] == s.THEIRS[1:] and not state()["plugins"]; online.append(1); real_theirs()
+assert state() == {"plugins": s.THEIRS[1:], "left": [], "market": True}; book.write_text("{}"); called.clear(); real_theirs(); assert not called
 print("ok: newer releases only, all or nothing, once a day, off means off")

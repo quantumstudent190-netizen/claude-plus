@@ -279,7 +279,7 @@ def install():
         if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
     renew(); put({PLUS / "installed.json": json.dumps(state, indent=1).encode()})
-    if real and "theirs" not in state: state["theirs"] = theirs(); put({PLUS / "installed.json": json.dumps(state, indent=1).encode()})
+    if real: theirs()
     if real:
         if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
@@ -331,13 +331,16 @@ THEIRS = [n + "@claude-plugins-official" for n in ("claude-md-management", "clau
 
 
 def theirs():
-    """Anthropic's own plugins that we work with; once, and only those you have not. Returns what came through us, for the way back"""
-    market = "claude-plugins-official" in read(CLAUDE / "plugins/known_marketplaces.json"); there = lambda: read(CLAUDE / "plugins/installed_plugins.json").get("plugins", {}); had = there(); missing = [n for n in THEIRS if n not in had]
+    """Anthropic's own plugins that we work with: each is brought once, and only when you have none; what had no net is tried again by the daily look. What came through us is written down, for the way back"""
+    state = read(PLUS / "installed.json"); old = state.get("theirs"); names = old["left"] if old else THEIRS
+    if not names: return
+    there = lambda: read(CLAUDE / "plugins/installed_plugins.json").get("plugins", {}); market = "claude-plugins-official" in read(CLAUDE / "plugins/known_marketplaces.json")
+    missing = [n for n in names if n not in there()]
     if missing: claude("marketplace", "add", "anthropics/claude-plugins-official", need=False)
     for n in missing: claude("install", n, need=False)
     now = there(); left = [n for n in missing if n not in now]
-    if left: print("These plugins of Anthropic could not be installed now: " + ", ".join(left) + ". By hand: /plugin install NAME")
-    return {"plugins": [n for n in missing if n in now], "market": not market}
+    if left: print("These plugins of Anthropic could not be installed now, the daily look tries again: " + ", ".join(left))
+    state["theirs"] = {"plugins": [*(old or {}).get("plugins", []), *(n for n in missing if n in now)], "left": left, "market": (old or {}).get("market") or not market}; put({PLUS / "installed.json": json.dumps(state, indent=1).encode()})
 
 
 def renew():
@@ -440,6 +443,7 @@ def update(itself=False):
     if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"):
         print(f"Claude+ {have} is the newest version.")
         if gone := packs().lacking(): print("Skills that could not be fetched before: " + ", ".join(gone)); refresh()
+        theirs()
         return
     tmp = Path(tempfile.mkdtemp(prefix="claudeplus-")); began = False
     try:
