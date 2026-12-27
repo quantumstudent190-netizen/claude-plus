@@ -356,7 +356,7 @@ d, closed = status.gather('S', {}, now, (), home)
 ok('missing sources say not checked', d['parts'] == [] and d['accounts']['use'] is None and 'jobs' not in d and 'could not be read' in d['made'], d)
 for x in ('logger', 'jobs', 'claude-switch'):
     (home / x).mkdir(parents=True)
-(home / 'jobs/jobs.py').write_text('print("run1                     running                            goal 1    started 2026-05-01 11:00:00  x goal 9\\nrun2                     queued (PC 3% busy)                goal 7    started 2026-05-01 11:00:00  y")')
+(home / 'jobs/jobs.py').write_text('print("run1                     running                            goal 1    started 2026-05-01 11:00:00  x goal 9\\nrun2                     queued (PC 3% busy)                goal 7    started 2026-05-01 11:00:00  y\\nrun3                     lost (the PC was off, or its runner was ended) goal 1    started 2026-04-28 11:00:00  z\\nrun4                     done                               goal 7    started 2026-04-28 11:00:00  z")')
 (home / 'claude-switch/usage.json').write_text(json.dumps({'A': {'hourly': {'percent': 100, 'resets_at': '2026-05-01T11:00', 'seen': '2026-05-01T10:00:00'}, 'weekly': {'percent': 40, 'resets_at': '2026-05-03T11:00', 'seen': '2026-05-01T11:50:00'}}}))
 c = sqlite3.connect(home / 'logger/logger.db')
 c.executescript('CREATE TABLE goals (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, words TEXT, meaning TEXT, done REAL, by TEXT); CREATE TABLE state (kind TEXT, key TEXT, value TEXT, at REAL, session TEXT, account TEXT); CREATE TABLE logs (id INTEGER PRIMARY KEY, at REAL, session TEXT, project TEXT, title TEXT, body TEXT, tags TEXT, folded INTEGER);')
@@ -371,7 +371,7 @@ ok('states: job runs, open, closed with a note', [steps[k]['state'] for k in ('1
 ok('what, done when and waits are read', steps['1/2-build-it']['does'] == 'Build it' and steps['1/2-build-it']['done'] == 'test passes' and steps['1/3-look'].get('waits') == 'You' and steps['1/3-look']['done'] == 'seen' and 'waits' not in steps['11/1-z'], steps)
 ok('a closed goal is not called complete', [x['name'] for x in d['closed']] == ['Goal 2: old one'] and 'SET ASIDE' in d['closed'][0]['about'])
 ok('an old limit is not told as news', 'percent' not in d['accounts']['use'][0] and d['accounts']['use'][1]['percent'] == 40, d['accounts'])
-ok('jobs: own ones named, others counted', [x if isinstance(x, str) else x['name'] for x in d['jobs']] == ['run1', '1 more of other chats'], d['jobs'])
+ok('jobs: own ones named, others counted, ended ones left out', [x if isinstance(x, str) else x['name'] for x in d['jobs']] == ['run1', '1 more of other chats'], d['jobs'])
 ok('size and frozen plan', d['answer']['size'] == 'small' and 'frozen 1 May' in d['frozen'])
 def merged(more, old={}, db=True):
     named = {k for k in more.get('goals', {})}
