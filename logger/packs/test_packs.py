@@ -36,7 +36,7 @@ P.off("x"); assert not P.switched() and not (P.KEPT / "x").exists() and P.place(
 d = json.loads(LIST.read_text()); own = [s for p in d.values() for s in p["own"]]; assert sorted(set(own)) == sorted(p.name for p in (LIST.parent / "own").iterdir()), own      # each of ours is in a pack
 assert all(re.search(r"^name: " + s + "$", (LIST.parent / "own" / s / "SKILL.md").read_text(encoding="utf-8"), re.M) for s in own)
 names = own + [s for p in d.values() for r in p["from"].values() for s in r["skills"]]
-assert len(names) == len(set(names)) + 2, "only film-music and make-music stand in two packs"; assert all(r["licence"] and len(r["commit"]) == 40 for p in d.values() for r in p["from"].values())
+assert len(names) == len(set(names)) + 3, "only film-music, make-music and visual-critic stand in two packs"; assert all(r["licence"] and len(r["commit"]) == 40 for p in d.values() for r in p["from"].values())
 import ast                                                               # a shipped script that cannot even start (2026-12-24: one had two functions without a body)
 for f in LIST.parent.parent.rglob("*.py"):
     if "node_modules" not in f.parts:

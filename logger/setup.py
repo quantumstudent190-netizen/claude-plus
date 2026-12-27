@@ -269,10 +269,10 @@ def install():
         if real and not p.ON.exists(): print(f"Fetching the skills of {len(p.packs())} packs (a few minutes)..."); p.ON.write_text("\n".join(p.packs()), encoding="utf-8")      # all on, once: whoever switches one off keeps it so
         want = plugin()
         s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
-        for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none
+        for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none, or still ours
             if k == "env":
                 for n, x in v.items():
-                    if n not in s.get("env", {}): s.setdefault("env", {})[n] = x; mine[f"env.{n}"] = x
+                    if n not in s.get("env", {}) or s["env"][n] == mine.get(f"env.{n}"): s.setdefault("env", {})[n] = x; mine[f"env.{n}"] = x
             elif k != "hooks" and k not in s: s[k] = v; mine[k] = v
         state = {"version": VERSION, "files": files, "settings": mine}
         put({PLUS / "installed.json": json.dumps({**state, "unfinished": True}, indent=1).encode()})      # until Claude Code has taken the plugin: the next update then does it again

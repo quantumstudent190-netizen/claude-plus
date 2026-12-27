@@ -12,7 +12,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free, a
 - **PC watchdog** (`logger/watchdog/`), with usage containers: every program on the PC has a place in line, so what you see and play stays quick
   while Claude's builds use the rest. Games and Windows come first, then your windows, then Claude, then the background. Heavy jobs of all chats wait for each other in a queue. [How it works](logger/README.md#usage-containers-and-the-pc-watchdog)
 - **Keeper**: a helper that is the only writer of goals and plans, and checks every claim with its own commands first.
-- **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 267,000 tokens, repeated and very long command output is
+- **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 467,000 tokens, repeated and very long command output is
   cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
 
 - **Skill packs** (`logger/packs/`): 92 skills in 7 packs, off until you want them. [Which ones](#skill-packs)
@@ -112,11 +112,11 @@ All packs are on after an install, so every PC works the same way. Each skill ad
 
 | Pack | Skills | For | Made by |
 |---|---|---|---|
-| `design` | 10 | better looking pages and motion | emilkowalski/skills, pbakaus/impeccable, Nutlope/hallmark, heydamir/unslop, anthropics/skills, Claude+ |
+| `design` | 11 | better looking pages and motion | emilkowalski/skills, pbakaus/impeccable, Nutlope/hallmark, heydamir/unslop, anthropics/skills, Claude+ |
 | `code` | 11 | review, tidy up, test web apps, build MCP servers, hand work over | DietrichGebert/ponytail, caldoai/skills, anthropics/skills, mattpocock/skills |
-| `video` | 16 | videos made in code, and watching videos | heygen-com/hyperframes, latent-spaces/brag, HUANGCHIHHUNGLeo/claude-real-video, Claude+ |
+| `video` | 22 | videos made in code, watching and sorting videos | heygen-com/hyperframes, latent-spaces/brag, HUANGCHIHHUNGLeo/claude-real-video, Claude+ |
 | `blender` | 35 | models, light, rigs and export | EL4CTEO/blender-skills, mromidev/claude-blender-skills, arjun988/blender-skills, majidmanzarpour/blender-game-skills |
-| `roblox` | 42 | Roblox games, game menus | AshExplained/roblox-skills, TabooHarmony/roblox-brain, gamedev-skills/awesome-gamedev-agent-skills, Claude+ |
+| `roblox` | 43 | Roblox games, game menus | AshExplained/roblox-skills, TabooHarmony/roblox-brain, gamedev-skills/awesome-gamedev-agent-skills, Claude+ |
 | `music` | 8 | songs and music theory | kennethreitz/pytheory-skill, Claude+ |
 | `web3d` | 2 | 3D web pages | MengTo/Skills, Claude+ |
 
@@ -189,6 +189,7 @@ Everything is one of three kinds: the **goal** question, a question of the **doo
 | `log_calls.py` | fixed | after every action |
 | `logger_guard.py` | fixed | somebody else than the keeper writes goals |
 | `folder_guard.py` | fixed | a chat writes into a folder another chat has reserved |
+| `web_route.py` | fixed | Claude wants to read a web page: the hidden browser does it |
 | `own_guard.py` | fixed | something touches Claude+ itself: you are asked |
 
 Outside the chats:
@@ -260,7 +261,7 @@ Live usage comes from Claude Code itself: the tiny `plus-usage-feed` plugin, ins
 
 Every step sends the whole chat again, so a long chat is what costs the most. `mind.py` is one file with no extra packages:
 
-- **Smaller chat.** The chat is summarized near 267,000 tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, also for chats already open).
+- **Smaller chat.** The chat is summarized near 467,000 tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, also for chats already open).
 - **Save card.** Just before that, a program saves your exact messages, the plan and the files. Claude gets the card back afterwards.
   The full old chat stays on disk: `mind.py windows` lists the parts, `mind.py window N WORD` shows only the lines around a word, so opening one again stays small.
 - **Work packs.** While Claude writes the summary it still sees everything, so it also writes a small pack: which lines of which files

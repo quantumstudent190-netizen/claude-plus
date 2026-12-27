@@ -103,7 +103,7 @@ def place(plugin, claude):
             if d.name in put: continue                                  # two packs that both need it
             if (Path(claude) / "skills" / d.name).exists() or (Path(plugin) / "skills" / d.name).exists(): left.append(d.name)
             else:
-                shutil.copytree(d, there / d.name); put.append(d.name); f = there / d.name / "SKILL.md"; text = f.read_text(encoding="utf-8", errors="replace")
+                shutil.copytree(d, there / d.name, ignore=shutil.ignore_patterns("node_modules")); put.append(d.name); f = there / d.name / "SKILL.md"; text = f.read_text(encoding="utf-8", errors="replace")
                 if all_[name].get("short"): text = short(text)
                 if d.name in all_[name].get("program", {}): text += f"\n\nOn this PC the command is `\"{Path(sys.executable).as_posix()}\" -m {all_[name]['program'][d.name][1]}`.\n"
                 f.write_text(text, encoding="utf-8")

@@ -2,7 +2,8 @@
  "design": {
   "what": "Better looking pages and motion",
   "own": [
-   "design-proof"
+   "design-proof",
+   "visual-critic"
   ],
   "from": {
    "emilkowalski/skills": {
@@ -152,7 +153,13 @@
   "own": [
    "film-music",
    "epic-edit",
-   "make-music"
+   "make-music",
+   "release-video",
+   "film-recipe",
+   "film-series",
+   "morph-promo",
+   "video-sort",
+   "visual-critic"
   ],
   "program": {
    "claude-real-video": [
@@ -407,7 +414,8 @@
  "roblox": {
   "what": "Roblox games",
   "own": [
-   "roblox-game-foundations"
+   "roblox-game-foundations",
+   "roblox-stylized-world"
   ],
   "short": true,
   "from": {

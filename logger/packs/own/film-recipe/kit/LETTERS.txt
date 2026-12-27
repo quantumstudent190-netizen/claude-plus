@@ -1,0 +1,2 @@
+letters.css holds three typefaces, unchanged, under the SIL Open Font License 1.1 (https://openfontlicense.org):
+National Park, Hanken Grotesk, Spline Sans Mono. They are from Google Fonts; copyright stays with their makers, named there.
