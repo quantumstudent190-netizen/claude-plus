@@ -98,8 +98,9 @@ jobs:
           python "$p\logger\test_full_log.py"; if ($LASTEXITCODE) { throw 'the full log went wrong' }
           python "$p\kaggle\test_kaggle.py"; if ($LASTEXITCODE) { throw 'the Kaggle runner went wrong' }
           python "$p\packs\test_packs.py" real; if ($LASTEXITCODE) { throw 'the skill packs went wrong' }
-          foreach ($n in 'design', 'code', 'video', 'blender', 'roblox', 'music', 'web3d') { python "$p\setup.py" pack on $n; if ($LASTEXITCODE) { throw "pack $n failed" } }
-          $k = (Get-ChildItem "$p\plugin\skills" -Directory).Count; if ($k -lt 95) { throw "only $k skills with every pack on" }
+          python -m claude_real_video --help | Out-Null; if ($LASTEXITCODE) { throw 'the video program is missing' }
+          if (-not (Test-Path "$p\plugin\skills\claude-real-video\SKILL.md")) { throw 'claude-real-video is missing' }
+          $k = (Get-ChildItem "$p\plugin\skills" -Directory).Count; if ($k -lt 95) { throw "only $k skills after the install" }
           foreach ($n in 'design', 'code', 'video', 'blender', 'roblox', 'music', 'web3d') { python "$p\setup.py" pack off $n }
           python "$p\logger\full_log.py"; python "$p\logger\full_log.py" problems
       - name: Hidden browsers work, and the off switch works

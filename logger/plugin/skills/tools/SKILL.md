@@ -39,7 +39,8 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | This chat must, or must not, go on after a limit resets | `P/hooks/wakemark.py on` or `off` |
 | What did every part do, what did not happen | `P/logger/full_log.py`; the door alone: `P/hooks/door.py log` |
 | The end of a job: what went wrong most | `P/improve/issues.py round` |
-| Skills for design, code, video, Blender, Roblox, music, 3D web | `P/setup.py pack list`, then `pack on NAME` |
+| Watch a video (link or file) | skill `claude-real-video` |
+| Skills for design, code, video, Blender, Roblox, music, 3D web | on after an install: `P/setup.py pack list`; `pack off NAME` or `pack on NAME` |
 | A part of Claude+ on or off | `P/setup.py parts`; the newest version now: `P/setup.py update` |
 
 ## Skills

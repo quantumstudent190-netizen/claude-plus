@@ -54,7 +54,7 @@ The commands work in PowerShell and in every shell of Linux and macOS. In the ol
 | You want to | Do this |
 |---|---|
 | Let the guards only give Claude hints | `python "$HOME/.claude-plus/setup.py" strict off` (`on` holds it to the rules again) |
-| Add skills | `python "$HOME/.claude-plus/setup.py" pack list`, then `pack on NAME` (see [Skill packs](#skill-packs)) |
+| Skills you do not need | `python "$HOME/.claude-plus/setup.py" pack list`, then `pack off NAME` (see [Skill packs](#skill-packs)) |
 | See what ran, and what did not | `python "$HOME/.claude-plus/logger/full_log.py"` |
 | Switch one part off | `python "$HOME/.claude-plus/setup.py" off door` (`on` brings it back) |
 | Remove the hidden browsers, or the PC watchdog | `python "$HOME/.claude-plus/setup.py" browser off`, `... watchdog off` (updates leave them off) |
@@ -108,13 +108,13 @@ Claude+ treats Claude itself as the one who wants to get around it: whatever tou
 
 ## Skill packs
 
-A pack that is off costs nothing. Each skill that is on adds one line to every chat, so switch on only what you need: `python "$HOME/.claude-plus/setup.py" pack on design`, then restart Claude Code once.
+All packs are on after an install, so every PC works the same way. Each skill adds one short line to every chat; a pack you do not need can go: `python "$HOME/.claude-plus/setup.py" pack off roblox`, then restart Claude Code once. An update keeps your choice.
 
 | Pack | Skills | For | Made by |
 |---|---|---|---|
 | `design` | 10 | better looking pages and motion | emilkowalski/skills, pbakaus/impeccable, Nutlope/hallmark, heydamir/unslop, anthropics/skills, Claude+ |
 | `code` | 10 | review, tidy up, test web apps, build MCP servers | DietrichGebert/ponytail, caldoai/skills, anthropics/skills |
-| `video` | 15 | videos made in code | heygen-com/hyperframes, latent-spaces/brag, Claude+ |
+| `video` | 16 | videos made in code, and watching videos | heygen-com/hyperframes, latent-spaces/brag, HUANGCHIHHUNGLeo/claude-real-video, Claude+ |
 | `blender` | 31 | models, light, rigs and export | EL4CTEO/blender-skills, mromidev/claude-blender-skills |
 | `roblox` | 18 | Roblox games | AshExplained/roblox-skills, Claude+ |
 | `music` | 8 | songs and music theory | kennethreitz/pytheory-skill, Claude+ |

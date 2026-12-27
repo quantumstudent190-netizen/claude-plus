@@ -265,6 +265,8 @@ def install():
     with whole():                                                        # the new version comes whole, or the old one stays
         files = copy_code()
         if real and not (PLUS / "browser/no").exists(): print("Fetching the two hidden browsers..."); attempt("the hidden browsers", fetch_browsers)
+        p = packs()
+        if real and not p.ON.exists(): print(f"Fetching the skills of {len(p.packs())} packs (a few minutes)..."); p.ON.write_text("\n".join(p.packs()), encoding="utf-8")      # all on, once: whoever switches one off keeps it so
         want = plugin()
         s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
         for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none

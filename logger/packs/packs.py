@@ -1,6 +1,6 @@
 """Skill packs: skills by other people, fetched from their makers when you switch a pack on, at one exact version, with their licence. Your own skills are never touched.
-packs.py list | on PACK | off PACK        a pack that is off costs nothing; each skill that is on adds one line to every chat"""
-import hashlib, http.client, io, json, os, re, shutil, sys, tarfile, urllib.request, zlib
+packs.py list | on PACK | off PACK        all are on after an install; each skill that is on adds one line to every chat, a pack that is off costs nothing"""
+import hashlib, http.client, importlib.metadata, io, json, os, re, shutil, subprocess, sys, tarfile, urllib.request, zlib
 from pathlib import Path, PurePosixPath
 HERE = Path(__file__).resolve().parent; KEPT = HERE / "kept"; ON = HERE / "on.txt"; LIMIT = 300 << 20
 LICENCE = re.compile(r"^(licen[cs]e|copying)(\.\w+)?$", re.I)
@@ -57,7 +57,36 @@ def on(name):
         t = KEPT / name / (s + ".new"); shutil.rmtree(t, ignore_errors=True)
         for f, b in one.items(): (t / f).parent.mkdir(parents=True, exist_ok=True); (t / f).write_bytes(b)
         shutil.rmtree(KEPT / name / s, ignore_errors=True); os.replace(t, KEPT / name / s)
+    for s, (what, _) in packs()[name].get("program", {}).items(): program(s, what)
     ON.write_text("\n".join(sorted(switched() | {name})), encoding="utf-8")
+
+
+def program(skill, what):
+    """a skill that needs a program: it is installed too, for this Python. When that fails the skill stays and the way to do it by hand is said"""
+    name, _, version = re.sub(r"\[.*?\]", "", what).partition("==")
+    try: there = importlib.metadata.version(name) == version
+    except importlib.metadata.PackageNotFoundError: there = False
+    if there and shutil.which("ffmpeg"): return
+    try: bad = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", *(["--user"] if os.name == "nt" and sys.prefix == sys.base_prefix else []), what], capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL, timeout=1200)
+    except (OSError, subprocess.TimeoutExpired) as e: print(f"The program for the skill {skill} could not be installed ({e}). By hand: python -m pip install \"{what}\""); return
+    if bad.returncode: print(f"The program for the skill {skill} could not be installed ({(bad.stderr.strip().splitlines() or ['pip said nothing'])[-1][:200]}). By hand: python -m pip install \"{what}\"")
+    if shutil.which("ffmpeg"): return
+    if os.name == "nt" and shutil.which("winget"):
+        try:
+            if not subprocess.run(["winget", "install", "-e", "--id", "Gyan.FFmpeg", "--silent", "--accept-package-agreements", "--accept-source-agreements"], capture_output=True, stdin=subprocess.DEVNULL, timeout=900).returncode: return
+        except (OSError, subprocess.TimeoutExpired): pass
+    print(f"The skill {skill} also needs ffmpeg: " + {"nt": "winget install Gyan.FFmpeg"}.get(os.name, "brew install ffmpeg" if sys.platform == "darwin" else "sudo apt install ffmpeg"))
+
+
+def short(text, most=90):
+    """the skill with a short description: a big collection would else fill every chat with its list. The skill itself stays whole"""
+    head = re.match(r"---\r?\n(.*?\n)---\r?\n", text, re.S)
+    if not head: return text
+    old = re.search(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", head[1], re.M)
+    if not old: return text
+    said = " ".join(re.sub(r"^[>|][+-]?\s", "", old[1].strip() + " ").split()).strip("\"' "); cut = said if len(said) <= most else said[:most].rsplit(" ", 1)[0] + " ..."
+    new = re.sub(r"^when_to_use:.*(?:\n[ \t]+.*)*\n?", "", head[1].replace(old[0], "description: " + json.dumps(cut, ensure_ascii=False)), flags=re.M)
+    return text[:head.start(1)] + new + text[head.end(1):]
 
 
 def off(name):
@@ -73,7 +102,11 @@ def place(plugin, claude):
         for d in [HERE / "own" / s for s in all_[name].get("own", [])] + sorted(p for p in (KEPT / name).glob("*") if (p / "SKILL.md").is_file() and p.suffix != ".new"):
             if d.name in put: continue                                  # two packs that both need it
             if (Path(claude) / "skills" / d.name).exists() or (Path(plugin) / "skills" / d.name).exists(): left.append(d.name)
-            else: shutil.copytree(d, there / d.name); put.append(d.name)
+            else:
+                shutil.copytree(d, there / d.name); put.append(d.name); f = there / d.name / "SKILL.md"; text = f.read_text(encoding="utf-8", errors="replace")
+                if all_[name].get("short"): text = short(text)
+                if d.name in all_[name].get("program", {}): text += f"\n\nOn this PC the command is `\"{Path(sys.executable).as_posix()}\" -m {all_[name]['program'][d.name][1]}`.\n"
+                f.write_text(text, encoding="utf-8")
     if put or note.exists(): note.write_text("\n".join(put), encoding="utf-8")
     return left
 

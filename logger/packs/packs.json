@@ -144,6 +144,12 @@
    "epic-edit",
    "make-music"
   ],
+  "program": {
+   "claude-real-video": [
+    "claude-real-video[whisper]==0.10.7",
+    "claude_real_video"
+   ]
+  },
   "from": {
    "heygen-com/hyperframes": {
     "commit": "c48cc46d0225cb1c9e12cc8322b1cdd9b64d5950",
@@ -204,12 +210,23 @@
       "3c8a3993050df813d2c043cadc1f0028f23f87bbc58cde9548670353597e2341"
      ]
     }
+   },
+   "HUANGCHIHHUNGLeo/claude-real-video": {
+    "commit": "bc4dbccff070e1c4d598ee8aec1f208c0d5f8e5c",
+    "licence": "MIT",
+    "skills": {
+     "claude-real-video": [
+      "skills/claude-real-video",
+      "a55aacecafa52944b0be4613826463d770cdb41d46e7b03620d0e141b7f42ef6"
+     ]
+    }
    }
   }
  },
  "blender": {
   "what": "Models, light, rigs and export in Blender",
   "own": [],
+  "short": true,
   "from": {
    "EL4CTEO/blender-skills": {
     "commit": "04fbfe6f4e93a9c9df623144e4ba64e43645a58b",
@@ -354,6 +371,7 @@
   "own": [
    "roblox-game-foundations"
   ],
+  "short": true,
   "from": {
    "AshExplained/roblox-skills": {
     "commit": "a3a7b940f0899d4a69c1a7df625996bdfc917388",
@@ -437,6 +455,7 @@
    "make-music",
    "film-music"
   ],
+  "short": true,
   "from": {
    "kennethreitz/pytheory-skill": {
     "commit": "47d53cba7393f06847dd359b977351fe36b255a1",
