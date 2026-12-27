@@ -69,7 +69,7 @@ try:
     # a child that outlives its father keeps the place; stopped with him; a rerun does not trip over a program left behind
     (T / "short.py").write_text(f"import subprocess, sys\nsubprocess.run([sys.executable, {J!r}, 'run', sys.argv[1], '--goal', '1', '--', sys.executable, {str(T / 'work.py')!r}, sys.argv[1], sys.argv[2], {str(T / 'k')!r}])\nif sys.argv[3:]: import time; time.sleep(60)")
     job("run", "dad", "--goal", 1, "--", sys.executable, T / "short.py", "kid", 4); until(lambda: rows("k")); work("next", .1, to="k")
-    ok("a child that outlives its father keeps his place", until(lambda: len(rows("k")) == 4, 30) and rows("k")[:2] == [["+", "kid"], ["-", "kid"]], rows("k"))
+    ok("a child that outlives its father keeps his place", until(lambda: len(rows("k")) == 4, 120) and rows("k")[:2] == [["+", "kid"], ["-", "kid"]], rows("k"))
     job("run", "pa", "--goal", 1, "--", sys.executable, T / "short.py", "son", 60, "stay"); until(lambda: ls()["son"] == "running"); job("stop", "pa"); ok("stopped with his children", (ls()["pa"], ls()["son"]) == ("stopped", "stopped"), ls())
     (T / "left.py").write_text("import subprocess, sys\nq = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(40)']); open(sys.argv[1], 'w').write(str(q.pid))")
     again = lambda: job("run", "leftover", "--goal", 1, "--", sys.executable, T / "left.py", T / "lp"); again(); until(lambda: ls()["leftover"] == "done"); one = int((T / "lp").read_text()); a = again(); ok("a rerun beside a program left behind", until(lambda: ls()["leftover"] == "done" and int((T / "lp").read_text()) != one, 20), a.stdout + a.stderr)

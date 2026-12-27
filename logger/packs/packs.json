@@ -644,9 +644,10 @@
   }
  },
  "web3d": {
-  "what": "3D web pages",
+  "what": "3D web pages and quick 3D models",
   "own": [
-   "photoreal-threejs"
+   "photoreal-threejs",
+   "quick-3d"
   ],
   "from": {
    "MengTo/Skills": {

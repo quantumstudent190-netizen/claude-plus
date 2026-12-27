@@ -15,7 +15,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free, a
 - **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 467,000 tokens, repeated and very long command output is
   cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
 
-- **Skill packs** (`logger/packs/`): 129 skills in 7 packs, on from the start; switch off what you do not need. [Which ones](#skill-packs)
+- **Skill packs** (`logger/packs/`): 130 skills in 7 packs, on from the start; switch off what you do not need. [Which ones](#skill-packs)
 - **Kaggle runner** (`logger/kaggle/`): long work runs on a free Kaggle notebook of your own account, and your PC stays free. [How](#kaggle-runner)
 - **Full log** (`logger/logger/full_log.py`): what every part did, and what did not happen. [How to read it](#full-log)
 
@@ -118,7 +118,7 @@ All packs are on after an install, so every PC works the same way. Each skill ad
 | `blender` | 35 | models, light, rigs and export | EL4CTEO/blender-skills, mromidev/claude-blender-skills, arjun988/blender-skills, majidmanzarpour/blender-game-skills |
 | `roblox` | 43 | Roblox games, game menus | AshExplained/roblox-skills, TabooHarmony/roblox-brain, gamedev-skills/awesome-gamedev-agent-skills, Claude+ |
 | `music` | 8 | songs and music theory | kennethreitz/pytheory-skill, Claude+ |
-| `web3d` | 2 | 3D web pages | MengTo/Skills, Claude+ |
+| `web3d` | 3 | 3D web pages and quick 3D models | MengTo/Skills, Claude+ |
 
 Skills by others are fetched from their makers' own GitHub pages, at one exact version, checked by fingerprint, and keep their licence (MIT, Apache-2.0 or CC-BY-4.0). If you already have a skill of the same name, yours stays.
 

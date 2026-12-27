@@ -5,6 +5,7 @@ from pathlib import Path
 import psutil
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"; APP = [f for f in (HERE.parent / "gunwale-app/gunwale.exe", Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Gunwale/gunwale.exe") if f.is_file()] if WIN else [f for f in (HERE.parent / "moli").rglob("moli") if f.is_file()]
+if WIN: os.environ["USERPROFILE"] = str(Path(os.environ["LOCALAPPDATA"]).parent.parent)      # Windows lets nobody drive the web engine when the home folder is a made-up one, as in all_tests.py; nothing is written there
 if not APP or not (HERE / "node_modules").is_dir(): print("left out: the hidden browsers are not installed here (`setup.py browser on`)"); raise SystemExit
 wait = 0.0; asked = threading.Event()
 PAGE = b"<title>lab</title><input type=file id=f aria-label=film><script>f.onchange=async()=>{let n=0,F=f.files[0];for(let i=0;i<F.size;i+=4e6){const d=new FormData();d.append('m',F.slice(i,i+4e6));await fetch('/',{method:'POST',body:d});n++}document.title='sent '+F.size+' in '+n}</script>"

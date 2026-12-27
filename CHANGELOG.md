@@ -5,6 +5,7 @@
 - The clicking browser is now `gunwale`, in place of `hands`. On Windows it runs on Gunwale, a separate checked copy with a profile of its own that is deleted after each run, on a hidden desktop: nothing shows on your screen and the keyboard stays yours. On Linux and macOS it still runs on Moli. Your saved sign-ins stay. Restart Claude Code once after the update; what the old tool had downloaded goes with the update after this one.
 - Skill `film-recipe` is new inside: one method for every film (story, a table of beats, motion, flat drawings that turn into depth, changes of scene, sound) with a ready kit, recorded free sounds and a check that names every place where things cover each other. The other film skills and the agent `art` point to it.
 - Skill `photoreal-threejs`: built parts, snow and moss by slope, ray-marched smoke, things that break, rolling sea, foam.
+- New skill `quick-3d`: small 3D models without Blender, made, made lighter and moved with a few typed lines. The three tools behind it (Sculta, Hullyeah, BoneDry) stay with their makers and are fetched in a fixed version when needed.
 - Skill `design-proof`: a table of ready moving parts for pages, each with its license.
 - A hidden browser that could not be fetched is fetched again with the next update check; before, it stayed away until you asked.
 - A command that has ended no longer raises the alarm "no sign of life" when a helper started it.

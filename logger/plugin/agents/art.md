@@ -23,7 +23,7 @@ Skills come in packs that may be off. Look for `SKILL.md` in `~/.claude/skills/N
 | New page or site | design-proof, then hallmark or frontend-design | design |
 | A page that looks cheap | design-proof, then unslop | design |
 | Motion on a page | animate (one thing), choreograph (a group) | design |
-| 3D on a page | photoreal-threejs or build-threejs-scroll-worlds | web3d |
+| 3D on a page | photoreal-threejs or build-threejs-scroll-worlds; a quick small model: quick-3d | web3d |
 
 The person's own design rules win over every skill: read them first (`DESIGN_DIRECTIVE.md`, `DESIGN.md`, `~/.claude/claude-plus/rules.md`, if they are there).
 One builder per piece: two design skills on one page make mud. `hallmark` for a new page from nothing, `frontend-design` when there is already a look, a brand or a rule to keep. A skill that needs an account or a tool that is not there: say so, take the next free way.

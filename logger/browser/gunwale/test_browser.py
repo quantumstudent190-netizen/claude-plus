@@ -3,6 +3,7 @@ import http.server, json, os, queue, re, subprocess, sys, tempfile, threading, t
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 WIN = os.name == "nt"; APP = [f for f in (HERE.parent / "gunwale-app/gunwale.exe", Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Gunwale/gunwale.exe") if f.is_file()] if WIN else [f for f in (HERE.parent / "moli").rglob("moli") if f.is_file()]
+if WIN: os.environ["USERPROFILE"] = str(Path(os.environ["LOCALAPPDATA"]).parent.parent)      # Windows lets nobody drive the web engine when the home folder is a made-up one, as in all_tests.py; nothing is written there
 if not APP or not (HERE / "node_modules").is_dir(): print("left out: the hidden browsers are not installed here (`setup.py browser on`)"); raise SystemExit
 PAGE = b"<title>lab</title><input id=t aria-label=box><button onclick=\"document.title=t.value+'|'+event.isTrusted\">Post</button><div contenteditable aria-label=rich role=textbox>x</div>"
 
