@@ -1,16 +1,54 @@
-MIT License
+Claude+ License 1.0
+(the MIT License with the Commons Clause and an Open Product Condition)
 
-Copyright (c) 2026 Dylem
+Copyright (c) 2026 Lemwright (quantumstudent190-netizen)
+
+In plain words, the text below decides: use it, read it, change it and share it for free, at work too. Do not sell it, and do
+not build it into a product that is closed or costs money.
+
+1. MIT License
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
 rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
-persons to whom the Software is furnished to do so, subject to the following conditions:
+persons to whom the Software is furnished to do so, subject to the following conditions and to parts 2 and 3:
 
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
-Software.
+The above copyright notice and this permission notice (all parts of this file) shall be included in all copies or
+substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
 WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+2. "Commons Clause" License Condition v1.0
+
+The Software is provided to you by the Licensor under the License, as defined below, subject to the following condition.
+
+Without limiting other conditions in the License, the grant of rights under the License will not include, and the License
+does not grant to you, the right to Sell the Software.
+
+For purposes of the foregoing, "Sell" means practicing any or all of the rights granted to you under the License to provide
+to third parties, for a fee or other consideration (including without limitation fees for hosting or consulting/ support
+services related to the Software), a product or service whose value derives, entirely or substantially, from the
+functionality of the Software. Any license notice or attribution required by the License must also include this Commons
+Clause License Condition notice.
+
+Software: Claude+
+License: Claude+ License 1.0
+Licensor: Lemwright (quantumstudent190-netizen)
+
+3. Open Product Condition
+
+You may include the Software, a modified version of it, or a substantial portion of either in another product or service
+only if (a) that product or service is offered free of charge, (b) its complete source code is publicly available free of
+charge, and (c) the Software and your changes to it stay under this License there.
+
+Using the Software as a tool is not including it. You may use it while you work on anything, paid and closed-source work
+included, alone or in a company, and parts 2 and 3 place no condition on what you make with it, as long as the Software
+itself is not part of the result.
+
+4. Parts by others
+
+Files that carry a license of their own, and skills that are fetched from other makers, stay under the license of their
+makers. Versions of Claude+ up to 3.2.0 were published under the MIT License and stay under it.

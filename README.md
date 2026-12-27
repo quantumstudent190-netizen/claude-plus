@@ -1,7 +1,7 @@
 # Claude+
 
 Claude+ is **claude-logger** and **claude-account-switcher** merged into one tool for Claude Code on Windows, Linux and macOS.
-Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free and open source (MIT). See it move: **[lemwright.pages.dev/claude-plus](https://lemwright.pages.dev/claude-plus/)**
+Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. Free, and all of its source is here to read, change and share. Use it for any work; only do not sell it or build it into a closed or paid product ([license](LICENSE)). See it move: **[lemwright.pages.dev/claude-plus](https://lemwright.pages.dev/claude-plus/)**
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
   to-dos, notes, timers, live state, and long jobs that go on when Claude restarts.

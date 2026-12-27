@@ -98,4 +98,4 @@ inside a container, which is let out of it. Tests: `python watchdog/test_contain
 It also stops process storms of Claude's own work: 40 copies of one program, started by the same parent within 20 seconds and all still running.
 It stops the newest, keeps the 10 oldest and shows a notice. Programs you started yourself are never closed.
 
-MIT licence.
+[Claude+ License 1.0](LICENSE): free for any work; not to be sold, not to be built into a closed or paid product.

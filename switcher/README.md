@@ -75,7 +75,7 @@ python app/test_switch.py          # helper tests (fake data folder, nothing rea
 claude plugin test plugin          # plugin tests
 ```
 
-MIT licensed. No Anthropic code, fonts or icons are included: the window borrows the icon from your own installed Claude at run time.
+[Claude+ License 1.0](LICENSE): free for any work; not to be sold, not to be built into a closed or paid product. No Anthropic code, fonts or icons are included: the window borrows the icon from your own installed Claude at run time.
 
 ## If you sign in by hand
 

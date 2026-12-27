@@ -242,7 +242,7 @@ def plugin_():
         server["hands"] = {"command": "node" if WINDOWS else shutil.which("node") or (PLUS / "node/bin/node").as_posix(), "args": [(b / "hands/hands.js").as_posix()]}
         server["obscura"] = {"command": next((f for f in sorted((b / "obscura").rglob("obscura" + EXE)) if f.is_file()), b / "obscura/obscura").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
-    (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "MIT", "mcpServers": server}, indent=1), encoding="utf-8")
+    (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "LicenseRef-Claude-Plus-1.0", "mcpServers": server}, indent=1), encoding="utf-8")
     mirror(out, PLUS / "plugin"); mirror(quiet, PLUS / "quiet-addon")
     put({PLUS / ".claude-plugin/marketplace.json": json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}, {"name": "plus-quiet", "source": "./quiet-addon", "description": "Claude+: only the final report shows"}]}, indent=1).encode()})
     return want
