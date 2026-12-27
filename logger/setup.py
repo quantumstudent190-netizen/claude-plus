@@ -484,7 +484,7 @@ def forget_browser():
     if t.exists():
         try: c = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("GUNWALE_PORT", 8765)), timeout=3); c.request("POST", "/stop", "[]", {"X-Token": t.read_text().strip()}); c.getresponse()
         except (OSError, http.client.HTTPException): pass          # not running, or it just stopped
-    for d in ("cookies", "obscura", "moli", "gunwale-app", "gunwale-profiles", "gunwale/node_modules", "hands"): shutil.rmtree(b / d, ignore_errors=True)
+    for d in ("cookies", "obscura", "moli", "gunwale-app", "gunwale/node_modules", "hands", Path(tempfile.gettempdir(), "claude-gunwale-profiles")): shutil.rmtree(b / d, ignore_errors=True)
     for f in ("token.txt", "last.json", "extension/token.js"): (b / "obscura-sync" / f).unlink(missing_ok=True)
     if (b / "cookies").exists(): sys.exit(f"The sign-ins in {b / 'cookies'} could not be deleted. Close Claude Code and run this again.")
 

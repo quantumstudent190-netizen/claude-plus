@@ -22,5 +22,4 @@ switcher/app/*.log
 logger/hooks/*.err
 full.log
 /Microsoft/
-gunwale-profiles/
 gunwale-app/
