@@ -274,11 +274,12 @@ def install():
                 for n, x in v.items():
                     if n not in s.get("env", {}) or s["env"][n] == mine.get(f"env.{n}"): s.setdefault("env", {})[n] = x; mine[f"env.{n}"] = x
             elif k != "hooks" and k not in s: s[k] = v; mine[k] = v
-        state = {"version": VERSION, "files": files, "settings": mine}
+        state = {"version": VERSION, "files": files, "settings": mine, **{k: v for k, v in read(PLUS / "installed.json").items() if k == "theirs"}}
         put({PLUS / "installed.json": json.dumps({**state, "unfinished": True}, indent=1).encode()})      # until Claude Code has taken the plugin: the next update then does it again
         if json.dumps(s) != before: save(CLAUDE / "settings.json", s)
     claude("marketplace", "add", str(PLUS), need=False); claude("marketplace", "update", "claude-plus", need=False)
     renew(); put({PLUS / "installed.json": json.dumps(state, indent=1).encode()})
+    if real and "theirs" not in state: state["theirs"] = theirs(); put({PLUS / "installed.json": json.dumps(state, indent=1).encode()})
     if real:
         if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
@@ -324,6 +325,19 @@ def refresh():
     """Claude Code reads the plugin again"""
     plugin(); claude("marketplace", "update", "claude-plus", need=False)
     renew()
+
+
+THEIRS = [n + "@claude-plugins-official" for n in ("claude-md-management", "claude-code-setup", "feature-dev", "pr-review-toolkit", "code-simplifier", "session-report")]
+
+
+def theirs():
+    """Anthropic's own plugins that we work with; once, and only those you have not. Returns what came through us, for the way back"""
+    market = "claude-plugins-official" in read(CLAUDE / "plugins/known_marketplaces.json"); there = lambda: read(CLAUDE / "plugins/installed_plugins.json").get("plugins", {}); had = there(); missing = [n for n in THEIRS if n not in had]
+    if missing: claude("marketplace", "add", "anthropics/claude-plugins-official", need=False)
+    for n in missing: claude("install", n, need=False)
+    now = there(); left = [n for n in missing if n not in now]
+    if left: print("These plugins of Anthropic could not be installed now: " + ", ".join(left) + ". By hand: /plugin install NAME")
+    return {"plugins": [n for n in missing if n in now], "market": not market}
 
 
 def renew():
@@ -477,7 +491,9 @@ def uninstall(everything):
     was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog(); shortcut().unlink(missing_ok=True)
     if not WINDOWS: switcher(False)
     for i in OURS: claude("uninstall", i, need=False)
-    claude("marketplace", "remove", "claude-plus", need=False)
+    claude("marketplace", "remove", "claude-plus", need=False); came = was.get("theirs") or {}
+    for i in came.get("plugins", []): claude("uninstall", i, need=False)
+    if came.get("market") and not any(n.endswith("@claude-plugins-official") for n in read(CLAUDE / "plugins/installed_plugins.json").get("plugins", {})): claude("marketplace", "remove", "claude-plugins-official", need=False)
     remover = PLUS / "switcher-uninstall.ps1"
     if WINDOWS and remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
         if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)

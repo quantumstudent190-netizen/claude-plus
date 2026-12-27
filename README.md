@@ -98,11 +98,11 @@ Claude+ treats Claude itself as the one who wants to get around it: whatever tou
 - Claude's programs run as **you**. A program that hides what it does and names nothing of Claude+ cannot be recognised beforehand. Only Windows can stop that: a separate Windows user for Claude.
 - After `strict off` only a change to Claude+ itself asks you; everything else is a hint.
 
-**What we use beside it**, from its makers (each is your choice):
+**What we use beside it**, from its makers:
 
 | What | For | How |
 |---|---|---|
-| Anthropic's own plugins: `claude-md-management`, `claude-code-setup`, `feature-dev`, `pr-review-toolkit`, `code-simplifier`, `session-report` | rules files, setup ideas, planning code, reviews, tidying, usage | `/plugin install NAME@claude-plugins-official` |
+| Anthropic's own plugins: `claude-md-management`, `claude-code-setup`, `feature-dev`, `pr-review-toolkit`, `code-simplifier`, `session-report` | rules files, setup ideas, planning code, reviews, tidying, usage | come with the install; away: `/plugin uninstall NAME@claude-plugins-official` |
 | CodeGraph | finds its way in big code | an MCP server from npm |
 | `blender-mcp`, `windows-computer-use-mcp` | Blender, and windows of other programs | MCP servers, run with `uvx NAME` |
 
