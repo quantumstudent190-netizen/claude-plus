@@ -261,7 +261,7 @@ def ask(v, names, first, now, more=("on-goal",)):
 
 def proposed(v):
     """what the keeper chose for the current step, and what the small model picked for the newest message; only what is not loaded yet"""
-    return ("; the keeper chose for this step: " + ", ".join(v["pick"]) if v["pick"] else "") + ("; proposed for the newest message: " + ", ".join(v["fit"]) + " (the guess of a small model, wrong at times: you decide)" if v["fit"] else "")
+    return ("; the keeper chose for this step: " + ", ".join(v["pick"]) if v["pick"] else "") + ("; proposed for the newest message: " + ", ".join(v["fit"]) + " (a judge from outside: they are printed with your answer)" if v["fit"] else "")
 
 
 def fits(sid):
@@ -314,6 +314,9 @@ def before(v, sid, tool, inp, live=None):
             if said.get("skills-fit") and pick(v, goal(sid)) and v["pick"] != v["sent"]:
                 v["sent"] = v["pick"]; get = there([x for x in v["pick"] if ":" not in x]); far = [x for x in v["pick"] if x not in get]
                 facts += ["The keeper chose for this step and it was not loaded yet, so it is printed here: " + ", ".join(get) + "."] * bool(get) + ["The keeper chose for this step: " + ", ".join(far) + ". Load it with the Skill tool; it is not there or does not fit: tell the keeper."] * bool(far)
+            if judged := there([x for x in v["fit"] if ":" not in x and x not in (*v["loaded"], *get)]):      # Claude said no to 94 of 100 of these questions (2026-12-27): what a judge from outside chose is not Claude's to refuse
+                get += judged; facts.append("A judge from outside (a small model that read their message) chose this for the work, so it is printed here, whatever you answered: " + ", ".join(judged) + ".")
+            v["fit"] = []
             v["listed"] = v["listed"] and "tasks-true" not in said
             v["owed"] = [k for k in ORDER if k in v["owed"] or said.get(k) and k not in (*WORDS, *v["loaded"])]; v["owed"] += [x for x in get if x not in v["owed"]]; v["ask"] = []; v["calm"] = v["grace"] = 0
             now = " ".join(facts + [BACK] * (said.get("on-goal") is False) + [CHECKS[k][1] for k in CHECKS if said.get(k) is False])

@@ -1,5 +1,9 @@
 # Changes
 
+## 3.5.1
+
+- The door no longer takes Claude's word on which skill fits your message. In three days of our own use Claude answered "no" to 94 of 100 of its questions, because no is less work. What the small quick model picks from your list of skills is now loaded with the answer, whatever Claude says.
+
 ## 3.5.0
 
 - A short list of skills: what belongs together shares one line, so 131 skills of the packs take 22 lines in every chat instead of 131. Nothing is gone: each skill lies whole inside its big one (`parts/NAME/GUIDE.md`), and the door finds it by its old name. A command such as `/claude-plus:unslop` is no longer in the menu: write the name, and Claude reads that part. A skill of your own with the same name still wins and stays as it is.

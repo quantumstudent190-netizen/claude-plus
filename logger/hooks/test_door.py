@@ -55,6 +55,12 @@ ev("UserPromptSubmit", "k", prompt="x"); use(sid="k", command=reply(ALL)); [use(
 # "the task list is true" is believed when the list was touched since the last question; else it is said, in the same step
 ev("UserPromptSubmit", "t", "odd", prompt="x"); yes_ = reply(open_q("t"), ("tasks-true",)); assert not no(use(sid="t", command=yes_)); [use(sid="t") for _ in range(d.EVERY)]; yes_ = reply(open_q("t"), ("tasks-true",)); r = use(sid="t", command=yes_); assert "not touched" in r["say"] and not no(r) and not open_q("t") and use(sid="t") is None
 for x in d.LISTS: [use(sid="t") for _ in range(d.EVERY)]; use(x, "t"); assert not no(use(sid="t", command=reply(open_q("t"), ("tasks-true",)))), x
+# what the judge from outside chose is printed whatever Claude answers; once; not what is loaded, not what is not here; the next message without a choice brings nothing
+def judge(sid, *names): os.makedirs(d.QUIET, exist_ok=True); (T / "quiet" / (sid + ".fit")).write_text("\n".join(names))
+judge("J", "robustness", "nowhere", "my:far"); ev("UserPromptSubmit", "J", "odd", prompt="x"); r = use(sid="J", command=reply(open_q("J"))); assert r["do"] == "allow" and "whatever you answered: robustness." in r["say"], r
+with d.Chat("J") as c: assert "robustness" in c.v["owed"] and not c.v["fit"]
+done("robustness", "J"); judge("J", "robustness"); ev("UserPromptSubmit", "J", "odd", prompt="y"); r = use(sid="J", command=reply(open_q("J"))); assert "whatever you answered" not in r["say"], r
+ev("UserPromptSubmit", "J", "odd", prompt="z"); r = use(sid="J", command=reply(open_q("J"))); assert "whatever you answered" not in r["say"], r
 # the gate. Quiet from the first message on; nobody asked = never quiet
 import wakemark; marks = []; wakemark.wake = lambda sid, how: marks.append((sid, how))
 quiet = lambda sid="c": (T / "quiet" / sid).exists()
