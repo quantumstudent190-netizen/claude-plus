@@ -396,7 +396,7 @@ def switcher(on):
         shutil.rmtree(d, ignore_errors=True); return
     shutil.rmtree(d, ignore_errors=True); (d / "app").mkdir(parents=True)
     for f in (new / "app").iterdir():
-        if f.suffix in (".py", ".html", ".png") and not f.name.startswith("test_") and f.name not in ("ui.py", "tray.py", "claude_look.py"): shutil.copy2(f, d / "app")
+        if f.suffix in (".py", ".html", ".svg") and not f.name.startswith("test_") and f.name not in ("ui.py", "tray.py", "claude_look.py"): shutil.copy2(f, d / "app")
     for x in (".claude-plugin", "plugin"): shutil.copytree(new / x, d / x)
     for x in (".claude-plugin", "usage-feed"): shutil.copytree(SRC.parent / x, d / "feed" / x)
     py = d / "app/python"; py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n'); py.chmod(0o755)

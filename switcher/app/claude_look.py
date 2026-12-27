@@ -1,23 +1,6 @@
 """Claude's own window, found on this PC at run time (nothing of Anthropic's is shipped)."""
-import ctypes, os
+import ctypes
 from ctypes import wintypes as W
-
-def claude_exe():
-    """Claude's claude.exe: from its running process (Windows hides the WindowsApps listing), else the package query."""
-    try:
-        import psutil
-        for p in psutil.process_iter(['exe']):
-            if is_claude_path(p.info['exe']): return p.info['exe']
-    except Exception: pass
-    old = os.path.expandvars(r'%LOCALAPPDATA%\AnthropicClaude\claude.exe')
-    if os.path.exists(old): return old
-    try:
-        import subprocess
-        loc = subprocess.run(['powershell', '-NoProfile', '-Command', '(Get-AppxPackage Claude).InstallLocation'],
-                             capture_output=True, text=True, timeout=15, creationflags=0x08000000).stdout.strip().splitlines()
-        exe = os.path.join(loc[0], 'app', 'claude.exe') if loc else ''
-        return exe if os.path.exists(exe) else None
-    except Exception: return None
 
 _u = ctypes.windll.user32
 _u.GetWindowLongPtrW.restype = ctypes.c_ssize_t

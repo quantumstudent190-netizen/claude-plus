@@ -12,7 +12,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
 HERE = Path(__file__).parent
 
-def icon(): return Image.open(HERE / 'icon.ico')
+def icon(): return Image.open(HERE / 'icon-32.png')      # the simple drawing: it is shown at 16 to 32 pixels
 
 def open_window(*_):
     from claude_look import show_window; show_window()

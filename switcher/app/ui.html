@@ -4,7 +4,7 @@
 :root{--bg:#1b1a17;--hi:rgb(255 255 255/.05);--lo:rgb(0 0 0/.55);--text:rgb(255 255 255/.92);--mute:#c9c3b4;
  --groove:rgb(0 0 0/.28);--accent:#ffc32b;--accent-deep:#f0ad0a;--on-accent:#1b1a17;--accent-text:#ffc32b;--on-danger:#1b1a17;--danger:#f08a8a;
  --spring:cubic-bezier(.22,1,.36,1);--ease:cubic-bezier(.22,1,.36,1);--glass:rgb(255 255 255/.045);--edge:rgb(255 255 255/.09);--fast:.18s;--mid:.32s;--slow:.6s}
-body.light{--bg:#ffffff;--accent-text:#1b1a17;--on-danger:#ffffff;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:#5c584e;--groove:rgb(70 60 50/.1);--danger:#cf3b3b;--glass:rgb(255 255 255/.55);--edge:rgb(255 255 255/.9)}
+body.light{--bg:#ffffff;--accent-text:#1b1a17;--on-danger:#ffffff;--hi:#ffffff;--lo:rgb(70 60 50/.2);--text:rgb(30 25 20/.9);--mute:#5c584e;--groove:rgb(70 60 50/.1);--danger:#b92f2f;--glass:rgb(255 255 255/.55);--edge:rgb(255 255 255/.9)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
 body{background:var(--bg);color:var(--text);font:13.5px/1.4 ui-sans-serif,system-ui,"Segoe UI Variable Text","Segoe UI",sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-font-smoothing:antialiased;
@@ -13,6 +13,7 @@ body.light{background-image:radial-gradient(60% 45% at 18% 0%,rgb(255 255 255/.9
 header{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px 0 20px;flex:none}
 .mark{width:18px;height:18px;flex:none}
 h1{font-size:14px;font-weight:600;flex:1;letter-spacing:-.01em}
+input::placeholder,textarea::placeholder{color:var(--mute);opacity:1}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outline:none}
 .raise{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15);border-radius:16px;box-shadow:-5px -5px 12px var(--hi),6px 7px 16px var(--lo),inset 0 1px 0 var(--edge);transition:box-shadow var(--mid) var(--ease),transform var(--mid) var(--ease);--lift:0px;--sc:1;transform:translateY(var(--lift)) scale(var(--sc))}
 .press{box-shadow:inset -3px -3px 7px var(--hi),inset 4px 4px 9px var(--lo)}
@@ -124,7 +125,7 @@ async function draw(){
   const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.usage,S.ended])
   if(key===shown){hint();return}                    // nothing changed: keep the grid as it is (no flicker)
   shown=key;document.body.classList.toggle('light',S.theme==='light')
-  if(S.logo){$('logo').src=S.logo;$('logo').hidden=false}
+  if(S.logo){$('logo').src=S.logo;$('logo').hidden=false;const i=document.querySelector('link[rel=icon]')||document.head.appendChild(Object.assign(document.createElement('link'),{rel:'icon'}));i.href=S.logo}
   const g=$('grid');g.innerHTML=''
   const names=[...new Set([...(S.current?[S.current]:[]),...S.accounts])]
   names.forEach(a=>g.appendChild(tile(a)))

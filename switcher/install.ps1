@@ -23,8 +23,8 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'app\switch.py
   Expand-Archive "$tmp\s.zip" $tmp; Join-Path (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName 'switcher' }
 Get-Process pythonw -EA SilentlyContinue | Where-Object { $_.Path -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine -match 'claude-account-switcher' } | Stop-Process -Force
 New-Item -ItemType Directory -Force "$dest\app" | Out-Null
-Get-ChildItem "$src\app" -File | Where-Object { $_.Extension -in '.py','.html','.png','.ico' -and $_.Name -notlike 'test_*' } | Copy-Item -Destination "$dest\app" -Force
-Get-ChildItem "$dest\app" -File | Where-Object { $_.Extension -in '.py','.html','.png','.ico' -and ($_.Name -like 'test_*' -or -not (Test-Path (Join-Path "$src\app" $_.Name))) } | Remove-Item -Force   # what an older version brought and this one does not
+Get-ChildItem "$src\app" -File | Where-Object { $_.Extension -in '.py','.html','.png','.svg','.ico' -and $_.Name -notlike 'test_*' } | Copy-Item -Destination "$dest\app" -Force
+Get-ChildItem "$dest\app" -File | Where-Object { $_.Extension -in '.py','.html','.png','.svg','.ico' -and ($_.Name -like 'test_*' -or -not (Test-Path (Join-Path "$src\app" $_.Name))) } | Remove-Item -Force   # what an older version brought and this one does not
 $pyw = Join-Path (Split-Path $pyexe) 'pythonw.exe'
 function Short($p) { foreach ($n in 'LOCALAPPDATA', 'USERPROFILE') { $v = [Environment]::GetEnvironmentVariable($n); if ($v -and $p.StartsWith($v, 'OrdinalIgnoreCase')) { return "%$n%" + $p.Substring($v.Length) } }; $p }   # a user name with letters like é never stands in the file itself
 Set-Content "$dest\app\python.cmd" "@`"$(Short $pyexe)`" %*" -Encoding oem
