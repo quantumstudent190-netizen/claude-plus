@@ -75,8 +75,7 @@ async function strong(hidden) {
   const env = { ...process.env, MB_PROFILE_DIR: profile, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --disable-features=CalculateNativeWinOcclusion` };
   const blank = http.createServer((q, r) => r.end('<title>ready</title>')); await new Promise(ok => blank.listen(0, '127.0.0.1', ok));      // it opens web addresses only
   const first = `http://127.0.0.1:${blank.address().port}/`;
-  if (hidden) start('python', [path.join(__dirname, 'desk.py'), profile, exe, first], { env, stdio: ['pipe', 'ignore', 'ignore'], detached: true }).own = true;      // it outlives us for the moment it needs to clean up
-  else start(exe, [first], { env, windowsHide: false });
+  start('python', [path.join(__dirname, 'desk.py'), hidden ? 'hide' : 'show', profile, exe, first], { env, stdio: ['pipe', 'ignore', 'ignore'], detached: true }).own = true;      // it outlives us for the moment it needs to clean up
   engine.stdin?.on('error', () => {});
   try {
   const b = await connect(port), c = b.contexts()[0], all = c.pages.bind(c), web = p => !p.url().startsWith('https://gunwale.');      // its own toolbar pages are not the agent's tabs
@@ -98,7 +97,7 @@ async function open(hidden) {
   ctx = engine && WIN ? browser.contexts()[0] : await browser.newContext({ viewport: hidden ? { width: 1280, height: 900 } : null, colorScheme: 'dark' });
   if (engine && !WIN) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true, configurable: true }));
   browser.on('disconnected', () => { ctx = browser = undefined; given = new Map(); clearInterval(timer); stop(); });
-  await sync(); timer = setInterval(sync, 5000); return ctx;
+  await sync(); timer = setInterval(sync, hidden ? 5000 : 1000); return ctx;
 }
 async function end() { clearInterval(timer); await sync(); if (browser) await browser.close(); stop(); process.exit(0); }
 

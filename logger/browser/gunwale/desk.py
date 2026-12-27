@@ -1,5 +1,5 @@
 """Runs a program on a Windows desktop of its own: its windows are never on the screen and never take the keyboard.
-desk.py PROFILE PROGRAM ARGUMENTS...   It ends, with everything the program started, when our input closes; then PROFILE is deleted."""
+desk.py hide|show PROFILE PROGRAM ARGUMENTS...   (show = on the normal screen, for a sign-in.) It ends, with everything the program started, when our input closes; then PROFILE is deleted."""
 import ctypes, os, shutil, subprocess, sys, threading, time
 from ctypes import wintypes as w
 k, u = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("user32", use_last_error=True)
@@ -22,12 +22,12 @@ u.CreateDesktopW.argtypes = [w.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p, w.DWOR
 k.CreateJobObjectW.argtypes = [ctypes.c_void_p, w.LPCWSTR]; k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
 k.CreateProcessW.argtypes = [w.LPCWSTR, w.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, w.BOOL, w.DWORD, ctypes.c_void_p, w.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p]
 k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]; k.TerminateJobObject.argtypes = [w.HANDLE, w.UINT]; k.ResumeThread.argtypes = [w.HANDLE]; k.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]; k.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
-profile, name = sys.argv[1], f"claude-plus-{os.getpid()}"
-desk = sure(u.CreateDesktopW(name, None, None, 0, 0x10000000, None))                       # stays as long as we live
+hide, profile, name = sys.argv[1] == "hide", sys.argv[2], f"claude-plus-{os.getpid()}"
+desk = hide and sure(u.CreateDesktopW(name, None, None, 0, 0x10000000, None))                       # stays as long as we live
 job = sure(k.CreateJobObjectW(None, None)); l = Limits(flags=0x2000)                       # all of it ends when we end, whatever ends us
 sure(k.SetInformationJobObject(job, 9, ctypes.byref(l), ctypes.sizeof(l)))
-s = Start(cb=ctypes.sizeof(Start), desktop=name); m = Made()
-sure(k.CreateProcessW(None, ctypes.create_unicode_buffer(subprocess.list2cmdline(sys.argv[2:])), None, None, False, 4, None, None, ctypes.byref(s), ctypes.byref(m)))      # it waits until it is in the job
+s = Start(cb=ctypes.sizeof(Start), desktop=name if hide else None); m = Made()
+sure(k.CreateProcessW(None, ctypes.create_unicode_buffer(subprocess.list2cmdline(sys.argv[3:])), None, None, False, 4, None, None, ctypes.byref(s), ctypes.byref(m)))      # it waits until it is in the job
 if not k.AssignProcessToJobObject(job, m.process): e = ctypes.WinError(ctypes.get_last_error()); k.TerminateProcess(m.process, 1); raise e
 k.ResumeThread(m.thread)
 done = threading.Event()

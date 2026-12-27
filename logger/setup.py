@@ -160,7 +160,7 @@ def tidy_old():
     if (f := PLUS / "brain/brain.py").is_file(): attempt("stopping the old mini brain", lambda: run(f, "remove"))
     if (f := PLUS / "mind/recall.py").is_file(): attempt("stopping the old notes", lambda: run(f, "stop"))
     if (f := PLUS / "browser/hands/door.py").is_file() and (Path(os.environ.get("APPDATA", "")) / "Mozilla/Firefox/made-by-claude-door").exists(): attempt("taking back the copy of the sign-ins", lambda: run(f, "close"))
-    if (PLUS / "browser/gunwale").is_dir():                              # one update later, so that chats which still use the old tool can finish
+    if (PLUS / "browser/gunwale/node_modules/playwright").is_dir():                              # one update later, so that chats which still use the old tool can finish
         for d in ("hands", "moli") if WINDOWS else ("hands",): shutil.rmtree(PLUS / "browser" / d, ignore_errors=True)
     for d in ("brain", "mind/model", "mind/lib", "mind/lib.part"): shutil.rmtree(PLUS / d, ignore_errors=True)
     for f in [PLUS / "mind" / n for n in ("recall.npz", "recall.key", "recall.no", "install.lock")] + [f for f in (PLUS / "hooks").glob("*") if re.match(r"(req|card|prompt|toolcount|live|fit|asks|memupdate|usage90)-|\.stop_blocks", f.name)]:
@@ -241,7 +241,7 @@ def plugin_():
     server = {"logger": {"command": Path(sys.executable).as_posix(), "args": [(PLUS / "logger/logger.py").as_posix(), "serve"]}}
     b = PLUS / "browser"
     if (b / "on").exists():
-        server["gunwale"] = {"command": "node" if WINDOWS else shutil.which("node") or (PLUS / "node/bin/node").as_posix(), "args": [(b / "gunwale/gunwale.js").as_posix()]}
+        if (b / "gunwale/node_modules/playwright").is_dir(): server["gunwale"] = {"command": "node" if WINDOWS else shutil.which("node") or (PLUS / "node/bin/node").as_posix(), "args": [(b / "gunwale/gunwale.js").as_posix()]}
         server["obscura"] = {"command": next((f for f in sorted((b / "obscura").rglob("obscura" + EXE)) if f.is_file()), b / "obscura/obscura").as_posix(), "args": ["--storage-dir", (b / "cookies").as_posix(), "mcp"]}
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
     (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "LicenseRef-Claude-Plus-1.0", "mcpServers": server}, indent=1), encoding="utf-8")
@@ -295,6 +295,9 @@ def fetch_browsers():
     """two hidden browsers: Obscura reads pages, gunwale clicks and types (on Gunwale; on Linux and macOS on Moli, a light browser made for agents); both use one store of sign-ins on this PC, empty until you sign in"""
     b = PLUS / "browser"; npm = shutil.which("npm")
     if not npm: sys.exit("Node.js was not found. Install it from nodejs.org, then run: setup.py browser on")
+    # first the tool itself: without its own browser it still takes Edge or Chrome
+    r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "gunwale", capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
     for name, app, (url, sha) in (("obscura", "obscura", OBSCURA), ("gunwale-app", "gunwale", CLICKS) if WINDOWS else ("moli", "moli", CLICKS)):
         if any(f.is_file() for f in (b / name).rglob(app + EXE)): continue
         try: data = urllib.request.urlopen(url, timeout=120).read()
@@ -305,11 +308,15 @@ def fetch_browsers():
         else:
             with tarfile.open(fileobj=io.BytesIO(data)) as t: t.extractall(b / name, filter="data")
         if not any(f.is_file() for f in (b / name).rglob(app + EXE)): sys.exit(f"The {app} download holds no {app}{EXE}. The browsers stay off.")
-    r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "gunwale", capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
     t = b / "obscura-sync/token.txt"
     if not t.exists(): t.write_text(secrets.token_hex(24))
     (b / "obscura-sync/extension/token.js").write_text(f"export const TOKEN = '{t.read_text().strip()}';\n"); (b / "on").write_text("")
+
+
+def lacking_browsers():
+    """wanted, but a download failed before"""
+    b = PLUS / "browser"; there = lambda n, a: any(f.is_file() for f in (b / n).rglob(a + EXE))
+    return not (b / "no").exists() and not ((b / "on").exists() and (b / "gunwale/node_modules/playwright").is_dir() and there("obscura", "obscura") and (there("gunwale-app", "gunwale") if WINDOWS else there("moli", "moli")))
 
 
 def browser(on):
@@ -445,6 +452,7 @@ def update(itself=False):
     if not number(new): sys.exit("The newest version could not be read. Nothing was changed.")
     if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"):
         print(f"Claude+ {have} is the newest version.")
+        if lacking_browsers(): print("Fetching the hidden browsers, which could not be fetched before..."); attempt("the hidden browsers", fetch_browsers); refresh()
         if gone := packs().lacking(): print("Skills that could not be fetched before: " + ", ".join(gone)); refresh()
         if "theirs" in read(PLUS / "installed.json"): theirs()
         return
@@ -476,7 +484,7 @@ def forget_browser():
     if t.exists():
         try: c = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("GUNWALE_PORT", 8765)), timeout=3); c.request("POST", "/stop", "[]", {"X-Token": t.read_text().strip()}); c.getresponse()
         except (OSError, http.client.HTTPException): pass          # not running, or it just stopped
-    for d in ("cookies", "obscura", "moli", "gunwale-app", "gunwale-profiles", "gunwale/node_modules"): shutil.rmtree(b / d, ignore_errors=True)
+    for d in ("cookies", "obscura", "moli", "gunwale-app", "gunwale-profiles", "gunwale/node_modules", "hands"): shutil.rmtree(b / d, ignore_errors=True)
     for f in ("token.txt", "last.json", "extension/token.js"): (b / "obscura-sync" / f).unlink(missing_ok=True)
     if (b / "cookies").exists(): sys.exit(f"The sign-ins in {b / 'cookies'} could not be deleted. Close Claude Code and run this again.")
 
