@@ -210,7 +210,9 @@ def sync_chats():
 def same_lists():
     """The chats themselves are shared on this PC, only the list belongs to one account: each account gets the newest readable entry of every chat.
     What links a chat to a phone or another PC (bridgeSessionIds) stays each account's own."""
-    dirs = [d for d in DATA.glob('claude-code-sessions/*/*') if d.is_dir()]; bad = 0
+    dirs = [d for d in DATA.glob('claude-code-sessions/*/*') if d.is_dir()]; bad = 0; note = HOME / 'chat-lists.json'
+    try: had = json.loads(note.read_text('utf-8')); had = had if isinstance(had, dict) else {}      # which chats stood in which list after the last time
+    except (OSError, ValueError): had = {}
     def read(f):
         try: d = json.loads(f.read_text('utf-8')); return d if isinstance(d, dict) and d.get('sessionId') else None
         except (OSError, ValueError): return None
@@ -221,10 +223,15 @@ def same_lists():
         if not good: continue
         new = max(good, key=at.get)
         for d in dirs:
+            if not at[d] and name in had.get(d.as_posix(), ()): continue      # it stood here and is gone: they deleted it, so it stays away
             if d == new or all_[d] and at[d] >= at[new]: continue
             t = d / (name + '.synctmp')
             try: t.write_text(json.dumps({**all_[new], 'bridgeSessionIds': (all_[d] or {}).get('bridgeSessionIds') or []}, ensure_ascii=False, separators=(',', ':')), 'utf-8'); os.utime(t, (at[new], at[new])); os.replace(t, d / name)
             except OSError: bad += 1; t.unlink(missing_ok=True)
+    try:
+        HOME.mkdir(parents=True, exist_ok=True); t = note.with_suffix('.tmp')
+        t.write_text(json.dumps({d.as_posix(): sorted({f.name for f in d.glob('local_*.json')} | {n for n in had.get(d.as_posix(), ()) if any((x / n).is_file() for x in dirs)}) for d in dirs}), 'utf-8'); os.replace(t, note)
+    except OSError: pass
     return f'; {bad} chats could not be put into the list of the other account' if bad else ''
 
 def launch(*link):

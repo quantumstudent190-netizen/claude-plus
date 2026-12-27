@@ -325,6 +325,10 @@ class WakeTests(unittest.TestCase):
         self.assertEqual([get(d, 'both')['v'] for d in (a, b, c)], [2, 2, 2]); self.assertEqual([get(d, 'both')['bridgeSessionIds'] for d in (a, b, c)], [['A'], ['B'], []])      # the link to a phone stays each account's own
         self.assertEqual(get(b, 'only')['title'], 'é'); self.assertEqual(get(b, 'only')['bridgeSessionIds'], []); self.assertEqual(get(a, 'bad')['v'], 1); self.assertEqual((a / 'local_lost.json').read_text(), '{')      # unreadable everywhere: left alone
         self.assertEqual([get(d, 'same')['v'] for d in (a, b, c)], [1, 2, 3]); self.assertEqual({d.joinpath('local_both.json').stat().st_mtime for d in (a, b, c)}, {200}); self.assertEqual(list(S.DATA.rglob('*.synctmp')), [])
+        (b / 'local_both.json').unlink(); put(a, 'both', 400, v=3); put(a, 'fresh', 400, v=1)
+        for _ in range(3): self.assertEqual(S.sync_chats(), '')
+        self.assertFalse((b / 'local_both.json').exists()); self.assertEqual(get(c, 'both')['v'], 3); self.assertEqual(get(b, 'fresh')['v'], 1)      # deleted in one account: it stays away there, also the third time
+        (S.HOME / 'chat-lists.json').write_text('{half'); self.assertEqual(S.sync_chats(), ''); self.assertTrue((b / 'local_both.json').exists())      # the note is broken: rather one chat too many than one lost
     def test_reset_wakes_the_marked_chats(self):
         """2026-12-24: no switch by itself any more; when the limit of the account in use resets, the marked chats go on"""
         import badge as b, importlib, shutil, datetime as D

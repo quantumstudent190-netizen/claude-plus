@@ -52,7 +52,7 @@ The values are **moved, never read or sent anywhere**. Saved sign-ins stay on yo
 
 Safety:
 - The account you leave is saved first, so its newest sign-in is kept.
-- Your chats come along: while Claude is closed, every account gets the newest entry of each chat in its list. The chats themselves stay where they are, on this PC. Phone links stay with their account.
+- Your chats come along: while Claude is closed, every account gets the newest entry of each chat in its list. One you deleted in an account stays away from that list. The chats themselves stay where they are, on this PC. Phone links stay with their account.
 - A sign-in that has no name yet is never thrown away.
 - If anything fails, nothing half-done is kept, and the previous files are kept in `last-before-switch`.
 - Don't use **Log out** on a saved account: it can cancel that saved sign-in. Just switch.

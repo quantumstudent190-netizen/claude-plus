@@ -60,6 +60,7 @@ export const register: Register = on => {
     for await (const c of stream) {
       if (c.kind === 'input' && call.has(c.index)) { call.get(c.index)!.push(c); continue }
       for (const index of [...call.keys()]) if (call.get(index)!.length) yield* page(index)
+      if (quiet && c.kind === 'thinking') continue      // thoughts are words too: some screens (a phone) show them as talk
       if (quiet && c.kind === 'text') { last ??= [{ ...c, text: '\u200B' }]; continue }
       if (last && c.kind !== 'tool' && c.kind !== 'stop') { last.push(c); continue }
       if (last) { yield* c.kind === 'tool' ? last.slice(1) : last; last = undefined }

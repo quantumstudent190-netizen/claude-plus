@@ -15,12 +15,12 @@ const run = async ($: any, on: any, chunks: any[], o: any = {}) => {
 }
 const talk = [{ kind: 'thinking', index: 0, text: 'hm' }, text(1, 'I will '), text(1, 'look'), tool(2, 'Bash'), input(2, '{"command":'), input(2, '"ls"}'), stop]
 
-test('a quiet chat: words are held back, everything else goes on untouched', async ($, on) => { expect(await run($, on, talk, { quiet: true })).toEqual(talk.filter(c => c.kind !== 'text')) })
-test('a quiet chat: a message of words alone leaves one sign without room', async ($, on) => { expect(await run($, on, [text(0, 'all '), text(0, 'done'), { kind: 'thinking', index: 9, text: 'x3' }, stop], { quiet: true })).toEqual([text(0, '\u200B'), { kind: 'thinking', index: 9, text: 'x3' }, stop]) })
+test('a quiet chat: words are held back, everything else goes on untouched', async ($, on) => { expect(await run($, on, talk, { quiet: true })).toEqual(talk.filter(c => c.kind !== 'text' && c.kind !== 'thinking')) })
+test('a quiet chat: a message of words alone leaves one sign without room', async ($, on) => { expect(await run($, on, [text(0, 'all '), text(0, 'done'), { kind: 'thinking', index: 9, text: 'x3' }, stop], { quiet: true })).toEqual([text(0, '\u200B'), stop]) })
 test('a quiet chat: a page and then words keep their order', async ($, on) => { const out = await run($, on, [tool(0, W), input(0, '{}'), text(1, 'x'), stop], { quiet: true }); expect(out).toEqual([tool(0, W), input(0, '{}'), text(1, '\u200B'), stop]) })
 test('a quiet chat: words between two calls and after them', async ($, on) => {
   const c = [text(0, 'a'), { kind: 'thinking', index: 9, text: 'x1' }, tool(1, 'Bash'), input(1, '{}'), text(2, 'b'), text(2, 'c'), { kind: 'thinking', index: 9, text: 'x2' }, tool(3, 'Read'), input(3, '{}'), stop]
-  expect(await run($, on, c, { quiet: true })).toEqual(c.filter(x => x.kind !== 'text'))
+  expect(await run($, on, c, { quiet: true })).toEqual(c.filter(x => x.kind !== 'text' && x.kind !== 'thinking'))
 })
 test('the gate is open: all of it is shown', async ($, on) => { expect(await run($, on, talk)).toEqual(talk) })
 test('a helper is never held back', async ($, on) => { expect(await run($, on, talk, { quiet: true, agentId: 'h' })).toEqual(talk) })
