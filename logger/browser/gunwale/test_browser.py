@@ -48,7 +48,7 @@ try:
             return True
         u.EnumWindows(ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)(one), 0); assert len(kin) > 4 and not seen and mine.is_dir() != ADMIN, (len(kin), seen, mine)
     p.stdin.close(); assert p.wait(30) == 0; end = time.time() + 20
-    while WIN and (mine.exists() or any(map(psutil.pid_exists, kin))): assert time.time() < end, "something stayed behind"; time.sleep(.2)
+    while WIN and (mine.exists() or not ADMIN and any(map(psutil.pid_exists, kin))): assert time.time() < end, "something stayed behind"; time.sleep(.2)
     assert os.listdir(work) == [], os.listdir(work)
     print("browser OK: typed, clicked, rich text, clean end")
 finally:

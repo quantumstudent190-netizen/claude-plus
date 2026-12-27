@@ -452,7 +452,7 @@ def update(itself=False):
     if not number(new): sys.exit("The newest version could not be read. Nothing was changed.")
     if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"):
         print(f"Claude+ {have} is the newest version.")
-        if lacking_browsers(): print("Fetching the hidden browsers, which could not be fetched before..."); attempt("the hidden browsers", fetch_browsers); refresh()
+        if (not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")) and lacking_browsers(): print("Fetching the hidden browsers, which could not be fetched before..."); attempt("the hidden browsers", fetch_browsers); refresh()
         if gone := packs().lacking(): print("Skills that could not be fetched before: " + ", ".join(gone)); refresh()
         if "theirs" in read(PLUS / "installed.json"): theirs()
         return

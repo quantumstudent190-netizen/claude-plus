@@ -33,6 +33,8 @@ assert go("3.2.0") == ("Claude+ is not installed here.\n", 0)
 have("3.1.0"); before = set(Path(tempfile.gettempdir()).glob("claudeplus-*"))
 for same in ("3.1.0", "3.0.9", "2.99.0"): t, n = go(same); assert n == 0 and "newest" in t, same
 assert not again; lack.append("music"); t, n = go("3.1.0"); assert n == 0 and "music" in t and again == [1]; lack.clear()      # a pack that had no net at the install is fetched by the daily look
+got = []; s.fetch_browsers = lambda: got.append(1); os.environ["CLAUDEPLUS_EXTRAS"] = "1"; go("3.1.0"); assert got == [1]      # the hidden browsers too
+(P / "browser").mkdir(exist_ok=True); (P / "browser/no").write_text(""); go("3.1.0"); assert got == [1]; (P / "browser/no").unlink(); del os.environ["CLAUDEPLUS_EXTRAS"]; again.clear()      # switched off: they stay away
 for odd in ("", "4", "3.2.0-beta", "../../x", "3.2.0; rm x"): t, n = go(odd); assert n == 0 and "Nothing was changed" in t, odd
 assert "Nothing was changed" in go(None)[0] and "Nothing was changed" in go("3.2.0", body=False)[0]                                       # no net
 for body in (b"", b"no archive", pack("9.9.9")): t, n = go("3.2.0", body=body); assert n == 0 and "Nothing was changed" in t, body[:9]      # a broken or a wrong download
