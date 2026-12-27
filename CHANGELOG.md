@@ -2,6 +2,9 @@
 
 ## 3.3.1
 
+- New skill `fast-route` (`/claude-plus:fast-route`): when the work goes round in circles, Claude drops what only proves things again and takes the shortest way to the end. It says what it left out.
+- The status page shows only jobs that run or wait, no longer those that ended days ago, and Claude looks at the finished page before it shows it.
+- `report=done` is no longer refused because of a command nobody started: Claude Code keeps a shell ready for the next command, and the door took it for work. A helper that is back no longer counts as running.
 - The accounts page on Linux and macOS answers a stranger with a clean refusal; before, the line was sometimes just cut.
 
 ## 3.3.0

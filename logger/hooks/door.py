@@ -56,7 +56,7 @@ def said(prompt):
     return "" if p.startswith(AUTO + ("<system-reminder",)) else p
 
 
-def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "shell": False, "what": {}, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "commands": [], "warned": [], "ended": [], "over": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "grace": 0, "more": "", "fit": [], "pick": [], "sent": []}
+def new(): return {"n": 0, "tip": 0, "ask": [], "owed": [], "loaded": [], "shown": False, "from": 0, "since": 0, "gate": "", "runs": False, "shell": False, "what": {}, "read": -1, "again": 0, "at": -1, "told": False, "need": 0, "nudged": 0, "changed": False, "turn": 0, "chats": {}, "commands": [], "warned": [], "ended": [], "over": False, "started": -99, "calm": 0, "of": {}, "other": "", "rest": False, "listed": True, "grace": 0, "more": "", "fit": [], "pick": [], "sent": []}
 def skill(inp): return str(inp.get("skill") or "").rsplit(":", 1)[-1]
 def fresh(f, since): return str(f).endswith("status.html") and os.path.isfile(f) and os.path.getmtime(f) > since      # made in this round, not an old one
 def text(n):
@@ -202,10 +202,31 @@ def jobs(sid):
     except (sqlite3.Error, ImportError, SystemExit): return {}
 
 
-def running(sid):
+def size(e):
+    try: return os.path.getsize(str(e.get("transcript_path") or ""))
+    except OSError: return 0
+
+
+def news(v, e):
+    """from the chat file, since its last round ended: what was started in the background goes to v["commands"], what is back goes out of v. False: the file cannot be read, or nobody noted where the round ended"""
+    if v["read"] < 0: return False
+    try:
+        with open(str(e.get("transcript_path") or ""), "rb") as f: f.seek(v["read"] if v["read"] <= size(e) else 0); text = f.read().decode("utf-8", "replace")
+    except OSError: return False
+    back = {x for l in text.splitlines() if '"operation":"enqueue"' in l for x in re.findall(r"<task-notification>\\n<task-id>([\w-]+)</task-id>", l)}
+    v["commands"] = sorted({*v["commands"], *re.findall(r'"backgroundTaskId":"([\w-]+)"', text)} - back)
+    for x in back: v["what"].pop(x, None)
+    return True
+
+
+def running(sid, e):
     """{key: (words, how to end it)} of all that the program can end itself for a final report; None without psutil"""
+    known = None
+    with Chat(sid) as c:
+        if c.v and news(c.v, e): known = set(c.v["commands"])
     import family; tasks = family.alive(sid)
     if tasks is None: return None
+    if known is not None: tasks = {i: p for i, p in tasks.items() if i in known}      # Claude Code keeps a shell ready for the next command, and helpers have theirs: these look the same, but nobody started them in the background
     stop = lambda n: subprocess.run([sys.executable, os.path.join(ROOT, "jobs", "jobs.py"), "stop", n], capture_output=True, timeout=30).returncode
     return {**{i: (f"command {i}", lambda p=p: family.end(p)) for i, p in tasks.items()}, **{f"{n} {at}": (f"job {n}", lambda n=n: stop(n)) for n, at in jobs(sid).items()}}
 
@@ -313,7 +334,7 @@ def on(e):
     what, sid = e.get("hook_event_name"), str(e.get("session_id") or "")
     if e.get("agent_id") or not sid: return None
     last = what == "PreToolUse" and re.search(r" report=(done|blocked)", str((e.get("tool_input") or {}).get("command", ""))) and ME in str(e["tool_input"]["command"])
-    if last: e["live"] = running(sid)                                      # looked at and ended with the store closed: other chats wait for it
+    if last: e["live"] = running(sid, e)                                      # looked at and ended with the store closed: other chats wait for it
     r = heard(e, sid, what)
     if last and e["live"] and r and r["do"] == "allow":
         bad = [w for w, end in e["live"].values() if end()]
@@ -345,7 +366,7 @@ def event(c, sid, what, e):
             for x in re.findall(r"\((local_[\w-]+)\) (?:finished|was stopped|failed|ended)", str(e.get("prompt"))) if c.v else (): c.v["chats"].pop(x, None)      # a chat it started has ended its turn
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None); c.v["over"] = x in c.v["ended"]      # that one is back
             return {"text": "This is only what the program ended for your final report. Nothing to do and nothing to say: end your turn."} if c.v and c.v["over"] else None
-        c.v = v = c.v or new(); v.update(grace=0, shown=False, **{"more": ""} if re.match(r"/(?:[\w-]+:)?perfect\b", p) else {}, gate="", again=0, told=False, warned=[]); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
+        c.v = v = c.v or {**new(), "read": size(e)}; v.update(grace=0, shown=False, **{"more": ""} if re.match(r"/(?:[\w-]+:)?perfect\b", p) else {}, gate="", again=0, told=False, warned=[]); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
         rule = RULE
         if need == "no": v["gate"] = "answer"; rule = "Words are enough here, so it seems: the gate is open for your answer until the next piece of work. Afterwards: " + RULE
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
@@ -378,7 +399,7 @@ def event(c, sid, what, e):
 
 def stop(v, sid, e):
     """the round wants to end: with an open gate it may, once the visual was shown; with something running it may, in silence; else it goes on"""
-    v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["chats"] = {k: t for k, t in v["chats"].items() if t > time.time() - 7200}; v["what"].update({k: "a chat you started" for k in v["chats"]}); v["commands"] = [str(t.get("id")) for t in e.get("background_tasks") or [] if t.get("command")]; v["warned"] = []; v["runs"], v["shell"], runs = False, False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]; v["rest"] = False
+    v["read"] = size(e); v["what"] = {str(t.get("id")): str(t.get("description") or "")[:60] for t in e.get("background_tasks") or []}; v["chats"] = {k: t for k, t in v["chats"].items() if t > time.time() - 7200}; v["what"].update({k: "a chat you started" for k in v["chats"]}); v["commands"] = [str(t.get("id")) for t in e.get("background_tasks") or [] if t.get("command")]; v["warned"] = []; v["runs"], v["shell"], runs = False, False, bool(v["what"] or e.get("session_crons")); worked = v["n"] > v["from"]; v["rest"] = False
     g = m[1] if (m := re.match(r"Current goal (\d+)", goal(sid))) else ""; v["of"] = {k: v["of"].get(k) or g for k in v["what"]}      # what runs belongs to the goal that was current when its round ended
     if v["over"] and not v["gate"] and not worked and not runs: v["over"] = False; return None      # only the notice about what was ended for the final report
     v["over"] = False; answered = v["gate"] == "answer"

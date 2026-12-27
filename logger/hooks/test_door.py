@@ -102,7 +102,7 @@ start(); said = [ev("Stop", "c", **idle)["stop"] for _ in range(d.TRIES)]; asser
 start(); [(ev("Stop", "c", **idle), use(sid="c")) for _ in range(9)]; assert quiet()                              # but as long as it works it is sent on
 start(); ev("PreCompact", "c"); assert not quiet(); ev("SessionStart", "c", source="compact"); assert quiet()     # the summary of a tidy-up is never held back
 # what the program can end itself: named once, then ended, and only then the gate opens
-real, gone = d.running, []; here = {}; d.running = lambda sid: None if here is None else {k: (f"command {k}", lambda k=k: gone.append(k) or k == "stuck") for k in here}
+real, gone = d.running, []; here = {}; d.running = lambda sid, *_: None if here is None else {k: (f"command {k}", lambda k=k: gone.append(k) or k == "stuck") for k in here}
 cmds = lambda *ids: {"background_tasks": [{"id": i, "description": "bake", "command": "x"} for i in ids], "session_crons": []}
 start(); use("Bash", "c", run_in_background=True); assert gate("done")["do"] == "allow"                            # it is over already
 here = {"b1": 1, "b2": 1}; start(); ev("Stop", "c", **cmds("b1")); r = gate("done"); assert no(r) and "b1 bake" in r["say"] and "b2" in r["say"] and quiet() and not gone, r
@@ -114,6 +114,18 @@ here = {"b5": 1}; start(); assert no(gate("done")); ev("Stop", "c", **cmds("b5")
 here = {"stuck": 1}; start(); gate("done"); r = gate("done"); assert no(r) and "could not be ended" in r["say"] and quiet()
 here = {}; start(); ev("Stop", "c", **busy); assert no(gate("done")) and no(gate("done"))                             # a helper: only Claude can stop it
 here = None; start(); use("Bash", "c", run_in_background=True); assert no(gate("done")); ev("Stop", "c", **cmds("b1")); assert no(gate("done")); d.running = real      # without psutil: as before, Claude does it
+# what runs is what the chat file says was started: not the shell Claude Code keeps ready, not the command of a helper, and a helper that is back is back
+import types; chat = T / "chat.jsonl"; chat.write_text('{"backgroundTaskId":"old"}\n'); at = {"transcript_path": str(chat)}; was, d.running, fam = d.running, real, sys.modules.get("family"); sys.modules["family"] = types.SimpleNamespace(alive=lambda sid: {"spare": 1, "old": 1, "b9": 1}, end=lambda p: 0)
+ev("UserPromptSubmit", "F", prompt="x", **at); use("TodoWrite", "F"); use(sid="F", command=reply(open_q("F"), ("tasks-true",))); ev("Stop", "F", background_tasks=[{"id": "ad1", "description": "check"}], **at)
+def left_(**k): return set(real("F", {**at, **k}))
+assert left_() == set() and left_(transcript_path=str(T / "none")) == {"spare", "old", "b9"}
+with chat.open("a") as f: f.write('{"toolUseResult":{"backgroundTaskId":"b9"}}\n{"text":"{\\"backgroundTaskId\\":\\"spare\\"} <task-notification>\\n<task-id>ad1</task-id>"}\n')
+assert left_() == {"b9"}
+with d.Chat("F") as c: assert list(c.v["what"]) == ["ad1"]      # words about a notice are no notice
+with chat.open("a") as f: f.write('{"type":"queue-operation","operation":"enqueue","content":"<task-notification>\\n<task-id>ad1</task-id>"}\n{"type":"queue-operation","operation":"enqueue","content":"<task-notification>\\n<task-id>b9</task-id>"}\n')
+assert left_() == set()
+with d.Chat("F") as c: assert c.v["what"] == {}
+d.running = was; sys.modules.pop("family") if fam is None else sys.modules.update(family=fam)
 F = T / "shop-status.html"
 def shows(f): start(); gate("done"); F.exists() and os.utime(F, (when(),) * 2); ev("PostToolUse", "c", tool_name="SendUserFile", tool_input={"files": [f]}); return ev("Stop", "c", **idle) is None
 F.write_text("x"); when = lambda: d.time.time() + 2; assert shows(str(F)); when = lambda: d.time.time() - 60; assert not any(map(shows, ("notes.html", str(F), "C:/nothing/fake-status.html")))      # another file, an old one, none

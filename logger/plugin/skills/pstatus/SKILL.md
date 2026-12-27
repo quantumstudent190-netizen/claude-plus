@@ -17,6 +17,7 @@ The same map as owner-audit. The middle answers "Are we done?". Around it: parts
     "steps": {"90/1-engine": {"state": "complete", "proof": ["test_page.py: ALL OK, 14:05"]}}}
    E
    ```
+   **Before you show it**: goals closed first; `problems`, `risks`, `next` and `you` filled after a real look; no raw goal name; then `grep` the made `-chat.html` for "Not checked", "lost" and its answer line. The picture and your words must say the same.
 2. Open the gate: `report=done` (one call; it shows the last list once more). Then show it as a visual in the chat: show_widget with `{"title": "NAME-status", "widget_code": "page: C:/full/path/NAME-status-chat.html"}`. The add-on puts the page in place of that short note, so never read or copy the page yourself. Afterwards your call holds the whole page: that is right, nothing to explain. Its buttons and comments write into the chat box.
    Then SendUserFile `OUT.html`: below the map it holds **everything that is known** about the project, searchable. The chat has no room for all of it.
    The person clicks a box, writes in the field on the map and presses "Send to chat"; the wheel zooms. Tell them so in one line when they never did it.

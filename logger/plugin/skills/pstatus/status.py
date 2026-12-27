@@ -180,6 +180,7 @@ def gather(session, old, now, named=(), home=HOME):
         if size:
             d['answer'] = {'size': build.cut(size[0], build.NAME)}
     if listed is not None:
+        listed = [x for x in listed if x[1].startswith(('running', 'queued'))]     # ended jobs are no work
         d['jobs'] = [{'name': n[:120], 'state': build.cut(s, 60), 'about': f'Goal {g}', 'when': 'started ' + t} for n, s, g, t in listed if g in mine]
         if others := sum(g not in mine for _, _, g, _ in listed):
             d['jobs'].append(f'{others} more of other chats')
