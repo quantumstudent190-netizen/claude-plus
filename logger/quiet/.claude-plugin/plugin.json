@@ -1,1 +1,1 @@
-{ "name": "plus-quiet", "version": "3.2.0", "description": "Part of Claude+: shows only the final report of a job, and puts a saved page into the chat", "author": { "name": "Lemwright" }, "license": "LicenseRef-Claude-Plus-1.0" }
+{ "name": "plus-quiet", "version": "3.6.0", "description": "Part of Claude+: asks what the job is, puts the right skills in, waits for the keeper, shows only answers", "types": "./types/index.d.ts", "author": { "name": "Lemwright" }, "license": "LicenseRef-Claude-Plus-1.0" }
