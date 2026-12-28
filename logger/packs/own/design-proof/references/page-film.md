@@ -27,3 +27,5 @@ A test by code at about ten sizes: words on words, a thing under words, every bu
 | A long jump rushed through every scene | jump close to the place, then glide |
 | The page was made small in the middle of the film | the film's handlers stop; the normal page keeps its words and the last answers |
 | After the film the header was gone | it stays, with a solid ground |
+
+**Scrolling always moves the picture** (the person, on a page whose movement came in blocks: "everything should be continuous, no static points"). No scene has a stretch where it only stands: the eye goes on around the things at one speed, words drift along, and the change to the next scene begins while this one is still there. The film is short: about one screen height of scrolling for each scene. Proof: a program holds time still, steps through the scrolling and names every place where the picture does not change. A first version had 172 still places of 475.
