@@ -1,0 +1,32 @@
+{
+ "about": "Every handle the brain may move. values: the only ones allowed; normal: what counts without the brain; rest: fewest minutes between two moves; by: the facts that tell whether it helped; read: who reads it. never: words no lever may touch.",
+ "never": ["pay", "money", "spend", "buy", "publish", "post", "release", "upload", "send", "delete", "remove", "password", "secret", "token", "code", "permission", "allow", "right", "security", "rule", "shutdown", "log", "ask", "account", "guard", "goal"],
+ "levers": {
+  "door.every": {"values": [8, 12, 16, 24], "normal": 12, "rest": 30, "by": ["failed", "repeat", "tokens"], "read": "hooks/door.py EVERY", "does": "actions from one question of the door to the next"},
+  "door.unsure": {"values": [0.2, 0.35, 0.5], "normal": 0.35, "rest": 30, "by": ["failed", "repeat", "stopped", "tokens"], "read": "judge/judge.py", "does": "how sure the judge must be before a skill stays away; lower loads more"},
+  "rounds.first": {"values": [3, 5, 7], "normal": 5, "rest": 60, "by": ["failed", "repeat", "tokens"], "read": "hooks/door.py CAP[0]", "does": "rounds of a search for perfect before Claude decides; the end at 10 stays"},
+  "helpers.most": {"values": [1, 2, 4, 6], "normal": 2, "rest": 30, "by": ["done", "failed", "tokens", "busy"], "read": "the text about helpers", "does": "how many helpers side by side are advised"},
+  "helpers.model": {"values": ["small", "fitting"], "normal": "fitting", "rest": 30, "by": ["done", "failed", "tokens"], "read": "the text about helpers", "does": "small = the small model whenever it can do it; fitting = by kind of work"},
+  "jobs.order": {"values": ["first come", "short first"], "normal": "first come", "rest": 30, "by": ["done", "jobfail"], "read": "jobs/jobs.py", "does": "who is next in the line of heavy jobs"},
+  "jobs.low": {"values": [false, true], "normal": false, "rest": 30, "by": ["done", "busy"], "read": "jobs/jobs.py --low", "does": "start heavy jobs with low priority"},
+  "kaggle.share": {"values": [0.25, 0.5, 1.0], "normal": 1.0, "rest": 60, "by": ["done", "jobfail"], "read": "kaggle/kaggle_run.py places", "does": "part of the notebooks the person allows that may run at once; never more than they allow"},
+  "room.claude": {"values": [40, 50, 60], "normal": 60, "rest": 10, "by": ["done", "busy"], "read": "watchdog/containers.py claude", "does": "percent of the PC for Claude's work while a game runs; a ceiling the person set wins"},
+  "room.apps": {"values": [70, 80, 90], "normal": 90, "rest": 10, "by": ["busy"], "read": "watchdog/containers.py apps", "does": "percent of the PC for programs in the background while a game runs; a ceiling the person set wins"},
+  "mind.long": {"values": [6000, 10000, 16000], "normal": 10000, "rest": 30, "by": ["repeat", "failed", "tokens"], "read": "mind/mind.py LONG", "does": "letters of a command's answer before the middle is cut out"},
+  "mind.load": {"values": [40000, 60000, 80000], "normal": 80000, "rest": 30, "by": ["repeat", "tokens"], "read": "mind/mind.py BUDGET", "does": "most letters one load may bring"},
+  "improve.again": {"values": [3, 5, 8], "normal": 5, "rest": 60, "by": ["repeat"], "read": "improve/issues.py AGAIN", "does": "how often the same action comes before it is called odd"},
+  "notebook.alive": {"values": [10, 15, 30], "normal": 15, "rest": 60, "by": ["failed"], "read": "logger/logger.py ALIVE_MIN", "does": "minutes without a sign before a chat no longer counts as alive"}
+ },
+ "none": {
+  "switcher": "the person's own rule says when to change the account",
+  "timers": "times are set by the person",
+  "tidy-ups": "Claude Code reads that size only when it starts",
+  "reports": "their form is the person's own wish",
+  "browser": "it acts on the web, in the person's name",
+  "quiet": "what the person sees is their choice",
+  "packs": "which skills exist is their choice; which one is loaded is the judge's work",
+  "plugin": "texts, nothing to set",
+  "usage-feed": "only reads",
+  "folder and logger protection": "a guard is never a lever"
+ }
+}
