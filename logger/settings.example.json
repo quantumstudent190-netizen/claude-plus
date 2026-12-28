@@ -176,7 +176,7 @@
         ]
       },
       {
-        "matcher": "startup|resume",
+        "matcher": "resume",
         "hooks": [
           {
             "type": "command",

@@ -1,7 +1,8 @@
 # Changes
 
-## 3.5.1
+## 3.6.0
 
+- Planned runs and other chats that start by themselves no longer hang at their start. A listener of Claude+ kept them waiting until the app gave up after about 16 minutes ("The session stopped responding").
 - The door no longer takes Claude's word on which skill fits your message. In three days of our own use Claude answered "no" to 94 of 100 of its questions, because no is less work. What the small quick model picks from your list of skills is now loaded with the answer, whatever Claude says.
 
 ## 3.5.0
