@@ -45,6 +45,17 @@ test('goal: a full disk stops nothing', async ($, on) => { await hear($, on, 'bu
 for (const p of ['', '<system-reminder>x</system-reminder>', '<task-notification>x', '/compact', '[SYSTEM NOTIFICATION] x']) test('goal: not asked for ' + JSON.stringify(p), async ($, on) => { expect((await hear($, on, p, 'yes')).asked).toEqual([]) })
 test('goal: not asked for a helper', async ($, on) => { expect((await hear($, on, 'build', 'yes', { more: { agent_id: 'h' } })).asked).toEqual([]) })
 
+const sent = async ($: any, on: any, kind: string, o: any = {}) => {
+  const wrote: any[] = []; let went = 0
+  on('session.id', () => ({ value: 'chat' }) as any)
+  on('fs.write', (_: any, e: any) => { if (o.noDisk) throw new Error('x'); wrote.push([way(e).split('/').pop(), e.text]); return { value: undefined } as any })
+  on('prompt.submit', (_: any, e: any) => { went++; return { text: e.text } as any })
+  await $.prompt.submit({ text: 'hello', wait: false, origin: { kind } }); expect(went).toBe(1)
+  return wrote
+}
+for (const kind of ['composer', 'bridge', 'sdk', 'peer', 'task-notification']) test('sender: the door hears who wrote it: ' + kind, async ($, on) => { expect(await sent($, on, kind)).toEqual([['chat.who', kind]]) })
+test('sender: a full disk stops nothing', async ($, on) => { expect(await sent($, on, 'sdk', { noDisk: true })).toEqual([]) })
+
 const LIST = 'bake: Bread, every kind\ntailor:sew: Socks'
 const pick = async ($: any, on: any, said: any, list: any = LIST) => {
   const asked: any[] = [], wrote: any[] = []

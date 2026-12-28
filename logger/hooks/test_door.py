@@ -225,10 +225,21 @@ use("TodoWrite", "AF"); use(sid="AF", command=reply(open_q("AF"), ("tasks-true",
 assert flag("yes")["do"] == "allow"; gate("answer", "AF"); r = card(); assert no(r) and "still wait for them" in r["say"] and not no(use(sid="AF")) and no(ev("PreToolUse", "AF", tool_name="SendUserFile", tool_input={}))
 was_, d.left = d.left, lambda sid: ["7"]; r = gate("blocked", "AF"); assert no(r) and "7" in r["say"]; d.left = lambda sid: []; assert gate("blocked", "AF")["do"] == "allow"; d.left = was_
 assert any(d.AFK in (use(sid="AF") or {"say": ""})["say"] for _ in range(d.EVERY + 1))
-assert "off now" in ev("UserPromptSubmit", "AF", prompt="here")["text"] and "off now" not in ev("UserPromptSubmit", "AF", prompt="here")["text"]; flag("yes"); assert "off" in flag("no")["say"]
+def mail(who, words="here", age=0):      # a message, and what Claude Code says about its sender
+    f = T / "quiet/AF.who"; f.unlink(missing_ok=True)
+    if who is not None: f.write_text(who); os.utime(f, (d.time.time() - age,) * 2)
+    r = ev("UserPromptSubmit", "AF", prompt=words); assert not f.exists()
+    with d.Chat("AF") as c: return c.v["afk"], (r or {"text": ""})["text"]
+for who in d.PERSON: flag("yes"); on, t = mail(who); assert not on and "off now" in t, who; assert "userafk" not in mail(who)[1]      # their own message ends it, and is told once
+for who in ("peer", "peer-send-message", "task-notification", "scheduled-trigger", "projects-relay", "channel", "coordinator", "observer", "observer-activity", "auto-continuation", "a new word"): flag("yes"); assert mail(who) == (True, ""), who      # a helper, another chat, a finished job, a planned run
+for who, age in ((None, 0), ("", 0), ("unclassified", 0), ("plugin", 0), ("sdk", 90)): flag("yes"); on, t = mail(who, age=age); assert on and "userafk stays on" in t and "userafk=no" in t, who      # nobody can say: it stays on, and Claude can end it
+for words in ("<task-notification>x", "<agent-message from=\"a1\">report", "<teammate-message x", "Another Claude session sent a message:\nhi", "[SYSTEM NOTIFICATION", "I hit my usage limit while you were working, but it has reset now. Please continue from where you left off."):
+    for who in (None, "sdk", "unclassified"): flag("yes"); assert mail(who, words) == (True, ""), words
+assert "off" in flag("no")["say"]
 with d.Chat("AF") as c: assert c.v["afk"] is False
-flag("yes"); ev("UserPromptSubmit", "AF", prompt="<task-notification>x")
-with d.Chat("AF") as c: assert c.v["afk"] is True      # a notice is no person
+# the away text stands behind every skill while the flag is on, printed or opened with the Skill tool; not without it
+opened = lambda: (ev("PreToolUse", "AF", tool_name="Skill", tool_input={"skill": "claude-plus:perfect"}) or {"say": ""})["say"] or ""
+assert d.AWAY not in opened(); flag("yes"); assert opened() == d.AWAY; flag("no")
 for bad in ("yes; ls", "maybe", "yes "): flag("no"); flag(bad + "x"); c = d.Chat("AF"); c.__enter__(); assert not c.v["afk"]; c.__exit__(None)
 # random chats against the rules, kept in memory
 R = random.Random(1); calls = 0; d.goal = lambda sid, every=False: ""; d.there = list
@@ -255,7 +266,7 @@ assert "ponytail" in use(sid="p")["say"]; done("ponytail", "p"); assert use(sid=
 ev("UserPromptSubmit", "p", prompt="x"); use(sid="p", command=reply(open_q("p"), {"planmode"})); assert say("p", "planmode=yes") == "Heard.\n" and say("", "a=yes") == "Heard.\n" and use(sid="p") is None      # loaded: not again
 # the log holds all of it, and no word of a person
 ev("UserPromptSubmit", "p", prompt="SECRETWISH"); no(use("Edit", "p")); use(sid="p", command=reply(open_q("p"))); use(sid="p"); ev("Stop", "p", **busy); ev("Stop", "p", **idle); ask_gate("done", "p"); out = say("p", "log", "p")
-for x in ("message  small model: yes", "asked    planmode laziness", "answer   planmode=yes", "printed  planmode", "skill    ponytail", "refused  Edit: no.", "gate     report=done", "end      waits: bake", "end      sent back"): assert x in out, (x, out)
+for x in ("message  from ?; small model: yes", "asked    planmode laziness", "answer   planmode=yes", "printed  planmode", "skill    ponytail", "refused  Edit: no.", "gate     report=done", "end      waits: bake", "end      sent back"): assert x in out, (x, out)
 assert "SECRETWISH" not in out and " c " not in out and "0 lines: nothing" in say("p", "log", "nochat") and len(say("", "log", "all").splitlines()) > len(out.splitlines())
 def run(e): return subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf8"), json.dumps({"session_id": "e", **e})
 E = {"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {}}; ps = [run(E) for _ in range(8)]

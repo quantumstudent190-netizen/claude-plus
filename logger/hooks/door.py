@@ -36,7 +36,8 @@ REPORTS = SHOWN + ("Skill", "ToolSearch", "TodoWrite", "mcp__ccd_turn__update_pl
 CHANGES = ("Edit", "Write", "NotebookEdit")
 LISTS = ("mcp__ccd_turn__update_plan", "TodoWrite", "TaskCreate", "TaskUpdate")      # the task list, by the names it has in the app and in the terminal
 LOOK = {"Read", "Grep", "Glob", "Skill", "ToolSearch", "AskUserQuestion", "TodoWrite", "mcp__ccd_turn__update_plan"}
-AUTO = ("<task-notification", "<scheduled-task", "<cross-session-message", "<side-sessions-event", "<ci-monitor-event", "<local-command", "<command-", "[SYSTEM NOTIFICATION", "Another Claude session sent")
+AUTO = ("<task-notification", "<scheduled-task", "<cross-session-message", "<side-sessions-event", "<ci-monitor-event", "<local-command", "<command-", "[SYSTEM NOTIFICATION", "Another Claude session sent", "<agent-message", "<teammate-message", "I hit my usage limit while you were working, but it has reset now.")
+PERSON = ("composer", "bridge", "sdk"); UNSURE = ("", "unclassified", "plugin")      # who sent a message, in Claude Code's own words (quiet/hooks/register.ts writes it down); every other word is a program, a helper or another chat
 LAST = ("Every wish in the newest messages is done, or you name it as not done. They asked for perfect: never come back with a list of what is weak; cure it first, and again, until a fresh helper finds nothing, or only small, not very significant points (name those in one line). Only what is proved impossible, or what only they can do, is told.",
         "Everything that tells how it works says the new way: guides, texts, help, change list, skills, memory, rules, notebook, site. Search for the old words, in this project and in every place your change reaches.",
         "A fresh helper checked the result and said complete (skill second-check).",
@@ -147,6 +148,16 @@ def needs(sid):
     except OSError: return ""
 
 
+def sender(sid):
+    """who sent the message that just came, as Claude Code itself knows it; "" when the add-on did not say"""
+    f = os.path.join(QUIET, re.sub(r"[^\w-]", "", sid) + ".who")
+    try:
+        with open(f, encoding="utf-8") as x: word = x.read().strip()
+        now = os.path.getmtime(f) > time.time() - 60; os.remove(f)
+        return word if now else ""
+    except OSError: return ""
+
+
 def served(sid, since):
     """has the keeper written a goal, or a step of a goal, for this chat after that moment?"""
     try:
@@ -185,6 +196,7 @@ def left(sid):
 PY = "python" if os.name == "nt" else "python3"
 def command(names): return f'{PY} "{ME}" ' + " ".join(f"{n}=yes|no" for n in names)
 AFK = "userafk is on: they are away, work alone. Never ask: take the safest best way yourself, note it as chosen for you, and name it in the final report. Paying, publishing or deleting without their yes, passwords and codes still wait for them: have the keeper mark that step \"waits: owner\" and take the next one."
+AWAY = "They are away (userafk). Where this skill asks them something, waits for them or wants their approval: take the best option yourself, always the bigger one; never guess that something can be left out. Write it down as chosen for you. Paying, publishing or deleting without their yes, passwords, codes and robot checks still wait for them."
 NEED = "This message needs a goal, or a step in an open one: the logger-keeper writes it small, with a proof that can be measured and the skills for it. While the rounds of a search for perfect run: a goal of its own, at the end of the queue."
 GATE = f'{PY} "{ME}" report=done|blocked|answer'
 RULE = f"This chat is quiet: they see nothing you write until you open the gate with {GATE} (one call, alone in its command. answer = they asked or told you something: answer at once in a few lines, also in the middle of the work and while things run; how the work goes only when they asked; then go on. done = everything is finished; what this chat still has running is named once, then ended. blocked = nothing at all can go on before they decide). To wait for something that runs, end your turn with the one word \"waiting\"; an empty end makes the program ask again."
@@ -324,10 +336,10 @@ def before(v, sid, tool, inp, live=None):
                 v["need"], v["nudged"] = time.time(), 0; v["ask"] = there([x for x in START if x not in said]) if v["n"] - v["started"] >= EVERY else []; v["started"], v["grace"] = v["n"], GRACE      # wishes in a row: asked once
                 return "allow", f"{now} {NEED}".strip() + (f" Before it is planned, the door asks once more: {command(v['ask'])}" if v["ask"] else "")
             return "allow", now
-        if tool in LOOK: return None, ""
+        if tool in LOOK: return None, AWAY * (tool == "Skill" and v["afk"])
         if v["grace"] < 1: return "deny", WAIT + command(v["ask"])
         v["grace"] -= 1
-    if tool in LOOK: return None, ""
+    if tool in LOOK: return None, AWAY * (tool == "Skill" and v["afk"])
     if v["owed"]: return "deny", owes(v)
     if tool in ("mcp__ccd_session_mgmt__archive_session", "mcp__ccd_session_mgmt__stop_session"): v["chats"].pop(str(inp.get("session_id")), None); v["what"].pop(str(inp.get("session_id")), None)
     if tool in STARTS or inp.get("run_in_background"): v["shell" if tool in ("Bash", "PowerShell") else "runs"] = True
@@ -373,12 +385,13 @@ def event(c, sid, what, e):
     """what the door says to one event; on() writes it into the log"""
     if c.v and what in ("UserPromptSubmit", "PreToolUse"): c.v["rest"] = False      # at work again: wake.py has nothing to say
     if what == "UserPromptSubmit":
-        if not (p := said(e.get("prompt"))):
+        who = sender(sid)
+        if not (p := said(e.get("prompt"))) or who not in PERSON + UNSURE:
             for x in re.findall(r"\((local_[\w-]+)\) (?:finished|was stopped|failed|ended)", str(e.get("prompt"))) if c.v else (): c.v["chats"].pop(x, None)      # a chat it started has ended its turn
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None); c.v["over"] = x in c.v["ended"]      # that one is back
             return {"text": "This is only what the program ended for your final report. Nothing to do and nothing to say: end your turn."} if c.v and c.v["over"] else None
-        c.v = v = c.v or {**new(), "read": size(e)}; v.update(grace=0, shown=False, **{"more": ""} if re.match(r"/(?:[\w-]+:)?perfect\b", p) else {}, gate="", again=0, told=False, warned=[]); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", "small model: " + (need or "no answer"))
-        rule = "userafk is off now, for they wrote. They are still away: switch it on again. " * v["afk"] + (f'They say they are away? Then first: {PY} "{ME}" userafk=yes (alone in its command). ' if re.search(r"(?i)\bafk\b", p) else "") + RULE; v["afk"] = False
+        c.v = v = c.v or {**new(), "read": size(e)}; v.update(grace=0, shown=False, **{"more": ""} if re.match(r"/(?:[\w-]+:)?perfect\b", p) else {}, gate="", again=0, told=False, warned=[]); v["fit"] = [x for x in fits(sid) if x.rsplit(":", 1)[-1] not in v["loaded"]]; listed(sid, e); need = needs(sid); now = goal(sid); c.note("message", f"from {who or '?'}; small model: " + (need or "no answer")); sure = who in PERSON
+        rule = ("userafk is off now, for they wrote. They are still away: switch it on again. " if sure else f'userafk stays on: nobody can say whether they wrote this themselves. They did, and are here again: {PY} "{ME}" userafk=no (alone in its command). ') * v["afk"] + (f'They say they are away? Then first: {PY} "{ME}" userafk=yes (alone in its command). ' if re.search(r"(?i)\bafk\b", p) else "") + RULE; v["afk"] = v["afk"] and not sure
         if need == "no": v["gate"] = "answer"; rule = "Words are enough here, so it seems: the gate is open for your answer until the next piece of work. Afterwards: " + RULE
         m = re.match(r"/(?:[\w-]+:)?([\w-]+)(?=\s|$)", p)
         if m and m[1] in ("planmode",) + HABITS: v["loaded"] = sorted({*v["loaded"], m[1]})
@@ -454,7 +467,7 @@ def main():
             for n in list(v["owed"]):
                 t = text(n)
                 if len(t) > room: continue                                # stays owed: the Skill tool brings it
-                print(t); room -= len(t); v["owed"].remove(n); v["loaded"] = sorted({*v["loaded"], n}); c.note("printed", n)
+                print(t + f"\n{AWAY}\n" * v["afk"]); room -= len(t); v["owed"].remove(n); v["loaded"] = sorted({*v["loaded"], n}); c.note("printed", n)
         print("Heard."); return
     e = json.load(sys.stdin)
     try: r = on(e)
