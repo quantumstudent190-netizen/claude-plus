@@ -100,8 +100,7 @@
      ],
      "next": "size",
      "more": [
-      "design-proof",
-      "doc-coauthoring"
+      "design-proof"
      ]
     }
    }
@@ -169,9 +168,6 @@
     "Only questions and texts": {
      "skills": [
       "good-habits"
-     ],
-     "more": [
-      "doc-coauthoring"
      ]
     }
    }

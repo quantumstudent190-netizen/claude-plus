@@ -97,6 +97,7 @@ jobs:
           Start-Sleep 5; $dog = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'watchdog\.py' }); if (-not $dog) { throw 'the PC watchdog does not run' }
           python "$p\logger\test_full_log.py"; if ($LASTEXITCODE) { throw 'the full log went wrong' }
           python "$p\kaggle\test_kaggle.py"; if ($LASTEXITCODE) { throw 'the Kaggle runner went wrong' }
+          python "$p\hooks\test_tree.py" real; if ($LASTEXITCODE) { throw 'the tree of questions went wrong' }
           python "$p\packs\test_packs.py" real; if ($LASTEXITCODE) { throw 'the skill packs went wrong' }
           $six = Get-Content "$HOME\.claude\plugins\installed_plugins.json" -Raw; foreach ($n in 'claude-md-management', 'claude-code-setup', 'feature-dev', 'pr-review-toolkit', 'code-simplifier', 'session-report') { if ($six -notmatch "$n@claude-plugins-official") { throw "$n did not come with the install" } }
           python -m claude_real_video --help | Out-Null; if ($LASTEXITCODE) { throw 'the video program is missing' }

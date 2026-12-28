@@ -1,4 +1,5 @@
-"""packs/tree.json: every way through the questions ends, names only skills that exist, and stays small enough for Claude's memory."""
+"""packs/tree.json: every way through the questions ends, names only skills that exist, and stays small enough for Claude's memory.
+python test_tree.py real    after an install: every skill must be on this PC"""
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import skill_list
@@ -23,12 +24,14 @@ def known():
     return {**skill_list.files(), **out}
 
 
+# when.json has a line for each skill we bring, those too that come only with an install (tools/test_when.py holds it to that)
+OURS = set(json.load(open(os.path.join(os.path.dirname(HERE), "packs", "when.json"), encoding="utf-8"))) if sys.argv[1:] != ["real"] else set(); away = set()
 F = known(); all_ways = list(ways(T["start"])); used = {q for q in Q}; n = big = 0
 for q, x in Q.items():
     assert 2 <= len(x["options"]) <= 4, f"{q}: a card takes 2 to 4 answers"; assert len(x["head"]) <= 12, q
 for w in all_ways:
     names = sorted({s for _, o in w for s in o["skills"]}); assert names, w
-    gone = [s for s in names + [m for _, o in w for m in o.get("more", [])] if s not in F]; assert not gone, f"{[l for l, _ in w]}: no such skill {gone}"
-    size = sum(len(open(F[s], encoding="utf-8", errors="replace").read()) for s in names) // 4; big = max(big, size)
+    gone = [s for s in names + [m for _, o in w for m in o.get("more", [])] if s not in F and s not in OURS]; assert not gone, f"{[l for l, _ in w]}: no such skill {gone}"
+    size = sum(len(open(F[s], encoding="utf-8", errors="replace").read()) for s in names if s in F) // 4; away |= {s for s in names if s not in F}; big = max(big, size)
     assert size <= MOST, f"{[l for l, _ in w]}: {size} tokens"
-print(f"{len(all_ways)} ways, the biggest {big} tokens: ALL OK")
+print(f"{len(all_ways)} ways, the biggest {big} tokens: ALL OK" + (f" (not on this PC, so not weighed: {', '.join(sorted(away))})" if away else ""))

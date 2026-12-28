@@ -24,7 +24,7 @@ L.state_set("todo", f"goal {g[0]}/1-do", "do it; skills: none", "chat"); (r / "o
 o = [V.hand_over(L, x, r, "chat") for x in g[:4]]; f = [Path(x["folder"]) for x in o]
 assert len(set(f)) == 4 and "do it" in o[0]["brief"] and "wish 0" in o[0]["brief"] and "1 changed files" in o[0]["note"] and V.of_helper(json.dumps({"content": o[1]["brief"]})) == g[1]
 no(lambda: V.hand_over(L, g[0], r, "chat"), "already"); no(lambda: V.deliver(L, g[0]), "nothing to deliver")
-import door; door.NOTEBOOK = str(L.DB); assert door.left("chat") == [str(g[4])] and f"goal {g[4]}:" in door.goal("chat"), door.goal("chat")      # the main chat works on the one that is left
+import plus; plus.NOTEBOOK = str(L.DB); left = lambda: plus.open_({"sid": "chat"}, False)["goals"]; assert left() == [g[4]] and f"Goal in work {g[4]}:" in plus.current("chat")[0], plus.current("chat")      # the main chat works on the one that is left
 
 
 def hook(name, **e):
@@ -56,7 +56,7 @@ o = V.hand_over(L, g[4], r, "chat"); w = Path(o["folder"]); (w / "late.txt").wri
 assert subprocess.run(["git", "-C", str(r), "rebase", "far"], capture_output=True).returncode; no(lambda: V.deliver(L, g[4]), "is being rebased"); sh(r, "rebase", "--abort"); assert w.exists() and sh(r, "log", "-1", "--format=%s") == "x"
 old = os.getcwd(); os.chdir(w); no(lambda: V.deliver(L, g[4]), "Step out first"); os.chdir(old); sh(r, "remote", "set-url", "origin", str(T / "gone.git"))
 d = V.deliver(L, g[4]); assert "could not be reached" in d["left behind"][0] and len(d["left behind"]) == 1 and (r / "late.txt").exists() and not w.exists(), d; sh(r, "remote", "set-url", "origin", str(up))
-assert set(door.left("chat")) == {str(x) for x in g}                       # delivered: the main chat checks and closes them
+assert set(left()) == set(g)                       # delivered: the main chat checks and closes them
 
 # a helper that ends without delivering is told once; then the goal goes back, its work stays
 o = V.hand_over(L, g[4], r, "chat"); w = Path(o["folder"]); (w / "half").write_text("h"); chat = T / "agent-1.jsonl"; chat.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": o["brief"]}}, ensure_ascii=False) + "\n", encoding="utf-8")
