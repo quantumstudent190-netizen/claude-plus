@@ -57,7 +57,7 @@ def whole():
             box("Commands", "Done the same way each time, by a program", menu), box("Helpers", "Other models that do a part", agents()),
             box("Guards", "They stop damage", here("folder_guard.py", "logger_guard.py", "own_guard.py", "never.py")),
             box("Around it", "They run by themselves", here("prompt_memory.py", "after_compact.py", "wake.py", "helper_end.py", "web_route.py", "log_calls.py", "afk_answer.py"))]),
-        box("The answer door", "Claude may only talk at the very end.", [ask("Is a goal of this chat open?", "Goals that wait for you do not count", [
+        box("The answer", "Claude may only talk at the very end.", [ask("Is a goal of this chat open?", "Goals that wait for you do not count", [
             box("Yes", "", [box("Words stay hidden, the work goes on", kind="stop")], "way", True),
             box("No", "", [ask("Does something still run?", "", [box("Yes", "", [box("Claude waits in silence", kind="stop")], "way", True), box("No", "", [box("The answer is shown")], "way", True)])], "way", True),
             box("Only you can decide", "", [box("A question card, at any time")], "way", True)])], flow=True),

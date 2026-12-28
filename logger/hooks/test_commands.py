@@ -16,8 +16,10 @@ with tempfile.TemporaryDirectory() as d:
         assert argv[1] == "-c" or os.path.isfile(argv[1]), (n, argv)
         if most is not None: code, said = call(n, "a " * (most + 1)); assert code and f"/{n}" in said, (n, said)
         if least: code, said = call(n); assert code and f"/{n}" in said, (n, said)
-    assert "quote is open" in call("find", 'a "b')[1] and "There are:" in call("nope")[1] and "ends in .json" in call("planpage", "x.txt", d)[1]
+    assert "quote is open" in call("note", 'a "b')[1] and "There are:" in call("nope")[1] and "ends in .json" in call("planpage", "x.txt", d)[1]
     code, r = call("keeper", "I want \"it\" {so} & <that>"); assert code == 0 and r["say"].endswith("I want \"it\" {so} & <that>"), r
+    for name, line, want in (("find", " the person's \"words\" ", ["the person's \"words\""]), ("keeper", "don't forget", ["don't forget"]), ("timer", '"friday 19:30" call "Jo" \\ it\'s late', ["friday 19:30", 'call "Jo" \\ it\'s late']), ("timer", "35m x", ["35m", "x"]), ("timer", "35m", ["35m"]),
+                             ("note", '"it\'s" "say \\"hi\\" # C:\\new"', ["it's", 'say "hi" # C:\\new']), ("video", 'C:\\a\\new "x y" l', ["C:\\a\\new", "x y", "l"]), ("goals", " ", [])): assert c.split(name, line) == want, (name, c.split(name, line))
     here = os.path.join(d, "a b é"); os.mkdir(here); code, r = call("diagram", "", here); page = os.path.join(here, "claude-plus-diagram-chat.html"); assert code == 0 and page.replace("\\", "/") in r["say"], r
     t = open(page, encoding="utf-8").read()
 texts = [html.unescape(x) for x in re.findall(r"<b>(.*?)</b>", t)]; tree = json.load(open(os.path.join(ROOT, "packs", "tree.json"), encoding="utf-8"))

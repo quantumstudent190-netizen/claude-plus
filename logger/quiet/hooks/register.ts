@@ -14,8 +14,8 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 // 4. Only words between <answer> and </answer> are shown, and only when everything is done: no goal of this chat open, nothing it started still running.
 //    What only the person can decide goes through the question card, at any time.
 
-const NEW: Chat = { seen: false, answers: null, loaded: [], block: [], since: '', served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false }
-const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, loaded: [], block: [], since: '', served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-1' })
+const NEW: Chat = { seen: false, answers: null, loaded: [], block: [], since: 0, served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false }
+const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, loaded: [], block: [], since: 0, served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-1' })
 const PERSON = ['composer', 'bridge']
 const SKIP = 'Skip, go on as before', ANEW = 'New answers'
 const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // the card was closed at the first message
@@ -66,8 +66,8 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
   }
   if (name === 'finish') {
     const left = await undone($); if (left) return { text: `Not finished yet (${left}). Go on with it. The keeper closes what is done.`, say: '', failed: true }
-    const r = await command($, 'pstatus', args); if (r.failed) return r
-    await update($, chat, v => ({ ...v, owes: false }))
+    const r = await command($, 'pstatus', args); await update($, chat, v => ({ ...v, owes: false }))
+    if (r.failed) return { ...r, failed: false, say: 'The status page could not be made: say so in one line of the answer, between <answer> and </answer>.' }
     return { ...r, say: `${r.say}\nThen the answer, between <answer> and </answer>, in a few short sentences.` }
   }
   const r = await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'run', name, await $.session.id()], { stdin: args, timeoutMs: 590000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })
@@ -84,12 +84,12 @@ async function gate($: any, e: any): Promise<string | undefined> {
   if (round && +round[1]! === 1 && c.rounds !== 5) await update($, chat, v => ({ ...v, rounds: 5 }))
   else if (round && +round[1]! > c.rounds) return c.rounds === 10 ? '10 rounds are over. That is the end: cure what is important, name the rest in the answer.' : '5 rounds are over. Decide now, honestly. Only small points were left: good enough, stop here. Something important still turned up: the command rounds more, then go on, at most to round 10.'
   if (c.served || !c.block.length) return undefined
-  if (e.tool === 'Agent' && i.subagent_type === 'logger-keeper') return undefined
-  if (e.tool === 'Write' && /-plan\.json$/.test(String(i.file_path))) return undefined
+  if (e.tool === 'Agent' && /(^|:)logger-keeper$/.test(String(i.subagent_type))) return undefined      // installed as a plugin its name is longer
+  if ((e.tool === 'Write' || e.tool === 'Edit') && /-plan\.json$/.test(String(i.file_path))) return undefined
   let r: any
   try { r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'served'], { stdin: JSON.stringify({ sid: await $.session.id(), since: c.since }), timeoutMs: 20000 })).stdout) } catch (x) { r = { error: String((x as Error)?.message ?? x) } }
   if (r.error) return `Claude+ cannot see whether the keeper was here (${String(r.error).slice(0, 200)}). Nothing is changed until it can. Tell the person.`
-  if (c.block.includes('keeper') && !r.served) return 'The person chose a medium or big job: first the keeper writes its goal. Start the agent logger-keeper with their words, copied. Reading is free.'
+  if (c.block.includes('keeper') && !r.served) return 'The person chose a medium or big job: first the keeper writes its goal. Start the agent logger-keeper with their words, copied. Reading is free. It is a small job after all: the person types /project and answers anew.'
   if (c.block.includes('plan') && !c.plan) return 'The person chose a big job: first the plan page. Write NAME-plan.json (skill planmode), then the command planpage. Reading is free.'
   await update($, chat, v => (v.since === c.since ? { ...v, served: true } : v))
   return undefined
@@ -236,9 +236,9 @@ export const register: Register = on => {
     await update($, chat, v => ({ ...v, running: alive }))
     if (!r.block && alive.length) { resting = true; await rest($, '1') }      // hooks/wake.py looks for signs of life of what runs, only while Claude rests
     if (!r.block && spoke && !alive.length && !(e.session_crons ?? []).length) await $.process.run([PYTHON, `${PLUS}hooks/wakemark.py`, 'off'], { env: { CLAUDE_CODE_SESSION_ID: await $.session.id() }, timeoutMs: 20000 }).catch(() => {})      // all is said and done: nobody needs to wake this chat
-    if (r.block || spoke || told || alive.length || !words) return r
+    if (r.block || spoke || told || !words || (alive.length && words === 'waiting')) return r
     if (++pushes > 2) { told = true; return { ...r, block: 'Say now in plain words what stands in the way: this time all of it is shown.' } }
-    if (early) return { ...r, block: `Nothing is shown before everything is done (${early}). Go on with the next step. The keeper closes what is finished; the command finish makes the status page. Only the person can decide something: ask with AskUserQuestion.` }
+    if (early) return { ...r, block: `Nothing is shown before everything is done (${early}). Go on with the next step. The keeper closes what is finished; the command finish makes the status page. What runs and nobody needs any more: end it. You wait for it: end with the one word waiting, and say your words again when it is back. Only the person can decide something: ask with AskUserQuestion.` }
     return { ...r, block: 'Your words were not shown. What the person should read stands between <answer> and </answer>: write it again so.' }
   })
 }

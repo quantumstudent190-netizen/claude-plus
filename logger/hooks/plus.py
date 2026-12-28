@@ -113,6 +113,6 @@ def served(e):
 
 if __name__ == "__main__":
     sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
-    try: r = {"answers": answers, "skills": skills, "served": served, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    try: r = {"answers": answers, "skills": skills, "served": served, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
     except Exception as x: r = {"error": f"{type(x).__name__}: {x}"}
     print(json.dumps(r, ensure_ascii=False))

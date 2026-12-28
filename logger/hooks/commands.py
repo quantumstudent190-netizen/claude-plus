@@ -2,7 +2,7 @@
   python commands.py list                  the table as JSON, for quiet/hooks/register.ts
   python commands.py run NAME              arguments as one line on stdin; prints what came out
 run  = a program does all of it.   say = Claude has a part in it: these words go to Claude.   Both = first the program, then the words."""
-import json, os, shlex, subprocess, sys
+import json, os, re, shlex, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 LOG, JOBS = ["logger/logger.py"], ["jobs/jobs.py"]
 SHOW = 'Show the page: show_widget with {"title": "%s", "widget_code": "page: {page}"}. Then one line on what they see.'
@@ -54,15 +54,22 @@ def program(name, args, env):
     elif p == ["backup"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; m.backup({os.path.join(ROOT, 'logger', 'logger.db')!r}); print('The notebook is saved.')"]
     elif p == ["jobs"]: argv = [os.path.join(ROOT, "jobs", "jobs.py"), *(["status", args[0]] if args else ["ls", "--all"])]
     else:
-        if name in ("find", "timer"): args = [" ".join(args)] if name == "find" else [args[0], " ".join(args[1:])]
         argv = [os.path.join(ROOT, p[0]), *p[1:], *args]
     return [sys.executable, *argv], page
+
+
+def split(name, line):
+    """free words stay as they were typed. Elsewhere a blank parts two arguments, unless they stand in double quotes; an apostrophe is a letter"""
+    if C[name][3] is None and name != "video":
+        m = re.fullmatch(r'\s*(?:"([^"]*)"|(\S+))\s+(.*\S)\s*', line, re.S) if name == "timer" else None
+        return [m[1] or m[2], m[3]] if m else [line.strip()] if line.strip() else []
+    x = shlex.shlex(re.sub(r'\\(?!")', r"\\\\", line), posix=True); x.whitespace_split = True; x.quotes = '"'; x.commenters = ""; return list(x)
 
 
 def run(name, line, sid=""):
     if name not in C: sys.exit(f"There is no command {name}. There are: {', '.join([*C, *INSIDE])}")
     hint, about, least, most, p, say = C[name]
-    try: args = shlex.split(line.replace("\\", "\\\\"))
+    try: args = split(name, line)
     except ValueError: sys.exit(f"A quote is open. Right: /{name} {hint}")
     if len(args) < least or most is not None and len(args) > most: sys.exit(f"Right: /{name} {hint}".strip())
     out = page = ""

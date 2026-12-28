@@ -184,7 +184,8 @@
      "skills": [
       "one-piece",
       "ponytail",
-      "good-habits"
+      "good-habits",
+      "ownership"
      ],
      "next": "others"
     },
@@ -193,6 +194,7 @@
       "one-piece",
       "ponytail",
       "good-habits",
+      "ownership",
       "planmode",
       "laziness",
       "second-check"
@@ -207,6 +209,7 @@
       "one-piece",
       "ponytail",
       "good-habits",
+      "ownership",
       "planmode",
       "laziness",
       "second-check",

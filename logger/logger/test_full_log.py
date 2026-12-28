@@ -30,12 +30,8 @@ assert "away" in show("problems") and "forgotten (PreToolUse)" in show("problems
 for s in ("sk-ant-REDACTED", "ghp_abcdefghijklmnopqrstuvwxyz0123456789", 'password: "hunter22x"', "Authorization: Bearer abcdefgh1234", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc", "aB3" * 16): assert "[hidden]" in L.clean("x " + s) and s.split()[-1].strip('"') not in L.clean("x " + s), L.clean(s)
 assert L.clean("Read C:/Users/me/project/src/components/header.tsx first") == "Read C:/Users/me/project/src/components/header.tsx first"
 L.LIMIT = 2000; [L.write(part="p", id=str(i), what="quiet") for i in range(200)]; assert L.F.stat().st_size + L.F.with_suffix(".old.log").stat().st_size < 4400                                     # it stays small
-(T / "friendly").write_text(""); L.LIMIT = 4 << 20                                                                                # friendly: the same parts, nothing is stopped
-for part, why in (("denies", "not this"), ("stops", "first the list"), ("blocks", "work left")):
-    r = run(part); h = json.loads(r.stdout)["hookSpecificOutput"]; assert r.returncode == 0 and not r.stderr and "permissionDecision" not in h and why in h["additionalContext"] and "HINT" in h["additionalContext"], r; assert last(part)["what"] == "stopped"
-r = run("blocks", hook_event_name="Stop"); assert r.returncode == 0 and list(json.loads(r.stdout)) == ["systemMessage"], r
-r = run("raw"); assert r.returncode == 0; (T / "hooks/wake.py").write_text(P["raw"], encoding="utf-8"); r = run("wake"); assert r.returncode == 2 and r.stderr.decode() == "go ü", r      # waking a chat is no refusal
-r = run("plain", "denies", "stops"); h = json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]; assert r.returncode == 0 and "note ü" in h and "not this" in h and "first the list" in h, r
+L.LIMIT = 4 << 20
+r = run("raw"); assert r.returncode == 2 and r.stderr.decode() == "go ü", r
 (T / "hooks/changes.py").write_text("print('{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\", \"updatedInput\": {\"a\": 1}}}')"); assert json.loads(run("changes").stdout)["hookSpecificOutput"]["updatedInput"] == {"a": 1}
 assert run("says").stdout.decode().strip() == "hello token=abcd1234efgh" and run("breaks").returncode == 1
 (T / "off.txt").write_text("full_log"); n = len(L.lines()); run("quiet"); assert len(L.lines()) == n

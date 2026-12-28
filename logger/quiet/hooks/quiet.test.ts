@@ -27,7 +27,7 @@ const world = ($: any, on: any, o: any = {}) => {
     const r = what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
       : { put: WAY[i.answers.join()][0].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], block: WAY[i.answers.join()][1] }
-    return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: '2026-01-01 10:00:00' }), stderr: '' } }
+    return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: 1767261600.5 }), stderr: '' } }
   })
   on('tool.call', (_: any, e: any) => {
     if (e.tool === 'AskUserQuestion') { w.cards.push(e.questions[0]); const a = w.said.shift(); return a ? { result: { questions: e.questions, answers: { [e.questions[0].question]: a } } } : { deny: 'closed' } }
@@ -74,7 +74,7 @@ test('medium: held until the keeper was there, looking is free', async ($, on) =
   const w = world($, on, { said: ['Game', 'Medium'] }); await w.say('a')
   for (const t of ['Bash', 'Edit', 'Write', 'PowerShell', 'SomethingNew']) expect((await w.do(t, { command: 'x', file_path: 'x' })).deny).toContain('keeper')
   for (const t of ['Read', 'Grep', 'Glob']) expect((await w.do(t, { file_path: 'x', pattern: 'x' })).deny).toBe(undefined)
-  expect((await w.do('Agent', { subagent_type: 'logger-keeper', prompt: 'x', description: 'x' })).deny).toBe(undefined); expect((await w.do('Agent', { subagent_type: 'worker', prompt: 'x', description: 'x' })).deny).toContain('keeper')
+  expect((await w.do('Agent', { subagent_type: 'logger-keeper', prompt: 'x', description: 'x' })).deny).toBe(undefined); expect((await w.do('Agent', { subagent_type: 'claude-plus:logger-keeper', prompt: 'x', description: 'x' })).deny).toBe(undefined); expect((await w.do('Agent', { subagent_type: 'worker', prompt: 'x', description: 'x' })).deny).toContain('keeper')
   w.broken = true; expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('cannot see'); w.broken = false
   w.served = true; expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined); w.served = false; expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
 })
@@ -85,7 +85,7 @@ test('all done: only the words between the marks', async ($, on) => { const w = 
 test('an open goal: hidden, and on with the work', async ($, on) => { const w = world($, on, { goals: [7] }); expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]); expect(await w.end()).toContain('open goals: 7') })
 test('a running job: hidden', async ($, on) => { const w = world($, on, { jobs: ['film'] }); expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]) })
 test('something in the background: hidden until it is back', async ($, on) => {
-  const w = world($, on); await w.do('Bash', { command: 'x', run_in_background: true }); expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]); expect(await w.end([{ id: 'b1' }])).toBe(undefined)
+  const w = world($, on); await w.do('Bash', { command: 'x', run_in_background: true }); expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]); expect(await w.end([{ id: 'b1' }])).toContain('waiting'); await w.step([text(0, 'waiting'), stop]); expect(await w.end([{ id: 'b1' }])).toBe(undefined)
   await w.say('<task-notification>\n<task-id>b1</task-id>', 'task-notification'); expect((await w.step(ANSWER)).length).toBe(3)
 })
 test('no Python: the answer is shown', async ($, on) => { const w = world($, on, { broken: true }); expect((await w.step(ANSWER)).length).toBe(3) })

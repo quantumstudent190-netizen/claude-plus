@@ -3,7 +3,7 @@ export type Chat = {
   answers: string[] | null
   loaded: string[]      // the skills that are in memory since the last tidy-up
   block: string[]       // what the answers ask for before anything is changed: keeper, plan
-  since: string         // when these answers came
+  since: number         // when these answers came, in seconds as the notebook counts them
   served: boolean       // all of it was there
   plan: boolean
   afk: boolean          // the person is away

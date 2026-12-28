@@ -22,7 +22,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 ## At this moment, this tool
 | Moment | Tool |
 |---|---|
-| Something that is done the same way each time: goals, note, find, timer, jobs, accounts, status page, plan page, diagram ... | the tool `command` of Claude+ (its table stands in `P/hooks/commands.py`); the person types the same with a slash. The skills behind the card stand in `P/hooks/plus.py` |
+| Something that is done the same way each time: goals, note, find, timer, jobs, accounts, status page, plan page, diagram ... | the tool `command` of Claude+ (its table stands in `P/hooks/commands.py`); the person types the same with a slash. Which skills the card brings stands in `packs/tree.json` (`P/hooks/plus.py` reads it) |
 | Something from the past: a decision, a file, an old chat | `P/logger/logger.py search "WORDS"`; a fact: `state_get`; their exact words: `owner_said` |
 | A new fact, decision or milestone | `log_write`; a lasting fact: `state_set` |
 | A whole goal for a helper, several at the same time | `P/logger/logger.py hand-over GOAL REPO` prints the head of its brief (folder, branch, steps); it delivers by itself; `take-back GOAL` makes it yours again |
@@ -47,7 +47,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | A part of Claude+ on or off | `P/setup.py parts`; the newest version now: `P/setup.py update` |
 
 ## Skills
-`planmode` before building; `fast-route` when the work goes round in circles or they want it now; `laziness`, `ponytail` (pack code), `generalize`, `robustness`, `one-piece` while planning and building; `second-check`, `good-habits`, `pstatus` at the end; `perfect` for the search round after round, on any target; `ship-everywhere` after a change to a product; `normalize` after a job with many rounds, so the next one is right at once; `owner-audit` to see all of a project; `release` for a new version; `switch` after the account changed; `resume-jobs` after a restart; `own-rules` to take the person's rules into Claude+; `keeper` is typed by the person only.
+`planmode` before building; `fast-route` when the work goes round in circles or they want it now; `laziness`, `ponytail` (pack code), `generalize`, `robustness`, `one-piece` while planning and building; `second-check`, `good-habits`, `pstatus` at the end; `perfect` for the search round after round, on any target; `ownership` in every project (proof that it is theirs, licences of others); `ship-everywhere` after a change to a product; `normalize` after a job with many rounds, so the next one is right at once; `owner-audit` to see all of a project; `release` for a new version; `switch` after the account changed; `resume-jobs` after a restart; `own-rules` to take the person's rules into Claude+; `keeper` is typed by the person only.
 
 ## Beside Claude+
 Look at the tools of this chat too, also those that are only listed by name (ToolSearch loads them): connected apps, a browser inside the app, pictures in the chat, planned runs, other chats. A tool for exactly this app beats a browser, a browser beats clicking on the screen.
