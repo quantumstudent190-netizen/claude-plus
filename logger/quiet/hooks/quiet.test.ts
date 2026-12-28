@@ -16,10 +16,12 @@ const world = ($: any, on: any, o: any = {}) => {
   on('session.id', () => ({ value: 'chat' })); on('session.cwd', () => ({ value: 'C:/fish' }))
   on('fs.exists', (_: any, e: any) => ({ value: w.off === true && way(e).endsWith('/quiet.off') }))
   on('fs.read', (_: any, e: any) => { if (!way(e).endsWith('C:/a b/x-chat.html')) throw new Error('no file'); return { value: '<b>"page"</b>\n' } })
+  on('fs.write', (_: any, e: any) => { w.rest = way(e).endsWith('/quiet/chat.rest') ? e.text ?? e.content ?? e.data : w.rest; return { value: undefined } })
   on('process.run', (_: any, e: any) => {
     if (w.broken) throw new Error('no python')
+    if (String(e.argv[1]).endsWith('wakemark.py')) { w.notes.push('no wake'); return { value: { exitCode: 0, stdout: '', stderr: '' } } }
     const what = e.argv[2]
-    if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify({ note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' } }), stderr: '' } }
+    if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify({ note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
     if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
     const r = what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
@@ -106,3 +108,14 @@ test('away: no question until the next message', async ($, on) => {
   expect((await w.do('AskUserQuestion', q)).deny).toContain('away'); await w.say('b'); w.said.push('a'); expect((await w.do('AskUserQuestion', q)).deny).toBe(undefined)
 })
 test('the plan page opens a big job', async ($, on) => { const w = world($, on, { said: ['Game', 'Big'], served: true }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined) })
+test('the end of a medium job: only after finish, and finish only when all is done', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'], served: true, goals: [7] }), finish = () => w.do('mcp__plus-quiet__command', { name: 'finish' }) as Promise<any>
+  await start($); await w.say('a'); await w.do('Edit', { file_path: 'x' }); expect((await finish()).isError).toBe(true); w.goals = []
+  expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]); expect(await w.end()).toContain('finish'); expect((await finish()).result).toContain('<answer>'); expect(w.commands).toEqual([['pstatus', '']])
+  expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined); expect(w.notes).toEqual(['no wake'])
+})
+test('round 6 is held, "rounds more" lets it go on to 10, a new search begins at 5', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small'] }), go = async (n: number) => (await w.do('Agent', { description: `Round ${n}: look`, prompt: 'x', subagent_type: 'worker' })).deny; await start($); await w.say('a')
+  expect(await go(5)).toBe(undefined); expect(await go(6)).toContain('rounds more'); await w.do('mcp__plus-quiet__command', { name: 'rounds', args: 'more' }); expect(await go(10)).toBe(undefined); expect(await go(11)).toContain('the end'); expect(await go(1)).toBe(undefined); expect(await go(6)).toContain('rounds more')
+})
+test('Claude rests while something runs, and not when it works', async ($, on) => { const w = world($, on); await w.end([{ id: 'b1' }]); expect(w.rest).toBe('1'); await w.step([stop]); expect(w.rest).toBe('0') })

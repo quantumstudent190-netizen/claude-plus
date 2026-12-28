@@ -8,10 +8,6 @@ MINE = os.path.join(os.path.dirname(ROOT), ".claude", "claude-plus", "rules.md")
 try: e = dict(json.load(sys.stdin))
 except (ValueError, TypeError): e = {}
 new = e.get("source") in ("startup", "clear")
-try:      # the person's skills, for the small model that proposes one
-    sys.path.insert(0, H); import skill_list
-    if e.get("session_id"): skill_list.save(os.path.join(ROOT, "quiet", re.sub(r"[^\w-]", "", str(e["session_id"])) + ".skills"), str(e.get("cwd") or ""))
-except Exception as x: print(f"(skill list: {type(x).__name__})")
 SKILLS = ""
 rules = ""
 try:

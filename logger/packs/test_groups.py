@@ -27,7 +27,7 @@ left, at = go("mine", theirs=("unslop", "roblox")); assert left == ["unslop"] an
 left, at = go("one", ["code"]); assert "ponytail-audit*" in at and "design-proof" not in at
 left, at = go("music", ["music"]); assert "film-music*" in at and "film-recipe" not in at
 left, at = go("blender", ["blender"]); assert sum(k[-1] != "*" for k in at) < 5, [k for k in at if k[-1] != "*"]
-sys.path.insert(0, str(HERE.parent / "hooks")); import door; door.FOLDERS = (str(T / "none"), str(T / "all/skills"))
-assert door.where("unslop").endswith("GUIDE.md") and door.where("fast-route") == "" and door.there(["unslop", "x", "*", "../a"]) == ["unslop"] and "# unslop" in door.text("unslop")
+sys.path.insert(0, str(HERE.parent / "hooks")); import skill_list; skill_list.CLAUDE = str(T / "all"); F = skill_list.files()
+assert F["unslop"].endswith("GUIDE.md") and "fast-route" not in F
 P.ON.write_text(""); P.place(T / "all", T / "none"); assert not [f for f in (T / "all/skills").iterdir()]                    # all off: all gone
 shutil.rmtree(T, ignore_errors=True); print(f"ok: {len(every)} skills, {len(top)} lines in the list")

@@ -1,8 +1,7 @@
-"""Every Claude+ hook starts here: run.py hooks/door.py [args]. It does nothing when that part is switched off or missing,
+"""Every Claude+ hook starts here: run.py hooks/NAME.py [args]. It does nothing when that part is switched off or missing,
 and gives the hooks the short names of the notebook tools and the agents (inside a plugin Claude Code makes them longer).
 run.py a.py b.py c.py runs several in one go (starting Python costs more than the checks): the first refusal wins, notes are put together.
-What each part did goes to the full log (logger/full_log.py).
-Friendly mode (a file named friendly beside this one: somebody asked for it): a part never stops anything, Claude reads its reason as a hint; only a change to Claude+ itself still asks you. setup.py strict on|off"""
+What each part did goes to the full log (logger/full_log.py)."""
 import contextlib, io, json, os, re, runpy, sys, time, traceback
 from pathlib import Path
 
@@ -86,8 +85,7 @@ def main():
             note(part=s.stem, id=me, what=what, ms=round((time.time() - t) * 1000), text=" ".join(text.split())[-230:] if what == "failed" else text)      # the log may be off: nothing here may need it (a guard that crashes is a guard that is gone)
 
     if not todo: return
-    easy = (PLUS / "friendly").exists() and todo[0].stem not in ("wake", "helper_end")        # wake: its exit code 2 wakes a chat, it refuses nothing; helper_end speaks to a helper about its own commands
-    if len(todo) == 1 and not easy: return run(todo[0])
+    if len(todo) == 1: return run(todo[0])
     notes, event, yes = [], "", {}
     for s in todo:
         out, err, code = io.StringIO(), io.StringIO(), 0
@@ -95,14 +93,8 @@ def main():
             try: run(s)
             except SystemExit as x: code = x.code if isinstance(x.code, int) else 0 if x.code is None else 1
             except Exception: traceback.print_exc(); code = 1            # one broken part never takes the others along
-        text = out.getvalue().strip(); no, why = told(text)
-        if easy and (no or code == 2) and s.stem not in ("own_guard", "door"):      # the door asks Claude, never you: a yes always counts
-            why = f"HINT from Claude+ ({s.stem}; nothing was stopped): {(why if no else err.getvalue()).strip()}"
-            if now == "Stop": print(json.dumps({"systemMessage": why[:300]}, ensure_ascii=False))      # Claude is done; you read it
-            else: notes.append(why)
-            continue
+        text = out.getvalue().strip()
         if err.getvalue(): sys.stderr.write(err.getvalue())
-        if len(todo) == 1: sys.stdout.write(out.getvalue()); sys.exit(code)
         if code == 2: sys.exit(2)                                        # refused, the reason is on stderr
         try: h = json.loads(text)["hookSpecificOutput"] if text else {}
         except (ValueError, KeyError, TypeError): h = {"additionalContext": text}

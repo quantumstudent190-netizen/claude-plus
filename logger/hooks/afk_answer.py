@@ -15,9 +15,13 @@ def main():
     try: data = json.load(sys.stdin)
     except Exception: return 0
     if data.get("tool_name") != "AskUserQuestion": return 0
+    qs = (data.get("tool_input") or {}).get("questions") or []
+    try:      # the card of Claude+ comes right after a message of the person, from a phone too: they are there
+        with open(os.path.join(ROOT, "packs", "tree.json"), encoding="utf-8") as f: t = json.load(f)
+        if qs and all(q.get("question") in {t["again"], *(x["ask"] for x in t["questions"].values())} for q in qs): return 0
+    except (OSError, ValueError, KeyError, AttributeError): pass
     m = idle_minutes()
     if m < AFK_MIN: return 0          # owner is here: ask as usual
-    qs = (data.get("tool_input") or {}).get("questions") or []
     picks = "; ".join(f"{q.get('question','?')} -> {(q.get('options') or [{}])[0].get('label','?')}" for q in qs)
     try: subprocess.run([sys.executable, os.path.join(ROOT, "logger/logger.py"), "write", "AFK auto-answer", picks[:900], "--tags", "afk"], timeout=20, capture_output=True)
     except Exception: pass

@@ -26,3 +26,11 @@ def owner_text(content):
     """the person's own words in a chat message. The app puts its <system-reminder> notes in the same message; they are cut greedily, so a note can never pass as the person's words"""
     parts = [content] if isinstance(content, str) else [x.get("text", "") for x in content or [] if isinstance(x, dict) and x.get("type") == "text"]
     return " ".join(re.sub(r"<system-reminder>.*</system-reminder>", " ", p, flags=re.S) for p in parts).strip()
+
+
+AUTO = ("<task-notification", "<scheduled-task", "<cross-session-message", "<side-sessions-event", "<ci-monitor-event", "<local-command", "<command-", "[SYSTEM NOTIFICATION", "Another Claude session sent", "<agent-message", "<teammate-message", "I hit my usage limit while you were working, but it has reset now.")
+def said(prompt):
+    """the person's own words. The app puts notes in front of them (a new chat always starts with some); a message that is only notes, or a notice, holds none"""
+    p = str(prompt or "").lstrip()
+    while p.startswith("<system-reminder>") and "</system-reminder>" in p: p = p.split("</system-reminder>", 1)[1].lstrip()
+    return "" if p.startswith(AUTO + ("<system-reminder",)) else p

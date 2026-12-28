@@ -14,8 +14,8 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 // 4. Only words between <answer> and </answer> are shown, and only when everything is done: no goal of this chat open, nothing it started still running.
 //    What only the person can decide goes through the question card, at any time.
 
-const NEW: Chat = { seen: false, answers: null, loaded: [], block: [], since: '', served: false, plan: false, afk: false, running: [], tidied: false }
-const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, loaded: [], block: [], since: '', served: false, plan: false, afk: false, running: [], tidied: false } as Chat, { shape: 'chat-1' })
+const NEW: Chat = { seen: false, answers: null, loaded: [], block: [], since: '', served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false }
+const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, loaded: [], block: [], since: '', served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-1' })
 const PERSON = ['composer', 'bridge']
 const SKIP = 'Skip, go on as before', ANEW = 'New answers'
 const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // the card was closed at the first message
@@ -40,6 +40,17 @@ const reader = () => {      // gives back the part of a piece that may be shown;
   }
 }
 
+// What is not done yet: open goals, running jobs, things in the background. '' = everything is done.
+// The notebook cannot be read: '' too, for silence without a way out is worse.
+async function undone($: any): Promise<string> {
+  try {
+    const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'open'], { stdin: JSON.stringify({ sid: await $.session.id() }), timeoutMs: 20000 })).stdout), { running } = await read($, chat)
+    return r.error ? '' : [r.goals.length && `open goals: ${r.goals.join(', ')}`, r.jobs.length && `running jobs: ${r.jobs.join(', ')}`, running.length && `running in the background: ${running.join(', ')}`].filter(Boolean).join('; ')
+  } catch { return '' }
+}
+
+async function rest($: any, word: string) { try { await $.fs.write(`${PLUS}quiet/${await $.session.id()}.rest`, word) } catch { /* then nobody looks for signs of life */ } }
+
 // One command of Claude+, for the person's slash and for Claude's tool alike. The table stands in hooks/commands.py.
 async function command($: any, name: string, args: string): Promise<{ text: string; say: string; failed: boolean }> {
   if (name === 'afk') {
@@ -49,6 +60,16 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
     return now ? { text: 'You are away: Claude works alone.', say: AWAY, failed: false } : { text: 'You are back.', say: '', failed: false }
   }
   if (name === 'project') { const c = await read($, chat); return { text: c.answers ? `This chat: ${c.answers.join(', ')}. Your next message brings the questions again.` : 'Not asked yet: your next message brings the questions.', say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
+  if (name === 'rounds') {
+    if (args.trim() !== 'more') return { text: 'Right: /rounds more', say: '', failed: true }
+    await update($, chat, v => ({ ...v, rounds: 10 })); return { text: 'Up to round 10, then it is the end.', say: '', failed: false }
+  }
+  if (name === 'finish') {
+    const left = await undone($); if (left) return { text: `Not finished yet (${left}). Go on with it. The keeper closes what is done.`, say: '', failed: true }
+    const r = await command($, 'pstatus', args); if (r.failed) return r
+    await update($, chat, v => ({ ...v, owes: false }))
+    return { ...r, say: `${r.say}\nThen the answer, between <answer> and </answer>, in a few short sentences.` }
+  }
   const r = await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'run', name, await $.session.id()], { stdin: args, timeoutMs: 590000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })
   if (r.exitCode !== 0) return { text: (r.stderr || r.stdout || `${name} failed`).trim().slice(-2000), say: '', failed: true }
   if (name === 'planpage') await update($, chat, v => ({ ...v, plan: true }))
@@ -59,6 +80,9 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
 async function gate($: any, e: any): Promise<string | undefined> {
   if (e.agentId !== undefined || FREE.test(e.tool)) return undefined
   const c = await read($, chat), i = e as any
+  const round = e.tool === 'Agent' && /^round (\d+)\b/i.exec(String(i.description ?? ''))      // a search for perfect (skill perfect) starts its helpers as "round N"
+  if (round && +round[1]! === 1 && c.rounds !== 5) await update($, chat, v => ({ ...v, rounds: 5 }))
+  else if (round && +round[1]! > c.rounds) return c.rounds === 10 ? '10 rounds are over. That is the end: cure what is important, name the rest in the answer.' : '5 rounds are over. Decide now, honestly. Only small points were left: good enough, stop here. Something important still turned up: the command rounds more, then go on, at most to round 10.'
   if (c.served || !c.block.length) return undefined
   if (e.tool === 'Agent' && i.subagent_type === 'logger-keeper') return undefined
   if (e.tool === 'Write' && /-plan\.json$/.test(String(i.file_path))) return undefined
@@ -72,7 +96,7 @@ async function gate($: any, e: any): Promise<string | undefined> {
 }
 
 export const register: Register = on => {
-  let spoke = false, hidden = '', told = false, early = '', pushes = 0      // of the round that runs now; pushes: ends refused since the last action
+  let spoke = false, hidden = '', told = false, early = '', pushes = 0, resting = false      // of the round that runs now; pushes: ends refused since the last action
   const mine = new Set<string>()      // the commands that are ours in this chat
   let line: Promise<unknown> = Promise.resolve()    // one message after the other, so no skill is put in twice
 
@@ -102,7 +126,7 @@ export const register: Register = on => {
     if (!PERSON.includes(e.origin.kind) || e.command) return next(e)
     spoke = told = false; hidden = early = ''; pushes = 0
     const plus = async (what: string, input: unknown) => {
-      const r = await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, what], { stdin: JSON.stringify(input), timeoutMs: 20000 })
+      const r = await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, what], { stdin: JSON.stringify({ sid: await $.session.id(), ...(input as object) }), timeoutMs: 20000 })
       const said = JSON.parse(r.stdout); if (said.error && !('answers' in said)) throw new Error(said.error); return said
     }
     const work = line.then(async () => {
@@ -121,6 +145,7 @@ export const register: Register = on => {
         else if (answers) await plus('answers', { cwd, answers })
       }
       const now = answers ?? c.answers!, r = await plus('skills', { cwd, answers: now, loaded: c.loaded })
+      if (r.goal) notes.push(r.goal)
       if (r.gone.length) notes.push(`Not on this PC: the skills ${r.gone.join(', ')}.`)
       if (r.more.length && (answers || !c.loaded.length)) notes.push(`More skills for this kind of job, load one with the Skill tool when its moment comes:\n${r.more.join('\n')}`)
       if (answers) notes.push(`The person chose: ${answers.join(', ')}.${r.block.length ? ` Before anything is changed: ${r.block.includes('keeper') ? 'the logger-keeper writes the goal of this message' : ''}${r.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
@@ -140,6 +165,7 @@ export const register: Register = on => {
     const ran = await next(e) as any
     if (e.agentId === undefined) {
       pushes = 0
+      if (!FREE.test(e.tool) && !e.tool.endsWith('__show_widget')) await update($, chat, v => (v.block.length && !v.owes ? { ...v, owes: true } : v))
       const id = ran.result?.backgroundTaskId ?? (ran.result?.status === 'async_launched' ? ran.result.agentId : ran.result?.taskId && e.tool === 'Monitor' ? ran.result.taskId : undefined)
       if (typeof id === 'string') await update($, chat, v => ({ ...v, running: [...new Set([...v.running, id])] }))
     }
@@ -157,10 +183,11 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     const main = e.agentId === undefined
     if (main && e.index === 0 && !told) { spoke = false; hidden = early = '' }
+    if (main && resting) { resting = false; await rest($, '0') }
     if (main) try {
       const c = await read($, chat)
       if (c.tidied && c.answers) {
-        const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'skills'], { stdin: JSON.stringify({ cwd: await $.session.cwd(), answers: c.answers, loaded: c.loaded }), timeoutMs: 20000 })).stdout)
+        const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'skills'], { stdin: JSON.stringify({ sid: await $.session.id(), cwd: await $.session.cwd(), answers: c.answers, loaded: c.loaded }), timeoutMs: 20000 })).stdout)
         await update($, chat, v => ({ ...v, tidied: false, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
         if (r.put.length) await $.session.append({ message: { type: 'user', content: r.put.map((p: any) => ({ type: 'text', text: p.text })) } })
       }
@@ -179,14 +206,8 @@ export const register: Register = on => {
     }
     // The last words of a quiet step become one sign that takes no room: after an end without any sign Claude Code asks for words again.
     let last: any[] | undefined, here = false, may: boolean | undefined
-    // May Claude talk now? Asked once a step, when the first words of an answer come. The notebook cannot be read: yes, for silence without a way out is worse.
-    const free = async () => {
-      try {
-        const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'open'], { stdin: JSON.stringify({ sid: await $.session.id() }), timeoutMs: 20000 })).stdout), { running } = await read($, chat)
-        early = r.error ? '' : [r.goals.length && `open goals: ${r.goals.join(', ')}`, r.jobs.length && `running jobs: ${r.jobs.join(', ')}`, running.length && `running in the background: ${running.join(', ')}`].filter(Boolean).join('; ')
-      } catch { early = '' }
-      return !early
-    }
+    // May Claude talk now? Asked once a step, when the first words of an answer come.
+    const free = async () => { early = await undone($); if (!early && (await read($, chat)).owes) early = 'the end was not checked: the command finish'; return !early }
     for await (const c of stream) {
       if (c.kind === 'input' && call.has(c.index)) { call.get(c.index)!.push(c); continue }
       for (const index of [...call.keys()]) if (call.get(index)!.length) yield* page(index)
@@ -213,9 +234,11 @@ export const register: Register = on => {
   on('classic.Stop', async ($, e, next) => {
     const r = await next(e), words = hidden.trim(), alive = (e.background_tasks ?? []).map(t => t.id)
     await update($, chat, v => ({ ...v, running: alive }))
+    if (!r.block && alive.length) { resting = true; await rest($, '1') }      // hooks/wake.py looks for signs of life of what runs, only while Claude rests
+    if (!r.block && spoke && !alive.length && !(e.session_crons ?? []).length) await $.process.run([PYTHON, `${PLUS}hooks/wakemark.py`, 'off'], { env: { CLAUDE_CODE_SESSION_ID: await $.session.id() }, timeoutMs: 20000 }).catch(() => {})      // all is said and done: nobody needs to wake this chat
     if (r.block || spoke || told || alive.length || !words) return r
     if (++pushes > 2) { told = true; return { ...r, block: 'Say now in plain words what stands in the way: this time all of it is shown.' } }
-    if (early) return { ...r, block: `Nothing is shown before everything is done (${early}). Go on with the next step. The keeper closes what is finished. Only the person can decide something: ask with AskUserQuestion.` }
+    if (early) return { ...r, block: `Nothing is shown before everything is done (${early}). Go on with the next step. The keeper closes what is finished; the command finish makes the status page. Only the person can decide something: ask with AskUserQuestion.` }
     return { ...r, block: 'Your words were not shown. What the person should read stands between <answer> and </answer>: write it again so.' }
   })
 }

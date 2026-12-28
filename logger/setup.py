@@ -1,5 +1,5 @@
 """Claude+ in its own folder (~/.claude-plus), switched on as one Claude Code plugin. Your own ~/.claude files are not replaced.
-setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | strict on|off | watchdog on|off | update | autoupdate on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
+setup.py install | uninstall [--all] | on NAME | off NAME | parts | browser on|off | watchdog on|off | update | autoupdate on|off | pack list | pack on|off NAME        CLAUDEPLUS_HOME (tests): use that home folder instead"""
 import contextlib, hashlib, http.client, io, json, os, platform, re, secrets, shutil, sqlite3, subprocess, sys, tarfile, tempfile, time, urllib.request, zipfile
 from pathlib import Path
 
@@ -228,7 +228,7 @@ def plugin_():
     out, quiet = PLUS / "plugin.new", PLUS / "quiet-addon.new"                # made ready here, then put in place file by file: running chats read the old ones until then
     shutil.rmtree(out, ignore_errors=True); shutil.rmtree(quiet, ignore_errors=True)
     shutil.copytree(SRC / "plugin", out); shutil.copytree(SRC / "quiet" if SRC != PLUS.resolve() else PLUS / "quiet-addon", quiet, ignore=shutil.ignore_patterns("*.test.ts"))      # run from the installed copy, the source is this folder
-    f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("'~/.claude-plus/quiet/'", json.dumps(PLUS.as_posix() + "/quiet/")), encoding="utf-8")
+    f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("'~/.claude-plus/'", json.dumps(PLUS.as_posix() + "/")).replace("PYTHON = 'python'", "PYTHON = " + json.dumps(Path(sys.executable).as_posix())), encoding="utf-8")
     for f in out.rglob("*.md"): f.write_text(for_this_pc(f.read_text(encoding="utf-8")), encoding="utf-8")
     p = packs()
     for n in sorted(p.switched() & set(p.packs())): attempt(f"the newer skills of the pack {n} (the ones you have stay)", lambda n=n: p.on(n))      # fetches only what changed
@@ -246,7 +246,7 @@ def plugin_():
     for d in (out / ".claude-plugin", PLUS / ".claude-plugin"): d.mkdir(exist_ok=True)
     (out / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "claude-plus", "version": VERSION, "description": "Claude+: notebook, goals, work packs, jobs and PC watchdog for Claude Code", "author": {"name": "Lemwright"}, "license": "LicenseRef-Claude-Plus-1.0", "mcpServers": server}, indent=1), encoding="utf-8")
     mirror(out, PLUS / "plugin"); mirror(quiet, PLUS / "quiet-addon")
-    put({PLUS / ".claude-plugin/marketplace.json": json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}, {"name": "plus-quiet", "source": "./quiet-addon", "description": "Claude+: only the final report shows"}]}, indent=1).encode()})
+    put({PLUS / ".claude-plugin/marketplace.json": json.dumps({"name": "claude-plus", "owner": {"name": "Lemwright"}, "plugins": [{"name": "claude-plus", "source": "./plugin", "description": "Claude+"}, {"name": "plus-quiet", "source": "./quiet-addon", "description": "Claude+: asks what the job is, loads the skills, shows only answers"}]}, indent=1).encode()})
     return want
 
 
@@ -262,7 +262,10 @@ def install():
     read(ROOT / ".claude.json")          # a broken file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
     had = read(PLUS / "installed.json").get("version")
-    (PLUS / "strict").unlink(missing_ok=True); newly = had and tuple(map(int, had.split("."))) < (3, 3)      # until 3.2 a new install only gave hints, and a Claude that only gets hints behaves otherwise on each PC
+    newly = had and tuple(map(int, had.split("."))) < (3, 3)
+    if (PLUS / "hooks/door.db").exists(): shutil.rmtree(PLUS / "quiet", ignore_errors=True)      # until 3.5 a file in there kept a chat silent: chats that are open during this update talk again
+    for f in ("strict", "friendly", *(f"hooks/door.db{x}" for x in ("", "-wal", "-shm"))): attempt("an old file", lambda f=f: (PLUS / f).unlink(missing_ok=True))
+    (PLUS / "quiet").mkdir(exist_ok=True)
     move_old(); remember(); tidy_old(); real = not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")
     with whole():                                                        # the new version comes whole, or the old one stays
         files = copy_code()
@@ -286,7 +289,6 @@ def install():
         if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
         if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
         attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
-    py, me = "python" if WINDOWS else f'"{Path(sys.executable).as_posix()}"', (PLUS / "setup.py").as_posix(); print("It only gives hints, as you chose." if (PLUS / "friendly").exists() else f'{"New: the" if newly else "The"} guards really hold Claude to its rules, you are never stopped. Only hints instead:  {py} "{me}" strict off')
     if switched_off(): print(f"Still off, as you left it: {switched_off()}. On again: setup.py on NAME")
     print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: delete the lines you do not want in its rules.md, habits.md and tools.md (keep the file rules.md, even empty); Claude also names the timers and never-rules it made, ask it to take them out. All of Claude+ away: setup.py uninstall --all")
 
@@ -550,14 +552,9 @@ def uninstall(everything):
             if f.is_file() and hash_(f.read_bytes()) == h: f.unlink()
         for d in ("plugin", "quiet-addon", "quiet", ".claude-plugin", "packs/kept"): shutil.rmtree(PLUS / d, ignore_errors=True)
         if not WINDOWS: shutil.rmtree(PLUS / "node", ignore_errors=True); shutil.rmtree(PLUS / "python", ignore_errors=True)      # fetched by install.sh; the program that runs now goes on without its files
-        (PLUS / "installed.json").unlink(missing_ok=True); (PLUS / "friendly").unlink(missing_ok=True)
+        (PLUS / "installed.json").unlink(missing_ok=True);
     print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; delete that folder when you do not want them any more."))
     if everything and PLUS.exists(): print(f"Some files in {PLUS} are still in use and stayed. Close Claude Code, then delete that folder.")
-
-
-def strict(on):
-    f = PLUS / "friendly"; f.unlink(missing_ok=True) if on else f.write_text("", encoding="utf-8")
-    print("Strict: Claude answers the door first, and the guards really stop it." if on else "Friendly: Claude only reads the hints; a change to Claude+ itself still asks you.")
 
 
 def switched_off(): return ", ".join((PLUS / "off.txt").read_text(encoding="utf-8").split()) if (PLUS / "off.txt").exists() else ""
@@ -568,7 +565,6 @@ def switch(name, on):
     if name not in parts: sys.exit(f"No part named {name}. Parts: {', '.join(parts)}")
     f = PLUS / "off.txt"; off = set(f.read_text(encoding="utf-8").split()) if f.exists() else set()
     off = off - {name} if on else off | {name}; f.write_text("\n".join(sorted(off)), encoding="utf-8")
-    if name == "door" and not on: shutil.rmtree(PLUS / "quiet", ignore_errors=True)      # nobody could open the gate any more: every chat talks again
     print(f"{name} is {'on' if on else 'off'}.")
 
 
@@ -580,7 +576,6 @@ if __name__ == "__main__":
     elif a[:1] == ["uninstall"] and set(a[1:]) <= {"--all"}: uninstall("--all" in a)
     elif a[:1] in (["on"], ["off"]) and len(a) == 2: switch(a[1], a[0] == "on")
     elif a in (["browser", "on"], ["browser", "off"]): browser(a[1] == "on")
-    elif a in (["strict", "on"], ["strict", "off"]): strict(a[1] == "on")
     elif a in (["update"], ["update", "itself"]): update(len(a) == 2)
     elif a in (["autoupdate", "on"], ["autoupdate", "off"]): autoupdate(a[1] == "on")
     elif a == ["pack", "list"]: packs().show()

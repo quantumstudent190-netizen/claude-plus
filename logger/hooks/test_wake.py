@@ -30,7 +30,7 @@ assert listen(CLAUDE_CODE_ENTRYPOINT="sdk-cli").wait(40) == 0                   
 f = os.path.join(W, "marks", "s1.txt")
 assert mark("on").returncode == 0 and open(f).read() == "on"; assert mark("off").returncode == 0 and open(f).read() == "off"; assert mark().returncode and mark("maybe").returncode and open(f).read() == "off"
 # what runs shows no sign of life: Claude is woken. A sign, or Claude at work, or a chat that does not rest: not
-import shutil, sqlite3
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 D = os.path.join(T, "hooks"); shutil.copytree(H, D, ignore=shutil.ignore_patterns("*.db*", "__pycache__")); os.makedirs(os.path.join(T, "p"))
 try: import psutil
@@ -38,7 +38,8 @@ except ImportError: psutil = None
 def add(f, text="line"):
     with open(f, "a") as x: x.write(text + "\n")
 def rest(sid, on):
-    c = sqlite3.connect(os.path.join(D, "door.db"), timeout=30); c.execute("CREATE TABLE IF NOT EXISTS chat (sid TEXT PRIMARY KEY, at REAL, v TEXT)"); c.execute("INSERT OR REPLACE INTO chat VALUES (?,1,?)", (sid, json.dumps({"rest": on, "of": {"b1": "7"}}))); c.commit(); c.close()
+    os.makedirs(os.path.join(T, "quiet"), exist_ok=True)
+    with open(os.path.join(T, "quiet", sid + ".rest"), "w") as f: f.write("1" if on else "0")
 class Case:
     """one chat that rests, with a limit of 6 seconds"""
     def __init__(self, sid, on=True):
@@ -56,7 +57,7 @@ class Case:
 B = {"id": "b1", "type": "shell", "status": "running", "description": "bake", "command": "sleep 600"}; A = {"id": "a1", "type": "subagent"}
 def hangs():
     c = Case("hangs"); next_ = lambda: json.load(open(os.path.join(W, "wake", "hangs.still")))["b1"][1]                    # how long the next alarm waits, as the listener wrote it: right on a busy PC too
-    r = c.wait([B], secs=60); assert "b1 bake (goal 7)" in r and "no sign of life" in r, r; assert next_() == 12
+    r = c.wait([B], secs=60); assert "b1 bake" in r and "no sign of life" in r, r; assert next_() == 12
     t = time.time(); r = c.wait([B], secs=60); assert r and time.time() - t >= 12 and next_() == 24, "the second alarm waits twice as long"      # it rests again on the same thing
     add(c.out); assert c.wait([B], secs=60) and next_() == 12, "new life since then: the first limit counts again"
 def works(): c = Case("works"); assert c.wait([B], lambda: add(c.out)) is None

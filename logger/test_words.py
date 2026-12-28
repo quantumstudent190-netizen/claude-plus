@@ -12,7 +12,7 @@ def tell(what, args, words, code=None):
     if "Traceback" in said or words not in said or code is not None and bool(r.returncode) != bool(code): bad.append(f"{what}: code {r.returncode}, {said.strip()[-300:]!r}")
 
 
-L, J, D, B = H / "logger/logger.py", H / "jobs/jobs.py", H / "hooks/door.py", H / "plugin/skills/owner-audit/build.py"
+L, J, D, B = H / "logger/logger.py", H / "jobs/jobs.py", H / "hooks/commands.py", H / "plugin/skills/owner-audit/build.py"
 for what, args, words in [("a day that is none", ["list", "garbage"], "Not done"), ("a time that is none", ["timer", "x", "notatime"], "Not done"),
                           ("no title", ["write", ""], "needs a title"), ("only blanks", ["write", "  "], "needs a title")]: tell(what, [L, *args], words, 1)
 tell("a good note", [L, "write", "a", "b"], '"id": 1', 0)
@@ -21,7 +21,7 @@ for what, args, words, code in [("help", ["--help"], "jobs.py run NAME", 0), ("s
                                 ("goal in letters", ["run", "x", "--goal", "abc", "--", "ls"], "number of an open goal", 1), ("folder missing", ["run", "x", "--cwd"], "needs a folder", 1), ("no such folder", ["run", "x", "--cwd", "nope", "--goal", "7", "--", "ls"], "there is no folder nope", 1), ("nothing to run", ["run", "x", "--goal", "1"], "after --", 1)]: tell("jobs, " + what, [J, *args], words, code)
 for shape in ("[]", '{"a": {}}', '{"a": 5}', "null"): (H / "jobs/registry.json").write_text(shape); tell("jobs, list of the shape " + shape, [J, "ls"], "is no list of jobs", 1)
 for what, args, words, code in [("a day that is none", ["list", "nonsense"], "is no day", 1), ("a note that is no number", ["read", "abc"], "no number of a note", 0), ("a place that is none", ["search", "a", "--where", "nowhere"], "There are: all", 1)]: tell(what, [L, *args], words, code)
-for x in ("nonsense", "--help", "planmode=maybe"): tell("door, " + x, [D, x], "report=answer", 0)
+tell("a command that is none", [D, "run", "nonsense"], "There are: ", 1); tell("no command", [D], "commands.py list", 1)
 tell("page, no such file", [B, "plan", "nope.json", "o.html", "nope.json"], "there is no file nope.json", 1); tell("map, no such file", [B, "nope.json", "nope.md", "o.html", "nope.json"], "REFUSED", 1)
 (DB.parent / "backups").mkdir(); (DB.parent / "backups/notebook-20260101.db").write_bytes(b"")
 for f in DB.parent.glob("logger.db*"): f.unlink()
@@ -29,7 +29,7 @@ DB.write_bytes(b"broken" * 400)
 for args in (["goals"], ["write", "a", "b"], ["search", "a"]): tell("damaged notebook, " + args[0], [L, *args], "notebook-20260101.db", 1)
 if DB.read_bytes() != b"broken" * 400: bad.append("the damaged notebook was changed")
 shutil.copy(HERE / "run.py", H / "run.py")                                               # what Claude Code never sends, and half an emoji: no part ends with an error text
-ALL = ["hooks/" + n for n in ("door.py", "logger_guard.py", "own_guard.py", "folder_guard.py", "never.py", "prompt_memory.py", "after_compact.py", "afk_answer.py", "wake.py")] + ["mind/mind.py"]
+ALL = ["hooks/" + n for n in ("logger_guard.py", "own_guard.py", "folder_guard.py", "never.py", "prompt_memory.py", "after_compact.py", "afk_answer.py", "wake.py")] + ["mind/mind.py"]
 if not (H / "mind").exists(): shutil.copytree(HERE / "mind", H / "mind", ignore=shutil.ignore_patterns("__pycache__", "*.db*", "test_*", "out"))
 for f in DB.parent.glob("logger.db*"): f.unlink()
 SAYS = ("", "[]", "null", "{half", "5", "{}", json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": "half \ud83d and \\ud83d whole \U0001f600"}), json.dumps({"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "echo \udc00"}}))

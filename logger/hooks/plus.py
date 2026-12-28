@@ -1,6 +1,6 @@
 """The small part of the add-on (quiet/hooks/register.ts) that reads the disk. One word says what is wanted, JSON comes in, JSON goes out:
   answers {cwd, answers?}         what the person chose for this project; with answers: keep them
-  skills  {cwd, answers, loaded}  the skills that belong to these answers and are not in memory: their texts, one line for each other skill, what is held back
+  skills  {sid, cwd, answers, loaded}  the goal in work; the skills of these answers and of its step that are not in memory: their texts, one line for each other skill, what is held back
   tree    {}                      the questions, in their order
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
   open    {sid}                   what is not done yet in this chat: goals and jobs. Only when both are empty Claude may talk
@@ -46,7 +46,7 @@ def skills(e):
     way = picked(e["answers"])
     if way is None: return {"error": "these answers are no way through the questions"}
     F, when, put, gone = skill_list.files(e.get("cwd", "")), skill_list.when(e.get("cwd", "")), [], []
-    names = list(dict.fromkeys(s for o in way for s in o["skills"]))
+    goal, keepers = current(e.get("sid")); names = list(dict.fromkeys([*(s for o in way for s in o["skills"]), *keepers]))
     for n in names:
         if n in e.get("loaded", []): continue
         try:
@@ -54,7 +54,7 @@ def skills(e):
             put.append({"name": n, "text": f"SKILL {n} ({F[n]}), put in by Claude+ for this job: follow it.\n" + (t.split("---", 2)[-1].strip() if t.startswith("---") else t)})
         except (KeyError, OSError): gone.append(n)
     more = [f"- {n}: {when[n]['when']}" for n in dict.fromkeys(s for o in way for s in o.get("more", [])) if n in when and n not in names]
-    return {"put": put, "gone": gone, "more": more, "block": sorted({b for o in way for b in o.get("block", [])})}
+    return {"goal": goal, "put": put, "gone": gone, "more": more, "block": sorted({b for o in way for b in o.get("block", [])})}
 
 
 def notebook(): return sqlite3.connect("file:" + NOTEBOOK.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=2)
@@ -65,7 +65,27 @@ def waits(value, ids, me):
     m = re.search(r"waits: (?:(owner)|goal (\d+))", str(value)); return bool(m and (m[1] or int(m[2]) in ids and int(m[2]) > int(me)))
 
 
-def open_(e):
+def chosen(value):
+    """the skills the keeper wrote into a step: "skills: a, b", up to the next semicolon; "none" is none"""
+    m = re.search(r"(?:^|;)\s*skills:([^;]*)", str(value or "").replace("anti-overengineering", "one-piece"))      # its name until 3.1, in steps written before
+    names = [x.strip() for x in m[1].split(",")] if m else []
+    return [x for x in names if re.fullmatch(r"[\w:.-]*\w", x) and x.lower() != "none"]
+
+
+def current(sid):
+    """(one line about the goal in work, the skills the keeper chose for its step); ("", []) without one"""
+    if not sid or not os.path.isfile(NOTEBOOK): return "", []
+    mine = open_({"sid": sid}, False)["goals"]
+    if not mine: return "", []
+    c = notebook()
+    try:
+        g, meaning, words = c.execute("SELECT id, meaning, words FROM goals WHERE id=?", (mine[0],)).fetchone(); k = f"goal {g}/"; ids = mine
+        s = next((x for x in c.execute("SELECT key, value FROM state WHERE kind='todo' AND substr(key,1,?)=? ORDER BY at, key", (len(k), k)) if not waits(x[1], ids, g)), None)
+    finally: c.close()
+    return f"Goal in work {g}: {' '.join((meaning or words).split())[:200]}" + (f" Step: {s[0].split('/', 1)[1]}." if s else ""), chosen(s[1]) if s else []
+
+
+def open_(e, jobs_too=True):
     """the open goals of this chat, without those a helper has and those whose open steps all wait; and the running jobs of its goals"""
     c = notebook()
     try:
@@ -76,7 +96,7 @@ def open_(e):
             if str(g) not in away and (not steps or any(not waits(x, ids, g) for x in steps)): goals.append(g)
     finally: c.close()
     jobs = []
-    if os.path.isfile(os.path.join(ROOT, "jobs", "registry.json")):
+    if jobs_too and os.path.isfile(os.path.join(ROOT, "jobs", "registry.json")):
         sys.path.append(os.path.join(ROOT, "jobs")); import jobs as J
         jobs = [n for n, j in J.load().items() if j.get("goal") in {g for g, _ in mine} and J.state(n, j).startswith(("running", "queued"))]
     return {"goals": goals, "jobs": jobs}

@@ -18,14 +18,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/hooks/door.py"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "python ~/.claude-plus/mind/mind.py hook",
             "timeout": 20
           },
@@ -43,14 +35,6 @@
       }
     ],
     "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/door.py"
-          }
-        ]
-      },
       {
         "hooks": [
           {
@@ -76,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python ~/.claude-plus/run.py hooks/door.py hooks/logger_guard.py hooks/folder_guard.py hooks/own_guard.py hooks/web_route.py"
+            "command": "python ~/.claude-plus/run.py hooks/logger_guard.py hooks/folder_guard.py hooks/own_guard.py hooks/web_route.py"
           }
         ]
       },
@@ -120,15 +104,6 @@
         ]
       },
       {
-        "matcher": "Skill|SendUserFile|mcp__visualize__show_widget|AskUserQuestion|mcp__ccd_session__start_session",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/door.py"
-          }
-        ]
-      },
-      {
         "matcher": "Bash|PowerShell|mcp__.*",
         "hooks": [
           {
@@ -153,15 +128,6 @@
           {
             "type": "command",
             "command": "python ~/.claude-plus/hooks/after_compact.py theirs"
-          }
-        ]
-      },
-      {
-        "matcher": "compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/door.py"
           }
         ]
       },
@@ -217,15 +183,6 @@
       }
     ],
     "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/door.py",
-            "timeout": 20
-          }
-        ]
-      },
       {
         "hooks": [
           {

@@ -28,7 +28,7 @@ C = {
     "song":     ("NAME SONGS.json", "Makes the songs that stand in the file", 2, 2, ["packs/own/make-music/music.py", "make"], None),
     "video":    ("FOLDER LINK ...", "Reads videos: spoken words, shown words, caption", 2, None, ["packs/own/video-sort/scripts/get.py"], None),
 }
-INSIDE = {"project": ("", "What this chat is about: see or change your answers"), "afk": ("on|off", "You are away: Claude works alone and asks nothing")}      # the add-on does these itself
+INSIDE = {"finish": ("", "The end of a job: checks that all is done, makes the status page, opens the way for the answer"), "rounds": ("more", "A search for perfect may go on after round 5, up to 10"), "project": ("", "What this chat is about: see or change your answers"), "afk": ("on|off", "You are away: Claude works alone and asks nothing")}      # the add-on does these itself
 
 
 def skill(name, file):

@@ -2,7 +2,7 @@
 import json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent
-FOUR = ["hooks/door.py", "hooks/logger_guard.py", "hooks/folder_guard.py", "hooks/own_guard.py"]
+FOUR = ["hooks/logger_guard.py", "hooks/folder_guard.py", "hooks/own_guard.py"]
 
 
 class T(unittest.TestCase):
@@ -58,15 +58,6 @@ class T(unittest.TestCase):
         below = one.children(recursive=True); s.assertTrue(below); old, jobs.HOME, jobs.load = jobs.load, s.home / "jobs", lambda: {"long": {"pid": p.pid, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": "x"}}
         try: s.assertEqual(jobs.main(["stop", "long"]), 0); s.assertFalse(any(x.is_running() for x in below)); s.assertEqual(jobs.state("long", jobs.load()["long"]), "stopped"); s.assertEqual(jobs.main(["stop", "long"]), 0)
         finally: jobs.load = old; p.wait(5)
-    def test_the_door_is_real_where_guards_only_hint(s):
-        (s.home / "friendly").write_text(""); skill = s.home / "plugin/skills/ponytail"; skill.mkdir(parents=True); (skill / "SKILL.md").write_text("x")
-        try:
-            e = lambda **k: subprocess.run([sys.executable, str(s.home / "run.py"), "hooks/door.py", "hooks/logger_guard.py"], input=json.dumps({"session_id": "easy", "transcript_path": "", **k}), env={**os.environ, "HOME": str(s.home), "USERPROFILE": str(s.home)}, capture_output=True, text=True, encoding="utf-8").stdout
-            s.assertIn("new-goal=yes|no", e(hook_event_name="UserPromptSubmit", prompt="build it"))
-            s.assertEqual(json.loads(e(hook_event_name="PreToolUse", tool_name="Edit", tool_input={}))["hookSpecificOutput"]["permissionDecision"], "deny")
-            r = e(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": f'python "{(s.home / "hooks/door.py").resolve().as_posix()}" new-goal=no tasks-true=yes'}); s.assertEqual(json.loads(r)["hookSpecificOutput"]["permissionDecision"], "allow", r)
-            s.assertIn("HINT", s.go("hooks/logger_guard.py", command="python logger.py goal-done 3")[1])
-        finally: (s.home / "friendly").unlink()
     def test_a_new_chat_gets_the_persons_rules(s):
         """a new chat: our rules, and a note until theirs were taken over; then theirs, in every chat; writing them asks nobody"""
         p = s.home / "Own/.claude-plus"; p.mkdir(parents=True); shutil.copytree(s.home / "hooks", p / "hooks"); mine = s.home / "Own/.claude/claude-plus/rules.md"
@@ -77,12 +68,11 @@ class T(unittest.TestCase):
         mine.parent.mkdir(parents=True); mine.write_text("always wear a h\u00e4t", encoding="utf-8")
         for x in ("startup", "compact"): t = says(json.dumps({"source": x})); s.assertNotIn("does not know", t); s.assertIn("h\u00e4t", says(json.dumps({"source": x}), "theirs"))
     def test_a_home_with_a_space_asks_nobody(s):
-        """the whole way of a real install, in a folder like C:/Users/J Doe: the door's own answer passes every guard, a change to Claude+ is still asked"""
+        """the whole way of a real install, in a folder like C:/Users/J Doe: our own programs pass every guard, a change to Claude+ is still asked"""
         p = s.home / "J Doe/.claude-plus"; (p / "plugin/skills/ponytail").mkdir(parents=True); (p / "plugin/skills/ponytail/SKILL.md").write_text("x"); shutil.copytree(s.home / "hooks", p / "hooks"); shutil.copy(SRC / "run.py", p)
         e = lambda **k: subprocess.run([sys.executable, str(p / "run.py"), *FOUR], input=json.dumps({"session_id": "x", "transcript_path": "", "cwd": str(s.home), **k}), env={**os.environ, "HOME": str(s.home), "USERPROFILE": str(s.home)}, capture_output=True, text=True, encoding="utf-8").stdout
         does = lambda c: json.loads(e(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": c}) or "{}").get("hookSpecificOutput", {}).get("permissionDecision")
-        said = json.loads(e(hook_event_name="UserPromptSubmit", prompt="build it"))["hookSpecificOutput"]["additionalContext"]; answer = "python" + said.split("python", 1)[1].split(" (yes")[0].removeprefix("3"); s.assertIn("new-goal=yes|no", answer)
-        s.assertEqual(does("ls"), "deny"); s.assertEqual(does(answer.replace("yes|no", "no")), "allow", answer); s.assertIsNone(does("ls"))
+        s.assertIsNone(does("ls")); s.assertNotIn(does(f'python "{(p / "hooks/wakemark.py").as_posix()}" on'), ("ask", "deny"))
         s.assertEqual(does(f'rm "{(p / "hooks/door.py").as_posix()}"'), "ask"); s.assertEqual(does(f'python "{(p / "setup.py").as_posix()}" off door'), "ask")
     def test_off_missing_and_broken_parts(s):
         (s.home / "off.txt").write_text("logger_guard")

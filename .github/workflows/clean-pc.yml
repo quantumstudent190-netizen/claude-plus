@@ -124,7 +124,7 @@ jobs:
         shell: powershell
         timeout-minutes: 15
         run: |
-          python "$HOME\.claude-plus\hooks\test_door.py"; if ($LASTEXITCODE) { throw 'the door went wrong' }
+          python "$HOME\.claude-plus\hooks\test_plus.py"; if ($LASTEXITCODE) { throw 'answers and skills went wrong' }
           claude plugin test "$env:GITHUB_WORKSPACE\logger\quiet"; if ($LASTEXITCODE) { throw 'the quiet chat went wrong' }
           python "$HOME\.claude-plus\mind\test_mind.py"; if ($LASTEXITCODE) { throw 'mind went wrong' }
           python "$HOME\.claude-plus\hooks\test_wake.py"; if ($LASTEXITCODE) { throw 'a chat was not woken' }

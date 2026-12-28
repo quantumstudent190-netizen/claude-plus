@@ -1,5 +1,6 @@
 {
  "start": "what",
+ "again": "Is this still the same job?",
  "questions": {
   "what": {
    "ask": "What is this about?",

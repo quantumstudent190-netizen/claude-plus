@@ -70,17 +70,16 @@ class T(unittest.TestCase):
         srv = {"mcpServers": {"logger": {"args": [f"{s.c.as_posix()}/logger/logger.py", "serve"]}}}; (s.home / ".claude.json").write_text(json.dumps(srv))
         s.assertNotIn("Moved the old", s.ps("install.ps1")); s.assertEqual(json.loads((s.c / "settings.json").read_text())["hooks"], mine["hooks"]); s.assertEqual(json.loads((s.home / ".claude.json").read_text())["mcpServers"], srv["mcpServers"])
 
-    def test_strict_and_friendly(s):
-        """a new install holds Claude to the rules; one command makes it give hints only, and an update keeps that; the log tells what ran"""
+    def test_guards_hold_and_an_old_silence_ends(s):
+        """the guards really hold; hints only (until 3.5) is gone and leaves with the update, as do the old door's files; the log tells what ran"""
         def py(*a, **k): return subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "CLAUDEPLUS_HOME": str(s.home), "USERPROFILE": str(s.home), "HOME": str(s.home)}, **k)
-        s.ps("install.ps1"); f = s.p / "friendly"; s.assertFalse(f.exists()); (s.p / "hooks/planted.py").write_text("import sys; print('do the goal first', file=sys.stderr); sys.exit(2)")
-        call = lambda: py(s.p / "run.py", "hooks/planted.py", input='{"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "t"}')
-        s.assertEqual(call().returncode, 2); py(s.p / "setup.py", "strict", "off"); s.assertTrue(f.exists()); r = call(); s.assertEqual(r.returncode, 0); s.assertIn("do the goal first", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
-        py(s.p / "setup.py", "strict", "on"); s.assertEqual(call().returncode, 2); py(s.p / "setup.py", "strict", "off"); s.assertEqual(call().returncode, 0)
-        q = s.p / "quiet"; q.mkdir(exist_ok=True); (q / "t").write_text(""); py(s.p / "setup.py", "off", "door"); s.assertFalse(q.exists()); py(s.p / "setup.py", "on", "door")      # without the door no chat stays silent
-        s.assertIn((s.p.as_posix() + "/quiet/").lower(), (s.p / "quiet-addon/hooks/register.ts").read_text(encoding="utf-8").lower())
-        r = py(s.p / "logger/full_log.py", "planted").stdout; s.assertEqual(r.count("stopped"), 4, r)
-        d = json.loads((s.p / "installed.json").read_text()); d["version"] = "2.6.0"; (s.p / "installed.json").write_text(json.dumps(d)); s.ps("install.ps1"); s.assertTrue(f.exists())
+        s.ps("install.ps1"); (s.p / "hooks/planted.py").write_text("import sys; print('do the goal first', file=sys.stderr); sys.exit(2)"); q = s.p / "quiet"
+        call = lambda: py(s.p / "run.py", "hooks/planted.py", input='{"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "t"}'); s.assertEqual(call().returncode, 2)
+        t = (s.p / "quiet-addon/hooks/register.ts").read_text(encoding="utf-8"); s.assertIn(("PLUS = \"" + s.p.as_posix() + "/\"").lower(), t.lower()); s.assertIn("PYTHON = \"" + Path(sys.executable).as_posix() + "\"", t)
+        for f in ("friendly", "strict", "hooks/door.db", "quiet/t"): (s.p / f).write_text("")
+        d = json.loads((s.p / "installed.json").read_text()); d["version"] = "3.5.0"; (s.p / "installed.json").write_text(json.dumps(d)); s.ps("install.ps1")
+        for f in ("friendly", "strict", "hooks/door.db", "quiet/t"): s.assertFalse((s.p / f).exists(), f)
+        s.assertTrue(q.is_dir()); s.assertEqual(call().returncode, 2); s.assertEqual(py(s.p / "logger/full_log.py", "planted").stdout.count("stopped"), 2); (q / "x.rest").write_text("1"); s.ps("install.ps1"); s.assertTrue((q / "x.rest").exists())
 
     def test_packs(s):
         """a pack is fetched when it is switched on, an update keeps it, your own skill of the same name stays, and all of it can go again"""
@@ -102,8 +101,8 @@ class T(unittest.TestCase):
 
     def test_uninstall_waits_for_jobs_and_off_is_told(s):
         s.assertNotIn("Still off", s.ps("install.ps1")); py = lambda *a: subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, env={**os.environ, "CLAUDEPLUS_HOME": str(s.home)})
-        s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: nothing"); py(s.p / "setup.py", "off", "door"); s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: door")
-        s.assertIn("Still off, as you left it: door", s.ps("install.ps1")); py(s.p / "setup.py", "on", "door"); s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: nothing")
+        s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: nothing"); py(s.p / "setup.py", "off", "web_route"); s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: web_route")
+        s.assertIn("Still off, as you left it: web_route", s.ps("install.ps1")); py(s.p / "setup.py", "on", "web_route"); s.assertEqual(py(s.p / "setup.py", "parts").stdout.strip(), "off: nothing")
         import time; job = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(90)"]); s.addCleanup(job.kill)
         (s.p / "jobs/registry.json").write_text(json.dumps({"long": {"cmd": "x\ny", "cwd": ".", "low": False, "goal": 1, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "log": "x", "pid": job.pid}}))
         for a in ([], ["--all"]): r = py(s.p / "setup.py", "uninstall", *a); s.assertEqual(r.returncode, 1); s.assertIn("still run: long", r.stderr); s.assertTrue((s.p / "installed.json").exists())

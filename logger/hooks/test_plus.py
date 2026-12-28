@@ -25,9 +25,21 @@ with tempfile.TemporaryDirectory() as d:
     assert len(names) == len(set(names)) == 9 and r["block"] == ["keeper", "plan"] and all(x["text"].strip() for x in r["put"]), names
     r2 = do("skills", {**P, "answers": big, "loaded": names[1:]}); assert [x["name"] for x in r2["put"]] + r2["gone"] == names[:1]
     assert do("skills", {**P, "answers": ["Program or other", "Only questions and texts"], "loaded": []})["block"] == []
+    assert do("tree", {})["again"] in open(os.path.join(HERE, "..", "quiet", "hooks", "register.ts"), encoding="utf-8").read()      # afk_answer.py knows the card by this question
     # served: a goal or a step of a goal of this chat, from that moment on; the goals of other chats do not count
     assert do("served", {"sid": "s", "since": "2026-01-01 10:00:00"})["served"] and not do("served", {"sid": "s", "since": "2026-01-01 10:00:01"})["served"]
     c.execute("INSERT INTO state VALUES('todo','goal 2/1-a','2026-01-01 13:00:00')"); c.commit(); assert not do("served", {"sid": "s", "since": "2026-01-01 11:00:00"})["served"]
     c.execute("INSERT INTO state VALUES('todo','goal 1/1-a','2026-01-01 13:00:00')"); c.commit(); c.close(); assert do("served", {"sid": "s", "since": "2026-01-01 11:00:00"})["served"]
-    os.remove(db); assert "error" in do("served", {"sid": "s", "since": "x"}); assert "error" in do("nothing", {})
+    # what is open: not a goal that waits, not one a helper has; a circle hides nothing. The goal in work and the keeper's skills for its step
+    def book(goals, state):
+        c = sqlite3.connect(db); c.executescript("DROP TABLE IF EXISTS goals; DROP TABLE IF EXISTS state; CREATE TABLE goals(id INTEGER, session TEXT, at TEXT, words TEXT, meaning TEXT, done TEXT); CREATE TABLE state(kind TEXT, key TEXT, value TEXT, at TEXT)")
+        c.executemany("INSERT INTO goals VALUES(?,'s','1','w','m',?)", goals); c.executemany("INSERT INTO state VALUES(?,?,?,'1')", state); c.commit(); c.close()
+    O = lambda: do("open", {"sid": "s"})["goals"]; T = lambda k, v: ("todo", k, v)
+    book([(1, None), (2, None), (3, "x"), (4, None)], [T("goal 1/1-a", "x; waits: owner"), T("goal 2/1-a", "x"), ("handed", "4", "h")]); assert O() == [2] and do("open", {"sid": "z"})["goals"] == []
+    book([(1, None), (2, None)], [T("goal 1/1-a", "x; waits: goal 2"), T("goal 2/1-a", "x; waits: goal 1")]); assert O() == [2]
+    book([(1, None)], [T("goal 1/1-a", "x; waits: goal 9")]); assert O() == [1]
+    book([(1, None)], [T("goal 1/1-a", "x; waits: owner"), T("goal 1/2-b", "bake; skills: quick-3d, none; done when: y")]); r = do("skills", {**P, "sid": "s", "answers": big, "loaded": names})
+    assert r["goal"] == "Goal in work 1: m Step: 2-b." and [x["name"] for x in r["put"]] + r["gone"] == ["quick-3d"], r
+    book([], []); assert O() == [] and do("skills", {**P, "sid": "s", "answers": big, "loaded": names})["goal"] == ""
+    os.remove(db); assert do("skills", {**P, "sid": "s", "answers": big, "loaded": names})["put"] == []; assert "error" in do("served", {"sid": "s", "since": "x"}); assert "error" in do("nothing", {})
 print("ALL OK")
