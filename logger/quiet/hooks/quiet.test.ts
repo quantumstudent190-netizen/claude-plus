@@ -50,10 +50,10 @@ const sent = async ($: any, on: any, kind: string, o: any = {}) => {
   on('session.id', () => ({ value: 'chat' }) as any)
   on('fs.write', (_: any, e: any) => { if (o.noDisk) throw new Error('x'); wrote.push([way(e).split('/').pop(), e.text]); return { value: undefined } as any })
   on('prompt.submit', (_: any, e: any) => { went++; return { text: e.text } as any })
-  await $.prompt.submit({ text: 'hello', wait: false, origin: { kind } }); expect(went).toBe(1)
+  await $.prompt.submit({ text: ' hé 日\n😀 lo', wait: false, origin: { kind } }); expect(went).toBe(1)
   return wrote
 }
-for (const kind of ['composer', 'bridge', 'sdk', 'peer', 'task-notification']) test('sender: the door hears who wrote it: ' + kind, async ($, on) => { expect(await sent($, on, kind)).toEqual([['chat.who', kind]]) })
+for (const kind of ['composer', 'bridge', 'sdk', 'peer', 'task-notification']) test('sender: the door hears who wrote it: ' + kind, async ($, on) => { expect(await sent($, on, kind)).toEqual([['chat.210728106.who', kind]]) })
 test('sender: a full disk stops nothing', async ($, on) => { expect(await sent($, on, 'sdk', { noDisk: true })).toEqual([]) })
 
 const LIST = 'bake: Bread, every kind\ntailor:sew: Socks'

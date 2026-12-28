@@ -226,15 +226,22 @@ assert flag("yes")["do"] == "allow"; gate("answer", "AF"); r = card(); assert no
 was_, d.left = d.left, lambda sid: ["7"]; r = gate("blocked", "AF"); assert no(r) and "7" in r["say"]; d.left = lambda sid: []; assert gate("blocked", "AF")["do"] == "allow"; d.left = was_
 assert any(d.AFK in (use(sid="AF") or {"say": ""})["say"] for _ in range(d.EVERY + 1))
 def mail(who, words="here", age=0):      # a message, and what Claude Code says about its sender
-    f = T / "quiet/AF.who"; f.unlink(missing_ok=True)
+    f = T / f"quiet/AF.{d.mark(words)}.who"; f.unlink(missing_ok=True)
     if who is not None: f.write_text(who); os.utime(f, (d.time.time() - age,) * 2)
     r = ev("UserPromptSubmit", "AF", prompt=words); assert not f.exists()
     with d.Chat("AF") as c: return c.v["afk"], (r or {"text": ""})["text"]
 for who in d.PERSON: flag("yes"); on, t = mail(who); assert not on and "off now" in t, who; assert "userafk" not in mail(who)[1]      # their own message ends it, and is told once
 for who in ("peer", "peer-send-message", "task-notification", "scheduled-trigger", "projects-relay", "channel", "coordinator", "observer", "observer-activity", "auto-continuation", "a new word"): flag("yes"); assert mail(who) == (True, ""), who      # a helper, another chat, a finished job, a planned run
-for who, age in ((None, 0), ("", 0), ("unclassified", 0), ("plugin", 0), ("sdk", 90)): flag("yes"); on, t = mail(who, age=age); assert on and "userafk stays on" in t and "userafk=no" in t, who      # nobody can say: it stays on, and Claude can end it
+for who, age in ((None, 0), ("", 0), ("unclassified", 0), ("plugin", 0), ("sdk", 900)): flag("yes"); on, t = mail(who, age=age); assert on and "userafk stays on" in t and "userafk=no" in t, who      # nobody can say: it stays on, and Claude can end it
 for words in ("<task-notification>x", "<agent-message from=\"a1\">report", "<teammate-message x", "Another Claude session sent a message:\nhi", "[SYSTEM NOTIFICATION", "I hit my usage limit while you were working, but it has reset now. Please continue from where you left off."):
     for who in (None, "sdk", "unclassified"): flag("yes"); assert mail(who, words) == (True, ""), words
+assert d.mark(" hé 日\n😀 lo") == 210728106 and d.mark("") == 0 and d.mark("\ud800") == 0xd800      # the same number as in quiet.test.ts
+# two at the same time: each word stands by its own message, whatever the order
+for order in ((0, 1), (1, 0)):
+    two = (("peer", "a report of a helper"), ("sdk", "their own words")); flag("yes")
+    for who, words in two: (T / f"quiet/AF.{d.mark(words)}.who").write_text(who)
+    got = [bool((ev("UserPromptSubmit", "AF", prompt=two[i][1]) or {"text": ""})["text"]) for i in order]; assert got == [i == 1 for i in order]
+    with d.Chat("AF") as c: assert not c.v["afk"]
 assert "off" in flag("no")["say"]
 with d.Chat("AF") as c: assert c.v["afk"] is False
 # the away text stands behind every skill while the flag is on, printed or opened with the Skill tool; not without it

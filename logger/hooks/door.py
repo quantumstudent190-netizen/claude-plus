@@ -148,12 +148,19 @@ def needs(sid):
     except OSError: return ""
 
 
-def sender(sid):
-    """who sent the message that just came, as Claude Code itself knows it; "" when the add-on did not say"""
-    f = os.path.join(QUIET, re.sub(r"[^\w-]", "", sid) + ".who")
+def mark(words):
+    """the number of a message, made the same way in quiet/hooks/register.ts: so a word about one message is never taken for another that came at the same time"""
+    h, b = 0, re.sub(r"[ \t\r\n]+", "", words)[:400].encode("utf-16-le", "surrogatepass")[:800]
+    for i in range(0, len(b), 2): h = (h * 31 + b[i] + 256 * b[i + 1]) % 2 ** 32
+    return h
+
+
+def sender(sid, words):
+    """who sent this message, as Claude Code itself knows it; "" when the add-on said nothing about exactly this one"""
+    f = os.path.join(QUIET, re.sub(r"[^\w-]", "", sid) + f".{mark(words)}.who")
     try:
         with open(f, encoding="utf-8") as x: word = x.read().strip()
-        now = os.path.getmtime(f) > time.time() - 60; os.remove(f)
+        now = os.path.getmtime(f) > time.time() - 600; os.remove(f)      # a message may wait in the queue
         return word if now else ""
     except OSError: return ""
 
@@ -385,8 +392,9 @@ def event(c, sid, what, e):
     """what the door says to one event; on() writes it into the log"""
     if c.v and what in ("UserPromptSubmit", "PreToolUse"): c.v["rest"] = False      # at work again: wake.py has nothing to say
     if what == "UserPromptSubmit":
-        who = sender(sid)
+        who = sender(sid, str(e.get("prompt") or ""))
         if not (p := said(e.get("prompt"))) or who not in PERSON + UNSURE:
+            c.note("notice", f"from {who or '?'}")
             for x in re.findall(r"\((local_[\w-]+)\) (?:finished|was stopped|failed|ended)", str(e.get("prompt"))) if c.v else (): c.v["chats"].pop(x, None)      # a chat it started has ended its turn
             for x in re.findall(r"<task-id>([\w-]+)</task-id>", str(e.get("prompt"))) if c.v else (): c.v["what"].pop(x, None); c.v["over"] = x in c.v["ended"]      # that one is back
             return {"text": "This is only what the program ended for your final report. Nothing to do and nothing to say: end your turn."} if c.v and c.v["over"] else None
