@@ -6,6 +6,7 @@ export type Chat = {
   since: string         // when these answers came
   served: boolean       // all of it was there
   plan: boolean
+  afk: boolean          // the person is away
   running: string[]     // the numbers of what was started in the background and is not back
   tidied: boolean       // a tidy-up happened, the skills are to come back
 }

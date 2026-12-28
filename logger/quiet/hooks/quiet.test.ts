@@ -11,13 +11,17 @@ const WAY: any = { 'Game,Small': [['games'], []], 'Game,Medium': [['games', 'pla
 
 // Everything beneath the add-on, played: the card, the disk, the notebook.
 const world = ($: any, on: any, o: any = {}) => {
-  const w: any = { cards: [], said: [], goals: [], jobs: [], served: false, saved: null, ran: [], notes: [], ...o }
+  const w: any = { cards: [], said: [], goals: [], jobs: [], served: false, saved: null, ran: [], notes: [], commands: [], tools: [], ...o }
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd })); on('command.register', (_: any, e: any) => ({ value: { command: e.name } })); on('tool.register', (_: any, e: any) => { w.tools.push(e.name); return { value: { tool: e.name } } })
   on('session.id', () => ({ value: 'chat' })); on('session.cwd', () => ({ value: 'C:/fish' }))
   on('fs.exists', (_: any, e: any) => ({ value: w.off === true && way(e).endsWith('/quiet.off') }))
   on('fs.read', (_: any, e: any) => { if (!way(e).endsWith('C:/a b/x-chat.html')) throw new Error('no file'); return { value: '<b>"page"</b>\n' } })
   on('process.run', (_: any, e: any) => {
     if (w.broken) throw new Error('no python')
-    const what = e.argv[2], i = JSON.parse(e.init?.stdin ?? e.stdin)
+    const what = e.argv[2]
+    if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify({ note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' } }), stderr: '' } }
+    if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
+    const i = JSON.parse(e.init?.stdin ?? e.stdin)
     const r = what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
       : { put: WAY[i.answers.join()][0].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], block: WAY[i.answers.join()][1] }
@@ -90,3 +94,15 @@ test('words between two calls leave nothing', async ($, on) => { const w = world
 const code = (w: string) => JSON.stringify({ title: 't', widget_code: w })
 test('a page is put in place of its short name', async ($, on) => { const w = world($, on), j = code('page: C:/a b/x-chat.html'); const out = await w.step([tool(0, W), input(0, j.slice(0, 9)), input(0, j.slice(9)), stop]); expect(JSON.parse(out[1].json).widget_code).toBe('<b>"page"</b>\n'); expect(out.length).toBe(3) })
 for (const [name, j] of [['a drawing', code('<svg/>')], ['a missing file', code('page: C:/no.html')], ['broken words', '{"a']] as const) test('goes on as written: ' + name, async ($, on) => { const w = world($, on), c = [tool(0, W), input(0, j), stop]; expect(await w.step(c)).toEqual(c) })
+// 5. the commands
+const start = ($: any) => $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+test('Claude calls a command as a tool; a wrong one comes back as an error', async ($, on) => {
+  const w = world($, on); await start($); expect(w.tools).toEqual(['command'])
+  expect(((await w.do('mcp__plus-quiet__command', { name: 'note', args: 'a' })) as any).result).toBe('out'); expect(w.commands[0]).toEqual(['note', 'a']); expect(((await w.do('mcp__plus-quiet__command', { name: 'note' })) as any).isError).toBe(true)
+})
+test('away: no question until the next message', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small', 'Skip, go on as before'] }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' })
+  const q = { questions: [{ question: 'x?', header: 'x', options: [{ label: 'a', description: '' }, { label: 'b', description: '' }], multiSelect: false }] }
+  expect((await w.do('AskUserQuestion', q)).deny).toContain('away'); await w.say('b'); w.said.push('a'); expect((await w.do('AskUserQuestion', q)).deny).toBe(undefined)
+})
+test('the plan page opens a big job', async ($, on) => { const w = world($, on, { said: ['Game', 'Big'], served: true }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined) })

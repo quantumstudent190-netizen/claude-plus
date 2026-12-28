@@ -1,0 +1,81 @@
+"""The commands of Claude+: what is done the same way each time. The person types them with a slash, Claude calls them as one tool (command, args). One table, nothing else to keep in step.
+  python commands.py list                  the table as JSON, for quiet/hooks/register.ts
+  python commands.py run NAME              arguments as one line on stdin; prints what came out
+run  = a program does all of it.   say = Claude has a part in it: these words go to Claude.   Both = first the program, then the words."""
+import json, os, shlex, subprocess, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+LOG, JOBS = ["logger/logger.py"], ["jobs/jobs.py"]
+SHOW = 'Show the page: show_widget with {"title": "%s", "widget_code": "page: {page}"}. Then one line on what they see.'
+# name: (hint for the arguments, one line for the menu, fewest arguments, most arguments, program or None, words for Claude or None)
+C = {
+    "keeper":   ("WHAT YOU WANT", "The keeper writes your wish down as a goal", 1, None, None, "The person calls the keeper. Start the agent logger-keeper with these words of theirs, copied, and tell it this chat and project: {args}"),
+    "goals":    ("", "The open goals, in your words", 0, 0, LOG + ["goals"], None),
+    "planpage": ("NAME-plan.json", "Makes the plan page from the plan file", 1, 1, ["plan"], SHOW % "plan"),
+    "pstatus":  ("[NAME]", "The status page of this chat", 0, 1, ["status"], SHOW % "status"),
+    "map":      ("FOLDER", "A map of everything a project can do", 1, 1, None, "Make the map of this project with the skill owner-audit and show it: {args}"),
+    "diagram":  ("", "All of Claude+ as a diagram; click a part to open what is under it", 0, 0, ["diagram"], SHOW % "diagram"),
+    "check":    ("[WHAT]", "A fresh helper checks the work against your words", 0, None, None, "Do the second check now (skill second-check) with a fresh helper: {args}"),
+    "handover": ("GOAL REPO", "Gives a goal to one helper, with its own folder and branch", 2, 2, LOG + ["hand-over"], "Start one helper for this goal, with the brief above as its first lines."),
+    "note":     ('"TITLE" "TEXT"', "Writes into the notebook", 2, 2, LOG + ["write"], None),
+    "find":     ("WORDS", "Searches notes, goals and all old chats", 1, None, LOG + ["search"], None),
+    "timer":    ("WHEN TEXT", 'Wakes this chat: 09:00, 35m, "friday 19:30"', 2, None, LOG + ["timer"], None),
+    "timers":   ("", "Every timer and when it rings next", 0, 0, LOG + ["timers"], None),
+    "who":      ("", "Which chats are at work, and where", 0, 0, LOG + ["sessions"], None),
+    "accounts": ("", "How much of each account is used", 0, 0, ["usage"], None),
+    "jobs":     ("[NAME]", "Long jobs: what runs, what ended", 0, 1, ["jobs"], None),
+    "backup":   ("", "A checked copy of the notebook, now", 0, 0, ["backup"], None),
+    "problems": ("", "What went wrong inside Claude+", 0, 0, ["logger/full_log.py", "problems"], None),
+    "song":     ("NAME SONGS.json", "Makes the songs that stand in the file", 2, 2, ["packs/own/make-music/music.py", "make"], None),
+    "video":    ("FOLDER LINK ...", "Reads videos: spoken words, shown words, caption", 2, None, ["packs/own/video-sort/scripts/get.py"], None),
+}
+INSIDE = {"project": ("", "What this chat is about: see or change your answers"), "afk": ("on|off", "You are away: Claude works alone and asks nothing")}      # the add-on does these itself
+
+
+def skill(name, file):
+    """a program that lies inside a skill: the person's own copy first, then ours"""
+    for d in (os.path.join(os.path.dirname(ROOT), ".claude"), ROOT, os.path.join(ROOT, "plugin")):
+        f = os.path.join(d, "skills", name, file)
+        if os.path.isfile(f): return f
+    sys.exit(f"The skill {name} is not on this PC.")
+
+
+def program(name, args, env):
+    """the whole command line, and the page it makes if it makes one"""
+    here = os.environ.get("CLAUDEPLUS_CWD") or os.getcwd(); p, page = C[name][4], ""
+    if p == ["status"]: page = os.path.join(here, (args[0] if args else "chat") + "-status.html"); argv = [skill("pstatus", "status.py"), page, "-"]; page = page[:-5] + "-chat.html"
+    elif p == ["plan"]:
+        f = os.path.join(here, args[0]); page = f[:-5] + ".html" if f.endswith(".json") else sys.exit("The plan file ends in .json. Example: /planpage shop-plan.json")
+        argv = [skill("owner-audit", "build.py"), "plan", f, page, f[:-5] + "-facts.json"]; page = page[:-5] + "-chat.html"
+        if not os.path.isfile(argv[-1]): subprocess.run([sys.executable, skill("owner-audit", "collect.py"), here, argv[-1]], check=True, capture_output=True)
+    elif p == ["diagram"]: page = os.path.join(here, "claude-plus-diagram-chat.html"); argv = [os.path.join(HERE, "diagram.py"), page]
+    elif p == ["usage"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import usage_view as u; print(u.view())"]
+    elif p == ["backup"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; m.backup({os.path.join(ROOT, 'logger', 'logger.db')!r}); print('The notebook is saved.')"]
+    elif p == ["jobs"]: argv = [os.path.join(ROOT, "jobs", "jobs.py"), *(["status", args[0]] if args else ["ls", "--all"])]
+    else:
+        if name in ("find", "timer"): args = [" ".join(args)] if name == "find" else [args[0], " ".join(args[1:])]
+        argv = [os.path.join(ROOT, p[0]), *p[1:], *args]
+    return [sys.executable, *argv], page
+
+
+def run(name, line, sid=""):
+    if name not in C: sys.exit(f"There is no command {name}. There are: {', '.join([*C, *INSIDE])}")
+    hint, about, least, most, p, say = C[name]
+    try: args = shlex.split(line.replace("\\", "\\\\"))
+    except ValueError: sys.exit(f"A quote is open. Right: /{name} {hint}")
+    if len(args) < least or most is not None and len(args) > most: sys.exit(f"Right: /{name} {hint}".strip())
+    out = page = ""
+    if p:
+        argv, page = program(name, args, None)
+        r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", input="{}", timeout=540, env={**os.environ, "PYTHONIOENCODING": "utf-8", **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})})
+        out = (r.stdout + (r.stderr if r.returncode else "")).strip()
+        if r.returncode: sys.exit(out or f"{name} ended with the number {r.returncode}")
+    print(json.dumps({"text": out, "say": say.replace("{args}", line.strip()).replace("{page}", page.replace("\\", "/")) if say else ""}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:] == ["list"]: print(json.dumps({**{n: {"hint": c[0], "about": c[1]} for n, c in C.items()}, **{n: {"hint": h, "about": a, "inside": True} for n, (h, a) in INSIDE.items()}}))
+    elif len(sys.argv) in (3, 4) and sys.argv[1] == "run":
+        try: run(sys.argv[2], sys.stdin.read(), *sys.argv[3:])
+        except subprocess.TimeoutExpired: sys.exit(f"{sys.argv[2]} did not end within 9 minutes and was stopped.")
+    else: sys.exit(__doc__)
