@@ -1,0 +1,240 @@
+{
+ "start": "what",
+ "questions": {
+  "what": {
+   "ask": "What is this about?",
+   "head": "Job",
+   "options": {
+    "Game or 3D": {
+     "skills": [],
+     "next": "game"
+    },
+    "Website or design": {
+     "skills": [],
+     "next": "design"
+    },
+    "Film or music": {
+     "skills": [],
+     "next": "film"
+    },
+    "Program or other": {
+     "skills": [],
+     "next": "program"
+    }
+   }
+  },
+  "game": {
+   "ask": "What kind of game or 3D?",
+   "head": "Kind",
+   "options": {
+    "Roblox": {
+     "skills": [
+      "roblox-game-foundations"
+     ],
+     "next": "size",
+     "more": [
+      "roblox"
+     ]
+    },
+    "3D on a website": {
+     "skills": [
+      "photoreal-threejs"
+     ],
+     "next": "size",
+     "more": [
+      "photoreal-threejs",
+      "design-proof"
+     ]
+    },
+    "Blender": {
+     "skills": [
+      "blender-core"
+     ],
+     "next": "size",
+     "more": [
+      "blender-core"
+     ]
+    },
+    "Simple 3D model": {
+     "skills": [
+      "quick-3d"
+     ],
+     "next": "size",
+     "more": [
+      "blender-core"
+     ]
+    }
+   }
+  },
+  "design": {
+   "ask": "What kind of design?",
+   "head": "Kind",
+   "options": {
+    "Website": {
+     "skills": [
+      "design-proof",
+      "visual-critic"
+     ],
+     "next": "size",
+     "more": [
+      "design-proof",
+      "webapp-testing"
+     ]
+    },
+    "App window": {
+     "skills": [
+      "design-proof",
+      "visual-critic"
+     ],
+     "next": "size",
+     "more": [
+      "design-proof",
+      "webapp-testing"
+     ]
+    },
+    "Slides, paper or poster": {
+     "skills": [
+      "design-proof",
+      "visual-critic"
+     ],
+     "next": "size",
+     "more": [
+      "design-proof",
+      "doc-coauthoring"
+     ]
+    }
+   }
+  },
+  "film": {
+   "ask": "Film, music or both?",
+   "head": "Kind",
+   "options": {
+    "Film": {
+     "skills": [
+      "film-recipe",
+      "visual-critic"
+     ],
+     "next": "size",
+     "more": [
+      "film-recipe",
+      "hyperframes"
+     ]
+    },
+    "Song": {
+     "skills": [
+      "make-music"
+     ],
+     "next": "size",
+     "more": [
+      "make-music"
+     ]
+    },
+    "Film with song": {
+     "skills": [
+      "film-recipe",
+      "visual-critic",
+      "make-music"
+     ],
+     "next": "size",
+     "more": [
+      "film-recipe",
+      "hyperframes",
+      "make-music"
+     ]
+    }
+   }
+  },
+  "program": {
+   "ask": "What kind of work?",
+   "head": "Kind",
+   "options": {
+    "New program": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "ponytail",
+      "mcp-builder",
+      "write-a-skill"
+     ]
+    },
+    "Program that exists": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "ponytail",
+      "webapp-testing"
+     ]
+    },
+    "Only questions and texts": {
+     "skills": [
+      "good-habits"
+     ],
+     "more": [
+      "doc-coauthoring"
+     ]
+    }
+   }
+  },
+  "size": {
+   "ask": "How big is it?",
+   "head": "Size",
+   "options": {
+    "Small": {
+     "skills": [
+      "one-piece",
+      "ponytail",
+      "good-habits"
+     ],
+     "next": "others"
+    },
+    "Medium": {
+     "skills": [
+      "one-piece",
+      "ponytail",
+      "good-habits",
+      "planmode",
+      "laziness",
+      "second-check"
+     ],
+     "block": [
+      "keeper"
+     ],
+     "next": "others"
+    },
+    "Big": {
+     "skills": [
+      "one-piece",
+      "ponytail",
+      "good-habits",
+      "planmode",
+      "laziness",
+      "second-check",
+      "generalize",
+      "robustness",
+      "tools"
+     ],
+     "block": [
+      "keeper",
+      "plan"
+     ],
+     "next": "others"
+    }
+   }
+  },
+  "others": {
+   "ask": "Will other people get it?",
+   "head": "Others",
+   "options": {
+    "Yes": {
+     "skills": [
+      "release",
+      "ship-everywhere"
+     ]
+    },
+    "No": {
+     "skills": []
+    }
+   }
+  }
+ }
+}
