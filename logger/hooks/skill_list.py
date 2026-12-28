@@ -1,5 +1,5 @@
 """All skills Claude can load by itself in this chat, one line each, for the small model that proposes one (register.ts). Read from the disk, so it is the list of this person, whatever they installed.
-Not in it: what the door asks about anyway, skills only the person may start, and the ones that come with the Claude app itself."""
+Not in it: skills only the person may start, and the ones that come with the Claude app itself."""
 import glob, json, os, re
 CLAUDE = os.path.join(os.path.expanduser("~"), ".claude"); MOST, LONG = 400, 170; MOMENTS = ("goal", "message", "tidy")
 ASKED = {"planmode", "laziness", "tools", "ponytail", "generalize", "robustness", "one-piece", "second-check", "good-habits", "pstatus", "own-rules"}

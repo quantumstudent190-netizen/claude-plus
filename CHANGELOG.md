@@ -3,7 +3,14 @@
 ## 3.6.0
 
 - Planned runs and other chats that start by themselves no longer hang at their start. A listener of Claude+ kept them waiting until the app gave up after about 16 minutes ("The session stopped responding").
-- The door no longer takes Claude's word on which skill fits your message. In three days of our own use Claude answered "no" to 94 of 100 of its questions, because no is less work. What the small quick model picks from your list of skills is now loaded with the answer, whatever Claude says.
+- **The door is gone.** No more yes or no questions to Claude, no small model that guesses, no last list. In three days of our own use Claude answered "no" to 94 of 100 of them, because no is less work.
+- **New: the question card.** After your message you click what the job is and how big. The program puts the right skills into Claude's memory itself, once, and again after a tidy-up. Later messages have a Skip.
+- **New: a real blocker.** Medium job: nothing can be changed until the keeper has written the goal. Big job: the plan page must stand too.
+- **New: commands** for all that is done the same way each time, with a slash for you and as one tool for Claude: `/pstatus`, `/planpage`, `/keeper`, `/goals`, `/find`, `/note`, `/timer`, `/jobs`, `/accounts`, `/account`, `/afk`, `/finish` and more. The skill `keeper` became one.
+- **New: `/diagram`** draws all of Claude+. A click on a part opens the diagram under it, down to the single decision.
+- Claude's words are shown only at the true end: no goal of the chat open, nothing of it still running. Before, a short answer could come in the middle.
+- The status page has a much bigger top (1,000 points in the chat, 85% of the window as a file). Its comment field is gone, on maps and plans too: write in the chat what should change.
+- Gone: "hints only" (`setup.py strict off`). The guards hold in the same way on every PC.
 
 ## 3.5.0
 

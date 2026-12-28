@@ -15,18 +15,19 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 
 | Hook | What it does |
 |---|---|
-| `door.py` | a few yes or no questions at fixed moments; a yes prints the skill; the gate of the quiet chat; a log of all of it: [the door](../README.md#the-door) |
+| `quiet/hooks/register.ts` | the add-on: the question card, the skills for your answers, the blocker for medium and big jobs, the commands, and only answers are shown: [how a message goes](../README.md#how-a-message-goes) |
+| `plus.py`, `commands.py`, `diagram.py` | what the add-on asks the disk; the one table of all commands; the diagram of Claude+ |
 | `prompt_memory.py` | with your message Claude sees: a changed account, due timers, your own rules (`hooks/card.txt`, optional), the usage of each account. Once a day it saves a checked copy of the notebook |
 | `logger_guard.py` | only the keeper writes goals and plans; a helper starts no helpers and writes no notes |
 | `folder_guard.py` | one project folder, one writer; everybody may read, others write in their own copy (`duplicate PATH`); the folder of a goal that a helper has is the helper's alone |
-| `own_guard.py` | a change to Claude+ itself asks you first, also after `strict off` |
+| `own_guard.py` | a change to Claude+ itself asks you first |
 | `web_route.py` | web pages are read with the hidden browser instead of WebFetch; the second try goes through |
 | `never.py` | a wish you withdrew does not come back onto the task list |
 | `after_compact.py` | a chat starts or was summarized: the directives (`claude-plus.md`), your rules and habits (a call of its own: `theirs`), and what the notebook holds |
-| `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. After `setup.py strict off` it is only a hint |
+| `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. The question card right after your message always opens |
 | `wake.py` | goes on with a chat after a reset or a switch; wakes Claude when what it waits for shows no sign of life for 5 minutes |
 | `helper_end.py` | a helper that ends takes the commands it started with it: told once, then ended; jobs, the chat's own commands and those of other helpers stay; a goal it did not deliver goes back to the chat |
-| `skill_list.py` | the list of your skills, from which the small model proposes |
+| `skill_list.py` | the list of the skills on this PC, with the moment each is for (`packs/when.json`) |
 | `log_calls.py` | writes down every tool call |
 
 Your own rules live in `~/.claude/claude-plus`: `rules.md` (Claude gets it in every new chat and after every summary), `habits.md` (the same), and `tools.md` (printed with the skill `tools`). Ours stand in `hooks/claude-plus.md`: when, what to do, and why, the daily getting better too; every chat gets them at its start, yours win. `hooks/directives.md` (`## SKILLS`, `## MID`) still takes your lines.

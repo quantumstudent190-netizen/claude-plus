@@ -26,7 +26,7 @@ Each `/perfect` begins again at round 1.
 
 ## When to stop
 - The helper and you both say that only small points are left: stop. Good enough is the goal, not an empty list.
-- **After round 5 the door stops you** and asks: good enough, or is something important still turning up? Then `rounds=yes` lets you go on, to round 10 at most. That is the end.
+- **After round 5 a sixth is refused**: good enough, or is something important still turning up? Then the command `rounds more` lets you go on, to round 10 at most. That is the end.
 - The cures of one round bring the faults of the next: do not patch on. Build that piece again from its rules (`one-piece`), then one more round.
 
 ## At the end

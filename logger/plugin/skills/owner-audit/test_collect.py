@@ -44,7 +44,6 @@ with tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.versio
     db.executemany('INSERT INTO state VALUES (?,?,?,9,NULL,NULL)', [('todo', 'goal 7/1-a', 'PLANTsteps'), ('todo', 'goal 8/1-a', 'STRANGER'), ('fact', 'x', 'PLANTstanding of lampshop'), ('timer', 't1', f'PLANTtimers {SID}'), ('schedule', 's1', 'NAMED2 lampshop'), ('fact', 'y', 'STRANGER')])
     db.executemany('INSERT INTO calls VALUES (NULL,9,?,NULL,NULL,?,NULL,?)', [(SID, 'PLANTactions', 1), (SID, 'PLANTactions', 0), (OTHER, 'STRANGER', 1)])
     db.execute('INSERT INTO folds VALUES (1,9,NULL,?,?,?,1,2,3,1)', (str(pro), 'day', 'PLANTsummaries')); db.execute('INSERT INTO folders VALUES (?,?,7,9,NULL,NULL)', (str(pro), 'KEEPERCHAT')); db.execute('INSERT INTO sessions VALUES (?,1,2,NULL,NULL,?,NULL)', (SID, 'ISDOING')); db.execute('INSERT INTO tasks VALUES (1,?,NULL,?,1,2,NULL)', (SID, 'OLDTASK')); db.execute('INSERT INTO tasks VALUES (2,?,NULL,?,1,2,NULL)', (OTHER, 'STRANGER')); db.commit(); db.close()
-    door = sqlite3.connect(home / 'hooks/door.db'); door.execute('CREATE TABLE log (at REAL, sid TEXT, what TEXT, said TEXT)'); door.executemany('INSERT INTO log VALUES (9,?,?,?)', [(SID, 'PLANTdoor', 'yes'), (SID, 'PLANTdoor', 'yes'), (OTHER, 'STRANGER', 'yes')]); door.commit(); door.close()
     talk = home / 'projects' / ('p' * 230)                  # longer than Windows shows by itself
     user = lambda t: json.dumps({'type': 'user', 'timestamp': '2026-05-01T10:00:00Z', 'message': {'role': 'user', 'content': t}}, separators=(',', ':'))
     mapped = 'My comments on the status "Lamp":\n\n<!-- attach: Door > Bell -->\n> PLANTcomment\n> second'
@@ -81,7 +80,7 @@ with tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.versio
     ok('nothing of other projects', 'STRANGER' not in whole, re.findall(r'.{60}STRANGER.{40}', whole))
     ok('found by its name too', 'BYITSNAME' in whole and 'NAMED ' in whole and 'NAMED2' in whole)
     ok('no key and no key file', not [k for k in KEPT if k in whole] and 'token: short' in whole and 'KEYSECRET' not in whole and any(i['id'] == '.env' for i in P['files']['items']))
-    ok('two equal things stay two', len(P['door']['items']) == 2 and len({i['id'] for i in P['door']['items']}) == 2 and P['actions']['items'][0]['text'] == '2 times, 1 of them failed')
+    ok('two equal actions are counted', P['actions']['items'][0]['text'] == '2 times, 1 of them failed')
     ok('your words: typed ones and comments from a map, not quotes, not machines', [i['text'] for i in P['words']['items']] == ['PLANTwords', 'yes', 'My comments on the status "Lamp":\n\nDoor > Bell:\nPLANTcomment\nsecond', 'NONOTEBOOK'], P['words'])
     ok('what stands beside the notes', all(w in whole for w in ('KEEPERCHAT', 'ISDOING', 'OLDTASK', 'ANSWERED', 'ASIDE1', 'ASIDE2')))
     ok('both names of a renamed file, with their real letters', 'old name.txt' in whole and 'new \u00f6.txt' in whole and any('Changed: new \u00f6.txt, old name.txt' in i['text'] for i in P['saves']['items']), [i['text'] for i in P['saves']['items']])
@@ -131,7 +130,7 @@ with tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.versio
         dark = collect.collect([str(pro)], [SID], home=home)
     ok('what cannot be read is named', {k for k, p in dark['places'].items() if p['state'] == 'not read'} == {'goals', 'steps', 'notes', 'summaries', 'standing', 'timers', 'actions', 'jobs', 'schedules', 'robots', 'releases', 'issues'}, {k: p['why'] for k, p in dark['places'].items() if p['state'] == 'not read'})
     ok('and all with a reason, the rest is there', collect.check(dark) == [] and dark['places']['words']['items'] and dark['places']['saves']['items'])
-    lost = collect.collect([], home=home); ok('a torn notebook is never "no such place"', all(lost['places'][k]['state'] == 'not read' and lost['places'][k]['why'] for k in ('goals', 'notes', 'chats', 'words', 'replies', 'helpers', 'door')), {k: p['state'] for k, p in lost['places'].items()})
+    lost = collect.collect([], home=home); ok('a torn notebook is never "no such place"', all(lost['places'][k]['state'] == 'not read' and lost['places'][k]['why'] for k in ('goals', 'notes', 'chats', 'words', 'replies', 'helpers')), {k: p['state'] for k, p in lost['places'].items()})
     write(pro / 'part/x.txt', 'x'); git('add', 'part'); git('commit', '-qm', 'INPART')
     with mock.patch.object(collect, 'run', silent):
         part = collect.collect([str(pro / 'part')], home=Path(tmp) / 'nobody')

@@ -1,6 +1,6 @@
 ---
 name: own-rules
-description: Takes the person's own instructions (CLAUDE.md, rules files, memory, habits) into Claude+, so its door, gates and helpers follow them too. Their own files are only read. Use once after an install (Claude+ says so in a new chat), after they changed their rules a lot, and for "set up Claude+", "take over my rules".
+description: Takes the person's own instructions (CLAUDE.md, rules files, memory, habits) into Claude+, so its goals, guards and helpers follow them too. Their own files are only read. Use once after an install (Claude+ says so in a new chat), after they changed their rules a lot, and for "set up Claude+", "take over my rules".
 ---
 
 # Own rules

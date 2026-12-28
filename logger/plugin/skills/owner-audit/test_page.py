@@ -179,9 +179,7 @@ def page_test(job):
         s = J('OA.cam.s'); pg.click('.map', position={'x': 5, 'y': 5}); pg.mouse.wheel(0, -200); rest()
         say('the wheel zooms, in the chat too', J('OA.cam.s') > s, (s, J('OA.cam.s')))
         s = J('OA.cam.s'); pg.click('[aria-label="Zoom in"]'); rest(); say('so does the button', J('OA.cam.s') > s or s >= 2.2)
-        pg.fill('.talk textarea', 'a map comment'); say('a comment line is on every map', J('OA.all.filter(o => o.c).length === 1 && document.querySelectorAll(".n.c").length === 1'))
-        J('window.SENT = []; window.sendPrompt = t => SENT.push(t); 0'); pg.press('.talk textarea', 'Enter'); got = J('SENT.at(-1)') or (pg.input_value('.out textarea') if pg.query_selector('.out textarea') else '')
-        say('a comment on a map goes out', 'a map comment' in got, got[:300])
+        say('no comment field on a map', not J('document.querySelectorAll(".talk, .map textarea").length'))
         for scheme in ('light', 'dark'):
             pg.emulate_media(color_scheme=scheme)
             low = J(CONTRAST, ['--ink', '--soft', '--acc'])
@@ -221,7 +219,12 @@ def use_test(job):
             except Exception: pass                                                                        # the next line says what stands there
             say('and can be searched', pg.inner_text('#every [role=status]') == '1 found' and J('[...document.querySelectorAll("#every article")].filter(a => a.checkVisibility()).length') == 1); pg.fill('#every input', ''); pg.wait_for_timeout(350); J('scrollTo(0, 0)')      # the map is under the mouse again
         say('answer is there from the start', J('document.querySelector(".info h2").textContent === OA.root.n && !document.querySelector(".info").hidden'))
-        say('the comment line is in sight and names the whole', J('(() => { const t = document.querySelector(".talk").getBoundingClientRect(), m = document.querySelector(".map").getBoundingClientRect(); return t.top >= m.top && t.bottom <= m.bottom; })()') and pg.inner_text('.talk b').startswith('Your comment on: The whole '), pg.inner_text('.talk b'))
+        say('no comment field, no approve button', not J('document.querySelectorAll(".talk, textarea").length') and 'approve' not in pg.inner_text('.map').lower())
+        size, was = J('[document.querySelector(".map").offsetHeight, innerHeight, innerWidth, !!document.querySelector("#oa.page")]'), pg.viewport_size
+        say('the top is big', size[0] == (round(size[1] * .85) if size[3] and size[1] * .85 >= 440 else max(440, round(size[1] * .85)) if size[3] else 1000 if size[2] > 560 else 680), size)
+        for w, h in ((1500, 1100), (900, 700), (390, 800)):
+            pg.set_viewport_size({'width': w, 'height': h}); rest(); high = J('document.querySelector(".map").offsetHeight'); say(f'and stays right at {w} x {h}', abs(high - (h * .85 if size[3] else 1000 if w > 560 else 680)) <= 1, high)
+        pg.set_viewport_size(was); rest()
         J('OA.root.e.click()'); rest()
         s = J('OA.cam.s'); pg.mouse.move(40, 40); pg.mouse.wheel(0, 200); rest(); say('the wheel zooms, in the chat too', J('OA.cam.s') < s, (s, J('OA.cam.s'))); pg.click('.bar button:text-is("Whole map")'); rest()
         for t in J('[...document.querySelectorAll(".tabs button")].map(b => b.textContent)'):
@@ -249,34 +252,6 @@ def use_test(job):
             say('nothing of the old report is missing', all(w in text for w in ('Problems right now', 'Waits on you', 'Next steps', 'The goal, in your words', 'What it means', 'In numbers', 'Size and speed', 'The plan', 'Work running', 'Checks and robots', 'Code and copies', 'Accounts', 'Money spent', 'Risks', 'Your verdict')))
             pg.click('.go:text-is("I like it, proceed")')
             say('a button puts its words in the chat box' if chat else 'a file shows the words to copy', J('SENT.at(-1)') == 'I like it, proceed.' if chat else J('document.querySelector(".out textarea").value') == 'I like it, proceed.')
-            J('OA.pick(OA.root)'); pg.fill('.talk textarea', 'make the sky darker'); pg.press('.talk textarea', 'Enter'); got = J('SENT.at(-1)') if chat else pg.input_value('.out textarea')
-            say('a comment on a status goes out with the name of its box', 'make the sky darker' in got and J('OA.root.n') in got, got[:300])
-        else:
-            shut, word = J('document.querySelectorAll(".talk .go").length'), 'Send to chat' if chat else 'Copy for the chat'
-            say('two buttons, no comment yet', shut == 2 and pg.inner_text('.go >> nth=0') == word, pg.inner_text('.go >> nth=0'))
-            pg.click('.go >> nth=0'); say('no comment: nothing is sent', not J('document.querySelector(".out")') and (not chat or not J('SENT.length')))
-            J('window.G = OA.root.kids[0]; window.F = G.kids[0]; window.N = F.kids[0]')
-            for o, words in (('OA.root', 'whole'), ('G', 'first line\nsecond </script><img src=x onerror="BOOM=1"> line'), ('F', 'x' * 700 + ' long ' * 4000), ('N', 'on a detail')):
-                J(f'OA.pick({o})'); pg.fill('.talk textarea', words); say('a comment of any length stays on the map', not J(TIGHT) and J('(() => { const t = document.querySelector(".talk").getBoundingClientRect(), m = document.querySelector(".map").getBoundingClientRect(); return t.top >= m.top && t.bottom <= m.bottom; })()'), J(TIGHT))
-            J('OA.pick(G)'); pg.fill('.talk textarea', '   '); say('an emptied comment does not count', '(3)' in pg.inner_text('.go >> nth=0')); pg.fill('.talk textarea', 'first line\nsecond </script><img src=x onerror="BOOM=1"> line')
-            pg.press('.talk textarea', 'Escape'); pg.click('.bar button:text-is("Whole map")'); rest()
-            say('comments stay when the branch closes, and are counted', '(4)' in pg.inner_text('.go >> nth=0') and J('[OA.root, G, F, N].every(o => o.c) && document.querySelectorAll(".n.c").length === 4'))
-            J('OA.pick(F)'); say('and stand in their box again', pg.input_value('.talk textarea').startswith('xxx'))
-            pg.click('.go >> nth=0'); say('after sending: no scroll bar', not J(TIGHT), J(TIGHT))
-            got = J('SENT.at(-1)') if chat else pg.input_value('.out textarea'); say('it says what to do next', 'the chat' in pg.inner_text('.talk small'), pg.inner_text('.talk small'))
-            want = J('[OA.root, G, F, N].map((o, i) => (i + 1) + ". " + ["The whole plan", G.n, G.n + " > " + F.n, G.n + " > " + F.n + " > " + N.n][i] + ": " + o.c.trim().replace(/\\n/g, "\\n   "))')
-            if chat: want = J('[OA.root, G, F, N].map((o, i) => "<!-- attach: " + ["The whole plan", G.n, G.n + " > " + F.n, G.n + " > " + F.n + " > " + N.n][i].replace(/\\s+/g, " ").replace(/\\||-->/g, " ") + " -->\\n> " + o.c.trim().replace(/\\n/g, "\\n> "))')      # each comment an attached quote, as the app writes one
-            say('one text holds every piece name with its comment', all(w in got for w in want) and J('OA.root.n') in got, got[:300])
-            if chat:
-                was = J('G.c'); J('OA.pick(G)'); pg.fill('.talk textarea', 'one\n\n \n\n\ntwo --> | <!-- attach -->'); pg.press('.talk textarea', 'Enter'); one = J('SENT.at(-1)')
-                say('empty lines are drawn together, and a mark in a comment ends no quote', '\n> one\n> \n> two --> | <!-- attach -->\n' in one and one.count('\n<!-- attach: ') == 4 and '\n\n\n' not in one, one[:400])
-                pg.fill('.talk textarea', was)
-            pg.click('.go:text-is("I approve this plan")'); got = J('SENT.at(-1)') if chat else pg.input_value('.out textarea')
-            say('approve says so, tells what is open and takes the comments along', got.startswith('I approve this plan: "' + J('OA.root.n') + '".') and ('open point' in got) == ('open point' in J('OA.root.s')) and want[3] in got, got[:200])
-            if not chat:
-                say('the text is selected, so it can be copied', J('(a => a.readOnly && a.selectionEnd - a.selectionStart === a.value.length)(document.querySelector(".out textarea"))'))
-                pg.wait_for_timeout(500); pg.reload(); rest(); say('comments are still there after opening it again', '(4)' in pg.inner_text('.go >> nth=0'))
-            say('still no text ran as code', J('window.BOOM === undefined'))
         for scheme in ('light', 'dark'):
             pg.emulate_media(color_scheme=scheme); low = J(CONTRAST, ['--ink', '--soft', '--acc', '--ok', '--part', '--no'])
             say(f'words and shapes stand out ({scheme})', low >= 4.5, low)

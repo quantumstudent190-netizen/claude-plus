@@ -13,7 +13,7 @@ import scan
 HOME = next((p for p in HERE.parents if (p / 'logger/logger.py').exists()), Path.home() / '.claude-plus')      # the folder that holds the notebook
 PLACES = {'files': 'Files', 'abilities': 'Commands, buttons and other signs', 'saves': 'Saves (git)', 'branches': 'Branches and versions', 'unsaved': 'Changes not saved',
           'goals': 'Goals', 'steps': 'Open steps', 'notes': 'Notes in the notebook', 'summaries': 'Day summaries', 'standing': 'Standing facts, plans and accounts', 'timers': 'Timers',
-          'chats': 'Chats', 'words': 'Your words', 'replies': 'What Claude wrote to you', 'helpers': 'Helpers', 'actions': 'Actions, by tool', 'door': 'Answers at the door', 'memory': 'Memory notes', 'rules': 'Rules that name it',
+          'chats': 'Chats', 'words': 'Your words', 'replies': 'What Claude wrote to you', 'helpers': 'Helpers', 'actions': 'Actions, by tool', 'memory': 'Memory notes', 'rules': 'Rules that name it',
           'jobs': 'Jobs', 'schedules': 'Schedules', 'robots': 'Robots (test machines)', 'releases': 'Releases', 'issues': 'Issues and change requests'}
 KEYS = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----[^-]*|\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|xox[abprs]-[\w-]{12,}|AKIA[0-9A-Z]{16}|AIza[\w-]{35}|ya29\.[\w-]{20,}|KGAT_\w{16,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36}|[sr]k_live_\w{16,}|eyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{10,}|nvapi-[\w-]{20,}|gsk_\w{20,}|xai-\w{20,})"
                   r"|https://(?:hooks\.slack\.com/services|discord(?:app)?\.com/api/webhooks)/\S+|(?i:\bbearer\s+)(?=\S*\d)[\w.~+/=-]{16,}"
@@ -262,7 +262,6 @@ def collect(folders, sessions=(), names=(), home=HOME):
     place('replies', lambda: after_chats() or wrote)
     place('helpers', helpers)
     place('actions', lambda: [(t, t, f'{n} times, {bad} of them failed', day(last)) for t, n, bad, last in ask('SELECT tool, COUNT(*), SUM(ok=0), MAX(at) FROM calls WHERE session IN (SELECT value FROM json_each(?)) GROUP BY tool ORDER BY 2 DESC', json.dumps(sorted(said)))])
-    place('door', lambda: after_chats() or [(f'{sid[:8]}:{i}', w, s, day(t)) for i, t, sid, w, s in ask('SELECT rowid, at, sid, what, said FROM log ORDER BY rowid', db=home / 'hooks/door.db') if sid in said])
 
     # texts kept for Claude
     def memory():

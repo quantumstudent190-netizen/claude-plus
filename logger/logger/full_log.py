@@ -2,7 +2,7 @@
 full_log.py              the programs beside the chats and the long jobs, then each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off
 full_log.py last [N]     the newest N lines (40)
 full_log.py problems     only what went wrong or did not happen
-full_log.py PART [N]     the newest lines of one part, such as door
+full_log.py PART [N]     the newest lines of one part, such as mind
 Switch it off:  python "$HOME/.claude-plus/setup.py" off full_log"""
 import json, os, re, sys, time
 from pathlib import Path

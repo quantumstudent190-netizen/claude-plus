@@ -3,8 +3,8 @@ FACTS.json = everything known about the project (collect.py). The page shows all
 python build.py INVENTORY.json MAP.md OUT.html FACTS.json      the audit map, checked against the scan
 python build.py INVENTORY.json MAP.md --report      the start of the status data, made from the same map
 python build.py status DATA.json OUT.html FACTS.json           how far a project is (skill pstatus; data shape: STATUS below)
-python build.py plan DATA.json OUT.html FACTS.json             a plan to comment on and approve (skill planmode; data shape: PLAN below)"""
-import hashlib, html, json, os, re, shutil, subprocess, sys, tempfile
+python build.py plan DATA.json OUT.html FACTS.json             a plan to look at (skill planmode; data shape: PLAN below)"""
+import html, json, os, re, shutil, subprocess, sys, tempfile
 from fnmatch import fnmatchcase
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -328,11 +328,10 @@ def plan(d, facts):
     dots = lambda n: f'{n} open point' + ('' if n == 1 else 's') if n else 'ready'
     both = lambda k: [*d.get(k, []), *([s['name'], x] for g in d['goals'] for s in g['steps'] for x in s[k])]
     n = len(both('open'))
-    out = {'n': d['name'], 'd': d['about'], 's': dots(n), 'w': 'The whole plan', 'o': f' It still has {dots(n)}.' if n else '', 'u': ['goal', 'step', 'detail'],
+    return {'n': d['name'], 'd': d['about'], 's': dots(n), 'u': ['goal', 'step', 'detail'],
            'x': [['For you|Open points', *(both('open') or ['None'])], ['For you|Chosen for you', *(both('chosen') or ['None'])], ['The goal|The goal, in your words', d['goal']['words']], ['The goal|What it means', d['goal']['meaning']], ['Everything|What the plan knows of', *collect.lines(facts)]],
            'p': [[g['name'], g['does'], dots(sum(len(s['open']) for s in g['steps'])), [['Done when', g['done']]] if g.get('done') else [],
                   [[s['name'], s['does'], dots(len(s['open'])), [[t, *listed(s[k])] for k, t in FACTS]] for s in g['steps']]] for g in d['goals']]}
-    return out | {'k': 'plan-' + hashlib.sha256(safe(out).encode()).hexdigest()[:12]}
 
 
 def safe(x):

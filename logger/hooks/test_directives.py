@@ -5,7 +5,7 @@ H = Path(__file__).resolve().parent; L = H.parent; text = (H / "claude-plus.md")
 rows = [[c.strip() for c in l.strip("|").split("|")] for l in text.splitlines() if l.startswith("|")][2:]
 assert len(rows) >= 12 and all(len(r) == 3 and all(len(c) > 5 for c in r) for r in rows), [r for r in rows if len(r) != 3]
 assert len({r[0] for r in rows}) == len(rows) and any("get better" in r[0] for r in rows) and len(text) < 6000
-there = {p.name for p in (L / "plugin/skills").iterdir()} | {p.stem for p in (L / "plugin/agents").glob("*.md")}
+there = {"command", "finish"} | {p.name for p in (L / "plugin/skills").iterdir()} | {p.stem for p in (L / "plugin/agents").glob("*.md")}
 for n in re.findall(r"`([a-z]+(?:-[a-z]+)*)`", text): assert n in there, f"no skill or helper {n}"
 for f in re.findall(r"~/\.claude-plus/([\w/.-]+\.py)", text) + ["jobs/jobs.py", "logger/logger.py"]: assert (L / f).is_file(), f
 assert '"round"' in (L / "improve/issues.py").read_text(encoding="utf-8") and '"learned"' in (L / "improve/issues.py").read_text(encoding="utf-8")

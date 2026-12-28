@@ -7,8 +7,8 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. An inde
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
   to-dos, notes, timers, live state, and long jobs that go on when Claude restarts.
-- **The door** (`logger/hooks/door.py`): one small tip and a few yes or no questions with each message of yours, every 12th action and after a summary. A yes makes Claude load that skill
-  before it goes on, a no lets it go on. It checks only facts (was the skill loaded?), it never judges words. [How it works](#the-door)
+- **The question card** (`logger/quiet/`): after your message you click what the job is: a game, a website, a program, how big. Claude+ puts the right skills into Claude's memory by itself. For a medium or big job nothing can be changed until the goal is written. [How it works](#how-a-message-goes)
+- **Commands**: what is done the same way each time is a command, for you (`/pstatus`, `/find`, `/jobs`) and for Claude. [All of them](#commands)
 - **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds (longer while the PC is very busy). At 100% it goes by itself to a saved account that has room, never while a chat is still answering; a tick box turns that off.
   When the limit of the account in use resets, every chat that was not finished goes on 2 minutes later, in the app where you can see it; after a switch too. [How it works](switcher/README.md)
 - **PC watchdog** (`logger/watchdog/`), with usage containers: every program on the PC has a place in line, so what you see and play stays quick
@@ -44,7 +44,7 @@ There it brings its own Python. Wherever this page says `python`, write `~/.clau
 Restart Claude Code once. The line installs the account switcher and puts everything else in **its own folder**, `~/.claude-plus`, switched on as one Claude Code plugin.
 Two hidden browsers, the PC watchdog and the search through your old chats are part of it. If one of them cannot be fetched, the installer names it and goes on.
 
-**You are never stopped.** The door is for Claude alone: it answers a few yes or no questions, then works. The guards hold Claude to its rules on every PC in the same way. Only a change to Claude+ itself asks you.
+**You are never stopped.** The card can be skipped or closed. The guards hold Claude to its rules on every PC in the same way. Only a change to Claude+ itself asks you.
 
 **Your own setup stays yours.** Your hooks, agents, skills, commands and `CLAUDE.md` are not changed, even when they have the same names as ours: ours are called
 `claude-plus:NAME`. Only three numbers go into your `settings.json`, and only if you have none there (when a long chat is summarized, how much output Claude may see, and how long skill descriptions may be).
@@ -55,23 +55,23 @@ The commands work in PowerShell and in every shell of Linux and macOS. In the ol
 
 | You want to | Do this |
 |---|---|
-| Let the guards only give Claude hints | `python "$HOME/.claude-plus/setup.py" strict off` (`on` holds it to the rules again) |
 | Skills you do not need | `python "$HOME/.claude-plus/setup.py" pack list`, then `pack off NAME` (see [Skill packs](#skill-packs)) |
 | See what ran, and what did not | `python "$HOME/.claude-plus/logger/full_log.py"` |
-| Switch one part off | `python "$HOME/.claude-plus/setup.py" off door` (`on` brings it back) |
+| Switch one part off | `python "$HOME/.claude-plus/setup.py" off web_route` (`on` brings it back) |
 | Remove the hidden browsers, or the PC watchdog | `python "$HOME/.claude-plus/setup.py" browser off`, `... watchdog off` (updates leave them off) |
+| No card, no hidden words | `claude plugin disable plus-quiet@claude-plus` (the commands go with it) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
 | Take your own rules into Claude+ | nothing: in your first new chat Claude does it (skill `own-rules`). It copies them and changes none of your files. Again later: `/claude-plus:own-rules`. Take it back: delete the lines you do not want in the three files below (keep `rules.md`, even empty), and ask Claude to remove the timers and never-rules it made from your rules |
 | Write your own rules by hand | in `~/.claude/claude-plus`: `rules.md` (in every chat), `habits.md` (small wishes), `tools.md` (your tools). No update and no uninstall touches them; `~/.claude-plus/hooks/directives.md` still works. The directives of Claude+ itself (when, what, why) stand in `~/.claude-plus/hooks/claude-plus.md` |
 | Update | nothing: once a day it looks for a new release and installs it with the same installer; then Claude tells you, and you restart Claude Code once. Chats at work go on meanwhile: every file changes in one go (`test_update_live.py`). At once: `python "$HOME/.claude-plus/setup.py" update`. Never by itself: `... autoupdate off` |
 | Uninstall | `python "$HOME/.claude-plus/setup.py" uninstall` (your notes and saved accounts stay; add `--all` to delete the notes too) |
 
-Good to know: your hooks and ours both run. `off door` takes the tips and questions away.
+Good to know: your hooks and ours both run.
 The [PC watchdog](logger/README.md#usage-containers-and-the-pc-watchdog) gives every program on your PC a place in line, and ceilings while a game runs, also at the next start of Windows. `setup.py watchdog off` ends that for good.
 
 ## What is inside
 
-- **Skills** (`/claude-plus:NAME`): `tools` (every tool, the two browsers too, with the moment to use it), `own-rules` (takes your own rules into Claude+), `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `one-piece` (simpler, or gone), `second-check` (a fresh helper checks the result), `perfect` (type `/claude-plus:perfect` and any target: fresh helpers search it for weak points round after round, 5 rounds, 10 at most), `fast-route` (stop looping: the shortest way to the end), `normalize` (a long job becomes a recipe for the next one), `good-habits` (all small wishes in one place, and one lesson after every job), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `release` (a new version, step by step, nothing forgotten), `switch` (after a change of account), `resume-jobs`, `keeper`.
+- **Skills** (`/claude-plus:NAME`): `tools` (every tool, the two browsers too, with the moment to use it), `own-rules` (takes your own rules into Claude+), `planmode` (everything planned before the first line), `laziness` (reuse before building), `generalize`, `robustness`, `one-piece` (simpler, or gone), `second-check` (a fresh helper checks the result), `perfect` (type `/claude-plus:perfect` and any target: fresh helpers search it for weak points round after round, 5 rounds, 10 at most), `fast-route` (stop looping: the shortest way to the end), `normalize` (a long job becomes a recipe for the next one), `good-habits` (all small wishes in one place, and one lesson after every job), `ship-everywhere`, `owner-audit` (everything a project can do, on one map), `pstatus` (the status report, on the same map), `release` (a new version, step by step, nothing forgotten), `switch` (after a change of account), `resume-jobs`.
 - **Agents**: `logger-keeper` (checks every claim before a goal is closed), `helper` (Haiku: work without thinking), `worker` (Sonnet: real work with a clear end), `advisor` (Opus: a second mind, only reads), `art` (Opus: films, music, pages and posts from your facts; it publishes nothing. Its skills are in the packs design, video, music and web3d). How many work side by side: Claude goes by the usage it sees with each message.
 - **Hooks and tools**: the notebook, goals, work packs, long jobs, timers and the rest, described below and in [logger/README.md](logger/README.md).
 
@@ -95,10 +95,9 @@ How it was tested: every test runs on Linux and on Macs with Apple and Intel chi
 
 ### What no guard can do
 
-Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 230 ways around it, listed in `logger/hooks/WAYS.md`). Two honest limits:
+Claude+ treats Claude itself as the one who wants to get around it: whatever touches its files, its switches or the chat records is held back, and Claude Code asks you (`hooks/own_guard.py`; `test_own_guard.py` tries 230 ways around it, listed in `logger/hooks/WAYS.md`). One honest limit:
 
 - Claude's programs run as **you**. A program that hides what it does and names nothing of Claude+ cannot be recognised beforehand. Only Windows can stop that: a separate Windows user for Claude.
-- After `strict off` only a change to Claude+ itself asks you; everything else is a hint.
 
 **What we use beside it**, from its makers:
 
@@ -142,46 +141,72 @@ A command runs until it ends or Kaggle's own limit comes; `--limit 90` ends it a
 |---|---|
 | (nothing) | the switcher, the watchdog and the browsers: running, off or missing, with their last word; the newest long jobs; then each part: how often it ran, spoke, stopped something, failed, was cut off or was switched off, and how long it takes |
 | `problems` | only what failed, was cut off, is switched off, or should have run and did not |
-| `last 40`, `door` | the newest lines, of all parts or of one |
+| `last 40`, `mind` | the newest lines, of all parts or of one |
 
 The sign-in bridge and the hidden browser keep no log of their own: the table only says whether they run; their errors go to Claude, in the chat that used them.
 The log stays on your PC, below about 8 MB, and hides what looks like a key or a password. Off: `python "$HOME/.claude-plus/setup.py" off full_log`.
 
-## The door
+## How a message goes
 
-Claude forgets good habits in long work. Older versions tried to guess from words when a habit was missing; that was often wrong. The door guesses nothing. It asks Claude, yes or no, at fixed moments:
+Type `/diagram` to see all of it as a picture you can open piece by piece.
 
-| Moment | Asked |
+1. **You write.** A card opens above the chat.
+   - Your first message in a chat: what is it about, what kind, how big, will others get it. Three to five clicks at most.
+   - Every later message: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again. Closing the card is the same as Skip.
+   - Closed at the first message: Claude+ takes the answers of the last chat in this folder, or a medium job, and tells Claude to say so.
+2. **The skills come by themselves.** Your answers lead to a fixed list (`packs/tree.json`), and the program puts the whole text of these skills behind your message. Claude is not asked whether it wants them. What is in memory already is not put in twice. After a tidy-up (a long chat is summarized) they come back with the next step. The skills the keeper chose for the step in work come too.
+3. **The blocker.** Small: Claude starts at once. Medium: it can read and look, but change nothing, until the keeper has written the goal. Big: the plan page must stand too.
+4. **The work.** Its steps are folded by the app as always. Claude's words in between are not shown.
+5. **The end.** An answer is shown only when no goal of the chat is open and nothing it started still runs. After a medium or big job the command `finish` checks that and makes the status page. What only you can decide comes as a question card, at any time.
+
+- **One goal after the other.** Goals are small, at most 6 open steps. The keeper closes one when its steps are proved. A goal that waits for you, or for a later open goal, holds nothing up.
+- **Perfect means perfect.** A goal in which you ask for perfect is refused by the notebook itself until fresh helpers searched for weak points and only small ones are left. After round 5 Claude must decide whether it is good enough; 10 is the end.
+- **Nothing left out.** Plan, status and map pages list everything that is known about the project from 23 places, searchable, and are refused by name while one thing is missing.
+- **You are away:** `/afk`, or say it. Claude asks nothing until you write again.
+- Helpers, planned runs and messages of other chats never see the card.
+
+What it cannot do: it knows that a skill is in memory, not that it was followed.
+
+## Commands
+
+You type them with a slash. Claude calls the same program as a tool, so both get the same result. A wrong call is answered with one right example.
+
+| Command | What it does |
 |---|---|
-| your message asks for work and a goal is open | does it need a new goal? Does every task of it stand on the task list? |
-| a new goal is needed | `planmode`, `laziness`, `tools` (is there a tool for it?), `ponytail`, `generalize`, `robustness`, `one-piece`, and the task list; wishes in a row: once for 12 actions |
-| every 12th action | two of these habits, in turn, and: still on the goal? Is the task list true? And in turn: is all that is new saved in the notes; does every text say the new way; is every skill that fits loaded? |
-| a chat was summarized | the six habits again, for their texts are gone, and all the "is it true?" questions |
-| You say you are away ("afk") | the flag `userafk`: Claude works alone and asks nothing until you write again |
-| Claude says a job is done | `second-check`, `good-habits` |
+| `/keeper WHAT YOU WANT` | The keeper writes your wish down as a goal |
+| `/goals` | The open goals, in your words |
+| `/planpage NAME-plan.json` | Makes the plan page from the plan file |
+| `/pstatus [NAME]` | The status page of this chat |
+| `/map FOLDER` | A map of everything a project can do |
+| `/diagram` | All of Claude+ as a diagram; click a part to open what is under it |
+| `/check [WHAT]` | A fresh helper checks the work against your words |
+| `/handover GOAL REPO` | Gives a goal to one helper, with its own folder and branch |
+| `/note "TITLE" "TEXT"` | Writes into the notebook |
+| `/find WORDS` | Searches notes, goals and all old chats |
+| `/timer WHEN TEXT` | Wakes this chat: 09:00, 35m, "friday 19:30" |
+| `/timers` | Every timer and when it rings next |
+| `/who` | Which chats are at work, and where |
+| `/accounts` | How much of each account is used |
+| `/account [NAME]` | Changes to another account: Claude closes and opens again. No name: the list |
+| `/jobs [NAME]` | Long jobs: what runs, what ended |
+| `/backup` | A checked copy of the notebook, now |
+| `/problems` | What went wrong inside Claude+ |
+| `/song NAME SONGS.json` | Makes the songs that stand in the file |
+| `/video FOLDER LINK ...` | Reads videos: spoken words, shown words, caption |
+| `/finish` | The end of a job: checks that all is done, makes the status page, opens the way for the answer |
+| `/rounds more` | A search for perfect may go on after round 5, up to 10 |
+| `/project` | What this chat is about: see or change your answers |
+| `/afk on or off` | You are away: Claude works alone and asks nothing |
 
-- A question stays until it is answered: no new message, summary or report drops it.
-- **yes** = the answer itself prints the skill, so Claude has read it before the next action. One that was read already is not printed twice. **no** = go on. Task list, notes or texts not true = the answer says what to do now. Not on the current goal = back to it, or the new wish goes to the keeper.
-- **Work or only words?** A small quick model (Haiku) sees only your newest message and says it. Only words: no questions at all. No answer in 5 seconds: the door asks. Tested on 200 real messages it had not seen: 2% of the work missed, 89% right, 0.7 seconds; half of the messages with only words (18 of 36) still got a question. Whether the open goal covers the work, the door asks Claude itself, for the small model got that wrong in 1 of 4 cases.
-- **The right skills with the plan.** The keeper writes each step together with the skills it needs, one or several, picked from the list of what is on your PC. A step that names none is refused. The door shows them with the step, and Claude is sent back once when it says they are loaded and they are not.
-- **One goal after the other.** Goals are small, at most 6 open steps. The keeper closes one when its steps are proved, and looks into the door log whether its skills were loaded; before that no later goal can be closed. A goal that waits for you, or for a later open goal, holds nothing up.
-- **Perfect means perfect.** A goal in which you ask for perfect is refused by the notebook itself until fresh helpers searched for weak points and only small, not very significant points are left. An approved plan is your yes to all of it, a release too; only money, passwords, sign-ins and deleting your things still wait for you.
-- **Nothing left out.** Plan, status and map pages (`planmode`, `pstatus`, `owner-audit`) list everything that is known about the project from 24 places, searchable, and are refused by name while one thing is missing. A place that cannot be read is named.
-- **The right skill for a message** that has no step yet: the same small model reads your newest message and the list of the skills on your PC (your own, your project's, your plugins'), and proposes one skill or several, up to 3. The door loads them with Claude's next answer, whatever that answer is (Claude itself said no nearly always), and asks again while it works whether something is missing. What stands in another plugin is only named. Tested with Haiku, 135 skills and 200 real messages, each asked alone; two readers named the right skills first and agreed on 189. The proposal alone: 169 right (89%), and 12 proposals among the 146 where none fits (8%). That is why it only proposes. With Claude's decision behind it (a fresh Sonnet that saw only the message and the proposal): 179 right (95%), and 4 of 146 loaded where none fits (3%). Not in the list: skills that come with the Claude app itself; Claude sees those anyway.
-- **The task list** is asked about with every message that brings work and every 12th action. Claude says "true" although nobody touched the list since the last question: it is sent back, once.
-- **The log:** `python "$HOME/.claude-plus/hooks/door.py" log all 24` shows every question, answer, printed skill, refusal, gate and end, for 90 days, without your words. The keeper reads it before a goal is closed.
-- Helpers and planned runs never meet the door.
-
-What it cannot do: it knows that a skill was read, not that it was followed, and Claude can say no where yes was right.
+`/plan` and `/usage` belong to the app itself, so ours are called `/planpage` and `/accounts`.
 
 ### What acts by itself
 
-Everything is one of three kinds: the **goal** question, a question of the **door**, or a **fixed** situation. Nothing else looks for a meaning in words.
+Everything is one of two kinds: your click on the **card**, or a **fixed** situation. Nothing looks for a meaning in words.
 
 | Part | Kind | Acts when |
 |---|---|---|
-| `register.ts` | goal | you write a message; it also proposes skills, and holds words back while the gate is shut |
-| `door.py` | door | the moments above; a round ends; a visual, file or question card is sent |
+| `register.ts` | card | you write a message; a tidy-up; an action before the goal is written; a round ends |
 | `prompt_memory.py` | fixed | you write a message: other account, due timer, usage; once a day the backup and the look for a new version |
 | `mind.py` | fixed | a summary is made or read, a helper starts with `LOAD:` lines, an output is over 10,000 letters or the same as before |
 | `wake.py` | fixed | a chat starts or rests, and a note for it is there; what it waits for shows no sign of life for 5 minutes |
@@ -209,25 +234,22 @@ Two places outside Claude have no exact sign, so they wait a fixed time: the acc
 
 ## The quiet chat
 
-The chat holds your messages and the true final report, nothing else. While Claude works its words are neither shown nor stored; the lines for its steps stay.
+The chat holds your messages and the true final report, nothing else. While Claude works its words and thoughts are not shown; the lines for its steps stay as the app draws them.
 
 | Claude is... | You see |
 |---|---|
 | working, or waiting for something that runs | no words |
-| stopping although nothing runs and the job is not done | no words; it is sent back to work |
-| done | the report. Commands and jobs of the chat that still run are named to Claude once, then the program ends them, so nothing stays behind. What you see: a visual with the state of every step, then a few sentences. One call opens the gate and shows Claude the last list (every wish done, every text up to date, checked by a helper, tidy); the same list comes back with every 12th action |
-| stopped by something only you can solve | the one question |
-| asked or told something by you, also in the middle of the work | the short answer, at once: when a small model says that words are enough, the gate is open by itself; else one call opens it, as often as needed |
-| asked by you how it goes, in the middle of the work | a short report, through the same gate as an answer |
+| stopping although a goal is open and nothing runs | no words; it is sent back to work |
+| done | the status page (medium and big jobs) and the answer |
+| in need of a decision that only you can take | a question card |
 
-In a visual: turn the mouse wheel to zoom. Click a box, write in the field at the bottom of the map and press "Send to chat".
-Claude's thoughts, visuals, sent files, notices to your phone and question cards wait for the same gate; it shuts again at the next piece of work. Pages published as artifacts do not wait for it. Three empty stops in a row open it, so a chat never falls silent for good. Helpers and planned runs are never held back, and if the add-on has a fault you see everything.
-Chats that were open during the installation become quiet after a restart of Claude. You want the talk back: `claude plugin disable plus-quiet@claude-plus`.
+In the status page: turn the mouse wheel to zoom, click a box to open it.
+Three ends in a row without any action between them show everything, so a chat never falls silent for good. If the notebook cannot be read, answers are shown. Helpers and planned runs are never held back.
+Chats that were open during the update talk as before until Claude is restarted. You want the talk back: put an empty file named `quiet.off` into `~/.claude-plus`.
 
 ### Resting on something that hangs
 
-While Claude waits for something in the background, `wake.py` looks for signs of life of each piece: new output, a new line of a helper, processor time. None for 5 minutes: Claude is woken and told which one, and to which goal it belongs; still nothing: again after 10, 20, 40 minutes. So nothing hangs unseen, and waiting on a program that does nothing is no rest.
-What runs belongs to the goal that was current when Claude began to wait for it. When all of it belongs to another goal than the current one, Claude is sent back to the current one, once.
+While Claude waits for something in the background, `wake.py` looks for signs of life of each piece: new output, a new line of a helper, processor time. None for 5 minutes: Claude is woken and told which one; still nothing: again after 10, 20, 40 minutes. So nothing hangs unseen, and waiting on a program that does nothing is no rest.
 
 What it cannot do: other chats that Claude started are not watched this way. A program that prints a line now and then without getting anywhere looks alive. For PowerShell commands, and where `psutil` is missing, only the output counts, so a silent one that works hard can be named too: then Claude looks and goes on waiting.
 

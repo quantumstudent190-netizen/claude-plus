@@ -247,7 +247,7 @@ def guard(e):
     elif tool.startswith("mcp__"): text = text_of(r) or ""
     else: return                                     # Read already has its own "unchanged" answer
     cmd = str((e.get("tool_input") or {}).get("command", ""))
-    if len(text) < SAME or "#full" in cmd or "mind.py" in cmd or "hooks/door" in cmd.replace("\\", "/"): return
+    if len(text) < SAME or "#full" in cmd or "mind.py" in cmd: return
     h = hashlib.sha256((tool + "\0" + text + "\0" + str(r.get("stderr") if shell else "")).encode("utf-8", "replace")).hexdigest()
     c = db()
     with c:

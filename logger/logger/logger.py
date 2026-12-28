@@ -196,7 +196,7 @@ def goal_adopt(goal, old, session=None):
 
 
 def waits(value, ids, me):
-    """a step that cannot go on: it waits for the person, or for a LATER goal that is still open, so no circle can hide work (hooks/door.py reads it the same way)"""
+    """a step that cannot go on: it waits for the person, or for a LATER goal that is still open, so no circle can hide work (hooks/plus.py reads it the same way)"""
     m = re.search(r"waits: (?:(owner)|goal (\d+))", str(value)); return bool(m and (m[1] or int(m[2]) in ids and int(m[2]) > int(me)))
 
 

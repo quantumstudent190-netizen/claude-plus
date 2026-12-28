@@ -22,6 +22,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 ## At this moment, this tool
 | Moment | Tool |
 |---|---|
+| Something that is done the same way each time: goals, note, find, timer, jobs, accounts, status page, plan page, diagram ... | the tool `command` of Claude+ (its table stands in `P/hooks/commands.py`); the person types the same with a slash. The skills behind the card stand in `P/hooks/plus.py` |
 | Something from the past: a decision, a file, an old chat | `P/logger/logger.py search "WORDS"`; a fact: `state_get`; their exact words: `owner_said` |
 | A new fact, decision or milestone | `log_write`; a lasting fact: `state_set` |
 | A whole goal for a helper, several at the same time | `P/logger/logger.py hand-over GOAL REPO` prints the head of its brief (folder, branch, steps); it delivers by itself; `take-back GOAL` makes it yours again |
@@ -38,7 +39,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | They forbid something for good | `P/hooks/never.py add "THEIR WORDS"` |
 | A limit is near, another account | the account switcher does it at 100% by itself; by hand: right-click in a chat, **Accounts…** |
 | This chat must, or must not, go on after a limit resets | `P/hooks/wakemark.py on` or `off` |
-| What did every part do, what did not happen | `P/logger/full_log.py`; the door alone: `P/hooks/door.py log` |
+| What did every part do, what did not happen | the command `problems`; all of it: `P/logger/full_log.py` |
 | The end of a job: what went wrong most | `P/improve/issues.py round` |
 | No skill of yours fits, and others surely did this work before | skill `find-skills`: it searches the open directory skills.sh (more than a million skills by strangers). First your own list. Then, before one goes in: read every file of it (does it load programs, send something out, ask for keys?), look at its licence, and ask the person. Needs Node.js; `DISABLE_TELEMETRY=1` before the command keeps the search tool from reporting its use |
 | Watch a video (link or file) | skill `claude-real-video` |

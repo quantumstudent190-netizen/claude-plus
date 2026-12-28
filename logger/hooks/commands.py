@@ -22,6 +22,7 @@ C = {
     "timers":   ("", "Every timer and when it rings next", 0, 0, LOG + ["timers"], None),
     "who":      ("", "Which chats are at work, and where", 0, 0, LOG + ["sessions"], None),
     "accounts": ("", "How much of each account is used", 0, 0, ["usage"], None),
+    "account":  ("[NAME]", "Changes to another account: Claude closes and opens again. No name: the list", 0, 1, ["account"], None),
     "jobs":     ("[NAME]", "Long jobs: what runs, what ended", 0, 1, ["jobs"], None),
     "backup":   ("", "A checked copy of the notebook, now", 0, 0, ["backup"], None),
     "problems": ("", "What went wrong inside Claude+", 0, 0, ["logger/full_log.py", "problems"], None),
@@ -41,14 +42,15 @@ def skill(name, file):
 
 def program(name, args, env):
     """the whole command line, and the page it makes if it makes one"""
-    here = os.environ.get("CLAUDEPLUS_CWD") or os.getcwd(); p, page = C[name][4], ""
-    if p == ["status"]: page = os.path.join(here, (args[0] if args else "chat") + "-status.html"); argv = [skill("pstatus", "status.py"), page, "-"]; page = page[:-5] + "-chat.html"
+    here = os.environ.get("CLAUDEPLUS_CWD") or os.getcwd(); p, page = C[name][4], ""; sys.path.insert(0, HERE)
+    if p == ["status"]: page = os.path.join(here, (args[0] if args else "chat") + "-status.html"); data = page[:-5] + "-data.json"; argv = [skill("pstatus", "status.py"), page, data if os.path.isfile(data) else "-"]; page = page[:-5] + "-chat.html"
     elif p == ["plan"]:
         f = os.path.join(here, args[0]); page = f[:-5] + ".html" if f.endswith(".json") else sys.exit("The plan file ends in .json. Example: /planpage shop-plan.json")
         argv = [skill("owner-audit", "build.py"), "plan", f, page, f[:-5] + "-facts.json"]; page = page[:-5] + "-chat.html"
         if not os.path.isfile(argv[-1]): subprocess.run([sys.executable, skill("owner-audit", "collect.py"), here, argv[-1]], check=True, capture_output=True)
     elif p == ["diagram"]: page = os.path.join(here, "claude-plus-diagram-chat.html"); argv = [os.path.join(HERE, "diagram.py"), page]
     elif p == ["usage"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import usage_view as u; print(u.view())"]
+    elif p == ["account"]: import places; argv = [os.path.join(places.SWITCHER, "switch.py"), *(["switch", args[0]] if args else ["list"])]; os.path.isfile(argv[0]) or sys.exit("The account switcher is not on this PC.")
     elif p == ["backup"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; m.backup({os.path.join(ROOT, 'logger', 'logger.db')!r}); print('The notebook is saved.')"]
     elif p == ["jobs"]: argv = [os.path.join(ROOT, "jobs", "jobs.py"), *(["status", args[0]] if args else ["ls", "--all"])]
     else:

@@ -1,6 +1,6 @@
 """A goal handed to a helper: it has the goal alone, a folder of its own and a branch of its own, so several goals go on at the same time and nobody meets anybody.
 logger.py hand-over GOAL REPO   prints the head of the brief | deliver GOAL   the helper: merges its branch and clears away folder and branch, here and online | take-back GOAL   the main chat works on it itself again
-While a goal is handed over it is not the current goal of the chat (door.py), and only a helper may write in its folder (folder_guard.py)."""
+While a goal is handed over it is not the current goal of the chat (hooks/plus.py), and only a helper may write in its folder (folder_guard.py)."""
 import contextlib, json, os, re, subprocess, time
 from pathlib import Path
 MARK = "GOAL {} IS YOURS"

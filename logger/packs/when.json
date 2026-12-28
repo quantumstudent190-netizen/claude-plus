@@ -61,7 +61,6 @@
  "hyperframes-cli": {"at": ["goal", "message"], "when": "HyperFrames terminal commands are run: scaffold, check, preview, render, or one has failed"},
  "hyperframes-registry": {"at": ["goal", "message"], "when": "a named visual is needed in an HTML video, before hand-building it: glitch, grain, chart, map"},
  "impeccable": {"at": ["goal", "message"], "when": "an existing or new frontend or app screen is to be redesigned, critiqued, audited or polished"},
- "keeper": {"at": ["message"], "when": "only when the person types /keeper to give the logger agent a direct order"},
  "keys-and-harmony-with-pytheory": {"at": ["message"], "when": "a question about a key or chord progression: which key, what chord next, how to modulate"},
  "laziness": {"at": ["goal"], "when": "a new project or design is to be planned and existing solutions may already solve its pieces"},
  "make-music": {"at": ["goal", "message"], "when": "an original song, beat, jingle or soundtrack audio must be produced, also for a film or game"},

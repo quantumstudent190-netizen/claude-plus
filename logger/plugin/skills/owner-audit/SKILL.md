@@ -14,7 +14,7 @@ Three levels: **part** (6 to 15) > **feature** (1 to 12 in a part) > **function*
 ## Steps
 1. **Which folder:** the one the owner names, else the project of this chat. Owned by another chat and refused: work in a copy (`logger.py duplicate`, or a fresh clone when it is on the owner's GitHub) and say which copy it was.
 2. **Collect everything that is known** (only reads): `python "$A/collect.py" PROJECT SCRATCH/facts.json --name "Name it goes by"` (`--name` once for each other name).
-   24 places: files, signs, git saves, branches, unsaved changes, goals, steps, notes, day summaries, facts, timers, chats, the owner's words, Claude's answers, helpers, actions, door answers, memory, rules, jobs, schedules, robots, releases, issues.
+   23 places: files, signs, git saves, branches, unsaved changes, goals, steps, notes, day summaries, facts, timers, chats, the owner's words, Claude's answers, helpers, actions, memory, rules, jobs, schedules, robots, releases, issues.
    `NOT READ` = a place that did not answer: mend it (sign in, net) and collect again, else it stands on the page with its reason.
    Then read it, place by place: `python "$A/collect.py" show SCRATCH/facts.json PLACE [WORD] #full`. Always in full: goals, steps, words, memory, rules, standing, releases, saves. The others by searching for every part you write about.
 3. **Scan** (only reads): `python "$A/scan.py" PROJECT SCRATCH/inv.json`, then `python "$A/scan.py" show SCRATCH/inv.json [WORD] #full`.
@@ -71,7 +71,7 @@ Each writes `OUT.html` (the page) and `OUT-chat.html` (small, for show_widget). 
    {"name": "", "does": "", "files": [], "interfaces": [], "data": [], "fails": [], "test": "", "done": "", "open": [], "chosen": []}]}]}
 ```
 `fails` = what can go wrong and what happens then. `open` = open points. `chosen` = choices made for the owner. Names up to 60 letters, texts up to 300.
-On every map, status and plan one comment line is always in sight: click a box, write, "Send to chat" (or Enter). All comments go as one text, each as an attached quote with the name of its box; a plan also has "I approve this plan". In the file they are copied instead, so show a plan with show_widget and `page: C:/full/path/OUT-chat.html`.
+Maps, statuses and plans are for looking and clicking; what should change the person writes in the chat. Show them with show_widget and `page: C:/full/path/OUT-chat.html`.
 
 Files: `scan.py`, `collect.py` (everything known; `test_collect.py` plants one thing in every place), `build.py` (checks, data shapes, page; with bun installed the chat text is a third shorter), `map.html` (the only source of look and code), `test_page.py` (run after any change, about 4 minutes).
 

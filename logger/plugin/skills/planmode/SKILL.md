@@ -1,6 +1,6 @@
 ---
 name: planmode
-description: Plan any request that changes something, small, medium or big, so completely that writing it is the only work left. Every question answered, every outside fact proved, every failure thought of, then one plan page with comment fields to approve. Use for "/planmode", "plan this", a new project, a feature, a fix, and whenever the door asks.
+description: Plan any request that changes something, small, medium or big, so completely that writing it is the only work left. Every question answered, every outside fact proved, every failure thought of, then one plan page to approve. Use for "/planmode", "plan this", a new project, a feature, a fix, and whenever the door asks.
 ---
 
 # /planmode
@@ -22,7 +22,7 @@ Say in one sentence what the person gets when it is perfect. Then what else they
 **They asked for perfect:** the plan begins with the list of every weak point (known limits, notes with "not checked", untried, unmeasured, what a helper can break). Each one gets a step: cured with proof, or proved impossible with the proof. Nobody comes back with "not perfect yet": that is the next step, not a report.
 
 ## 2. Everything it must do
-First everything that is already known: `python ~/.claude-plus/plugin/skills/owner-audit/collect.py PROJECT FACTS.json --name NAME` lists it from 24 places (files, git, notes, goals, chats, the person's words, memory, jobs, robots ...). Medium and big: read goals, steps, words, memory, rules and standing (`collect.py show FACTS.json PLACE`), search the rest for each part you will touch. An old wish, promise, limit or failed try that touches the plan stands in the plan.
+First everything that is already known: `python ~/.claude-plus/plugin/skills/owner-audit/collect.py PROJECT FACTS.json --name NAME` lists it from 23 places (files, git, notes, goals, chats, the person's words, memory, jobs, robots ...). Medium and big: read goals, steps, words, memory, rules and standing (`collect.py show FACTS.json PLACE`), search the rest for each part you will touch. An old wish, promise, limit or failed try that touches the plan stands in the plan.
 List every use, input, output, edge (empty, zero, huge, strange letters, twice at once, no net, stopped half way), system, person and text. One line each, no "and so on". Then four questions:
 - **Who solved this already?** (laziness; a skill `KIND-recipe` for this kind of job: follow it) **What is the least that does all of it?** (ponytail, one-piece)
 - **Which cases does it leave out?** (generalize) **How can it fail, and what happens then?** (robustness)
@@ -47,10 +47,10 @@ Read the sheet once as a stranger: could they write it without one question? No 
 
 ## 7. The plan page
 Medium and big: write the build sheet as `NAME-plan.json` (shape: skill owner-audit, "Plan data") and run
-`python ~/.claude-plus/plugin/skills/owner-audit/build.py plan NAME-plan.json NAME-plan.html FACTS.json`. It refuses by name what is missing, a known thing too; all of it stands below the plan.
+the command `planpage NAME-plan.json` (tool `command`). It refuses by name what is missing, a known thing too; all of it stands below the plan.
 Fill every field with all the detail there is: real paths, names, numbers, examples. The page folds long lists by itself.
-Show it in the chat: show_widget with `{"title": "NAME-plan", "widget_code": "page: C:/full/path/NAME-plan-chat.html"}` (first `report=blocked`, for your plan waits for them): there the comments go into the chat box with one click. No such tool: send the page `NAME-plan.html`; its button copies the comments.
-They click a piece, write in the field on the map and press "Send to chat"; all comments go at once. Change the plan, show it again, until they approve it. They said "do it alone": go on, and leave the page for them.
+It tells you how to show the page in the chat. No show_widget here: send the file `NAME-plan.html`.
+They click through it and tell you in the chat what should change; ask for their yes with AskUserQuestion. Change the plan, show it again, until they approve it. They said "do it alone": go on, and leave the page for them.
 
 ## 8. Goals
 After the yes the keeper writes the goals and steps: small, in order, one is current, and it picks the skills for each step. Load those of the current step before you build it. Every later wish goes through the keeper too. The next goal starts when the keeper has checked and closed the current one, its skills included. Then build. Their yes to the plan is the yes to every step in it, a release too: never ask again at the end, do it and tell. Only money, passwords, codes, sign-ins and deleting what is theirs wait for them. Only a new wish of the person changes the plan (through the keeper), never your own change of mind.
