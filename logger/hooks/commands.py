@@ -77,7 +77,8 @@ def run(name, line, sid=""):
     out = page = ""
     if p:
         argv, page = program(name, args, None)
-        r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", input="{}", timeout=540, cwd=os.environ.get("CLAUDEPLUS_CWD") or None, env={**os.environ, "PYTHONIOENCODING": "utf-8", **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})})
+        try: r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", input="{}", timeout=540, cwd=os.environ.get("CLAUDEPLUS_CWD") or None, env={**os.environ, "PYTHONIOENCODING": "utf-8", **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})})
+        except (OSError, ValueError) as x: sys.exit(f"/{name} cannot take that: {x}")      # too long for the system, or a letter it does not know
         out = (r.stdout + (r.stderr if r.returncode else "")).strip()
         if r.returncode and "Traceback (most recent call last)" in out: out = f"{name} could not do it: {out.splitlines()[-1]}"      # the reason, without the insides of the program
         if r.returncode: sys.exit(out or f"{name} ended with the number {r.returncode}")

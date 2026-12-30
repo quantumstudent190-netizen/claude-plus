@@ -10,6 +10,7 @@ def call(name, line="", here="."):
 
 with tempfile.TemporaryDirectory() as d:
     L = json.loads(subprocess.run([sys.executable, os.path.join(HERE, "commands.py"), "list"], capture_output=True, text=True, encoding="utf-8").stdout); assert set(L) == {*c.C, *c.INSIDE} and not set(c.C) & set(c.INSIDE)
+    names = re.search(r"^const NAMES = (\[.*\])$", open(os.path.join(ROOT, "quiet", "hooks", "quiet.test.ts"), encoding="utf-8").read(), re.M); assert json.loads(names[1].replace("'", '"')) == list(c.C), "the add-on's test tries other commands"
     for n, (hint, about, least, most, p, say) in c.C.items():
         assert re.fullmatch(r"[a-z]+", n) and 10 < len(about) < 90 and (p or say) and least <= (most if most is not None else 99) and bool(hint) == bool(most is None or most), n
         argv, page = c.program(n, ["x-plan.json"] if n == "planpage" and not open(os.path.join(d, "x-plan.json"), "w").close() else ["a"] * least, None) if p and n not in ("planpage", "account") else ([sys.executable, __file__], "")
@@ -43,6 +44,14 @@ with tempfile.TemporaryDirectory() as d:
     for n in ("keeper", "check"): real(n, "don't {x} \"y\" $(z)")
     real("map", "C:/x")
     assert done == set(c.C), set(c.C) - done
+    # and every command with strange and missing words: an answer or a plain refusal, never the insides of a program, never a hang
+    from concurrent.futures import ThreadPoolExecutor
+    ODD = ["", " \t\n", '"', "\U0001F41F \u6f22 \u0627\u0644", "$(x) ; & | > <b> {page} {args} %s", "--help", "-x --y", "a\0b", "../../x", "a b c d e", "w" * 40000]
+    def odd(job):
+        n, line = job; r = subprocess.run([sys.executable, os.path.join(P, "hooks", "commands.py"), "run", n, "chat-1"], input=line, capture_output=True, text=True, encoding="utf-8", env=env, timeout=100); said = r.stdout + r.stderr
+        return None if said.strip() and "Traceback" not in said and (r.returncode or set(json.loads(r.stdout)) == {"text", "say"}) else (n, line[:40], r.returncode, said[-300:])
+    with ThreadPoolExecutor(4) as ex: wrong = [x for x in ex.map(odd, [(n, line) for n in c.C if n not in ("song", "video", "backup", "diagram", "planpage", "pstatus") for line in ODD] + [(n, line) for n in ("song", "video", "planpage", "pstatus") for line in ODD[:3] + ODD[7:8]]) if x]      # those that make something: only what they refuse
+    assert not wrong, wrong[:6]
 texts = [html.unescape(x) for x in re.findall(r"<b>(.*?)</b>", t)]; tree = json.load(open(os.path.join(ROOT, "packs", "tree.json"), encoding="utf-8"))
 for q in tree["questions"].values(): assert q["ask"] in texts and set(q["options"]) <= set(texts), q["ask"]
 assert {"/" + n for n in L} <= set(texts) and {f[:-3] for f in os.listdir(os.path.join(ROOT, "plugin", "agents"))} <= set(texts)

@@ -21,7 +21,7 @@ const world = ($: any, on: any, o: any = {}) => {
     if (w.broken) throw new Error('no python')
     if (String(e.argv[1]).endsWith('wakemark.py')) { w.notes.push('no wake'); return { value: { exitCode: 0, stdout: '', stderr: '' } } }
     const what = e.argv[2]
-    if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify({ note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
+    if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify(w.list ? Object.fromEntries(w.list.map((n: string) => [n, { hint: '', about: 'x' }])) : { note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
     if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); if (w.page === 'broken' && e.argv[3] === 'pstatus') return { value: { exitCode: 1, stdout: '', stderr: 'no page' } }; return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
     const r = what === 'away' ? { why: w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
@@ -132,6 +132,15 @@ const start = ($: any) => $.session.start({ cwd: '/', surface: 'desktop', isInte
 test('Claude calls a command as a tool; a wrong one comes back as an error', async ($, on) => {
   const w = world($, on); await start($); expect(w.tools).toEqual(['command'])
   expect(((await w.do('mcp__plus-quiet__command', { name: 'note', args: 'a' })) as any).result).toBe('out'); expect(w.commands[0]).toEqual(['note', 'a']); expect(((await w.do('mcp__plus-quiet__command', { name: 'note' })) as any).isError).toBe(true)
+})
+// the list here is the one of hooks/commands.py: its test says so
+const NAMES = ['keeper', 'goals', 'planpage', 'pstatus', 'map', 'diagram', 'check', 'handover', 'guide', 'place', 'note', 'find', 'timer', 'timers', 'who', 'accounts', 'account', 'jobs', 'backup', 'problems', 'song', 'video']
+for (const args of ['', 'a "b c"', '\u{1F41F} $(x) <b> \u0627\u0644', 'w'.repeat(40000)]) test(`every command, by the person's slash and by Claude's tool, hands over the same words: ${args.slice(0, 12)}`, async ($, on) => {
+  const w = world($, on, { list: NAMES }); await start($)
+  for (const name of NAMES) {
+    w.commands = []; const { text: typed, context } = await $.command.run({ command: name, args } as any) as any, called = (await w.do('mcp__plus-quiet__command', { name, args })) as any
+    expect(w.commands).toEqual([[name, args], [name, args]]); expect(typeof typed).toBe('string'); if (name === 'note' && !args) { expect(typed).toContain('Right'); expect(called.isError).toBe(true) } else { if (name === 'keeper') { expect(typed).toContain('next message'); expect(context).toEqual(['start the keeper']) } else expect(typed).toBe('out'); expect(called.result).toContain('out') }
+  }
 })
 test('away: no question until the next message', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small', 'Skip, go on as before'] }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' })
