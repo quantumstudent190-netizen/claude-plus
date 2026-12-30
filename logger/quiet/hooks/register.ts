@@ -196,7 +196,7 @@ export const register: Register = on => {
     return { ...r, decision: { behavior: 'deny', message: 'The person is away and cannot allow this, so the answer is No. Take another way that needs no permission, never a trick around this one. None: leave this step, go on with the rest, and name it in the answer.' } }
   })
 
-  // A tidy-up takes the skills out of memory: they come back with the next step, or with the next message.
+  // A tidy-up takes the skills out of memory, and that the person is away: both come back with the next step, or with the next message.
   on('session.compact', async ($, e, next) => {
     const r = await next(e)
     if (e.agentId === undefined && e.trigger !== 'precompute' && r.skip === undefined) await update($, chat, v => ({ ...v, loaded: [], tidied: true }))
@@ -210,6 +210,7 @@ export const register: Register = on => {
     if (main && resting) { resting = false; await rest($, '0') }
     if (main) try {
       const c = await read($, chat)
+      if (c.tidied && c.afk) { await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: AWAY }] } }); if (!c.answers) await update($, chat, v => ({ ...v, tidied: false })) }
       if (c.tidied && c.answers) {
         const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'skills'], { stdin: JSON.stringify({ sid: await $.session.id(), cwd: await $.session.cwd(), answers: c.answers, loaded: c.loaded }), timeoutMs: 20000 })).stdout)
         await update($, chat, v => ({ ...v, tidied: false, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))

@@ -107,6 +107,13 @@ test('something in the background: hidden until it is back', async ($, on) => {
   const w = world($, on); await w.do('Bash', { command: 'x', run_in_background: true }); expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]); expect(await w.end([{ id: 'b1' }])).toContain('waiting'); await w.step([text(0, 'waiting'), stop]); expect(await w.end([{ id: 'b1' }])).toBe(undefined)
   await w.say('<task-notification>\n<task-id>b1</task-id>', 'task-notification'); expect((await w.step(ANSWER)).length).toBe(3)
 })
+// The words are cut before any screen sees them, so one rule holds on the PC, in a terminal and on a phone: whatever stands between the marks comes whole, nothing else.
+for (const surface of ['desktop', 'terminal', 'mobile'] as const) for (const [name, inside] of [['empty', ''], ['very long', 'word \u00e9 '.repeat(20000)], ['a table', '| a | b |\n|---|---|\n| `<x>` | 1 < 2 |\n'], ['strange letters', '\u{1F600} \u6f22 \u0627\u0644 \u0000 </answe <answer'], ['code', '```html\n<b>x</b>\n```']] as const)
+  test(`an answer on ${surface}: ${name}`, async ($, on) => {
+    const w = world($, on); await $.session.start({ cwd: '/', surface, isInteractive: true } as any); const whole = `hid<answer>${inside}</answer>hid`, said = (out: any[]) => out.filter(c => c.kind === 'text').map(c => c.text).join('').replaceAll(SIGN, '')
+    for (const n of inside.length > 999 ? [4096] : [1, 3, 7, 4096]) { const cut: any[] = []; for (let i = 0; i < whole.length; i += n) cut.push(text(0, whole.slice(i, i + n))); expect(said(await w.step([...cut, stop]))).toBe(inside) }
+  })
+test('two answers in one end: both, and nothing between them', async ($, on) => { const w = world($, on); expect((await w.step([text(0, 'x<answer>one</answer>hid<answer>two</answer>y'), stop])).filter(c => c.kind === 'text').map(c => c.text).join('').replaceAll(SIGN, '')).toMatch(/^one\s*two$/) })
 test('no Python: the answer is shown', async ($, on) => { const w = world($, on, { broken: true }); expect((await w.step(ANSWER)).length).toBe(3) })
 test('no marks: back once, then the marks help', async ($, on) => { const w = world($, on); expect(await w.step([text(0, 'hello'), stop])).toEqual([text(0, SIGN), stop]); expect(await w.end()).toContain('<answer>'); expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined) })
 test('three ends without an action: everything is shown', async ($, on) => { const w = world($, on, { goals: [7] }), c = [text(0, 'stuck'), stop]; for (let i = 0; i < 3; i++) { await w.step(c, { index: i }); expect(await w.end()).toBeTruthy() }; expect(await w.step(c, { index: 3 })).toEqual(c); expect(await w.end()).toBe(undefined) })
@@ -125,6 +132,11 @@ test('away: no question until the next message', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small', 'Skip, go on as before'] }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' })
   const q = { questions: [{ question: 'x?', header: 'x', options: [{ label: 'a', description: '' }, { label: 'b', description: '' }], multiSelect: false }] }
   expect((await w.do('AskUserQuestion', q)).deny).toContain('away'); await w.say('b'); w.said.push('a'); expect((await w.do('AskUserQuestion', q)).deny).toBe(undefined)
+})
+test('away: a tidy-up does not take it out of memory, and it comes back once; back again: not', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small', 'Skip, go on as before'] }); on('session.append', (_: any, e: any, next: any) => { if (e.door === 'note') w.notes.push(...e.message.content.map((c: any) => c.text)); return next(e) }); await start($); await w.say('a')
+  const away = () => w.notes.filter((t: string) => t.includes('is away')).length, tidy = async () => { await $.session.compact({ trigger: 'auto', messages: MSG } as any); await w.step([stop], { index: 4 }); await w.step([stop], { index: 5 }) }
+  await tidy(); expect(away()).toBe(0); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); await tidy(); expect(away()).toBe(1); await tidy(); expect(away()).toBe(2); await w.say('b'); await tidy(); expect(away()).toBe(2)
 })
 test('the plan page opens a big job', async ($, on) => { const w = world($, on, { said: ['Game', 'Big'], served: true }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined) })
 test('the end of a medium job: only after finish, and finish only when all is done', async ($, on) => {
