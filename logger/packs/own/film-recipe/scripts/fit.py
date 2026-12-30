@@ -8,6 +8,7 @@ import os, re, subprocess, sys
 import numpy as np
 SR, HOP, BPM = 48000, 480, 0      # BPM: the film's, set in ordered()
 def read(p, *af): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), *(("-af", ",".join(af)) if af else ()), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
+def music(p, *af): x = read(p, *af); heard = np.where(np.abs(x).max(1) > 1e-3)[0]; return x[:heard[-1] + 1] if len(heard) else x[:0]      # silence at the end is no music
 def spectrum(m, n=2048): p = np.pad(m, (n // 2, n)); w = np.hanning(n); return np.array([np.abs(np.fft.rfft(p[i:i + n] * w)) for i in range(0, len(m), HOP)])
 def onsets(s): s = np.log1p(60 * s); o = np.maximum(0, np.diff(s, axis=0, prepend=s[:1])).sum(1); return np.maximum(o - np.convolve(o, np.ones(60) / 60, "same"), 0)
 def beat_power(o, bpm): t = np.arange(len(o)) * HOP / SR; return abs(np.sum(o * np.exp(-2j * np.pi * t * bpm / 60))) / (o.sum() + 1e-9)
@@ -57,9 +58,9 @@ def finish(src, out):
 if __name__ == "__main__":
     if sys.argv[1] == "finish": finish(*sys.argv[2:4]); raise SystemExit
     (song, near), out, drop, length = ordered(sys.argv[1]), sys.argv[2], float(sys.argv[3]), float(sys.argv[4]); given = float(sys.argv[5]) if len(sys.argv) > 5 else 0; keep = float(sys.argv[6]) if len(sys.argv) > 6 else 3.9
-    x = read(song); heard = np.where(np.abs(x).max(1) > 1e-3)[0]; x = x[:heard[-1] + 1] if len(heard) else x[:0]      # silence at the end is no music
+    x = music(song)
     if len(x) < 12 * SR: sys.exit(f"REFUSED: only {len(x) / SR:.1f} s of music in {song}; 12 s is the least.")
-    v, sure = speed(onsets(spectrum(x.mean(1))), near); x = read(song, f"atempo={BPM / v:.6f}") if abs(v / BPM - 1) > .0005 else x
+    v, sure = speed(onsets(spectrum(x.mean(1))), near); x = music(song, f"atempo={BPM / v:.6f}") if abs(v / BPM - 1) > .0005 else x
     found = big_moments(x); d = big_moments(x, given)[0][1] if given else found[0][1]; print(f"comebacks (dB, second at {BPM:g} BPM):", found)
     print(f"speed {v:.2f} (sureness {sure:.2f}), big moment at {d:.2f} s of {len(x) / SR:.2f} s; before it {loud(x, d - 1, .9):.0f} dB, after it {loud(x, d, 2):.0f} dB")
     front, back = x[:int(d * SR)], x[int(d * SR):]
