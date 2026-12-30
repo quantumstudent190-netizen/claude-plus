@@ -19,6 +19,6 @@ old = "Test by code, with edge and failure cases. Never fake a result. Never pri
 (T / "hooks/claude-plus.md").unlink(); s = says("startup"); assert old in s and "- my line" in s, s                      # without our file yours still counts
 (T.parent / ".claude/claude-plus").mkdir(parents=True); (T.parent / ".claude/claude-plus/habits.md").write_text("- always answer in German", encoding="utf-8"); assert all("always answer in German" in says(x, "theirs") for x in ("startup", "compact"))      # a wish holds from the first word of the next chat
 (T.parent / ".claude/claude-plus/rules.md").write_text("- RULE one\n" + "- a long rule of theirs\n" * 600, encoding="utf-8"); (T / "hooks/directives.md").write_text("## SKILLS\n" + "- mine too\n" * 900 + "## MID\n", encoding="utf-8"); shutil.copy(H / "claude-plus.md", T / "hooks")
-for a in ((), ("theirs",)): s = says("compact", *a); assert len(s) < 9900 and "read the rest now" in s, (a, len(s))      # over 10,000 letters Claude Code would hide it
+for a in ((), ("theirs",)): s = says("compact", *a); assert len(s) < 9900 and "(cut here: " in s and not re.search(r"cut here.*claude-plus.hooks", s), (a, len(s))      # over 10,000 letters Claude Code would hide it
 assert all(r[2] in says("compact") for r in rows) and "RULE one" in says("compact", "theirs")
 shutil.rmtree(T.parent, ignore_errors=True); print(f"ok: {len(rows)} directives, each with its when, what and why; every chat gets them, your own lines stay")
