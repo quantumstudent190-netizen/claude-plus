@@ -21,7 +21,7 @@ Write one line for each, from the script and the real scenes:
 ## 2. Pick the family
 Starting points, not laws. The user's own words win. Take the fast end of a row; the slow rows only when the person asks for a calm film.
 
-For a film made with the kit of film-recipe take only the sound from this table: its tempo is always 114 to 126.
+For a film made with the kit of film-recipe any tempo of this table will do: the number of the finished song goes into its `src/core.js`.
 
 | The film is | Sound | Tempo |
 |---|---|---|

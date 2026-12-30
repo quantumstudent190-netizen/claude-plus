@@ -16,6 +16,7 @@ def ordered(song):
     global BPM; name, _, b = song.rpartition("@")
     if not name or not re.fullmatch(r"\d{2,3}(\.\d+)?", b): sys.exit("REFUSED: say the speed you ordered: SONG@BPM, for example song.wav@150")
     film = re.search(r"\bBPM = (\d+(?:\.\d+)?)", open("src/core.js", encoding="utf-8").read()) if os.path.isfile("src/core.js") else None; BPM = float(film[1] if film else b)
+    if not film: print(f"no src/core.js here: the film is taken to move at {BPM:g} beats a minute too")
     if not 40 <= BPM <= 240: sys.exit(f"REFUSED: {BPM:g} beats a minute is no speed for a film (40 to 240).")
     if not BPM * .95 <= float(b) <= BPM * 1.05: sys.exit(f"REFUSED: a song of {b} beats a minute does not fit a film of {BPM:g}. The picture follows the song: write BPM = {b} into src/core.js and run this again.")
     return name, float(b)
@@ -56,7 +57,9 @@ def finish(src, out):
 if __name__ == "__main__":
     if sys.argv[1] == "finish": finish(*sys.argv[2:4]); raise SystemExit
     (song, near), out, drop, length = ordered(sys.argv[1]), sys.argv[2], float(sys.argv[3]), float(sys.argv[4]); given = float(sys.argv[5]) if len(sys.argv) > 5 else 0; keep = float(sys.argv[6]) if len(sys.argv) > 6 else 3.9
-    x = read(song); v, sure = speed(onsets(spectrum(x.mean(1))), near); x = read(song, f"atempo={BPM / v:.6f}") if abs(v / BPM - 1) > .0005 else x
+    x = read(song); heard = np.where(np.abs(x).max(1) > 1e-3)[0]; x = x[:heard[-1] + 1] if len(heard) else x[:0]      # silence at the end is no music
+    if len(x) < 12 * SR: sys.exit(f"REFUSED: only {len(x) / SR:.1f} s of music in {song}; 12 s is the least.")
+    v, sure = speed(onsets(spectrum(x.mean(1))), near); x = read(song, f"atempo={BPM / v:.6f}") if abs(v / BPM - 1) > .0005 else x
     found = big_moments(x); d = big_moments(x, given)[0][1] if given else found[0][1]; print(f"comebacks (dB, second at {BPM:g} BPM):", found)
     print(f"speed {v:.2f} (sureness {sure:.2f}), big moment at {d:.2f} s of {len(x) / SR:.2f} s; before it {loud(x, d - 1, .9):.0f} dB, after it {loud(x, d, 2):.0f} dB")
     front, back = x[:int(d * SR)], x[int(d * SR):]

@@ -1,10 +1,11 @@
 """python score.py OUT.wav : sounds only, no music. Reads cues.json (written by the film itself, cues.mjs).
 Each sound = layers: a recorded body (sfx/, CC0) + moving air + a low push, then one shared room, so that all of it sounds like one place."""
-import json, subprocess, sys
+import json, re, subprocess, sys
 from pathlib import Path
 import numpy as np
 from scipy.signal import stft, istft, fftconvolve, butter, sosfilt, resample
-SR, BEAT, N = 48000, .5, 30 * 48000; H = Path(__file__).resolve().parent; rng = np.random.default_rng(7)
+SR, H = 48000, Path(__file__).resolve().parent; core = (H / 'src/core.js').read_text(encoding='utf-8')      # the film's own numbers: its tempo and its length
+BEAT = 60 / float(re.search(r'\bBPM = ([\d.]+)', core)[1]); N = round(int(re.search(r'\bBEATS = (\d+)', core)[1]) * BEAT * SR); rng = np.random.default_rng(7)
 C = json.loads((H / 'cues.json').read_text()); cache = {}
 def rec(name, k=0, semi=0.0, cut=None):
     """a recorded sound: take number k of all takes with this name, moved by semitones, starts at its first loud sample"""
@@ -69,7 +70,7 @@ for b, n, pan, g, k in C:
 # the three things that still run: each hums and rattles until its own stop, then its pitch falls to nothing
 for k, (on, pan, off) in hum.items():
     t = np.arange(int(((off - on) * BEAT + .45) * SR)) / SR; end = (off - on) * BEAT; fall = np.where(t > end, np.exp(-(t - end) * 7), 1); f = [73.4, 98., 123.5][k] * fall * (1 + .012 * np.sin(2 * np.pi * (1.1 + k * .3) * t)); ph = 2 * np.pi * np.cumsum(f) / SR; x = sum(np.sin(ph * h + h) / h ** 1.15 for h in range(1, 9)); x *= (.62 + .38 * np.sin(2 * np.pi * (3.1 + k * .7) * t)) * np.minimum(1, t / .5) * fall
-    x = sosfilt(butter(2, 900, 'low', fs=SR, output='sos'), x) * .055; close = 1 + 1.2 * np.exp(-((t + on * BEAT - 11.35) / .35) ** 2); place(on * BEAT, x * close, pan, 1, .25, 0)
+    x = sosfilt(butter(2, 900, 'low', fs=SR, output='sos'), x) * .055; close = 1 + 1.2 * np.exp(-((t + (on - 22.7) * BEAT) / .35) ** 2); place(on * BEAT, x * close, pan, 1, .25, 0)
     for j in range(int(end * 7)): place(on * BEAT + j / 7 + k * .045, rec('rollover', j + k, -6 + 3 * k), pan, .10, .2)
 def room(sec, dark, seed):
     r = np.random.default_rng(seed); t = np.arange(int(sec * SR)) / SR; x = r.standard_normal((len(t), 2)) * np.exp(-t * 6.9 / sec)[:, None]; x = sosfilt(butter(2, [180, dark], 'band', fs=SR, output='sos'), x, axis=0); x[:int(.012 * SR)] = 0; return x / np.sqrt((x ** 2).sum(0))
