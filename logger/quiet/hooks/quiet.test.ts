@@ -142,10 +142,13 @@ for (const args of ['', 'a "b c"', '\u{1F41F} $(x) <b> \u0627\u0644', 'w'.repeat
     expect(w.commands).toEqual([[name, args], [name, args]]); expect(typeof typed).toBe('string'); if (name === 'note' && !args) { expect(typed).toContain('Right'); expect(called.isError).toBe(true) } else { if (name === 'keeper') { expect(typed).toContain('next message'); expect(context).toEqual(['start the keeper']) } else expect(typed).toBe('out'); expect(called.result).toContain('out') }
   }
 })
-test('away, by /afk or by a game: every question still reaches the person', async ($, on) => {
+test('away, by /afk or by a game: Claude decides, the same question asked again opens; the card of Claude+ always does', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small', 'Skip, go on as before'] }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' })
   const q = { questions: [{ question: 'x?', header: 'x', options: [{ label: 'a', description: '' }, { label: 'b', description: '' }], multiSelect: false }] }
-  w.away = 'a game is open'; w.cards = []; w.said.unshift('a'); expect((await w.do('AskUserQuestion', q)).deny).toBe(undefined); expect(w.cards.length).toBe(1); await w.say('b'); expect(w.cards.length).toBe(2)
+  const other = { questions: [{ ...q.questions[0], question: 'y?' }] }, open = async (x: any) => { w.said.unshift('a'); const r = (await w.do('AskUserQuestion', x)).deny; if (r) w.said.shift(); return r }
+  w.cards = []; expect(await open(q)).toContain('Decide yourself'); expect(w.cards.length).toBe(0); expect(await open(q)).toBe(undefined); expect(w.cards.length).toBe(1)
+  w.away = 'a game is open'; await w.say('b'); expect(w.cards.length).toBe(2); expect(await open(other)).toContain('Decide yourself'); expect(await open(other)).toBe(undefined); expect(await open(other)).toContain('Decide yourself')
+  w.away = ''; expect(await open({ questions: [{ ...q.questions[0], question: 'z?' }] })).toBe(undefined)
 })
 test('away: a tidy-up does not take it out of memory, and it comes back once; back again: not', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small', 'Skip, go on as before'] }); on('session.append', (_: any, e: any, next: any) => { if (e.door === 'note') w.notes.push(...e.message.content.map((c: any) => c.text)); return next(e) }); await start($); await w.say('a')

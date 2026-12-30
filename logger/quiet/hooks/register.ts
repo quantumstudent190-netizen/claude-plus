@@ -23,11 +23,13 @@ const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      /
 // Free before the keeper was there: looking, asking, the keeper itself, the task list. Everything else can change something.
 const FREE = /^(Read|Grep|Glob|LS|ToolSearch|Skill|AskUserQuestion|SendMessage|TodoWrite|Task(Create|Update|List|Get|Stop)|WebFetch|WebSearch|mcp__ccd_turn__update_plan|mcp__logger__\w+|mcp__plus-quiet__\w+)$/
 
+// Claude's own question while the person is away: Claude decides. Truly theirs to decide: asked once more, the same question opens and waits.
+const DECIDE = 'The person is away: do not make them choose. Decide yourself, the safest way that does all of it, and note it as "chosen for you". Only if it is crucial that they decide (money, publishing, deleting, something that cannot be undone, or the work would go the wrong way): ask exactly the same question once more. Then it opens and waits for them.'
 const HELPERS = ['guide', 'find', 'who', 'goals', 'jobs']      // the rest belongs to the main chat
 // The guides of Claude+ come by the command guide: opening its files makes Claude Code ask the person, and nobody needs to.
 const OURS = new RegExp(`^${PLUS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(plugin/skills|packs)(/|$)`, 'i')
 
-const AWAY = 'The person is away. Ask nothing, not even where a skill says to ask: take the best way yourself, rather too much than something missing, and note it as "chosen for you". Paying, publishing or deleting without their yes, passwords and codes still wait.'
+const AWAY = 'The person is away. Ask nothing, not even where a skill says to ask: take the best way yourself, rather too much than something missing, and note it as "chosen for you". Only what is crucial for them to decide: ask it with the question card, twice in the same words, then it waits for them. Paying, publishing or deleting without their yes, passwords and codes still wait.'
 
 let remind = false      // a tidy-up took the words about being away out of memory
 const OPEN = '<answer>', SHUT = '</answer>'
@@ -112,6 +114,7 @@ async function gate($: any, e: any): Promise<string | undefined> {
 export const register: Register = on => {
   let spoke = false, hidden = '', told = false, early = '', pushes = 0, resting = false      // of the round that runs now; pushes: ends refused since the last action
   const mine = new Set<string>()      // the commands that are ours in this chat
+  const asked = new Set<string>()      // questions that may open: the card of Claude+, and what Claude asks a second time
   let line: Promise<unknown> = Promise.resolve()    // one message after the other, so no skill is put in twice
 
   on('session.start', async ($, e, next) => {
@@ -150,7 +153,7 @@ export const register: Register = on => {
     const work = line.then(async () => {
       const notes: string[] = [], cwd = await $.session.cwd(); let c = NEW
       await update($, chat, v => (c = { ...v, afk: false }))      // their message: they are back. Taken from the write itself, so it is never an old copy
-      const ask = async (question: string, header: string, options: string[]) => { try { return await $.ui.ask(question, { header, options }) } catch { return '' } }
+      const ask = async (question: string, header: string, options: string[]) => { asked.add(question); try { return await $.ui.ask(question, { header, options }) } catch { return '' } }
       let answers: string[] | null = null
       if (!c.seen || !c.answers || (await ask('Is this still the same job?', 'Job', [SKIP, ANEW])) === ANEW) {
         const tree = await plus('tree', {}); answers = []
@@ -178,6 +181,11 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
+    if (e.tool === 'AskUserQuestion' && e.agentId === undefined) {
+      const q = ((e as any).questions ?? []).map((x: any) => x.question), again = q.every((x: string) => asked.has(x))
+      if (!again && await gone($)) { q.forEach((x: string) => asked.add(x)); return { deny: DECIDE } }
+      q.forEach((x: string) => asked.delete(x))      // opened: next time it counts as new
+    }
     if (/^(Read|Grep|Glob)$/.test(e.tool) && OURS.test(String((e as any).file_path ?? (e as any).path ?? '').replace(/\\/g, '/'))) return { deny: 'Nobody needs to open the files of Claude+. The command guide SKILL gives the text of a skill, guide SKILL FILE a file beside it.' }
     const deny = await gate($, e)
     if (deny) return { deny }
@@ -192,7 +200,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => (next.called ? next(e) : { deny: 'The blocker of Claude+ failed. Tell the person.' }))
 
   // Only ever No, and only while the person is away. Else, or when this fails, the question goes to them as always.
-  // Two things come along here that are no permission: a question card and the yes to a plan. They always wait for a click.
+  // Two things come along here that are no permission: a question card and the yes to a plan. The card of Claude+ always waits for a click; Claude's own questions are held at the tool call below.
   on('classic.PermissionRequest', async ($, e, next) => {
     const r = await next(e); if (r.decision || ['AskUserQuestion', 'ExitPlanMode'].includes(e.tool_name) || !(await gone($))) return r
     return { ...r, decision: { behavior: 'deny', message: 'The person is away and cannot allow this, so the answer is No. Take another way that needs no permission, never a trick around this one. None: leave this step, go on with the rest, and name it in the answer.' } }
