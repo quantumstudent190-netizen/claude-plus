@@ -52,8 +52,8 @@ def main():
         for i in items: found.setdefault((kind, what, i), []).append(size)
     with sync_playwright() as pw:
         args = ["--ignore-gpu-blocklist"] + (["--use-angle=d3d11"] if sys.platform == "win32" else [])   # 3D pages need the graphics card
-        try: br = pw.chromium.launch(args=args)
-        except Exception: br = pw.chromium.launch(channel="msedge", args=args)
+        try: br = pw.chromium.launch(args=args)      # only the small Chrome without windows: a hidden Edge puts its pages into Alt+Tab
+        except Exception as e: print(f"No browser: {str(e).splitlines()[0]}\nRun once: python -m playwright install chromium-headless-shell"); sys.exit(2)
         for n, size in enumerate(a.sizes.split(",")):
             w, h = map(int, size.split("x")); ctx = br.new_context(viewport={"width": w, "height": h}, bypass_csp=True); pg = ctx.new_page(); pg.set_default_timeout(60000); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)[:140]))

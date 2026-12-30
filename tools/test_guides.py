@@ -23,5 +23,8 @@ programs = {Path(f).name for f in F if re.fullmatch(r"logger/[\w-]+/[\w-]+\.py",
 servers = set(re.findall(r'server = \{"(\w+)"|server\["(\w+)"\]', (ROOT / "logger/setup.py").read_text(encoding="utf-8"))); servers = {a or b for a, b in servers} - {"logger"}
 agents = {Path(f).stem for f in F if f.startswith("logger/plugin/agents/")}; skills = {f.split("/")[3] for f in F if re.fullmatch(r"logger/plugin/skills/[^/]+/SKILL\.md", f)} - {"tools"}
 bad |= {f"skill tools does not name {x}" for x in programs if f"/{x}" not in T} | {f"skill tools does not name {x}" for x in agents | skills if f"`{x}`" not in T} | {f"skill tools does not name {x}" for x in servers if f"**{x}**" not in T.lower()}; assert servers == {"gunwale", "obscura"} and "jobs.py" in programs and "helper" in agents, (servers, programs, agents)      # every tool is on the list
+# nobody starts Edge hidden: Windows lists its pages in the person's Alt+Tab. Only gunwale.js may name it, for a window that is meant to be seen
+bad |= {f"{f}: starts Edge or Chrome of the person" for f in F if re.search(r"\.(py|m?js|cjs|ts|sh)$", f) and not f.endswith(("containers.py", "watchdog.py", "test_guides.py", "gunwale/gunwale.js")) and re.search(r"channel\s*[=:]\s*.?(msedge|chrome)|msedge\.exe", (ROOT / f).read_text(encoding="utf-8", errors="replace"))}
+bad |= set() if "WIN && hidden ? [undefined]" in (ROOT / "logger/browser/gunwale/gunwale.js").read_text(encoding="utf-8") else {"gunwale.js starts Edge hidden"}
 if bad: sys.exit("\n".join(sorted(bad)))
 assert n > 50, n; print(f"ok: {n} programs, words and files named in the guides are there")

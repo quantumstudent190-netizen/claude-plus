@@ -1,4 +1,4 @@
-// The browser that really clicks and types: Playwright MCP on Gunwale (Windows, ../gunwale-app) or Moli (Linux, macOS, ../moli), or else on the Edge or Chrome that is there.
+// The browser that really clicks and types: Playwright MCP on Gunwale (Windows, ../gunwale-app) or Moli (Linux, macOS, ../moli), or else on another browser: hidden on Windows only the small Chrome without windows, which Playwright brings (once, about 100 MB).
 // It uses the same cookies as Obscura, through the local bridge (../obscura-sync/server.py), in both directions.
 //   node gunwale.js             MCP server
 //   node gunwale.js login URL   opens a window once so that you can sign in yourself; close it when done
@@ -87,13 +87,20 @@ async function strong(hidden) {
 async function light(exe) {
   const port = await free(); start(exe, ['serve', '--port', port, '--realtime', '--user-agent-suffix', 'ClaudeAgent/1.0 (automated)']); return connect(port);
 }
+// Playwright's own small Chrome: it has no window at all. A hidden Edge puts its pages into the person's Alt+Tab
+const small = () => chromium.executablePath().replace(/chromium-(\d+)[\\/]chrome-win(64)?[\\/]chrome\.exe$/, 'chromium_headless_shell-$1/chrome-headless-shell-win64/chrome-headless-shell.exe');
+const fetchSmall = () => new Promise((ok, no) => spawn(process.execPath, [path.join(path.dirname(require.resolve('playwright-core/package.json')), 'cli.js'), 'install', '--only-shell', 'chromium'], { stdio: 'ignore', windowsHide: true })
+  .on('error', no).on('exit', c => c ? no(new Error('the small Chrome could not be fetched')) : ok()));
 async function open(hidden) {
   const moli = !WIN && hidden && program('moli'), own = !process.env.GUNWALE_BROWSER && (WIN ? () => strong(hidden) : moli && (() => light(moli)));
-  if (own) try { browser = await own(); } catch (e) { stop(); say('its own browser did not start, using Edge or Chrome: ' + e.message.split('\n')[0]); }
+  if (own) try { browser = await own(); } catch (e) { stop(); say('its own browser did not start, using another one: ' + e.message.split('\n')[0]); }
   let why;
-  if (!browser) for (const channel of [process.env.GUNWALE_BROWSER, 'msedge', 'chrome', 'chromium'].filter(Boolean))
-    try { browser = await chromium.launch({ channel, headless: hidden }); break; } catch (e) { why = e; }
-  if (!browser) throw new Error('No browser could start: ' + why.message.split('\n')[0]);
+  if (!browser) for (const channel of WIN && hidden ? [undefined] : [process.env.GUNWALE_BROWSER, WIN && 'msedge', 'chrome', 'chromium'].filter(Boolean))      // hidden on Windows: only the small Chrome without windows. A hidden Edge puts its pages into Alt+Tab
+    try {
+      if (!channel && !fs.existsSync(small())) await fetchSmall();
+      browser = await chromium.launch(channel ? { channel, headless: hidden } : { executablePath: small() }); break;
+    } catch (e) { why = e; }
+  if (!browser) throw new Error('No browser could start: ' + why.message.split('\n')[0] + (WIN && hidden ? ' Run once: npx -y playwright install chromium-headless-shell' : ''));
   ctx = engine && WIN ? browser.contexts()[0] : await browser.newContext({ viewport: hidden ? { width: 1280, height: 900 } : null, colorScheme: 'dark' });
   if (engine && !WIN) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true, configurable: true }));
   browser.on('disconnected', () => { ctx = browser = undefined; given = new Map(); clearInterval(timer); stop(); });

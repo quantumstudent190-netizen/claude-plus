@@ -36,7 +36,7 @@ try:
     end = do("evaluate", function="() => document.title + ' / ' + document.querySelector('[contenteditable]').textContent + ' / ' + navigator.userAgent")
     assert "hello|true / long text / " in end, end
     ADMIN = False
-    if WIN: import ctypes; ADMIN = bool(ctypes.windll.shell32.IsUserAnAdmin())      # then it takes Edge or Chrome, hidden
+    if WIN: import ctypes; ADMIN = bool(ctypes.windll.shell32.IsUserAnAdmin())      # then it takes the small Chrome of Playwright
     assert ("Chrome/" if ADMIN else "Edg/" if WIN else "automated") in end, "its own browser is here but was not used: " + end
     mine = Path(tempfile.gettempdir(), "claude-gunwale-profiles") / f"{p.pid}-1"
     if WIN:                                                         # never on the screen, never the keyboard

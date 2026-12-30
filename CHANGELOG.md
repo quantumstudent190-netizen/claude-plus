@@ -14,6 +14,7 @@
 - Nobody has to open the files of Claude+ any more: `/guide SKILL [FILE]` gives the text. Before, Claude Code asked you for permission each time.
 - Away by itself: no key, mouse, controller or message for 10 minutes, or a game is open. Then a permission question gets the answer No by itself and Claude takes another way, so nothing stalls. A Yes is always yours.
 - Changed: before the final answer Claude is told what still runs and ends it itself; the program no longer ends it. A wake-up names what hangs, not its goal, and a wait for another goal is no longer sent back.
+- Fixed: invisible windows in Alt+Tab. Page checks, films and the spare browser started your Edge hidden, and Windows listed its pages there. They now use a small Chrome that has no window.
 - Games are also found by what Windows itself knows as a game; tools for making games (Roblox Studio) are none.
 - Every skill that models, paints or lights something points at the one about realism.
 - New skill `ownership`: the proof that a work is yours (history, dates, licences of parts by others, what stays secret), loaded with every project.
