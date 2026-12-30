@@ -64,6 +64,6 @@ From the first films made this way. "Found by" names what finds it: a check of t
 | Words whole for 0.3 to 0.6 s although they need 1.4 | reading time stands in the table; the line moves aside and stays; fewer letters' delay | the table |
 | The product acts before anybody knows its name | name and what it is the first time it acts | Rule |
 | "Them" has no clear meaning, because the rings became other loaders | the same thing keeps its look through every change | Rule |
-| 177 of 289 sounds were ticks of letters | one soft sound a word | cues.mjs |
+| 177 of 289 sounds were ticks of letters | words are silent | score.py |
 | Three same stops at the same distance | uneven distances, the next begins inside the last | Rule |
 | "Nothing left running" says more than is true (whole PC) | "All 3 stopped" | Rule |

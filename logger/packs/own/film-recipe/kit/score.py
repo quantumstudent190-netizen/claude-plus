@@ -6,7 +6,15 @@ import numpy as np
 from scipy.signal import stft, istft, fftconvolve, butter, sosfilt, resample
 SR, H = 48000, Path(__file__).resolve().parent; core = (H / 'src/core.js').read_text(encoding='utf-8')      # the film's own numbers: its tempo and its length
 BEAT = 60 / float(re.search(r'\bBPM = ([\d.]+)', core)[1]); N = round(int(re.search(r'\bBEATS = (\d+)', core)[1]) * BEAT * SR); rng = np.random.default_rng(7)
-C = json.loads((H / 'cues.json').read_text()); cache = {}
+ALL, cache = json.loads((H / 'cues.json').read_text()), {}
+# Only what matters is heard (SKILL.md, section 7): the most important first; the rest only where 0.9 beat around it is free, and the same kind not again within 5 beats.
+# What a film adds of its own counts as important. hum and off belong to one long sound and stay.
+RANK = 'slam click ping tick burst stamp fly flood pull flip rollup open sheet stretch whirl spin block land jump shake swish slide pop'.split()
+SILENT, NEAR, SAME = {'key', 'pip', 'tilt', 'lift', 'roll'}, .9, 5                 # letters, small settling, the camera
+long = lambda n: n.startswith(('hum', 'off')); C = [c for c in ALL if long(c[1])]; heard = []
+for c in sorted((c for c in ALL if not long(c[1]) and c[1] not in SILENT), key=lambda c: (RANK.index(c[1]) if c[1] in RANK else -1, c[0])):
+    if all(abs(c[0] - o[0]) >= (SAME if c[1] == o[1] else NEAR) for o in heard): heard.append(c)
+C = sorted(C + heard, key=lambda c: c[0])
 def rec(name, k=0, semi=0.0, cut=None):
     """a recorded sound: take number k of all takes with this name, moved by semitones, starts at its first loud sample"""
     fs = sorted((H / 'sfx').glob(name + '*')); assert fs, name
@@ -78,8 +86,4 @@ R = room(1.5, 5200, 3); w = np.stack([fftconvolve(wet[:, c], R[:, c])[:N] for c 
 y = sosfilt(butter(2, 28, 'high', fs=SR, output='sos'), y, axis=0); y /= np.abs(y).max() * .42; y = np.tanh(y) ; y[-4800:] *= np.linspace(1, 0, 4800)[:, None]
 raw = Path(sys.argv[1]).with_suffix('.raw.wav'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'pcm_s24le', str(raw)], input=(y * .8).astype(np.float32).tobytes(), check=True)
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(raw), '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', str(SR), sys.argv[1]], check=True); raw.unlink()
-last, soon = {}, []      # only what matters has a sound, and the same kind not again within 5 beats (SKILL.md, section 7)
-for b, n, *_ in sorted(C, key=lambda c: c[0]):
-    if b - last.get(n, -99) < 5: soon.append(f'{n} at beat {b:g}')
-    last[n] = b
-print(f"{len(C)} sounds of {len(last)} kinds, {len(C) / (N / SR):.1f} a second (about 0.7 is right); back too soon: {', '.join(soon) or 'none'}")
+print(f"{len(ALL)} sounds asked for, {len(heard)} kept, {len(heard) / (N / SR):.1f} a second (0.4 to 0.9 is right): {', '.join(f'{b:g} {n}' for b, n, *_ in C)}")
