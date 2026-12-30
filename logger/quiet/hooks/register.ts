@@ -127,7 +127,7 @@ export const register: Register = on => {
     if (!mine.has(e.command)) return next(e)
     const r = await command($, e.command, e.args ?? '')
     // Claude has a part in it: the words start a turn. The app lets only a command the person typed do that; else Claude reads them with the next message.
-    if (r.say) try { await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: `Typed /${e.command}` }) } catch { return { text: [r.text, 'Claude goes on with it at your next message.'].filter(Boolean).join('\n'), context: [r.say] } }
+    if (r.say) try { const sent = await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: `Typed /${e.command}` }); if ((sent as any)?.drop !== undefined) throw new Error('dropped') } catch { return { text: [r.text, 'Claude goes on with it at your next message.'].filter(Boolean).join('\n'), context: [r.say] } }
     return { text: r.text || `/${e.command}: Claude has it.` }
   })
   on('tool.call', { tool: 'mcp__plus-quiet__command' }, async ($, e) => {

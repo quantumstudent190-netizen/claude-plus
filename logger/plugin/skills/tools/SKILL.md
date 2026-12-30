@@ -27,7 +27,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | A skill that stands in no branch of the card | the command `place "SKILL, SKILL" "BRANCH, BRANCH"`; the first message of a day names them |
 | Something from the past: a decision, a file, an old chat | `P/logger/logger.py search "WORDS"`; a fact: `state_get`; their exact words: `owner_said` |
 | A new fact, decision or milestone | `log_write`; a lasting fact: `state_set` |
-| A whole goal for a helper, several at the same time | `P/logger/logger.py hand-over GOAL REPO` prints the head of its brief (folder, branch, steps); it delivers by itself; `take-back GOAL` makes it yours again |
+| A whole goal for a helper, several at the same time | the command `handover GOAL REPO` prints the head of its brief (folder, branch, steps); it delivers by itself; `take-back GOAL` makes it yours again |
 | Before you touch a folder: who else is there | `sessions`, `P/logger/logger.py folders PATH`; your own copy: `duplicate PATH` |
 | Something at a day and time, once or every day, also after the PC was off | `timer_set`, `timer_list` |
 | Two files or more to read | `P/mind/mind.py load A B:10-80`; a set with a name: `pack NAME A B` |
