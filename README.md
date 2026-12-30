@@ -162,7 +162,7 @@ Type `/diagram` to see all of it as a picture you can open piece by piece.
 - **One goal after the other.** Goals are small, at most 6 open steps. The keeper closes one when its steps are proved. A goal that waits for you, or for a later open goal, holds nothing up.
 - **Perfect means perfect.** A goal in which you ask for perfect is refused by the notebook itself until fresh helpers searched for weak points and only small ones are left. After round 5 Claude must decide whether it is good enough; 10 is the end.
 - **Nothing left out.** Plan, status and map pages list everything that is known about the project from 23 places, searchable, and are refused by name while one thing is missing.
-- **You are away:** `/afk`, or say it. Claude asks nothing until you write again.
+- **You are away:** `/afk`, or say it. Claude is told to ask nothing until you write again. A question it asks all the same waits for your click.
 - Helpers, planned runs and messages of other chats never see the card.
 
 What it cannot do: it knows that a skill is in memory, not that it was followed.
@@ -198,7 +198,7 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/finish` | The end of a job: checks that all is done, makes the status page, opens the way for the answer |
 | `/rounds more` | A search for perfect may go on after round 5, up to 10 |
 | `/project` | What this chat is about: see or change your answers |
-| `/afk on or off` | You are away: Claude works alone and asks nothing. It also starts by itself: no key, mouse, controller or message for 10 minutes, or a game is open |
+| `/afk on or off` | You are away: Claude works alone and asks nothing. No key, mouse, controller or message for 10 minutes, or an open game: then only permission questions get a No |
 
 **What counts as a game:** on Windows a program in the folder of a game shop (Steam, Epic, Xbox, Riot, GOG), or one that Windows itself knows as a game; on Linux and macOS a program in Steam's folder. A tool in such a folder is taken for a game by mistake? `python ~/.claude-plus/watchdog/containers.py nogame NAME`; a game that is not found: `game NAME`. On Linux the 10 minutes work with GNOME only, controllers count on Windows only.
 
@@ -219,7 +219,6 @@ Everything is one of two kinds: your click on the **card**, or a **fixed** situa
 | `helper_end.py` | fixed | a helper ends while commands it started still run: it is sent back once, then they end with it; also when it was stopped or broke down (once no other helper works). `family.py` knows which programs belong to a task |
 | `after_compact.py` | fixed | a chat starts, was summarized or opened again: the directives of Claude+ (`claude-plus.md`) and your own rules; until yours were taken over once, a note to do that |
 | `never.py` | fixed | a chat, a helper or a step of the task list starts, and you put orders on its list |
-| `afk_answer.py` | fixed | Claude asks a question while you are away: no key, mouse, controller or message for 10 minutes, or a game is open |
 | `log_calls.py` | fixed | after every action |
 | `logger_guard.py` | fixed | somebody else than the keeper writes goals |
 | `folder_guard.py` | fixed | a chat writes into a folder another chat has reserved |

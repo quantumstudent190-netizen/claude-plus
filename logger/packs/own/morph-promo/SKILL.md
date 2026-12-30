@@ -24,7 +24,7 @@ Lazy by design: reuse, don't rebuild.
    the node `elastic.out(1.1, 0.45)`; a changed value rolls like a slot (`yPercent`, `power3.inOut`); the outro
    lines `elastic.out(1, 0.75)`. Never pulse, float or breathe.
 6. **Music** first: its tempo sets the beat and the bar of the film (at 150 BPM: 0.4 s and 1.6 s), so seams land on bars: a cool, fast song with drums + bass + arp + pad from the first bar
-   (sidechained). Every sign that moves or changes has its own sound, and the song dips a little under it; camera and
+   (sidechained). Only the changes that matter have a sound, and the song dips a little under it; camera and
    signs take turns (film-recipe, sections 3 and 7), `ring_out`, export WAV, peak about -1 dB. Add it as `<audio id="music" data-fade-out="1.5">`.
 7. **Gate:** `check` passes with no errors, then snapshot every seam (`--range a,b --frames 6`) and look at it.
    Text >= 28 px, last line held >= 2.2 s.

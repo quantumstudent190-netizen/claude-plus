@@ -59,7 +59,7 @@ From product-motion-video (MIT) and video-shotcraft (Apache-2.0, 28,800 stars). 
 9. **At most 3 hits on the whole picture** per film, 16 beats apart or more. All other beats move only the object.
 10. **One hero in the opening**, with a whole arc: light finds it, camera nears, it lifts, it lands.
 11. **The end is the peak**: what was shown comes back together around the name.
-12. **Sound**: the start of a sound sits on the frame, not its loudest point. A hit is 3 layers: click, body, tail. Every movement has a sound; the music dips quickly and a little under each one and comes straight back.
+12. **Sound**: the start of a sound sits on the frame, not its loudest point. A hit is 3 layers: click, body, tail. Only what matters has a sound, never every movement; the music dips quickly and a little under each one and comes straight back.
 13. Words 2 to 5 per line; look and colours come from the product itself.
 
 

@@ -34,7 +34,6 @@ with tempfile.TemporaryDirectory() as d:
     assert len(names) == len(set(names)) == 10 and r["block"] == ["keeper", "plan"] and all(x["text"].strip() for x in r["put"]), names
     r2 = do("skills", {**P, "answers": big, "loaded": names[1:]}); assert [x["name"] for x in r2["put"]] + r2["gone"] == names[:1]
     assert do("skills", {**P, "answers": ["Program or other", "Only questions and texts"], "loaded": []})["block"] == []
-    assert do("tree", {})["again"] in open(next(f for f in (os.path.join(HERE, "..", d, "hooks", "register.ts") for d in ("quiet-addon", "quiet")) if os.path.isfile(f)), encoding="utf-8").read()      # afk_answer.py knows the card by this question
     # a stranger's PC: the skills lie in the plugin, a part inside a bigger one; one of their own wins
     home = os.path.join(d, "J Doe"); P2, C2 = os.path.join(home, ".claude-plus"), os.path.join(home, ".claude"); ROOT = os.path.dirname(HERE); shutil.copytree(HERE, P2 + "/hooks", ignore=shutil.ignore_patterns("*.db*", "__pycache__")); shutil.copytree(ROOT + "/packs", P2 + "/packs")
     for n in ("one-piece", "ponytail", "good-habits", "ownership", "ponytail/parts/ponytail-review"): os.makedirs(f := f"{P2}/plugin/skills/{n}"); open(f + ("/GUIDE.md" if "parts" in n else "/SKILL.md"), "w").write(f"---\nname: x\ndescription: about it, ours\n---\nOURS {n}")

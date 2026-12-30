@@ -78,4 +78,8 @@ R = room(1.5, 5200, 3); w = np.stack([fftconvolve(wet[:, c], R[:, c])[:N] for c 
 y = sosfilt(butter(2, 28, 'high', fs=SR, output='sos'), y, axis=0); y /= np.abs(y).max() * .42; y = np.tanh(y) ; y[-4800:] *= np.linspace(1, 0, 4800)[:, None]
 raw = Path(sys.argv[1]).with_suffix('.raw.wav'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'pcm_s24le', str(raw)], input=(y * .8).astype(np.float32).tobytes(), check=True)
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(raw), '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', str(SR), sys.argv[1]], check=True); raw.unlink()
-z = np.sqrt((y ** 2).mean(1).reshape(-1, SR // 10).mean(1)); print(len(C), 'cues,', len(used), 'kinds; quiet stretches over 0.3 s:', [f'{i / 10:.1f}' for i in range(len(z) - 3) if (z[i:i + 4] < .012).all()] or 'none')
+last, soon = {}, []      # only what matters has a sound, and the same kind not again within 5 beats (SKILL.md, section 7)
+for b, n, *_ in sorted(C, key=lambda c: c[0]):
+    if b - last.get(n, -99) < 5: soon.append(f'{n} at beat {b:g}')
+    last[n] = b
+print(f"{len(C)} sounds of {len(last)} kinds, {len(C) / (N / SR):.1f} a second (about 0.7 is right); back too soon: {', '.join(soon) or 'none'}")

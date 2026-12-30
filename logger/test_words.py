@@ -29,7 +29,7 @@ DB.write_bytes(b"broken" * 400)
 for args in (["goals"], ["write", "a", "b"], ["search", "a"]): tell("damaged notebook, " + args[0], [L, *args], "notebook-20260101.db", 1)
 if DB.read_bytes() != b"broken" * 400: bad.append("the damaged notebook was changed")
 shutil.copy(HERE / "run.py", H / "run.py")                                               # what Claude Code never sends, and half an emoji: no part ends with an error text
-ALL = ["hooks/" + n for n in ("logger_guard.py", "own_guard.py", "folder_guard.py", "never.py", "prompt_memory.py", "after_compact.py", "afk_answer.py", "wake.py")] + ["mind/mind.py"]
+ALL = ["hooks/" + n for n in ("logger_guard.py", "own_guard.py", "folder_guard.py", "never.py", "prompt_memory.py", "after_compact.py", "wake.py")] + ["mind/mind.py"]
 if not (H / "mind").exists(): shutil.copytree(HERE / "mind", H / "mind", ignore=shutil.ignore_patterns("__pycache__", "*.db*", "test_*", "out"))
 for f in DB.parent.glob("logger.db*"): f.unlink()
 SAYS = ("", "[]", "null", "{half", "5", "{}", json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": "half \ud83d and \\ud83d whole \U0001f600"}), json.dumps({"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "echo \udc00"}}))
@@ -74,4 +74,4 @@ if bash and psutil:
     if not began or there(): bad.append(f"a stopped job left something: {began} {there()} {r.stdout} {r.stderr}")
     p.wait(20)
 shutil.rmtree(T, ignore_errors=True)
-print(*bad or ["ok: 33 wrong words, missing files and damaged data are answered in plain words; 80 odd calls end quietly; 16 odd words of a job arrive as they are"], sep="\n"); sys.exit(bool(bad))
+print(*bad or ["ok: 33 wrong words, missing files and damaged data are answered in plain words; 64 odd calls end quietly; 16 odd words of a job arrive as they are"], sep="\n"); sys.exit(bool(bad))

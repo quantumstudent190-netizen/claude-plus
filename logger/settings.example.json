@@ -65,15 +65,6 @@
         ]
       },
       {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ~/.claude-plus/hooks/afk_answer.py"
-          }
-        ]
-      },
-      {
         "matcher": "*",
         "hooks": [
           {
