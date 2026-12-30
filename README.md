@@ -198,8 +198,9 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/finish` | The end of a job: checks that all is done, makes the status page, opens the way for the answer |
 | `/rounds more` | A search for perfect may go on after round 5, up to 10 |
 | `/project` | What this chat is about: see or change your answers |
-| `/afk on or off` | You are away: Claude works alone and asks nothing |
-| `/nostall on or off` | Permission questions get a No by themselves in every chat, so nothing waits for you. Claude then takes another way or leaves that step. A Yes is never given for you: which steps pass without a question, you choose with the permission mode of Claude Code |
+| `/afk on or off` | You are away: Claude works alone and asks nothing. It also starts by itself: no key, mouse, controller or message for 10 minutes, or a game is open |
+
+**Fewer permission questions, the right way:** Claude Code has a mode for it. Choose **Auto** in the mode menu beside the message box (in a terminal: Shift+Tab), if your account offers it. Safe steps then pass, risky ones are stopped. Claude+ never says Yes for you. While you are away it answers a permission question with No, so nothing stands still: Claude takes another way, or leaves that step and names it at the end.
 
 `/plan` and `/usage` belong to the app itself, so ours are called `/planpage` and `/accounts`.
 

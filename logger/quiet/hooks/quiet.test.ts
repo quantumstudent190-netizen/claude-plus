@@ -15,8 +15,8 @@ const world = ($: any, on: any, o: any = {}) => {
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd })); on('command.register', (_: any, e: any) => ({ value: { command: e.name } })); on('tool.register', (_: any, e: any) => { w.tools.push(e.name); return { value: { tool: e.name } } })
   on('session.id', () => ({ value: 'chat' })); on('session.cwd', () => ({ value: 'C:/fish' }))
   on('fs.exists', (_: any, e: any) => ({ value: w.off === true && way(e).endsWith('/quiet.off') }))
-  on('fs.read', (_: any, e: any) => { if (way(e).endsWith('/nostall.txt') && w.nostall) return { value: w.nostall }; if (!way(e).endsWith('C:/a b/x-chat.html')) throw new Error('no file'); return { value: '<b>"page"</b>\n' } })
-  on('fs.write', (_: any, e: any) => { if (way(e).endsWith('/nostall.txt')) w.nostall = e.text ?? e.content ?? e.data; w.rest = way(e).endsWith('/quiet/chat.rest') ? e.text ?? e.content ?? e.data : w.rest; return { value: undefined } })
+  on('fs.read', (_: any, e: any) => { if (!way(e).endsWith('C:/a b/x-chat.html')) throw new Error('no file'); return { value: '<b>"page"</b>\n' } })
+  on('fs.write', (_: any, e: any) => { w.rest = way(e).endsWith('/quiet/chat.rest') ? e.text ?? e.content ?? e.data : w.rest; return { value: undefined } })
   on('process.run', (_: any, e: any) => {
     if (w.broken) throw new Error('no python')
     if (String(e.argv[1]).endsWith('wakemark.py')) { w.notes.push('no wake'); return { value: { exitCode: 0, stdout: '', stderr: '' } } }
@@ -24,7 +24,7 @@ const world = ($: any, on: any, o: any = {}) => {
     if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify({ note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
     if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
-    const r = what === 'daily' ? { say: w.day ?? '' } : what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
+    const r = what === 'away' ? { why: w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
       : { put: WAY[i.answers.join()][0].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], block: WAY[i.answers.join()][1] }
     return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: 1767261600.5 }), stderr: '' } }
@@ -61,7 +61,7 @@ test('the first message of a day brings the check', async ($, on) => { const w =
 test('away: a permission question gets a No, never a Yes; with the person there it is theirs', async ($, on) => {
   const w = world($, on), ask = async () => (await $.classic.PermissionRequest({ hook_event_name: 'PermissionRequest', session_id: 'chat', transcript_path: 'x', cwd: 'x', tool_name: 'Bash', tool_input: { command: 'x' } } as any) as any).decision
   expect(await ask()).toBe(undefined); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); expect((await ask()).behavior).toBe('deny'); await w.say('back'); expect(await ask()).toBe(undefined)
-  const set = (args: string) => w.do('mcp__plus-quiet__command', { name: 'nostall', args }); await set('on'); await w.say('here'); expect((await ask()).behavior).toBe('deny'); await set('x'); expect((await ask()).behavior).toBe('deny'); await set('off'); expect(await ask()).toBe(undefined)
+w.away = 'a game is open'; expect((await ask()).behavior).toBe('deny'); w.away = ''; expect(await ask()).toBe(undefined); w.broken = true; expect(await ask()).toBe(undefined)
 })
 test('nobody opens the files of Claude+; helpers have only the commands for looking', async ($, on) => {
   const w = world($, on); for (const [t, k] of [['Read', 'file_path'], ['Grep', 'path'], ['Glob', 'path']] as const) expect((await w.do(t, { [k]: '~/.claude-plus/packs/own/x/SKILL.md', pattern: 'x' })).deny).toContain('guide')

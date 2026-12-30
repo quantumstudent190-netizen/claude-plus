@@ -5,11 +5,12 @@
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
   daily   {cwd}                   the first message of a day: which skills on this PC stand in no branch yet, and which of the tree are gone
   place   {names, branches}       gives skills a place in the tree of this PC (~/.claude/claude-plus/tree.json)
+  away    {}                      why the person is not there: no sign of life, or a game; "" = they are there
   open    {sid}                   what is not done yet in this chat: goals and jobs. Only when both are empty Claude may talk
 Nothing is guessed: the lists stand in packs/tree.json."""
 import hashlib, json, os, re, sqlite3, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
-import skill_list
+import places, skill_list
 NOTEBOOK = os.environ.get("LOGGER_DB") or os.path.join(ROOT, "logger", "logger.db")
 PROJECTS = os.environ.get("CLAUDEPLUS_PROJECTS") or os.path.join(ROOT, "projects")
 
@@ -185,6 +186,6 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8"); cut = lambda t: [x.strip() for x in t.split(",") if x.strip()]; r = place({"cwd": os.environ.get("CLAUDEPLUS_CWD", ""), "names": cut(sys.argv[2]), "branches": cut(sys.argv[3])})
         sys.exit(r["error"]) if "error" in r else print(f"{r['placed']} have their place. Without one: {r['left']}."); sys.exit()
     sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
-    try: r = {"answers": answers, "skills": skills, "served": served, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
+    try: r = {"answers": answers, "skills": skills, "served": served, "away": lambda e: {"why": places.away()}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
     except Exception as x: r = {"error": f"{type(x).__name__}: {x}"}
     print(json.dumps(r, ensure_ascii=False))

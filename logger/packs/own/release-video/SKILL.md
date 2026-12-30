@@ -30,7 +30,7 @@ Two separate lists of facts. Run each feature and copy its real words and number
 Then `epic-edit` for the shape: long build, breath, one moment, long hold.
 
 ## 4. Music
-`film-music` picks it from the story and checks the fit, `make-music` makes it (3 ideas, 2 seeds each). Always original, never a known song. Cuts on beats, the drop on the biggest picture, each click and landing with its own small sound. About -14 LUFS, true peak under -1 dB. Mark the song as made by AI where the channel asks for it.
+`film-music` picks it from the story and checks the fit, `make-music` makes it (3 ideas, 2 seeds each). Always original, never a known song. Simply a cool, fast song: the film moves at its tempo, never a slow one. The song dips quickly and a little under each sound (film-recipe, section 7). Cuts on beats, the drop on the biggest picture, each click and landing with its own small sound. About -14 LUFS, true peak under -1 dB. Mark the song as made by AI where the channel asks for it.
 
 ## 5. Look and measure
 `visual-critic`: made with film-recipe, one review; any other film round after round. Render small first. Then length and fps (`ffprobe`), no black or frozen parts (`ffmpeg -vf blackdetect,freezedetect`), words at least 50 px of 1920 (reading time: film-recipe, section 6). Say openly when the sound was measured and not heard.

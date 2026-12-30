@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as d:
     real("song", "x none.json", True); real("video", "out none.mp4", True); real("planpage", "none-plan.json", True); open(os.path.join(here, "bad-plan.json"), "w").write("{"); real("planpage", "bad-plan.json", True)
     open(os.path.join(here, "shop-status-data.json"), "w").write('{"name": "Shop", "parts": [{"name": "Door", "does": "It opens.", "steps": [{"name": "Hinge", "does": "It turns.", "state": "missing"}]}]}'); real("pstatus", "none", True)
     assert "# One piece" in real("guide", "one-piece")["text"] and "file" not in real("guide", "nope", True); real("guide", "pstatus nofile.md", True); assert "import" in real("guide", "pstatus status.py")["text"]
-    for f in ("../../../logger/logger.py", "../../../../x", "C:/Windows/win.ini", "/etc/passwd"): assert "inside a skill" in real("guide", f"pstatus {f}", True), f
+    for f in ("../../../logger/logger.py", "../../../../x", "C:/Windows/win.ini", "/etc/passwd"): assert ("has no file" if os.name != "nt" and f[1:2] == ":" else "inside a skill") in real("guide", f"pstatus {f}", True), f      # elsewhere C: is only a folder with an odd name
     real("place", '"nope" "Small"', True); real("place", '"one-piece" "Nowhere"', True)
     r = real("pstatus", "shop"); assert os.path.isfile(os.path.join(here, "shop-status-chat.html")) and "shop-status-chat.html" in r["say"], r
     for n in ("keeper", "check"): real(n, "don't {x} \"y\" $(z)")

@@ -12,7 +12,8 @@
 - The status page has a much bigger top (1,000 points in the chat, 85% of the window as a file). Its comment field is gone, on maps and plans too: write in the chat what should change.
 - Every skill stands in at least one last branch of the questions. With your first message of a day Claude+ looks for skills of yours without a place, and Claude gives them one (`/place`).
 - Nobody has to open the files of Claude+ any more: `/guide SKILL [FILE]` gives the text. Before, Claude Code asked you for permission each time.
-- Nothing stalls: while you are away (`/afk`), or always when you want it so (`/nostall on`), a permission question gets the answer No by itself and Claude takes another way. A Yes is always yours.
+- Away by itself: no key, mouse, controller or message for 10 minutes, or a game is open. Then a permission question gets the answer No by itself and Claude takes another way, so nothing stalls. A Yes is always yours.
+- Games are also found by what Windows itself knows as a game; tools for making games (Roblox Studio) are none.
 - Every skill that models, paints or lights something points at the one about realism.
 - New skill `ownership`: the proof that a work is yours (history, dates, licences of parts by others, what stays secret), loaded with every project.
 - Gone: "hints only" (`setup.py strict off`). The guards hold in the same way on every PC.

@@ -33,6 +33,8 @@ The row is right only when:
 A fresh critic reads the table before anything is built (cheapest round of all).
 
 ## 3. Motion
+- **The pace is fast, and the song sets it**: moves start and land on its beats.
+- **Camera and things take turns**: a thing moves and changes shape, then the camera moves and changes (angle, lens, distance), then the next thing. Much camera work; neither does all of it alone.
 - Every movement is a spring or an ease chosen by its job: arrive = ease out, leave = ease in, travel = S-curve, land = small bounce. Never linear.
 - Before a big move a small one the other way (80 to 150 ms). Soft things squash on landing, stretch in flight.
 - Letters come one by one (`letters`), each on its own spring; a line that stands gets one hop through its letters (`wave`). It never stands dead.
@@ -63,7 +65,7 @@ One number for the whole film, `flat`: 1 = drawing (no light, no shadow, far len
 0.5 s + 0.3 s a word, counted from the moment the line is whole. 2 to 5 words a line. 50 px or more of 1920. Nothing over other words, 40 px of air, a letter of room on both sides in a box. English everybody knows. The main thing fills 60 to 85 % of the picture.
 
 ## 7. Sound
-- **The film names its own sounds**: `cue(beat, name, left-right, loudness)` stands beside the movement in `main.js`. What moves is heard: jumps, rolls, letters, sheets, turns of the camera.
+- **The film names its own sounds**: `cue(beat, name, left-right, loudness)` stands beside the movement in `main.js`. **Every thing that moves or appears has its own sound, no exception**: jumps, rolls, letters, sheets, turns of the camera. Go through the table of section 2 row by row: a movement without a sound is a fault.
 - Each sound has layers: **a recorded body** (`sfx/`, CC0, see `sfx/SOURCE.txt`) + **moving air** (`air`, its pitch follows the movement) + **a low push** for weight. Bare computer tones alone sound poor.
 - One shared room (`room`) for all, so they belong together. Left and right follow the picture.
 - Repeats take another take and another pitch; a row climbs. Words get one soft sound each, not one for every letter; only huge words get a hit per letter.
@@ -71,7 +73,7 @@ One number for the whole film, `flat`: 1 = drawing (no light, no shadow, far len
 - Sound tells the story too: what runs hums, and its hum falls when it is stopped.
 - A movement's sound starts with it; a hit sits on the frame of the hit (`mid`).
 - No long silence outside the end; -14 to -16 LUFS, peak under -1 dB. Say openly: measured, not heard.
-- With a song: film-music picks it, the song steps back 4 to 7 dB under big hits.
+- With a song: film-music picks it. **Like in a game, the song dips quickly under every sound and comes straight back**, only while the sound lasts and only a little: the sound is heard, the song never seems to stop.
 
 ## 8. Make it
 Once: `npm install --prefix "${CLAUDE_SKILL_DIR}"` (Node 20, ffmpeg and Chrome are needed; `score.py` and `fit.py` need Python with numpy and scipy).

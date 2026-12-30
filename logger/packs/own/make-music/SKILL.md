@@ -18,7 +18,7 @@ Measured in December 2026: about 2 minutes to start, then 67 to 78 s per song of
 - `description`: style in its own words, then what is heard: real instruments and drum patterns by name (tamborzao, cowbell lead, slap bass), room, how the energy moves, tempo ("130 BPM"), "a complete musical ending". No names of artists.
 - `lyrics`: sections in tags with a short note, `[Drop - Slap Bass, Brass, Full Drums]`; sung lines under them. Instrumental: only the tags. Sung: 2 to 3 words for each second, lines of 4 to 8 words, no two styles that fight (claude-music, MIT).
 - `duration` in seconds. At least 2 seeds per idea. Nearly right: another seed before another text.
-- For a film: load **film-music** first (which music fits, and how to check it). Ask for a quiet intro, a bar of near silence and one clear reveal. The model does not hit exact seconds: measure the drop in the finished song and move the song, not the film.
+- For a film: load **film-music** first (which music fits, and how to check it). Ask for a cool, fast song with its beat from the first second and one clear lift; the picture takes the song's tempo. The model does not hit exact seconds: measure the drop in the finished song and move the song, not the film.
 
 ## Rules
 - Small sounds (a message, a click, a landing) need no song maker. In films: skill film-recipe, section 7 (recorded sounds plus air and weight made in code; bare tones from code sound poor). Elsewhere: write them in code, in the key of the song.

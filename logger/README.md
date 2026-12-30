@@ -24,7 +24,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 | `web_route.py` | web pages are read with the hidden browser instead of WebFetch; the second try goes through |
 | `never.py` | a wish you withdrew does not come back onto the task list |
 | `after_compact.py` | a chat starts or was summarized: the directives (`claude-plus.md`), your rules and habits (a call of its own: `theirs`), and what the notebook holds |
-| `afk_answer.py` | you are away 10 minutes or more: Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. The question card right after your message always opens |
+| `afk_answer.py` | you are away (no key, mouse, controller or message for 10 minutes, or a game is open): Claude takes the first option of its question and writes it down. Money, publishing and deleting wait for you. The question card right after your message always opens |
 | `wake.py` | goes on with a chat after a reset or a switch; wakes Claude when what it waits for shows no sign of life for 5 minutes |
 | `helper_end.py` | a helper that ends takes the commands it started with it: told once, then ended; jobs, the chat's own commands and those of other helpers stay; a goal it did not deliver goes back to the chat |
 | `skill_list.py` | the list of the skills on this PC, with the moment each is for (`packs/when.json`) |

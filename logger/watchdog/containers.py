@@ -57,6 +57,7 @@ TOOLS = ("git", "bash", "sh", "grep", "rg", "sed", "awk", "find", "sleep", "pyth
 SOUND = ("discord", "spotify", "teams", "ms-teams", "obs64", "vlc")   # low priority would make sound crackle
 BROWSERS = {"comet", "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "zen", "librewolf", "chromium", "thorium", "waterfox"}
 START, REST = 120, 1800   # seconds: how long a starting program is helped, and how long one keeps its place without a window
+NO_PLAY = ("studio", "editor", "sdk")      # tools for making games: Windows takes them for games (RobloxStudio), but somebody works there
 N = os.cpu_count() or 1
 OURS = str(HOME.parent).lower() + os.sep
 POSIX, MAC = os.name != "nt", sys.platform == "darwin"
@@ -166,6 +167,38 @@ def windows_open(snap):
     return program(front) if front else None, pids & set(snap)
 
 
+def windows_games(at=[0, frozenset()]):
+    """the programs Windows itself has seen as games (its Game Bar keeps them), looked up again every 5 minutes"""
+    if os.name != "nt" or time.time() - at[0] < 300: return at[1]
+    import winreg; found = set()
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"System\GameConfigStore\Children") as all_:
+            for i in range(winreg.QueryInfoKey(all_)[0]):
+                try:
+                    with winreg.OpenKey(all_, winreg.EnumKey(all_, i)) as one: found.add(str(winreg.QueryValueEx(one, "MatchedExeFullPath")[0]).lower())
+                except OSError: pass      # an entry without a path
+    except OSError: pass
+    at[:] = [time.time(), frozenset(found)]; return at[1]
+
+
+def is_game(name, path):
+    """by where it lies, or because Windows knows it; path is asked only when the name does not rule it out"""
+    if any(w in name for w in NOT_GAMES + NO_PLAY) or name.startswith(WINDOWS): return False
+    p = path(); return any(d in p for d in GAME_DIRS) or p in windows_games()
+
+
+def playing():
+    """the name of a game that is open now, or "" """
+    named = tuple(config()["games"])
+    for p in psutil.process_iter(["name"]):
+        name = (p.info["name"] or "").lower().removesuffix(".exe")
+        def path(p=p):
+            try: return p.exe().lower()
+            except (psutil.Error, OSError): return ""
+        if named and name.startswith(named) or is_game(name, path): return name
+    return ""
+
+
 def ceilings(c, gaming, used, game_peak=0):
     """{container: set of threads}. used = percent of the PC each container uses now (its recent peak)"""
     if gaming and c["reserve"] == "auto":
@@ -251,7 +284,7 @@ class Containers:
             elif mine_too: b = "open"
             elif name == "claude" and self.path(pid, born) in apps: b = "open"
             elif name == "claude" or pid in jobs or family == "claude": b = "claude"
-            elif not any(w in name for w in NOT_GAMES) and any(d in self.path(pid, born) for d in GAME_DIRS): b = "game"
+            elif is_game(name, lambda: self.path(pid, born)): b = "game"
             elif parent is None and name in TOOLS or (parent is None or POSIX) and self.path(pid, born).startswith(OURS): b = "claude"      # its shell has ended; or a helper that lives in our own folder
             else: b = "open" if name in names or family == "open" or self.expected(name, born, family == "windows" and bool(parent) and parent[1] == "explorer") else "apps"
             box[pid] = b

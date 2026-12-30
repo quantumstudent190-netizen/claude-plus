@@ -1,0 +1,29 @@
+"""is the person away? places.away and the game search of the watchdog, every case, with made-up input: never the real keyboard"""
+import os, shutil, sys, tempfile, time
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path[:0] = [HERE, os.path.join(ROOT, "watchdog")]
+import places as p, containers as c
+idle, real_pads = p.idle_minutes, p.pads
+assert idle() >= 0 and isinstance(real_pads(), list) and isinstance(c.playing(), str)      # the real ones answer on this system
+with tempfile.TemporaryDirectory() as d:
+    p.__file__ = os.path.join(d, "hooks", "places.py"); os.makedirs(os.path.join(d, "quiet")); said = os.path.join(d, "quiet", "said"); game = p.game
+    def case(minutes=0, game="", pads=([],), message=None):
+        n = iter(pads); last = [pads[-1]]; p.idle_minutes, p.game, p.pads = lambda: minutes, lambda: game, lambda: next(n, last[0])
+        if os.path.exists(said): os.unlink(said)
+        if message is not None: open(said, "w").close(); os.utime(said, (time.time() - message * 60,) * 2)
+        return p.away()
+    A, B = [(0, b"a")], [(0, b"b")]
+    assert case(0) == case(9.9) == ""                                               # they are there
+    assert "10 minutes" in case(10) and "300 minutes" in case(300)                  # nothing at all: away
+    assert case(300, message=1) == "" and "11 minutes" in case(300, message=11)     # a message, from the phone too
+    assert case(300, pads=(A, B)) == "" and "300" in case(300, pads=(A, A))         # somebody holds a controller; one that only lies there
+    assert "hades" in case(0, game="hades") and "hades" in case(0, game="hades", message=0)
+    sys.modules["containers"] = None; p.game = game; assert p.game() == ""                                            # no watchdog here: nobody is called away on a guess
+# what is a game
+ok = lambda name, path: c.is_game(name, lambda: path)
+c.windows_games.__defaults__[0][:] = [time.time() + 1e6, frozenset({r"d:\odd\elite64.exe", r"c:\x\robloxstudiobeta.exe"})]
+S = "/steamapps/common/" if c.POSIX else "\\steamapps\\common\\"
+assert ok("hades", f"d:{S}hades") and not ok("crashhandler", f"d:{S}crash") and not ok("steam", f"c:{S}steam") and not ok("notepad", "c:\\notepad.exe") and not ok("x", "")
+if not c.POSIX: assert ok("elite64", r"d:\odd\elite64.exe") and not ok("robloxstudiobeta", r"c:\x\robloxstudiobeta.exe")
+asked = []; c.is_game("explorer", lambda: asked.append(1) or ""); assert not asked      # the slow question is only asked when it matters
+print("ALL OK")

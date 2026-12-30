@@ -11,7 +11,7 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 // 1. After a message of the person a card asks what the job is. Later messages can skip it.
 // 2. The skills of these answers are put into memory, once until the next tidy-up. Claude is not asked.
 // 3. The answers name what must be there before anything is changed (the keeper's goal, a plan). Until then changes are refused.
-// 5. The person is away, or switched /nostall on: a permission question is answered with No, so nothing stalls. It is never answered with Yes: that stays with the person.
+// 5. The person is away: a permission question is answered with No, so nothing stalls. It is never answered with Yes: that stays with the person.
 // 4. Only words between <answer> and </answer> are shown, and only when everything is done: no goal of this chat open, nothing it started still running.
 //    What only the person can decide goes through the question card, at any time.
 
@@ -56,7 +56,11 @@ async function undone($: any): Promise<string> {
   } catch { return '' }
 }
 
-async function stalls($: any) { try { return (await $.fs.read(`${PLUS}nostall.txt`)).trim() !== 'on' } catch { return true } }
+// Is the person away? They said so (/afk), or the PC tells it: no key, mouse, controller or message for 10 minutes, or a game is open (hooks/places.py). It cannot be seen: they are there.
+async function gone($: any): Promise<boolean> {
+  if ((await read($, chat)).afk) return true
+  try { return !!JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'away'], { stdin: '{}', timeoutMs: 20000 })).stdout).why } catch { return false }
+}
 
 async function rest($: any, word: string) { try { await $.fs.write(`${PLUS}quiet/${await $.session.id()}.rest`, word) } catch { /* then nobody looks for signs of life */ } }
 
@@ -67,10 +71,6 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
     if (now === undefined) return { text: 'Right: /afk on or /afk off', say: '', failed: true }
     await update($, chat, v => ({ ...v, afk: now }))
     return now ? { text: 'You are away: Claude works alone.', say: AWAY, failed: false } : { text: 'You are back.', say: '', failed: false }
-  }
-  if (name === 'nostall') {
-    const now = args.trim(); if (now !== 'on' && now !== 'off') return { text: `Permission questions get a No by themselves: ${await stalls($) ? 'no, they come to you' : 'yes'}. Change it: /nostall on or /nostall off`, say: '', failed: false }
-    await $.fs.write(`${PLUS}nostall.txt`, now); return { text: now === 'on' ? 'From now on, in every chat: a permission question gets a No by itself, and Claude looks for another way.' : 'Permission questions come to you again.', say: '', failed: false }
   }
   if (name === 'project') { const c = await read($, chat); return { text: c.answers ? `This chat: ${c.answers.join(', ')}. Your next message brings the questions again.` : 'Not asked yet: your next message brings the questions.', say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
   if (name === 'rounds') {
@@ -140,6 +140,7 @@ export const register: Register = on => {
     if (e.origin.kind === 'task-notification' && back.length) await update($, chat, v => ({ ...v, running: v.running.filter(x => !back.includes(x)) }))
     if (!PERSON.includes(e.origin.kind) || e.command) return next(e)
     spoke = told = false; hidden = early = ''; pushes = 0
+    try { await $.fs.write(`${PLUS}quiet/said`, '1') } catch { /* then only keys and mouse count */ }      // a message, from a phone too, is a sign of life for every chat
     const plus = async (what: string, input: unknown) => {
       const r = await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, what], { stdin: JSON.stringify({ sid: await $.session.id(), ...(input as object) }), timeoutMs: 20000 })
       const said = JSON.parse(r.stdout); if (said.error && !('answers' in said)) throw new Error(said.error); return said
@@ -189,10 +190,10 @@ export const register: Register = on => {
     return ran
   }).catch(($, e, next) => (next.called ? next(e) : { deny: 'The blocker of Claude+ failed. Tell the person.' }))
 
-  // Only ever No, and only while the person is away or wants it so (/nostall on). Else, or when this fails, the question goes to them as always.
+  // Only ever No, and only while the person is away. Else, or when this fails, the question goes to them as always.
   on('classic.PermissionRequest', async ($, e, next) => {
-    const r = await next(e); if (r.decision || (!(await read($, chat)).afk && await stalls($))) return r
-    return { ...r, decision: { behavior: 'deny', message: 'Nobody answers permission questions now, so the answer is No. Take another way that needs no permission, never a trick around this one. None: leave this step, go on with the rest, and name it in the answer.' } }
+    const r = await next(e); if (r.decision || !(await gone($))) return r
+    return { ...r, decision: { behavior: 'deny', message: 'The person is away and cannot allow this, so the answer is No. Take another way that needs no permission, never a trick around this one. None: leave this step, go on with the rest, and name it in the answer.' } }
   })
 
   // A tidy-up takes the skills out of memory: they come back with the next step, or with the next message.

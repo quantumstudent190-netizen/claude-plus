@@ -1,5 +1,5 @@
 """Where things are on this system (Windows, macOS, Linux), and how to start something that lives on by itself without a window."""
-import os, re, subprocess, sys
+import os, re, subprocess, sys, time
 HOME = os.path.expanduser("~")
 DATA = os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local") if os.name == "nt" else os.path.join(HOME, "Library", "Application Support") if sys.platform == "darwin" else os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 SWITCHER = os.path.join(DATA, "claude-account-switcher", "app") if os.name == "nt" else os.path.join(HOME, ".claude-plus", "switcher", "app")
@@ -20,6 +20,43 @@ def idle_minutes():
         out = run("gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path", "/org/gnome/Mutter/IdleMonitor/Core", "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime")      # GNOME: Ubuntu and Debian
         return int(out.split()[1].strip(",)")) / 60000
     except (OSError, ValueError, IndexError, subprocess.SubprocessError): return 0.0
+
+
+def pads():
+    """what every connected controller says now (Windows, XInput); two different answers = somebody holds one"""
+    try:
+        import ctypes
+        for name in ("xinput1_4", "xinput1_3", "xinput9_1_0"):
+            try: x = ctypes.WinDLL(name); break
+            except OSError: pass
+        else: return []
+        out = []
+        for i in range(4):
+            b = ctypes.create_string_buffer(16)
+            if x.XInputGetState(i, b) == 0: out.append((i, b.raw))
+        return out
+    except (OSError, AttributeError, ImportError): return []
+
+
+def game():
+    """is a game open? The watchdog knows how to tell one (watchdog/containers.py); without it nobody can say, so no"""
+    sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "watchdog"))
+    try: import containers; return containers.playing()
+    except Exception: return ""
+
+
+def away(most=10):
+    """why the person is not there, or "": a game is open, or for so many minutes no key, no mouse, no controller and no message in any chat (a phone counts too)"""
+    if g := game(): return f"a game is open ({g})"
+    m = idle_minutes()
+    if m < most: return ""
+    said = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "quiet", "said")
+    try: m = min(m, (time.time() - os.path.getmtime(said)) / 60)
+    except OSError: pass
+    if m < most: return ""
+    before = pads()
+    if before and (time.sleep(1.5) or pads() != before): return ""
+    return f"no sign of life for {m:.0f} minutes"
 
 
 def owner_text(content):
