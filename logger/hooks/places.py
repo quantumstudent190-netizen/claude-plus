@@ -6,20 +6,20 @@ SWITCHER = os.path.join(DATA, "claude-account-switcher", "app") if os.name == "n
 AWAY = {"creationflags": 0x08000200, "close_fds": True} if os.name == "nt" else {"start_new_session": True, "close_fds": True}
 
 
-def idle_minutes():
+def idle_minutes(unknown=0.0):
     """minutes since the last key or mouse move; 0 when the system does not tell: nobody is called away on a guess"""
     try:
         if os.name == "nt":
             import ctypes
             class LII(ctypes.Structure): _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
             li = LII(); li.cbSize = ctypes.sizeof(LII)
-            return ((ctypes.windll.kernel32.GetTickCount() - li.dwTime) & 0xFFFFFFFF) / 60000 if ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)) else 0.0
+            return ((ctypes.windll.kernel32.GetTickCount() - li.dwTime) & 0xFFFFFFFF) / 60000 if ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)) else unknown
         run = lambda *a: subprocess.run(a, capture_output=True, text=True, timeout=3).stdout
         if sys.platform == "darwin":
-            return next((int(x.split("=")[1]) / 6e10 for x in run("ioreg", "-r", "-d", "1", "-k", "HIDIdleTime").splitlines() if '"HIDIdleTime"' in x), 0.0)
+            return next((int(x.split("=")[1]) / 6e10 for x in run("ioreg", "-r", "-d", "1", "-k", "HIDIdleTime").splitlines() if '"HIDIdleTime"' in x), unknown)
         out = run("gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path", "/org/gnome/Mutter/IdleMonitor/Core", "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime")      # GNOME: Ubuntu and Debian
         return int(out.split()[1].strip(",)")) / 60000
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError): return 0.0
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError): return unknown
 
 
 def pads():
@@ -69,8 +69,9 @@ def with_claude():
 
 def away(most=10, said_so=False):
     """why the person is not there, or "": they said so (/afk), a game is open, or for so many minutes no key, no mouse, no controller and no message in any chat (a phone counts too). Claude in front and a key or the mouse used within that time: they are there, whatever else"""
-    m = idle_minutes()
-    if m < most and with_claude(): return ""
+    m = idle_minutes(None)      # None: this system does not tell it, then Claude in front proves nothing
+    if m is not None and m < most and with_claude(): return ""
+    m = m or 0
     if said_so: return "they said so (/afk)"
     if g := game(): return f"a game is open ({g})"
     if m < most: return ""

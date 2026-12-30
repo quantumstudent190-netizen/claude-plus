@@ -8,7 +8,7 @@ assert isinstance(real_front(), int) and isinstance(with_claude(), bool) and idl
 with tempfile.TemporaryDirectory() as d:
     p.__file__ = os.path.join(d, "hooks", "places.py"); os.makedirs(os.path.join(d, "quiet")); said = os.path.join(d, "quiet", "said"); game = p.game
     def case(minutes=0, game="", pads=([],), message=None, front=False, told=False):
-        n = iter(pads); last = [pads[-1]]; p.idle_minutes, p.with_claude, p.game, p.pads = lambda: minutes, lambda: front, lambda: game, lambda: next(n, last[0])
+        n = iter(pads); last = [pads[-1]]; p.idle_minutes, p.with_claude, p.game, p.pads = lambda unknown=0: unknown if minutes is None else minutes, lambda: front, lambda: game, lambda: next(n, last[0])
         if os.path.exists(said): os.unlink(said)
         if message is not None: open(said, "w").close(); os.utime(said, (time.time() - message * 60,) * 2)
         return p.away(said_so=told)
@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as d:
     assert "hades" in case(0, game="hades") and "hades" in case(0, game="hades", message=0)
     for why in ({"game": "hades"}, {"told": True}): assert case(9.9, front=True, **why) == "" and case(9.9, **why) and case(10, front=True, **why), why      # Claude in front and moving: there, whatever else; another window or no movement: away
     assert "10 minutes" in case(10, front=True) and "said so" in case(0, told=True)
+    assert case(None, front=True, told=True) and case(None, front=True, game="hades") and case(None, front=True) == ""      # nobody knows about the movement: what they said and the game count
     import psutil; me = psutil.Process(); up = me.parents()
     for pid, want in ((me.ppid(), up[0].name().lower() != "explorer.exe"), (0, False), (me.pid, False), (2 ** 31 - 1, False)): p.front = lambda pid=pid: pid; assert with_claude() is want, pid      # the program that started us; nobody knows; a stranger
     sys.modules["containers"] = None; p.game = game; assert p.game() == ""                                            # no watchdog here: nobody is called away on a guess
