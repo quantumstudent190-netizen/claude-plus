@@ -17,7 +17,7 @@ left, at = go("all"); top = {k for k in at if k[-1] != "*"}; assert not left
 assert every <= {k.strip("*") for k in at}, every - {k.strip("*") for k in at}; assert len(top) < 45, len(top)      # all there, and a short list
 g = json.loads((HERE / "groups.json").read_text(encoding="utf-8")); assert set(g) <= top, set(g) - top
 for d in g.values(): assert all(p[0] == "@" or p in every for p in d["parts"] + d.get("not", [])), d                       # no name that does not exist
-R = json.loads((HERE / "realism.json").read_text(encoding="utf-8")); has = {k.strip("*") for k, f in at.items() if R["skill"] in f.read_text(encoding="utf-8")}; want = {n for n in every if P.belongs(n, R["in"])}
+R = json.loads((HERE / "realism.json").read_text(encoding="utf-8")); has = {k.strip("*") for k, f in at.items() if R["line"] in f.read_text(encoding="utf-8")}; want = {n for n in every if P.belongs(n, R["in"])}
 assert want <= has and "animate" not in has and "ponytail" not in has and len(want) >= 44 and all(p[0] == "@" or p in every for p in R["in"]), (len(want), want - has, [n for n in ("animate", "ponytail") if n in has])      # every modeling skill names the one about realism
 u = at["animate*"].read_text(encoding="utf-8"); assert "../unslop/GUIDE.md" in u and (P.KEPT / "design/animate").as_posix() + "/run.py" in u and "CLAUDE_SKILL_DIR" not in u
 assert (at["animate*"].parent / "refs/a.md").read_text(encoding="utf-8") == "back: ../GUIDE.md é"

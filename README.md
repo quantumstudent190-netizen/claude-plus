@@ -200,6 +200,8 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/project` | What this chat is about: see or change your answers |
 | `/afk on or off` | You are away: Claude works alone and asks nothing. It also starts by itself: no key, mouse, controller or message for 10 minutes, or a game is open |
 
+**What counts as a game:** a program in the folder of a game shop (Steam, Epic, Xbox, Riot, GOG), or one that Windows itself knows as a game. A tool in such a folder is taken for a game by mistake? `python ~/.claude-plus/watchdog/containers.py nogame NAME`; a game that is not found: `game NAME`. On Linux the 10 minutes work with GNOME only, controllers count on Windows only.
+
 **Fewer permission questions, the right way:** Claude Code has a mode for it. Choose **Auto** in the mode menu beside the message box (in a terminal: Shift+Tab), if your account offers it. Safe steps then pass, risky ones are stopped. Claude+ never says Yes for you. While you are away it answers a permission question with No, so nothing stands still: Claude takes another way, or leaves that step and names it at the end.
 
 `/plan` and `/usage` belong to the app itself, so ours are called `/planpage` and `/accounts`.
@@ -217,7 +219,7 @@ Everything is one of two kinds: your click on the **card**, or a **fixed** situa
 | `helper_end.py` | fixed | a helper ends while commands it started still run: it is sent back once, then they end with it; also when it was stopped or broke down (once no other helper works). `family.py` knows which programs belong to a task |
 | `after_compact.py` | fixed | a chat starts, was summarized or opened again: the directives of Claude+ (`claude-plus.md`) and your own rules; until yours were taken over once, a note to do that |
 | `never.py` | fixed | a chat, a helper or a step of the task list starts, and you put orders on its list |
-| `afk_answer.py` | fixed | Claude asks a question and no key or mouse moved for 10 minutes |
+| `afk_answer.py` | fixed | Claude asks a question while you are away: no key, mouse, controller or message for 10 minutes, or a game is open |
 | `log_calls.py` | fixed | after every action |
 | `logger_guard.py` | fixed | somebody else than the keeper writes goals |
 | `folder_guard.py` | fixed | a chat writes into a folder another chat has reserved |

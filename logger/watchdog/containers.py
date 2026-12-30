@@ -32,6 +32,7 @@ background level while a game runs or the Mac is busy, and comes back after.
   python containers.py reserve auto | 66     processor share only the game may use (auto measures the game)
   python containers.py limit NAME 25 | off   give one program its own ceiling, always; claude and apps can be named too
   python containers.py game NAME             also treat NAME as a game
+  python containers.py nogame NAME           never treat NAME as a game (a tool that lies in a folder of games)
   python containers.py on | off              off gives every program the whole PC back"""
 import ctypes, json, math, os, struct, subprocess, sys, time
 from collections import deque
@@ -42,7 +43,7 @@ HOME = Path(__file__).resolve().parent
 CONF, STATE, KNOWN = HOME / "containers.json", HOME / "containers-now.json", HOME / "containers-known.json"
 REG = HOME.parent / "jobs" / "registry.json"
 DEFAULT = {"on": True, "claude": 60, "apps": 90, "reserve": "auto", "limits": {},
-           "games": ["forza", "robloxplayerbeta", "minecraft.windows", "fortniteclient", "valorant-win64"]}
+           "games": ["forza", "robloxplayerbeta", "minecraft.windows", "fortniteclient", "valorant-win64"], "nogames": []}
 GAME_DIRS = ("\\steamapps\\common\\", "\\xboxgames\\", "\\epic games\\", "\\riot games\\", "\\gog galaxy\\games\\")
 NOT_GAMES = ("wallpaper_engine", "wallpaper32", "wallpaper64", "crash", "launcher", "helper", "redist", "steamvr", "riotclient",
              "epicwebhelper", "service", "anticheat")
@@ -57,7 +58,7 @@ TOOLS = ("git", "bash", "sh", "grep", "rg", "sed", "awk", "find", "sleep", "pyth
 SOUND = ("discord", "spotify", "teams", "ms-teams", "obs64", "vlc")   # low priority would make sound crackle
 BROWSERS = {"comet", "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "zen", "librewolf", "chromium", "thorium", "waterfox"}
 START, REST = 120, 1800   # seconds: how long a starting program is helped, and how long one keeps its place without a window
-NO_PLAY = ("studio", "editor", "sdk")      # tools for making games: Windows takes them for games (RobloxStudio), but somebody works there
+NO_PLAY = ("studio", "editor", "sdk", "blender", "obs32", "obs64", "aseprite", "krita")      # tools for making games: Windows takes them for games (RobloxStudio), but somebody works there
 N = os.cpu_count() or 1
 OURS = str(HOME.parent).lower() + os.sep
 POSIX, MAC = os.name != "nt", sys.platform == "darwin"
@@ -101,7 +102,7 @@ def wrong():
     """what is wrong with the settings file, in plain words; "" when it is right or not there yet"""
     percent = lambda x: type(x) is int and 1 <= x <= 100; name = lambda x: isinstance(x, str)
     good = {"on": lambda x: type(x) is bool, "claude": percent, "apps": percent, "reserve": lambda x: x == "auto" or type(x) is int and 0 <= x <= 90,
-            "limits": lambda x: isinstance(x, dict) and all(percent(v) for v in x.values()), "games": lambda x: isinstance(x, list) and all(map(name, x))}
+            "limits": lambda x: isinstance(x, dict) and all(percent(v) for v in x.values()), "games": lambda x: isinstance(x, list) and all(map(name, x)), "nogames": lambda x: isinstance(x, list) and all(map(name, x))}
     try: c = json.loads(CONF.read_text(encoding="utf-8-sig"))
     except FileNotFoundError: return ""
     except (OSError, ValueError) as e: return f"it cannot be read: {e}"
@@ -183,7 +184,8 @@ def windows_games(at=[0, frozenset()]):
 
 def is_game(name, path):
     """by where it lies, or because Windows knows it; path is asked only when the name does not rule it out"""
-    if any(w in name for w in NOT_GAMES + NO_PLAY) or name.startswith(WINDOWS): return False
+    if any(w in name for w in NOT_GAMES + NO_PLAY) or name in config()["nogames"]: return False
+    if name.startswith(WINDOWS) and not name.startswith("steam"): return False      # steam.exe itself lies in no folder of games; SteamWorld Dig does
     p = path(); return any(d in p for d in GAME_DIRS) or p in windows_games()
 
 
@@ -280,6 +282,7 @@ class Containers:
             if session != mine or pid == self.me: b = "windows"
             elif any(name.startswith(g) for g in c["games"]): b = "game"
             elif name in c["limits"] and name not in ("claude", "apps"): b = name
+            elif name.startswith("steam") and is_game(name, lambda: self.path(pid, born)): b = "game"
             elif name.startswith(WINDOWS): b = "windows"
             elif mine_too: b = "open"
             elif name == "claude" and self.path(pid, born) in apps: b = "open"
@@ -439,7 +442,9 @@ def main(a):
     if a in (["on"], ["off"]): c["on"] = a[0] == "on"
     elif len(a) == 2 and a[0] in ("claude", "apps"): c[a[0]] = pct(a[1])
     elif len(a) == 2 and a[0] == "reserve": c["reserve"] = "auto" if a[1] == "auto" else min(90, pct(a[1]))
-    elif len(a) == 2 and a[0] == "game": c["games"] = sorted({*c["games"], a[1].lower().removesuffix(".exe")})
+    elif len(a) == 2 and a[0] in ("game", "nogame"):
+        n = a[1].lower().removesuffix(".exe"); into, out = ("games", "nogames") if a[0] == "game" else ("nogames", "games")
+        c[into] = sorted({*c[into], n}); c[out] = [x for x in c[out] if x != n]
     elif len(a) == 3 and a[0] == "limit":
         n = a[1].lower().removesuffix(".exe")
         if n in ("game", "open", "windows") or n.startswith(WINDOWS): sys.exit(f"{n} cannot have its own limit")

@@ -116,7 +116,7 @@ def place(plugin, claude):
     if real["skill"] in put or (Path(claude) / "skills" / real["skill"]).exists():
         for n in put:
             f = there / n / "SKILL.md"; text = f.read_text(encoding="utf-8", errors="replace")
-            if n != real["skill"] and real["skill"] not in text and belongs(n, real["in"]): f.write_text(f"{text.rstrip()}\n\n{real['line']}\n", encoding="utf-8")
+            if n != real["skill"] and real["line"] not in text and belongs(n, real["in"]): f.write_text(f"{text.rstrip()}\n\n{real['line']}\n", encoding="utf-8")
     if put: put = group(there, put, Path(claude) / "skills")
     if put or note.exists(): note.write_text("\n".join(put), encoding="utf-8")
     return left

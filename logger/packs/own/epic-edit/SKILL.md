@@ -20,7 +20,7 @@ Finish this: "The viewer gets chills when ...". One picture, one meaning (the lo
 | **Emotional** (the Loki kind) | reveal, story, a beautiful object | long shots, slow pushes, few words, soft opening |
 | **Velocity** | sport, games, funny, fast products | very short shots, fast between hits and slow on the hit |
 | **Trailer** | many features, big release | calm, trouble, faster and faster, silence, name |
-For product reveals: emotional, unless the film-music skill says the product is fast.
+For product reveals: velocity. Emotional only when the person asks for a calm film.
 
 ## 3. The shape, in beats of the song
 | Part | Share | Rule |
@@ -53,13 +53,13 @@ From product-motion-video (MIT) and video-shotcraft (Apache-2.0, 28,800 stars). 
 3. **One camera through one world.** Each change of scene is a camera move or an object of the scene, not a new slide. At most a fifth of the frames fully still; holds keep a drift of 1 to 3%.
 4. **Zoom in to the action, pull back to the result.** Never a click seen from far away.
 5. **One movement per shot, and each kind of movement is the star only once** in the whole film.
-6. **Slower than you think.** All their complaints were "slower", never "too slow". Opening movement at least 3 s, name held at least 1 s after it lands, half a second of rest after many things land.
+6. **Fast, and readable.** Movements are quick and lie on the beats of the song. Only what must be read or seen gets time: a name stands at least 1 s after it lands, half a second of rest after many things land.
 7. **Speed is acceleration**: many things arriving come faster and faster, then stop.
 8. **The ground changes** (dark, light, colour) in a planned rhythm. A wipe uncovers the next scene, never the old one on a new ground.
 9. **At most 3 hits on the whole picture** per film, 16 beats apart or more. All other beats move only the object.
 10. **One hero in the opening**, with a whole arc: light finds it, camera nears, it lifts, it lands.
 11. **The end is the peak**: what was shown comes back together around the name.
-12. **Sound**: the start of a sound sits on the frame, not its loudest point. A hit is 3 layers: click, body, tail. Music goes down 4 to 7 dB under a big hit.
+12. **Sound**: the start of a sound sits on the frame, not its loudest point. A hit is 3 layers: click, body, tail. Every movement has a sound; the music dips quickly and a little under each one and comes straight back.
 13. Words 2 to 5 per line; look and colours come from the product itself.
 
 

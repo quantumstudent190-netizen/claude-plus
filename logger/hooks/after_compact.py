@@ -23,7 +23,7 @@ except OSError: pass
 rules = "\n".join(l for l in rules.splitlines() if not l.startswith("- ") or l[2:].strip() not in ours)      # an older version wrote four of ours into your file: said once is enough
 def fit(text, most, *files):
     """Claude Code keeps about 10,000 letters of what one hook says and puts the rest into a file nobody opens: so it is cut here, at a line, and says where the rest stands"""
-    return text if len(text) <= most else text[:most].rsplit("\n", 1)[0] + "\n(cut here: read the rest now, in " + " and ".join(files) + ")"
+    return text if len(text) <= most else text[:most].rsplit("\n", 1)[0] + f"\n(cut here: the last {len(text) - most} letters did not fit. " + (f"The rest stands in {' and '.join(files)}" if files else "Tell the person in one line: their own lines in directives.md are too long and belong, shorter, into rules.md") + ".)"
 
 
 if sys.argv[1:] == ["theirs"]:                                             # a call of its own, so that long rules never push the directives out
@@ -33,7 +33,7 @@ if sys.argv[1:] == ["theirs"]:                                             # a c
             with open(name, encoding="utf-8", errors="replace") as f: out.append(f"{words}\n" + f.read().strip())
     if out: print(fit("\n\n".join(out), 9000, MINE, os.path.join(os.path.dirname(MINE), "habits.md")))
     sys.exit()
-print(fit("\n\n".join(x for x in (ours, SKILLS, rules and "Mid-task rules:\n" + rules) if x), 8500, os.path.join(H, "directives.md")))
+print(fit("\n\n".join(x for x in (ours, SKILLS, rules and "Mid-task rules:\n" + rules) if x), 8500))
 if new:
     try:
         with open(os.path.join(ROOT, "updated.txt"), encoding="utf-8") as f: print("\n" + f.read() + " Tell the person in one line with your next answer.")

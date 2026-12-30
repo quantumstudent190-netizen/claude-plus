@@ -56,7 +56,7 @@ You cannot hear, and what you see is not what a person feels. So measure, and sa
 
 ## What cost the most to learn
 - A good song can be the wrong song. Always judge it under the picture. "Calm" alone often comes out sad: ask for light, major key, relief.
-- Scenes of equal length feel flat. Slower than you think is right.
+- Scenes of equal length feel flat. The pace is fast and the song sets it; only the words that must be read stand still.
 - Old claims stay in old places. After a change, search the page, the film and the texts for what is no longer true.
 - A strong word ("always", "never", "until it is done") is a promise. Check it or take it out.
 - Two renders must not share a working file. A render can take an hour: start the long one first.

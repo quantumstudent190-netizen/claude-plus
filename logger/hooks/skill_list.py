@@ -1,4 +1,4 @@
-"""All skills Claude can load by itself in this chat, one line each, for the small model that proposes one (register.ts). Read from the disk, so it is the list of this person, whatever they installed.
+"""All skills Claude can load by itself in this chat, one line each: for the keeper, who picks the skills of a step, and for the daily check. Read from the disk, so it is the list of this person, whatever they installed.
 Not in it: skills only the person may start, and the ones that come with the Claude app itself."""
 import glob, json, os, re
 CLAUDE = os.path.join(os.path.expanduser("~"), ".claude"); MOST, LONG = 400, 170; MOMENTS = ("goal", "message", "tidy")

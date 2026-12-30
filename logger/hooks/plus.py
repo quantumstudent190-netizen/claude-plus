@@ -62,7 +62,9 @@ def daily(e):
     except FileExistsError: return {"say": ""}
     for old in os.listdir(d):
         if old < today: os.unlink(os.path.join(d, old))
-    new = homeless(e.get("cwd", "")); F = skill_list.short(skill_list.files(e.get("cwd", ""))); lost = sorted(n for n in placed() if n not in F)
+    try: new = homeless(e.get("cwd", ""))
+    except Exception: os.unlink(os.path.join(d, today)); raise      # not done: the next message of today does it
+    F = skill_list.short(skill_list.files(e.get("cwd", ""))); lost = sorted(n for n in placed() if n not in F)
     say = [f"First message of the day: {len(new)} skills on this PC have no place in the questions of the card yet, so they are never brought along. In one go, before the work: give each the branches it helps with, by the command place \"SKILL, SKILL\" \"BRANCH, BRANCH\". For every job: Small, Medium, Big. The branches: {', '.join(branches())}. The skills:", *(f"- {n}: {w}" for n, w in sorted(new.items()))] if new else []
     if lost: say.append("These have a place in the tree but are not on this PC any more: " + ", ".join(lost) + ".")
     return {"say": "\n".join(say)}
