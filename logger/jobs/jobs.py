@@ -106,8 +106,12 @@ def age(j): return time.time() - began(j)
 
 
 def state(name, j):
-    try: code = (HOME / f"{name}.exit").read_text().strip()
-    except FileNotFoundError: code = j.get("code")          # somebody tidied the files away: the list knows it too
+    for i in range(50):
+        try: code = (HOME / f"{name}.exit").read_text().strip(); break
+        except FileNotFoundError: code = j.get("code"); break          # somebody tidied the files away: the list knows it too
+        except PermissionError:                                          # Windows: it is written this very instant. A waiting job must not fall over that
+            if i == 49: raise
+            time.sleep(0.1)
     if code is not None:
         return "done" if code == "0" else "stopped" if code == "stopped" else f"failed (exit {code})"
     if j.get("queued"): return "queued" if alive(j.get("pid"), began(j)) or not j.get("pid") and age(j) < 60 else "lost (it waited; the PC was off, or its runner was ended)"

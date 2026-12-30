@@ -83,6 +83,9 @@ try:
     ok("stop reaches a program without a parent", not far.is_running() or far.status() == psutil.STATUS_ZOMBIE)
     for x in ("two", "leaves"): (H / f"jobs/{x}.exit").unlink()
     ok("the result stays when its files are deleted", (ls()["two"], ls()["leaves"]) == ("done", "stopped"), ls())
+    # Windows: the result of another job is written this very instant. Whoever reads it tries again and does not fall over
+    held = "import pathlib, sys; sys.path.insert(0, sys.argv[1]); import jobs as J; real, n = pathlib.Path.read_text, []\ndef odd(s, *a, **k):\n    if s.name != 'zz.exit': return real(s, *a, **k)\n    n.append(1)\n    if len(n) < 3: raise PermissionError(13, 'held')\n    return '0'\npathlib.Path.read_text = odd; print(J.state('zz', {'at': 0}), len(n))"
+    r = subprocess.run([sys.executable, "-c", held, str(Path(J).parent)], capture_output=True, text=True, env=ENV); ok("a result that is held for a moment", r.stdout.split() == ["done", "3"], r.stdout + r.stderr)
     # a list written by an older version
     r = reg(); r["old"] = {"cmd": "x", "started": "2099-01-01 00:00:00", "log": "x", "pid": os.getpid()}; REG.write_text(json.dumps(r)); ok("an older list", ls()["old"] == "running", ls())
     work("new"); ok("and nobody waits for its jobs", until(lambda: ls()["new"] == "done", 20), ls())
