@@ -16,6 +16,7 @@
 - Changed: before the final answer Claude is told what still runs and ends it itself; the program no longer ends it. A wake-up names what hangs, not its goal, and a wait for another goal is no longer sent back.
 - Fixed: invisible windows in Alt+Tab. Page checks, films and the spare browser started your Edge hidden, and Windows listed its pages there. They now use a small Chrome that has no window.
 - Games are also found by what Windows itself knows as a game; tools for making games (Roblox Studio) are none.
+- Films and music: the first choice is a cool, fast song and the picture moves on its beat; every movement has its own sound; the song dips by 3 to 5 dB under each sound; the camera moves much more. `fit.py` now wants the speed you ordered: `SONG@BPM`.
 - Every skill that models, paints or lights something points at the one about realism.
 - New skill `ownership`: the proof that a work is yours (history, dates, licences of parts by others, what stays secret), loaded with every project.
 - Changed: only words and thoughts wait for the end. Pictures, sent files, phone notices and question cards come at once.
