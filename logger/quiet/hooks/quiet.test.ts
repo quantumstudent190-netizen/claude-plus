@@ -59,9 +59,9 @@ for (const kind of ['task-notification', 'peer', 'sdk']) test('no card and no sk
 test('no Python: the message goes on, Claude is told', async ($, on) => { const w = world($, on, { broken: true }); expect((await w.say('a')).join()).toContain('could not put the skills in') })
 test('the first message of a day brings the check', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'], day: 'give baking a place' }); expect((await w.say('a')).join()).toContain('give baking a place'); w.day = ''; expect((await w.say('b')).join()).not.toContain('baking') })
 test('away: a permission question gets a No, never a Yes; with the person there it is theirs', async ($, on) => {
-  const w = world($, on), ask = async () => (await $.classic.PermissionRequest({ hook_event_name: 'PermissionRequest', session_id: 'chat', transcript_path: 'x', cwd: 'x', tool_name: 'Bash', tool_input: { command: 'x' } } as any) as any).decision
+  const w = world($, on), ask = async (tool_name = 'Bash') => (await $.classic.PermissionRequest({ hook_event_name: 'PermissionRequest', session_id: 'chat', transcript_path: 'x', cwd: 'x', tool_name, tool_input: { command: 'x' } } as any) as any).decision
   expect(await ask()).toBe(undefined); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); expect((await ask()).behavior).toBe('deny'); await w.say('back'); expect(await ask()).toBe(undefined)
-w.away = 'a game is open'; expect((await ask()).behavior).toBe('deny'); w.away = ''; expect(await ask()).toBe(undefined); w.broken = true; expect(await ask()).toBe(undefined)
+w.away = 'a game is open'; expect((await ask()).behavior).toBe('deny'); expect(await ask('AskUserQuestion')).toBe(undefined); w.away = ''; expect(await ask()).toBe(undefined); w.broken = true; expect(await ask()).toBe(undefined)
 })
 test('nobody opens the files of Claude+; helpers have only the commands for looking', async ($, on) => {
   const w = world($, on); for (const [t, k] of [['Read', 'file_path'], ['Grep', 'path'], ['Glob', 'path']] as const) expect((await w.do(t, { [k]: '~/.claude-plus/packs/own/x/SKILL.md', pattern: 'x' })).deny).toContain('guide')
@@ -117,6 +117,11 @@ test('two answers in one end: both, and nothing between them', async ($, on) => 
 test('no Python: the answer is shown', async ($, on) => { const w = world($, on, { broken: true }); expect((await w.step(ANSWER)).length).toBe(3) })
 test('no marks: back once, then the marks help', async ($, on) => { const w = world($, on); expect(await w.step([text(0, 'hello'), stop])).toEqual([text(0, SIGN), stop]); expect(await w.end()).toContain('<answer>'); expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined) })
 test('three ends without an action: everything is shown', async ($, on) => { const w = world($, on, { goals: [7] }), c = [text(0, 'stuck'), stop]; for (let i = 0; i < 3; i++) { await w.step(c, { index: i }); expect(await w.end()).toBeTruthy() }; expect(await w.step(c, { index: 3 })).toEqual(c); expect(await w.end()).toBe(undefined) })
+test('shown once, held again: after an answer and after the third end, also when a notice starts the next round', async ($, on) => {
+  const w = world($, on), c = [text(0, 'stuck'), stop], held = [text(0, SIGN), stop], notice = () => w.say('<task-notification>\n<task-id>b1</task-id>', 'task-notification')
+  expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined); w.goals = [7]; await notice(); expect(await w.step(ANSWER)).toEqual(held); expect(await w.end()).toContain('open goals')
+  for (let round = 0; round < 3; round++) { await w.do('Read', { file_path: 'x' }); for (let i = 0; i < 3; i++) { expect(await w.step(c, { index: i })).toEqual(held); expect(await w.end()).toBeTruthy() } expect(await w.step(c, { index: 3 })).toEqual(c); expect(await w.end()).toBe(undefined); if (round) await notice() }
+})
 test('switched off, and helpers: all of it is shown', async ($, on) => { const w = world($, on, { off: true }), c = [{ kind: 'thinking', index: 0, text: 'hm' }, text(1, 'look'), stop]; expect(await w.step(c)).toEqual(c); w.off = false; expect(await w.step(c, { agentId: 'h' })).toEqual(c) })
 test('words between two calls leave nothing', async ($, on) => { const w = world($, on), c = [text(0, 'a'), tool(1, 'Bash'), input(1, '{}'), text(2, 'b'), tool(3, 'Read'), input(3, '{}'), stop]; expect(await w.step(c)).toEqual(c.filter(x => x.kind !== 'text')) })
 const code = (w: string) => JSON.stringify({ title: 't', widget_code: w })

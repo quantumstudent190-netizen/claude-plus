@@ -85,7 +85,8 @@ def run(name, line, sid=""):
 
 
 if __name__ == "__main__":
-    for s in (sys.stdin, sys.stdout, sys.stderr): s.reconfigure(encoding="utf-8")
+    for s in (sys.stdout, sys.stderr): s.reconfigure(encoding="utf-8")
+    sys.stdin.reconfigure(encoding="utf-8-sig")      # Windows PowerShell puts an invisible mark before what it hands over
     if sys.argv[1:] == ["list"]: print(json.dumps({**{n: {"hint": c[0], "about": c[1]} for n, c in C.items()}, **{n: {"hint": h, "about": a, "inside": True} for n, (h, a) in INSIDE.items()}}))
     elif len(sys.argv) in (3, 4) and sys.argv[1] == "run":
         try: run(sys.argv[2], sys.stdin.read(), *sys.argv[3:])

@@ -192,8 +192,9 @@ export const register: Register = on => {
   }).catch(($, e, next) => (next.called ? next(e) : { deny: 'The blocker of Claude+ failed. Tell the person.' }))
 
   // Only ever No, and only while the person is away. Else, or when this fails, the question goes to them as always.
+  // A question card comes along here too, but it is no permission: hooks/afk_answer.py knows Claude's own ones, and the card of Claude+ always waits for a click.
   on('classic.PermissionRequest', async ($, e, next) => {
-    const r = await next(e); if (r.decision || !(await gone($))) return r
+    const r = await next(e); if (r.decision || e.tool_name === 'AskUserQuestion' || !(await gone($))) return r
     return { ...r, decision: { behavior: 'deny', message: 'The person is away and cannot allow this, so the answer is No. Take another way that needs no permission, never a trick around this one. None: leave this step, go on with the rest, and name it in the answer.' } }
   })
 
@@ -262,7 +263,8 @@ export const register: Register = on => {
     await update($, chat, v => ({ ...v, running: alive }))
     if (!r.block && alive.length) { resting = true; await rest($, '1') }      // hooks/wake.py looks for signs of life of what runs, only while Claude rests
     if (!r.block && spoke && !alive.length && !(e.session_crons ?? []).length) await $.process.run([PYTHON, `${PLUS}hooks/wakemark.py`, 'off'], { env: { CLAUDE_CODE_SESSION_ID: await $.session.id() }, timeoutMs: 20000 }).catch(() => {})      // all is said and done: nobody needs to wake this chat
-    if (r.block || spoke || told || !words || (alive.length && words === 'waiting')) return r
+    if (r.block) return r
+    if (spoke || told || !words || (alive.length && words === 'waiting')) { spoke = told = false; hidden = early = ''; pushes = 0; return r }      // the round is over: the next one is held again, whoever starts it
     if (++pushes > 2) { told = true; return { ...r, block: 'Say now in plain words what stands in the way: this time all of it is shown.' } }
     if (early) return { ...r, block: `Nothing is shown before everything is done (${early}). Go on with the next step. The keeper closes what is finished; the command finish makes the status page. What runs and nobody needs any more: end it. You wait for it: end with the one word waiting, and say your words again when it is back. Only the person can decide something: ask with AskUserQuestion.` }
     return { ...r, block: 'Your words were not shown. What the person should read stands between <answer> and </answer>: write it again so.' }
