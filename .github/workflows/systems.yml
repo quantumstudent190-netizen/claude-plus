@@ -66,6 +66,15 @@ jobs:
           $PY $P/setup.py uninstall --all
           test -z "$(pgrep -f 'badge.py|watchdog.py')" && test -z "$(ls ~/Library/LaunchAgents ~/.config/autostart 2>/dev/null | grep claude-plus)"
           cmp ~/.claude/settings.json /tmp/before.json && test ! -e $P && echo "everything as before"; test ! -e /tmp/trouble
+      - name: from the newest release to this version, as every user will do it
+        run: |
+          set -eu
+          P=~/.claude-plus; PY=$P/python/bin/python3; C=~/.claude/claude-plus; mkdir -p $C; echo "my own wish" > $C/habits.md
+          curl -fsSL https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/install.sh | sh
+          $PY $P/logger/logger.py write "from before" "stays"
+          sh ./install.sh; V=$($PY -c "import json,os;print(json.load(open(os.path.expanduser('~/.claude-plus/installed.json')))['version'])"); grep -q "VERSION = \"$V\"" logger/setup.py
+          $PY $P/logger/logger.py search "from before" | grep -q stays; grep -q "my own wish" $C/habits.md; test ! -e $P/hooks/door.db; claude plugin list | grep plus-quiet; echo | $PY $P/hooks/commands.py run goals
+          $PY $P/setup.py uninstall --all; grep -q "my own wish" $C/habits.md; rm -r $C
       - name: it updates itself to the newest release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

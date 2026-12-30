@@ -19,6 +19,16 @@ jobs:
           $v = (Invoke-RestMethod https://api.github.com/repos/${{ github.repository }}/releases/latest -Headers @{ Authorization = "Bearer ${{ github.token }}" }).tag_name
           $have = 'v' + (Get-Content "$HOME\.claude-plus\installed.json" -Raw | ConvertFrom-Json).version; if ($have -ne $v) { throw "installed $have, newest release $v" }
           python "$HOME\.claude-plus\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook does not start' }; "installed $have from the public line"
+      - name: From the newest release to this version, as every user will do it
+        shell: powershell
+        run: |
+          $env:PYTHONIOENCODING = 'utf-8'; $p = "$HOME\.claude-plus"; $c = "$HOME\.claude\claude-plus"; New-Item -ItemType Directory -Force $c | Out-Null; Set-Content "$c\habits.md" 'my own wish'
+          python "$p\logger\logger.py" write 'from before' 'stays'; if ($LASTEXITCODE) { throw 'no note in the old version' }
+          .\install.ps1; $v = (Get-Content "$p\installed.json" -Raw | ConvertFrom-Json).version; if (-not (Select-String -Path logger\setup.py -SimpleMatch "VERSION = `"$v`"")) { throw "after the update it is $v" }
+          if (-not ((python "$p\logger\logger.py" search 'from before' | Out-String) -match 'stays')) { throw 'the note is gone' }; if ((Get-Content "$c\habits.md" -Raw) -notmatch 'my own wish') { throw 'their wishes are gone' }
+          if (Test-Path "$p\hooks\door.db") { throw 'the old door is still there' }; if ((claude plugin list | Out-String) -notmatch 'plus-quiet') { throw 'the add-on is missing' }
+          '' | python "$p\hooks\commands.py" run goals; if ($LASTEXITCODE) { throw 'the commands do not run' }
+          python "$p\setup.py" uninstall --all; if ($LASTEXITCODE) { throw 'uninstall failed' }; if ((Get-Content "$c\habits.md" -Raw) -notmatch 'my own wish') { throw 'uninstalling took their wishes' }
   bare:                                                                  # a new PC: no Python, no Node.js, no claude command, only the desktop app
     runs-on: windows-latest
     timeout-minutes: 20
