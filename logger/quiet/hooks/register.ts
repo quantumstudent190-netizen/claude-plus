@@ -11,6 +11,7 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 // 1. After a message of the person a card asks what the job is. Later messages can skip it.
 // 2. The skills of these answers are put into memory, once until the next tidy-up. Claude is not asked.
 // 3. The answers name what must be there before anything is changed (the keeper's goal, a plan). Until then changes are refused.
+// 5. The person is away, or switched /nostall on: a permission question is answered with No, so nothing stalls. It is never answered with Yes: that stays with the person.
 // 4. Only words between <answer> and </answer> are shown, and only when everything is done: no goal of this chat open, nothing it started still running.
 //    What only the person can decide goes through the question card, at any time.
 
@@ -21,6 +22,10 @@ const SKIP = 'Skip, go on as before', ANEW = 'New answers'
 const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // the card was closed at the first message
 // Free before the keeper was there: looking, asking, the keeper itself, the task list. Everything else can change something.
 const FREE = /^(Read|Grep|Glob|LS|ToolSearch|Skill|AskUserQuestion|SendMessage|TodoWrite|Task(Create|Update|List|Get|Stop)|WebFetch|WebSearch|mcp__ccd_turn__update_plan|mcp__logger__\w+|mcp__plus-quiet__\w+)$/
+
+const HELPERS = ['guide', 'find', 'who', 'goals', 'jobs']      // the rest belongs to the main chat
+// The guides of Claude+ come by the command guide: opening its files makes Claude Code ask the person, and nobody needs to.
+const OURS = new RegExp(`^${PLUS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(plugin/skills|packs)(/|$)`, 'i')
 
 const AWAY = 'The person is away. Ask nothing, not even where a skill says to ask: take the best way yourself, rather too much than something missing, and note it as "chosen for you". Paying, publishing or deleting without their yes, passwords and codes still wait.'
 
@@ -40,6 +45,8 @@ const reader = () => {      // gives back the part of a piece that may be shown;
   }
 }
 
+const pointers = (more: string[]) => more.length ? [`More skills for this kind of job. When the moment of one comes, load it with the Skill tool, or read its guide where that is named:\n${more.join('\n')}`] : []
+
 // What is not done yet: open goals, running jobs, things in the background. '' = everything is done.
 // The notebook cannot be read: '' too, for silence without a way out is worse.
 async function undone($: any): Promise<string> {
@@ -48,6 +55,8 @@ async function undone($: any): Promise<string> {
     return r.error ? '' : [r.goals.length && `open goals: ${r.goals.join(', ')}`, r.jobs.length && `running jobs: ${r.jobs.join(', ')}`, running.length && `running in the background: ${running.join(', ')}`].filter(Boolean).join('; ')
   } catch { return '' }
 }
+
+async function stalls($: any) { try { return (await $.fs.read(`${PLUS}nostall.txt`)).trim() !== 'on' } catch { return true } }
 
 async function rest($: any, word: string) { try { await $.fs.write(`${PLUS}quiet/${await $.session.id()}.rest`, word) } catch { /* then nobody looks for signs of life */ } }
 
@@ -58,6 +67,10 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
     if (now === undefined) return { text: 'Right: /afk on or /afk off', say: '', failed: true }
     await update($, chat, v => ({ ...v, afk: now }))
     return now ? { text: 'You are away: Claude works alone.', say: AWAY, failed: false } : { text: 'You are back.', say: '', failed: false }
+  }
+  if (name === 'nostall') {
+    const now = args.trim(); if (now !== 'on' && now !== 'off') return { text: `Permission questions get a No by themselves: ${await stalls($) ? 'no, they come to you' : 'yes'}. Change it: /nostall on or /nostall off`, say: '', failed: false }
+    await $.fs.write(`${PLUS}nostall.txt`, now); return { text: now === 'on' ? 'From now on, in every chat: a permission question gets a No by itself, and Claude looks for another way.' : 'Permission questions come to you again.', say: '', failed: false }
   }
   if (name === 'project') { const c = await read($, chat); return { text: c.answers ? `This chat: ${c.answers.join(', ')}. Your next message brings the questions again.` : 'Not asked yet: your next message brings the questions.', say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
   if (name === 'rounds') {
@@ -116,7 +129,9 @@ export const register: Register = on => {
     return { text: r.text || `/${e.command}: Claude has it.` }
   })
   on('tool.call', { tool: 'mcp__plus-quiet__command' }, async ($, e) => {
-    const i = e as any, r = await command($, String(i.name), String(i.args ?? ''))
+    const i = e as any
+    if (e.agentId !== undefined && !HELPERS.includes(String(i.name))) return { deny: `A helper has only these commands: ${HELPERS.join(', ')}.` }
+    const r = await command($, String(i.name), String(i.args ?? ''))
     return r.failed ? { result: r.text, isError: true } as any : { result: [r.text, r.say].filter(Boolean).join('\n\n') || 'Done.' }
   })
 
@@ -144,10 +159,11 @@ export const register: Register = on => {
         if (!answers && !c.answers) { answers = (await plus('answers', { cwd })).answers ?? PLAIN; notes.push(`No whole answer on the card, so this holds: ${answers!.join(', ')}. Say it in one line; /project changes it.`) }
         else if (answers) await plus('answers', { cwd, answers })
       }
+      try { const d = (await plus('daily', { cwd })).say; if (d) notes.push(d) } catch { /* tomorrow again */ }
       const now = answers ?? c.answers!, r = await plus('skills', { cwd, answers: now, loaded: c.loaded })
       if (r.goal) notes.push(r.goal)
       if (r.gone.length) notes.push(`Not on this PC: the skills ${r.gone.join(', ')}.`)
-      if (r.more.length && (answers || !c.loaded.length)) notes.push(`More skills for this kind of job, load one with the Skill tool when its moment comes:\n${r.more.join('\n')}`)
+      if (answers || !c.loaded.length) notes.push(...pointers(r.more))
       if (answers) notes.push(`The person chose: ${answers.join(', ')}.${r.block.length ? ` Before anything is changed: ${r.block.includes('keeper') ? 'the logger-keeper writes the goal of this message' : ''}${r.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
       await update($, chat, v => ({ ...v, seen: true, tidied: false, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])], ...(answers ? { answers, block: r.block, since: r.now, served: !r.block.length, plan: false } : {}) }))
       return [...r.put.map((p: any) => p.text), ...notes] as string[]
@@ -160,6 +176,7 @@ export const register: Register = on => {
 
   on('tool.call', async ($, e, next) => {
     if (e.tool === 'AskUserQuestion' && e.agentId === undefined && (await read($, chat)).afk) return { deny: AWAY }
+    if (/^(Read|Grep|Glob)$/.test(e.tool) && OURS.test(String((e as any).file_path ?? (e as any).path ?? '').replace(/\\/g, '/'))) return { deny: 'Nobody needs to open the files of Claude+. The command guide SKILL gives the text of a skill, guide SKILL FILE a file beside it.' }
     const deny = await gate($, e)
     if (deny) return { deny }
     const ran = await next(e) as any
@@ -171,6 +188,12 @@ export const register: Register = on => {
     }
     return ran
   }).catch(($, e, next) => (next.called ? next(e) : { deny: 'The blocker of Claude+ failed. Tell the person.' }))
+
+  // Only ever No, and only while the person is away or wants it so (/nostall on). Else, or when this fails, the question goes to them as always.
+  on('classic.PermissionRequest', async ($, e, next) => {
+    const r = await next(e); if (r.decision || (!(await read($, chat)).afk && await stalls($))) return r
+    return { ...r, decision: { behavior: 'deny', message: 'Nobody answers permission questions now, so the answer is No. Take another way that needs no permission, never a trick around this one. None: leave this step, go on with the rest, and name it in the answer.' } }
+  })
 
   // A tidy-up takes the skills out of memory: they come back with the next step, or with the next message.
   on('session.compact', async ($, e, next) => {
@@ -189,7 +212,7 @@ export const register: Register = on => {
       if (c.tidied && c.answers) {
         const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'skills'], { stdin: JSON.stringify({ sid: await $.session.id(), cwd: await $.session.cwd(), answers: c.answers, loaded: c.loaded }), timeoutMs: 20000 })).stdout)
         await update($, chat, v => ({ ...v, tidied: false, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
-        if (r.put.length) await $.session.append({ message: { type: 'user', content: r.put.map((p: any) => ({ type: 'text', text: p.text })) } })
+        if (r.put.length) await $.session.append({ message: { type: 'user', content: [...r.put.map((p: any) => p.text), ...pointers(r.more)].map(text => ({ type: 'text', text })) } })
       }
     } catch { /* they come with the next message */ }
     // Only the main chat is quiet. Switched off, or told once already that nothing was shown: everything is shown.

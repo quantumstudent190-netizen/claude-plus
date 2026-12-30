@@ -2,7 +2,7 @@
 packs.py list | on PACK | off PACK        all are on after an install; skills that belong together share one line in every chat (groups.json), a pack that is off costs nothing"""
 import hashlib, http.client, importlib.metadata, io, json, os, re, shutil, subprocess, sys, tarfile, urllib.request, zlib
 from pathlib import Path, PurePosixPath
-HERE = Path(__file__).resolve().parent; GROUPS = HERE / "groups.json"; KEPT = HERE / "kept"; ON = HERE / "on.txt"; LIMIT = 300 << 20
+HERE = Path(__file__).resolve().parent; GROUPS = HERE / "groups.json"; KEPT = HERE / "kept"; ON = HERE / "on.txt"; REALISM = HERE / "realism.json"; LIMIT = 300 << 20
 LICENCE = re.compile(r"^(licen[cs]e|copying)(\.\w+)?$", re.I)
 
 
@@ -112,6 +112,11 @@ def place(plugin, claude):
                 if all_[name].get("short"): text = short(text)
                 if d.name in all_[name].get("program", {}): text += f"\n\nOn this PC the command is `\"{Path(sys.executable).as_posix()}\" -m {all_[name]['program'][d.name][1]}`.\n"
                 f.write_text(text, encoding="utf-8")
+    real = json.loads(REALISM.read_text(encoding="utf-8"))      # every skill that models, paints or lights something points at the one about realism
+    if real["skill"] in put or (Path(claude) / "skills" / real["skill"]).exists():
+        for n in put:
+            f = there / n / "SKILL.md"; text = f.read_text(encoding="utf-8", errors="replace")
+            if n != real["skill"] and real["skill"] not in text and belongs(n, real["in"]): f.write_text(f"{text.rstrip()}\n\n{real['line']}\n", encoding="utf-8")
     if put: put = group(there, put, Path(claude) / "skills")
     if put or note.exists(): note.write_text("\n".join(put), encoding="utf-8")
     return left
@@ -126,12 +131,15 @@ def about(text):
     return " ".join(re.sub(r"^[>|][+-]?\s", "", d[1] + "\n").split()).strip("\"' ")
 
 
+def belongs(n, names): return any(n == p or p[0] == "@" and (n.startswith(p[1:]) or n.endswith(p[1:])) for p in names)      # "@x" = begins or ends with x
+
+
 def group(there, put, theirs):
     """skills that belong together stand as ONE in the list of every chat: LEAD/parts/NAME/GUIDE.md holds each one whole. Returns the names that stand in the list"""
     names = set(put)
     for lead, g in json.loads(GROUPS.read_text(encoding="utf-8")).items():
         new, home = g.get("new"), there / lead
-        parts = [n for n in sorted(put) if n in names and n != lead and n not in g.get("not", []) and any(n == p or p[0] == "@" and (n.startswith(p[1:]) or n.endswith(p[1:])) for p in g["parts"])]
+        parts = [n for n in sorted(put) if n in names and n != lead and n not in g.get("not", []) and belongs(n, g["parts"])]
         if not parts or (lead not in names if not new else len(parts) < 2 or (theirs / lead).exists() or (home.exists() and lead not in names)): continue      # no home for them: they stay as they are
         if new and lead in names: parts.insert(0, lead)
         box = there / (lead + ".parts"); lines = []
@@ -145,7 +153,7 @@ def group(there, put, theirs):
         if new: text = f"---\nname: {lead}\ndescription: {json.dumps(new['description'], ensure_ascii=False)}\n---\n\n# {new['title']}\n\n{new['first']}\n"
         else:
             text = f.read_text(encoding="utf-8"); m = re.search(r"^description:[ \t]*.*(?:\n[ \t]+.*)*", text, re.M); text = text[:m.start()] + "description: " + json.dumps(f"{about(text)} {g['also']}", ensure_ascii=False) + text[m.end():]
-        f.write_text(text.rstrip() + "\n\n## The parts\nEach is a whole guide: `parts/NAME/GUIDE.md` in the folder of this skill, its files beside it. Read only the one or two you need. Where a text says \"skill NAME\" or \"/NAME\" and NAME is not in your list, that file is meant.\n\n| Part | For |\n|---|---|\n" + "".join(f"| `{n}` | {a if len(a) <= 170 else a[:170].rsplit(' ', 1)[0] + ' ...'} |\n" for n, a in lines), encoding="utf-8"); names.add(lead)
+        f.write_text(text.rstrip() + "\n\n## The parts\nEach is a whole guide with its files beside it: the command of Claude+ `guide NAME` gives it, `guide NAME FILE` a file of it (in this folder: `parts/NAME/GUIDE.md`). Read only the one or two you need. Where a text says \"skill NAME\" or \"/NAME\" and NAME is not in your list, that file is meant.\n\n| Part | For |\n|---|---|\n" + "".join(f"| `{n}` | {a if len(a) <= 170 else a[:170].rsplit(' ', 1)[0] + ' ...'} |\n" for n, a in lines), encoding="utf-8"); names.add(lead)
     return sorted(names)
 
 

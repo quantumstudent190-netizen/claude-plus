@@ -1,5 +1,5 @@
 """hooks/commands.py and hooks/diagram.py: every command leads to a program or to words for Claude, wrong calls are answered in plain words, and the diagram holds every question, answer, command and helper."""
-import html, json, os, re, subprocess, sys, tempfile
+import html, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
 import commands as c, diagram
 
@@ -22,6 +22,26 @@ with tempfile.TemporaryDirectory() as d:
                              ("note", '"it\'s" "say \\"hi\\" # C:\\new"', ["it's", 'say "hi" # C:\\new']), ("video", 'C:\\a\\new "x y" l', ["C:\\a\\new", "x y", "l"]), ("goals", " ", [])): assert c.split(name, line) == want, (name, c.split(name, line))
     here = os.path.join(d, "a b é"); os.mkdir(here); code, r = call("diagram", "", here); page = os.path.join(here, "claude-plus-diagram-chat.html"); assert code == 0 and page.replace("\\", "/") in r["say"], r
     t = open(page, encoding="utf-8").read()
+    # every command once for real, in a home of its own, as after an install: right, and once with something that is not there
+    P = os.path.join(d, "J Doe", ".claude-plus"); home = os.path.dirname(P); shutil.copytree(ROOT, P, ignore=shutil.ignore_patterns("*.db*", "*.log", "registry.json", "__pycache__", "node_modules"))
+    env = {k: v for k, v in os.environ.items() if k not in ("LOGGER_DB", "CLAUDE_CODE_SESSION_ID")} | {"HOME": home, "USERPROFILE": home, "APPDATA": home, "LOCALAPPDATA": home, "CLAUDEPLUS_CWD": here}; done = set()
+    def real(name, line="", bad=False):
+        r = subprocess.run([sys.executable, os.path.join(P, "hooks", "commands.py"), "run", name, "chat-1"], input=line, capture_output=True, text=True, encoding="utf-8", env=env); said = r.stdout + r.stderr; done.add(name)
+        assert (r.returncode != 0) == bad and said.strip() and "Traceback" not in said, (name, line, r.returncode, said[-1500:]); return said if bad else json.loads(said)
+    os.makedirs(os.path.join(home, ".claude", "plugins")); json.dump({"plugins": {"claude-plus@claude-plus": [{"installPath": P + "/plugin"}]}}, open(os.path.join(home, ".claude", "plugins", "installed_plugins.json"), "w"))
+    real("note", '"the t\u00eftle" "say \\"hi\\" it\'s C:\\new"'); assert "it's C:" in real("find", "the t\u00eftle")["text"]; real("find", "nothing-like-this")
+    real("goals"); real("who"); real("timers"); real("timer", "35m call Jo's shop"); assert "Jo's shop" in real("timers")["text"]; real("timer", "whenever x", True)
+    assert "No account" in real("accounts")["text"] and "not on this PC" in real("account", "", True) and real("account", "x", True); real("jobs"); real("jobs", "nojob", True); real("problems")
+    assert "saved" in real("backup")["text"] and any(f.startswith("notebook-") for f in os.listdir(os.path.join(P, "logger", "backups"))); real("diagram"); real("handover", "99 " + here.replace("\\", "/").replace(" ", "?"), True)
+    real("song", "x none.json", True); real("video", "out none.mp4", True); real("planpage", "none-plan.json", True); open(os.path.join(here, "bad-plan.json"), "w").write("{"); real("planpage", "bad-plan.json", True)
+    open(os.path.join(here, "shop-status-data.json"), "w").write('{"name": "Shop", "parts": [{"name": "Door", "does": "It opens.", "steps": [{"name": "Hinge", "does": "It turns.", "state": "missing"}]}]}'); real("pstatus", "none", True)
+    assert "# One piece" in real("guide", "one-piece")["text"] and "file" not in real("guide", "nope", True); real("guide", "pstatus nofile.md", True); assert "import" in real("guide", "pstatus status.py")["text"]
+    for f in ("../../../logger/logger.py", "../../../../x", "C:/Windows/win.ini", "/etc/passwd"): assert "inside a skill" in real("guide", f"pstatus {f}", True), f
+    real("place", '"nope" "Small"', True); real("place", '"one-piece" "Nowhere"', True)
+    r = real("pstatus", "shop"); assert os.path.isfile(os.path.join(here, "shop-status-chat.html")) and "shop-status-chat.html" in r["say"], r
+    for n in ("keeper", "check"): real(n, "don't {x} \"y\" $(z)")
+    real("map", "C:/x")
+    assert done == set(c.C), set(c.C) - done
 texts = [html.unescape(x) for x in re.findall(r"<b>(.*?)</b>", t)]; tree = json.load(open(os.path.join(ROOT, "packs", "tree.json"), encoding="utf-8"))
 for q in tree["questions"].values(): assert q["ask"] in texts and set(q["options"]) <= set(texts), q["ask"]
 assert {"/" + n for n in L} <= set(texts) and {f[:-3] for f in os.listdir(os.path.join(ROOT, "plugin", "agents"))} <= set(texts)

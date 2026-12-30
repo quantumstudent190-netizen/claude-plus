@@ -56,4 +56,4 @@ A chat without a goal: give `name` and `parts`.
 - Asked for a full report: every product, promise and wait from `your notes` and the project's memory gets a line.
 - Nothing is published, never an artifact.
 
-Files: `status.py` (gathers the goals). Look, checks and tests are in `~/.claude-plus/plugin/skills/owner-audit` (`map.html`, `build.py`, `collect.py`, `test_page.py`).
+Files: `status.py` (gathers the goals). Look, checks and tests belong to the skill owner-audit (`map.html`, `build.py`, `collect.py`, `test_page.py`).

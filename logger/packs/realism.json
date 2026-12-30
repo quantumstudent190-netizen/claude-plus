@@ -1,0 +1,19 @@
+{
+ "skill": "photoreal-threejs",
+ "line": "**Must it look real?** The skill `photoreal-threejs` gives each graphics word (light, materials, wear, fog, water, plants) one job at one place. Read it before you model, texture, light or build a scene that should look real; what it says holds outside Three.js too, only its code does not.",
+ "in": [
+  "@blender-",
+  "procedural-modeling",
+  "prop-artist",
+  "quick-3d",
+  "roblox-building",
+  "roblox-world-level-design",
+  "roblox-animation-vfx",
+  "roblox-asset-pipeline",
+  "roblox-stylized-world",
+  "roblox-game-foundations",
+  "build-threejs-scroll-worlds",
+  "film-recipe",
+  "visual-critic"
+ ]
+}

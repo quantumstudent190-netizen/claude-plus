@@ -10,6 +10,10 @@
 - **New: `/diagram`** draws all of Claude+. A click on a part opens the diagram under it, down to the single decision.
 - Claude's words are shown only at the true end: no goal of the chat open, nothing of it still running. Before, a short answer could come in the middle.
 - The status page has a much bigger top (1,000 points in the chat, 85% of the window as a file). Its comment field is gone, on maps and plans too: write in the chat what should change.
+- Every skill stands in at least one last branch of the questions. With your first message of a day Claude+ looks for skills of yours without a place, and Claude gives them one (`/place`).
+- Nobody has to open the files of Claude+ any more: `/guide SKILL [FILE]` gives the text. Before, Claude Code asked you for permission each time.
+- Nothing stalls: while you are away (`/afk`), or always when you want it so (`/nostall on`), a permission question gets the answer No by itself and Claude takes another way. A Yes is always yours.
+- Every skill that models, paints or lights something points at the one about realism.
 - New skill `ownership`: the proof that a work is yours (history, dates, licences of parts by others, what stays secret), loaded with every project.
 - Gone: "hints only" (`setup.py strict off`). The guards hold in the same way on every PC.
 

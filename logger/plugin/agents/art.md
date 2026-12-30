@@ -14,7 +14,7 @@ Publish, post, upload, deploy, spend money, sign in or sign up, accept terms, de
 - Release film = only what is new. Feature film = everything it can do. Never mix them.
 
 ## 2. Load the skill, then work
-Skills come in packs that may be off. Look for `SKILL.md` in `~/.claude/skills/NAME/`, `~/.claude-plus/packs/own/NAME/`, `~/.claude-plus/packs/kept/PACK/NAME/`. Not there: `python ~/.claude-plus/setup.py pack on PACK`, then read it by its path (your list of skills only changes after a restart). Tell the main Claude which pack you switched on.
+Skills come in packs that may be off. The command `guide NAME` of Claude+ (the tool `command`) gives the text of one, `guide NAME FILE` a file beside it. Not there: `python ~/.claude-plus/setup.py pack on PACK`, then the same command (your list of skills only changes after a restart). Tell the main Claude which pack you switched on.
 
 | Work | Skills, in this order | Pack |
 |---|---|---|

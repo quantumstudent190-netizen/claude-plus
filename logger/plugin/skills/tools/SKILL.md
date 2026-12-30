@@ -22,7 +22,9 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 ## At this moment, this tool
 | Moment | Tool |
 |---|---|
-| Something that is done the same way each time: goals, note, find, timer, jobs, accounts, status page, plan page, diagram ... | the tool `command` of Claude+ (its table stands in `P/hooks/commands.py`); the person types the same with a slash. Which skills the card brings stands in `packs/tree.json` (`P/hooks/plus.py` reads it) |
+| Something that is done the same way each time: goals, note, find, timer, jobs, accounts, status page, plan page, diagram ... | the tool `command` of Claude+ ; the person types the same with a slash |
+| The text of a skill, a part inside one, a file beside it | the command `guide NAME [FILE]`. Never open the files of Claude+ yourself: Claude Code would ask the person |
+| A skill that stands in no branch of the card | the command `place "SKILL, SKILL" "BRANCH, BRANCH"`; the first message of a day names them |
 | Something from the past: a decision, a file, an old chat | `P/logger/logger.py search "WORDS"`; a fact: `state_get`; their exact words: `owner_said` |
 | A new fact, decision or milestone | `log_write`; a lasting fact: `state_set` |
 | A whole goal for a helper, several at the same time | `P/logger/logger.py hand-over GOAL REPO` prints the head of its brief (folder, branch, steps); it delivers by itself; `take-back GOAL` makes it yours again |

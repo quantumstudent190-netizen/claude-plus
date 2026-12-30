@@ -34,7 +34,10 @@
      ],
      "next": "size",
      "more": [
-      "roblox"
+      "roblox",
+      "photoreal-threejs",
+      "roblox-stylized-world",
+      "quick-3d"
      ]
     },
     "3D on a website": {
@@ -43,8 +46,10 @@
      ],
      "next": "size",
      "more": [
-      "photoreal-threejs",
-      "design-proof"
+      "design-proof",
+      "quick-3d",
+      "webapp-testing",
+      "visual-critic"
      ]
     },
     "Blender": {
@@ -53,7 +58,9 @@
      ],
      "next": "size",
      "more": [
-      "blender-core"
+      "photoreal-threejs",
+      "quick-3d",
+      "visual-critic"
      ]
     },
     "Simple 3D model": {
@@ -62,7 +69,8 @@
      ],
      "next": "size",
      "more": [
-      "blender-core"
+      "blender-core",
+      "photoreal-threejs"
      ]
     }
    }
@@ -78,7 +86,6 @@
      ],
      "next": "size",
      "more": [
-      "design-proof",
       "webapp-testing"
      ]
     },
@@ -89,7 +96,6 @@
      ],
      "next": "size",
      "more": [
-      "design-proof",
       "webapp-testing"
      ]
     },
@@ -98,10 +104,7 @@
       "design-proof",
       "visual-critic"
      ],
-     "next": "size",
-     "more": [
-      "design-proof"
-     ]
+     "next": "size"
     }
    }
   },
@@ -116,18 +119,16 @@
      ],
      "next": "size",
      "more": [
-      "film-recipe",
-      "hyperframes"
+      "hyperframes",
+      "agent-wrapped",
+      "claude-real-video"
      ]
     },
     "Song": {
      "skills": [
       "make-music"
      ],
-     "next": "size",
-     "more": [
-      "make-music"
-     ]
+     "next": "size"
     },
     "Film with song": {
      "skills": [
@@ -137,9 +138,9 @@
      ],
      "next": "size",
      "more": [
-      "film-recipe",
       "hyperframes",
-      "make-music"
+      "agent-wrapped",
+      "claude-real-video"
      ]
     }
    }
@@ -162,12 +163,26 @@
      "next": "size",
      "more": [
       "ponytail",
-      "webapp-testing"
+      "webapp-testing",
+      "untangle-codebase",
+      "zoom-out"
      ]
     },
     "Only questions and texts": {
      "skills": [
       "good-habits"
+     ],
+     "more": [
+      "find-skills",
+      "write-a-skill",
+      "video-sort",
+      "claude-real-video",
+      "own-rules",
+      "handoff",
+      "zoom-out",
+      "switch",
+      "resume-jobs",
+      "perfect"
      ]
     }
    }
@@ -183,7 +198,20 @@
       "good-habits",
       "ownership"
      ],
-     "next": "others"
+     "next": "others",
+     "more": [
+      "pstatus",
+      "perfect",
+      "normalize",
+      "fast-route",
+      "owner-audit",
+      "handoff",
+      "resume-jobs",
+      "switch",
+      "find-skills",
+      "video-sort",
+      "own-rules"
+     ]
     },
     "Medium": {
      "skills": [
@@ -198,7 +226,20 @@
      "block": [
       "keeper"
      ],
-     "next": "others"
+     "next": "others",
+     "more": [
+      "pstatus",
+      "perfect",
+      "normalize",
+      "fast-route",
+      "owner-audit",
+      "handoff",
+      "resume-jobs",
+      "switch",
+      "find-skills",
+      "video-sort",
+      "own-rules"
+     ]
     },
     "Big": {
      "skills": [
@@ -217,7 +258,20 @@
       "keeper",
       "plan"
      ],
-     "next": "others"
+     "next": "others",
+     "more": [
+      "pstatus",
+      "perfect",
+      "normalize",
+      "fast-route",
+      "owner-audit",
+      "handoff",
+      "resume-jobs",
+      "switch",
+      "find-skills",
+      "video-sort",
+      "own-rules"
+     ]
     }
    }
   },

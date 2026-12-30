@@ -79,6 +79,11 @@ def files(cwd=""):
     return out
 
 
+def short(d):
+    """out of a plugin a skill is called claude-plus:NAME; its short name finds it too, the person's own first"""
+    return {**{k.rsplit(":", 1)[-1]: v for k, v in reversed(d.items())}, **d}
+
+
 def when(cwd=""):
     """{skill: {at, when, sure}} for every skill on this PC. One without a line of its own gets what its head says after "Use when"; "head": True marks it"""
     known, _ = lines(); out = {}

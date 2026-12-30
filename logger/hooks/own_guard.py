@@ -24,9 +24,13 @@ def only_reads(command, shell="Bash"):
 
 
 HERE = re.sub(r"[\"'^`]", "", os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\", "/"))      # where Claude+ stands; its path may hold a space
+HOME = re.sub(r"[\"'^`]", "", os.path.expanduser("~").replace("\\", "/")) + "/.claude-plus"      # the same place by its other name, when the home folder is a link or has a short name (/var and /private/var, RUNNER~1)
+ALSO = [HOME] if HOME != HERE and os.path.realpath(HOME) == os.path.realpath(HERE) else []
+
+
 def plain(t):
     t = re.sub(r"[\"'^`]", "", t.replace("\\\\", "/").replace("\\", "/"))
-    here = re.escape(HERE) + ("|/" + re.escape(HERE[0] + HERE[2:]) if HERE[1:2] == ":" else "")      # C:/Users/x and /c/Users/x are the same place
+    here = "|".join(re.escape(h) + ("|/" + re.escape(h[0] + h[2:]) if h[1:2] == ":" else "") for h in [HERE, *ALSO])      # C:/Users/x and /c/Users/x are the same place
     return re.sub(rf"(?<![\w/.])(?:{here})(?=/|\s|$)", "~/.claude-plus", t, flags=re.I) if HERE.endswith("/.claude-plus") else t
 
 

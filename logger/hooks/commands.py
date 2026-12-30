@@ -16,6 +16,8 @@ C = {
     "diagram":  ("", "All of Claude+ as a diagram; click a part to open what is under it", 0, 0, ["diagram"], SHOW % "diagram"),
     "check":    ("[WHAT]", "A fresh helper checks the work against your words", 0, None, None, "Do the second check now (skill second-check) with a fresh helper: {args}"),
     "handover": ("GOAL REPO", "Gives a goal to one helper, with its own folder and branch", 2, 2, LOG + ["hand-over"], "Start one helper for this goal, with the brief above as its first lines."),
+    "guide":    ("SKILL [FILE]", "The text of a skill, or of a file that belongs to it", 1, 2, ["hooks/guide.py"], None),
+    "place":    ('"SKILL, SKILL" "BRANCH, BRANCH"', "Gives skills of yours a place in the questions of the card", 2, 2, ["hooks/plus.py", "place"], None),
     "note":     ('"TITLE" "TEXT"', "Writes into the notebook", 2, 2, LOG + ["write"], None),
     "find":     ("WORDS", "Searches notes, goals and all old chats", 1, None, LOG + ["search"], None),
     "timer":    ("WHEN TEXT", 'Wakes this chat: 09:00, 35m, "friday 19:30"', 2, None, LOG + ["timer"], None),
@@ -29,7 +31,7 @@ C = {
     "song":     ("NAME SONGS.json", "Makes the songs that stand in the file", 2, 2, ["packs/own/make-music/music.py", "make"], None),
     "video":    ("FOLDER LINK ...", "Reads videos: spoken words, shown words, caption", 2, None, ["packs/own/video-sort/scripts/get.py"], None),
 }
-INSIDE = {"finish": ("", "The end of a job: checks that all is done, makes the status page, opens the way for the answer"), "rounds": ("more", "A search for perfect may go on after round 5, up to 10"), "project": ("", "What this chat is about: see or change your answers"), "afk": ("on|off", "You are away: Claude works alone and asks nothing")}      # the add-on does these itself
+INSIDE = {"finish": ("", "The end of a job: checks that all is done, makes the status page, opens the way for the answer"), "rounds": ("more", "A search for perfect may go on after round 5, up to 10"), "project": ("", "What this chat is about: see or change your answers"), "afk": ("on|off", "You are away: Claude works alone and asks nothing"), "nostall": ("on|off", "Permission questions get a No by themselves in every chat, so nothing waits for you")}      # the add-on does these itself
 
 
 def skill(name, file):
@@ -49,7 +51,7 @@ def program(name, args, env):
         argv = [skill("owner-audit", "build.py"), "plan", f, page, f[:-5] + "-facts.json"]; page = page[:-5] + "-chat.html"
         if not os.path.isfile(argv[-1]): subprocess.run([sys.executable, skill("owner-audit", "collect.py"), here, argv[-1]], check=True, capture_output=True)
     elif p == ["diagram"]: page = os.path.join(here, "claude-plus-diagram-chat.html"); argv = [os.path.join(HERE, "diagram.py"), page]
-    elif p == ["usage"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import usage_view as u; print(u.view())"]
+    elif p == ["usage"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; print(m.usage('') or 'No account was measured yet. The account switcher measures them; it may not be on this PC.')"]
     elif p == ["account"]: import places; argv = [os.path.join(places.SWITCHER, "switch.py"), *(["switch", args[0]] if args else ["list"])]; os.path.isfile(argv[0]) or sys.exit("The account switcher is not on this PC.")
     elif p == ["backup"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; m.backup({os.path.join(ROOT, 'logger', 'logger.db')!r}); print('The notebook is saved.')"]
     elif p == ["jobs"]: argv = [os.path.join(ROOT, "jobs", "jobs.py"), *(["status", args[0]] if args else ["ls", "--all"])]
@@ -75,14 +77,15 @@ def run(name, line, sid=""):
     out = page = ""
     if p:
         argv, page = program(name, args, None)
-        r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", input="{}", timeout=540, env={**os.environ, "PYTHONIOENCODING": "utf-8", **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})})
+        r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", input="{}", timeout=540, cwd=os.environ.get("CLAUDEPLUS_CWD") or None, env={**os.environ, "PYTHONIOENCODING": "utf-8", **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})})
         out = (r.stdout + (r.stderr if r.returncode else "")).strip()
+        if r.returncode and "Traceback (most recent call last)" in out: out = f"{name} could not do it: {out.splitlines()[-1]}"      # the reason, without the insides of the program
         if r.returncode: sys.exit(out or f"{name} ended with the number {r.returncode}")
     print(json.dumps({"text": out, "say": say.replace("{args}", line.strip()).replace("{page}", page.replace("\\", "/")) if say else ""}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
+    for s in (sys.stdin, sys.stdout, sys.stderr): s.reconfigure(encoding="utf-8")
     if sys.argv[1:] == ["list"]: print(json.dumps({**{n: {"hint": c[0], "about": c[1]} for n, c in C.items()}, **{n: {"hint": h, "about": a, "inside": True} for n, (h, a) in INSIDE.items()}}))
     elif len(sys.argv) in (3, 4) and sys.argv[1] == "run":
         try: run(sys.argv[2], sys.stdin.read(), *sys.argv[3:])

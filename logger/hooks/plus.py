@@ -3,6 +3,8 @@
   skills  {sid, cwd, answers, loaded}  the goal in work; the skills of these answers and of its step that are not in memory: their texts, one line for each other skill, what is held back
   tree    {}                      the questions, in their order
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
+  daily   {cwd}                   the first message of a day: which skills on this PC stand in no branch yet, and which of the tree are gone
+  place   {names, branches}       gives skills a place in the tree of this PC (~/.claude/claude-plus/tree.json)
   open    {sid}                   what is not done yet in this chat: goals and jobs. Only when both are empty Claude may talk
 Nothing is guessed: the lists stand in packs/tree.json."""
 import hashlib, json, os, re, sqlite3, sys, time
@@ -12,8 +14,68 @@ NOTEBOOK = os.environ.get("LOGGER_DB") or os.path.join(ROOT, "logger", "logger.d
 PROJECTS = os.environ.get("CLAUDEPLUS_PROJECTS") or os.path.join(ROOT, "projects")
 
 
+OWN = os.path.join(os.path.dirname(ROOT), ".claude", "claude-plus", "tree.json")      # {skill: [branches]}: the places of the skills this person has beside ours
+
+
+def placed():
+    """a broken file is kept as .bad and counts as empty: the next daily check asks for the places again"""
+    if not os.path.isfile(OWN): return {}
+    try:
+        with open(OWN, encoding="utf-8") as f: d = json.load(f)
+        if isinstance(d, dict) and all(isinstance(v, list) and all(isinstance(x, str) for x in v) for v in d.values()): return d
+    except ValueError: pass
+    os.replace(OWN, OWN + ".bad"); return {}
+
+
+def patient(f):
+    """Windows lets nobody swap or open a file in the very moment another chat does: a little later it works. After 2 seconds it is a real fault"""
+    for i in range(100):
+        try: return f()
+        except PermissionError:
+            if i == 99: raise
+            time.sleep(0.02)
+
+
 def tree():
-    with open(os.path.join(ROOT, "packs", "tree.json"), encoding="utf-8") as f: return json.load(f)
+    with open(os.path.join(ROOT, "packs", "tree.json"), encoding="utf-8") as f: t = json.load(f)
+    for n, labels in placed().items():
+        for q in t["questions"].values():
+            for l in labels:
+                if l in q["options"] and n not in q["options"][l].get("more", []): q["options"][l].setdefault("more", []).append(n)
+    return t
+
+
+def homeless(cwd):
+    """the skills on this PC that no branch leads to. A part comes with the skill it lies in; ours have their place"""
+    t = tree(); known = {s for q in t["questions"].values() for o in q["options"].values() for s in [*o["skills"], *o.get("more", [])]}; F = skill_list.files(cwd)
+    return {n: x["when"] for n, x in skill_list.when(cwd).items() if n not in known and n.rsplit(":", 1)[-1] not in known and not n.startswith("claude-plus:") and os.path.basename(os.path.dirname(os.path.dirname(F[n]))) != "parts"}
+
+
+def branches(): return [l for k, q in tree()["questions"].items() for l, o in q["options"].items() if k not in ("what", "others")]
+
+
+def daily(e):
+    """a file for each day, made by exactly one chat: the first one. Nothing new: not a word"""
+    d = os.path.join(ROOT, "days"); os.makedirs(d, exist_ok=True); today = time.strftime("%Y-%m-%d")
+    try: os.close(os.open(os.path.join(d, today), os.O_CREAT | os.O_EXCL))
+    except FileExistsError: return {"say": ""}
+    for old in os.listdir(d):
+        if old < today: os.unlink(os.path.join(d, old))
+    new = homeless(e.get("cwd", "")); F = skill_list.short(skill_list.files(e.get("cwd", ""))); lost = sorted(n for n in placed() if n not in F)
+    say = [f"First message of the day: {len(new)} skills on this PC have no place in the questions of the card yet, so they are never brought along. In one go, before the work: give each the branches it helps with, by the command place \"SKILL, SKILL\" \"BRANCH, BRANCH\". For every job: Small, Medium, Big. The branches: {', '.join(branches())}. The skills:", *(f"- {n}: {w}" for n, w in sorted(new.items()))] if new else []
+    if lost: say.append("These have a place in the tree but are not on this PC any more: " + ", ".join(lost) + ".")
+    return {"say": "\n".join(say)}
+
+
+def place(e):
+    F, known, d = skill_list.files(e.get("cwd", "")), branches(), placed()
+    if not e["names"] or not e["branches"]: return {"error": 'Right: /place "SKILL, SKILL" "BRANCH, BRANCH"'}
+    if bad := [n for n in e["names"] if n not in F]: return {"error": f"not on this PC: {', '.join(bad)}"}
+    if wrong := [b for b in e["branches"] if b not in known]: return {"error": f"no such branch: {', '.join(wrong)}. There are: {', '.join(known)}"}
+    for n in e["names"]: d[n] = list(dict.fromkeys([*d.get(n, []), *e["branches"]]))
+    os.makedirs(os.path.dirname(OWN), exist_ok=True); t = f"{OWN}.{os.getpid()}"
+    with open(t, "w", encoding="utf-8") as h: json.dump(d, h, ensure_ascii=False, indent=1)
+    patient(lambda: os.replace(t, OWN)); return {"placed": len(e["names"]), "left": len(homeless(e.get("cwd", "")))}
 
 
 def picked(answers):
@@ -33,10 +95,12 @@ def answers(e):
         if picked(e["answers"]) is None: return {"error": "these answers are no way through the questions"}
         os.makedirs(PROJECTS, exist_ok=True); t = f"{f}.{os.getpid()}"
         with open(t, "w", encoding="utf-8") as h: json.dump({"cwd": e["cwd"], "answers": e["answers"], "at": time.strftime("%Y-%m-%d %H:%M:%S")}, h, ensure_ascii=False)
-        os.replace(t, f); return {"answers": e["answers"]}
+        try: patient(lambda: os.replace(t, f))
+        finally: os.path.exists(t) and os.unlink(t)
+        return {"answers": e["answers"]}
     if not os.path.isfile(f): return {"answers": None}
     try:
-        with open(f, encoding="utf-8") as h: a = json.load(h)["answers"]
+        a = json.loads(patient(lambda: open(f, "rb").read()))["answers"]
         if picked(a) is not None: return {"answers": a}
     except (ValueError, KeyError, TypeError): pass
     os.replace(f, f + ".bad"); return {"answers": None, "error": f"the saved answers of this project could not be read; kept as {f}.bad"}
@@ -45,15 +109,20 @@ def answers(e):
 def skills(e):
     way = picked(e["answers"])
     if way is None: return {"error": "these answers are no way through the questions"}
-    F, when, put, gone = skill_list.files(e.get("cwd", "")), skill_list.when(e.get("cwd", "")), [], []
+    F, when, put, gone = skill_list.short(skill_list.files(e.get("cwd", ""))), skill_list.short(skill_list.when(e.get("cwd", ""))), [], []
     goal, keepers = current(e.get("sid")); names = list(dict.fromkeys([*(s for o in way for s in o["skills"]), *keepers]))
     for n in names:
         if n in e.get("loaded", []): continue
         try:
             with open(F[n], encoding="utf-8", errors="replace") as h: t = h.read()
-            put.append({"name": n, "text": f"SKILL {n} ({F[n]}), put in by Claude+ for this job: follow it.\n" + (t.split("---", 2)[-1].strip() if t.startswith("---") else t)})
+            put.append({"name": n, "text": f"SKILL {n}, put in by Claude+ for this job: follow it. A file it names: the command guide {n} FILE. Its programs run from {os.path.dirname(F[n])}\n".replace("\\", "/") + (t.split("---", 2)[-1].strip() if t.startswith("---") else t)})
         except (KeyError, OSError): gone.append(n)
-    more = [f"- {n}: {when[n]['when']}" for n in dict.fromkeys(s for o in way for s in o.get("more", [])) if n in when and n not in names]
+    more, line = [], lambda n: f"- {n}: {when[n]['when']}"
+    for n in dict.fromkeys([*names, *(s for o in way for s in o.get("more", []))]):      # a skill brings the parts that lie inside it
+        if n not in F: continue
+        if n not in names and n in when: more.append(line(n))
+        d = os.path.join(os.path.dirname(F[n]), "parts"); inside = sorted(k for k, f in F.items() if ":" not in k and k in when and os.path.dirname(os.path.dirname(f)) == d)
+        if inside: more += [f"Inside {n}, each a guide of its own, by the command guide NAME:", *map(line, inside)]
     return {"goal": goal, "put": put, "gone": gone, "more": more, "block": sorted({b for o in way for b in o.get("block", [])})}
 
 
@@ -112,7 +181,10 @@ def served(e):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["place"] and len(sys.argv) == 4:      # the command: python plus.py place "SKILL, SKILL" "BRANCH, BRANCH"
+        sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8"); cut = lambda t: [x.strip() for x in t.split(",") if x.strip()]; r = place({"cwd": os.environ.get("CLAUDEPLUS_CWD", ""), "names": cut(sys.argv[2]), "branches": cut(sys.argv[3])})
+        sys.exit(r["error"]) if "error" in r else print(f"{r['placed']} have their place. Without one: {r['left']}."); sys.exit()
     sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
-    try: r = {"answers": answers, "skills": skills, "served": served, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
+    try: r = {"answers": answers, "skills": skills, "served": served, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
     except Exception as x: r = {"error": f"{type(x).__name__}: {x}"}
     print(json.dumps(r, ensure_ascii=False))

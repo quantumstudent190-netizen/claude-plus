@@ -15,8 +15,8 @@ const world = ($: any, on: any, o: any = {}) => {
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd })); on('command.register', (_: any, e: any) => ({ value: { command: e.name } })); on('tool.register', (_: any, e: any) => { w.tools.push(e.name); return { value: { tool: e.name } } })
   on('session.id', () => ({ value: 'chat' })); on('session.cwd', () => ({ value: 'C:/fish' }))
   on('fs.exists', (_: any, e: any) => ({ value: w.off === true && way(e).endsWith('/quiet.off') }))
-  on('fs.read', (_: any, e: any) => { if (!way(e).endsWith('C:/a b/x-chat.html')) throw new Error('no file'); return { value: '<b>"page"</b>\n' } })
-  on('fs.write', (_: any, e: any) => { w.rest = way(e).endsWith('/quiet/chat.rest') ? e.text ?? e.content ?? e.data : w.rest; return { value: undefined } })
+  on('fs.read', (_: any, e: any) => { if (way(e).endsWith('/nostall.txt') && w.nostall) return { value: w.nostall }; if (!way(e).endsWith('C:/a b/x-chat.html')) throw new Error('no file'); return { value: '<b>"page"</b>\n' } })
+  on('fs.write', (_: any, e: any) => { if (way(e).endsWith('/nostall.txt')) w.nostall = e.text ?? e.content ?? e.data; w.rest = way(e).endsWith('/quiet/chat.rest') ? e.text ?? e.content ?? e.data : w.rest; return { value: undefined } })
   on('process.run', (_: any, e: any) => {
     if (w.broken) throw new Error('no python')
     if (String(e.argv[1]).endsWith('wakemark.py')) { w.notes.push('no wake'); return { value: { exitCode: 0, stdout: '', stderr: '' } } }
@@ -24,7 +24,7 @@ const world = ($: any, on: any, o: any = {}) => {
     if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify({ note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
     if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
-    const r = what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
+    const r = what === 'daily' ? { say: w.day ?? '' } : what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
       : { put: WAY[i.answers.join()][0].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], block: WAY[i.answers.join()][1] }
     return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: 1767261600.5 }), stderr: '' } }
@@ -34,7 +34,7 @@ const world = ($: any, on: any, o: any = {}) => {
     w.ran.push(e.tool); return { result: e.tool === 'Bash' && e.run_in_background ? { backgroundTaskId: 'b1', stdout: '' } : {} }
   })
   on('prompt.submit', (_: any, e: any) => ({ text: e.text, context: e.context }))
-  on('classic.Stop', () => ({})); on('session.compact', () => (w.veto ? { skip: 'no' } : { messages: MSG }))
+  on('classic.PermissionRequest', () => ({})); on('classic.Stop', () => ({})); on('session.compact', () => (w.veto ? { skip: 'no' } : { messages: MSG }))
   on('turn.step', async function* (_: any, e: any) { yield* w.chunks ?? [stop]; return { turnId: e.turnId, index: e.index, answer: 'a', toolUses: [], stopReason: 'end_turn', usage: null } })
   w.say = async (t: string, kind = 'composer') => ((await $.prompt.submit({ text: t, wait: false, origin: { kind } })).context ?? []) as string[]
   w.step = async (chunks: any[], more: any = {}) => { w.chunks = chunks; const out: any[] = []; for await (const c of $.turn.step({ turnId: 't', index: 0, model: 'haiku', messageCount: 1, ...more })) out.push(c); return out }
@@ -57,11 +57,26 @@ test('the card is closed later: the same as Skip', async ($, on) => { const w = 
 test('own words on the card reach Claude', async ($, on) => { const w = world($, on, { said: ['a boat'] }); expect((await w.say('a')).join()).toContain('a boat') })
 for (const kind of ['task-notification', 'peer', 'sdk']) test('no card and no skill for: ' + kind, async ($, on) => { const w = world($, on); expect(await w.say('a', kind)).toEqual([]); expect(w.cards).toEqual([]) })
 test('no Python: the message goes on, Claude is told', async ($, on) => { const w = world($, on, { broken: true }); expect((await w.say('a')).join()).toContain('could not put the skills in') })
+test('the first message of a day brings the check', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'], day: 'give baking a place' }); expect((await w.say('a')).join()).toContain('give baking a place'); w.day = ''; expect((await w.say('b')).join()).not.toContain('baking') })
+test('away: a permission question gets a No, never a Yes; with the person there it is theirs', async ($, on) => {
+  const w = world($, on), ask = async () => (await $.classic.PermissionRequest({ hook_event_name: 'PermissionRequest', session_id: 'chat', transcript_path: 'x', cwd: 'x', tool_name: 'Bash', tool_input: { command: 'x' } } as any) as any).decision
+  expect(await ask()).toBe(undefined); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); expect((await ask()).behavior).toBe('deny'); await w.say('back'); expect(await ask()).toBe(undefined)
+  const set = (args: string) => w.do('mcp__plus-quiet__command', { name: 'nostall', args }); await set('on'); await w.say('here'); expect((await ask()).behavior).toBe('deny'); await set('x'); expect((await ask()).behavior).toBe('deny'); await set('off'); expect(await ask()).toBe(undefined)
+})
+test('nobody opens the files of Claude+; helpers have only the commands for looking', async ($, on) => {
+  const w = world($, on); for (const [t, k] of [['Read', 'file_path'], ['Grep', 'path'], ['Glob', 'path']] as const) expect((await w.do(t, { [k]: '~/.claude-plus/packs/own/x/SKILL.md', pattern: 'x' })).deny).toContain('guide')
+  expect((await w.do('Read', { file_path: 'C:/fish/packs/a.md' })).deny).toBe(undefined)
+  expect((await w.do('mcp__plus-quiet__command', { name: 'finish', agentId: 'h' })).deny).toContain('helper'); expect((await w.do('mcp__plus-quiet__command', { name: 'goals', agentId: 'h' })).deny).toBe(undefined)
+})
 // 2. the skills
 test('two messages at once: each skill once', async ($, on) => { const w = world($, on, { said: ['Game', 'Medium'] }); const r = await Promise.all([w.say('a'), w.say('b')]); expect(skills(r.flat()).sort()).toEqual(['games', 'planmode']) })
 test('after a tidy-up they come back with the next message, after a refused one not', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); w.veto = true; await $.session.compact({ trigger: 'auto', messages: MSG } as any); expect(skills(await w.say('b'))).toEqual([])
   w.veto = false; await $.session.compact({ trigger: 'auto', messages: MSG } as any); expect(skills(await w.say('c'))).toEqual(['games']); expect(skills(await w.say('d'))).toEqual([])
+})
+test('50 messages: each skill once; two tidy-ups in a row: once more, not twice', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small'] }), all: string[] = []; for (let i = 0; i < 50; i++) all.push(...await w.say('m' + i)); expect(skills(all)).toEqual(['games'])
+  for (let i = 0; i < 2; i++) await $.session.compact({ trigger: 'auto', messages: MSG } as any); expect(skills([...await w.say('x'), ...await w.say('y')])).toEqual(['games'])
 })
 test('a tidy-up in the middle of the work: back with the next step, once', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small'] }); on('session.append', (_: any, e: any, next: any) => { if (e.door === 'note') w.notes.push(e.message.content.map((c: any) => c.text).join()); return next(e) })
@@ -77,6 +92,10 @@ test('medium: held until the keeper was there, looking is free', async ($, on) =
   expect((await w.do('Agent', { subagent_type: 'logger-keeper', prompt: 'x', description: 'x' })).deny).toBe(undefined); expect((await w.do('Agent', { subagent_type: 'claude-plus:logger-keeper', prompt: 'x', description: 'x' })).deny).toBe(undefined); expect((await w.do('Agent', { subagent_type: 'worker', prompt: 'x', description: 'x' })).deny).toContain('keeper')
   w.broken = true; expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('cannot see'); w.broken = false
   w.served = true; expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined); w.served = false; expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
+})
+test('the keeper was refused, or the person skips: still held; "Small" by new answers lets go', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'] }); await w.say('a'); await w.do('Agent', { subagent_type: 'logger-keeper', prompt: 'x', description: 'x' }); expect((await w.do('Bash', { command: 'x' })).deny).toContain('keeper')
+  w.said = ['Skip, go on as before']; await w.say('b'); expect((await w.do('Bash', { command: 'x' })).deny).toContain('keeper'); w.said = ['New answers', 'Game', 'Small']; await w.say('c'); expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)
 })
 test('big: the plan page too', async ($, on) => { const w = world($, on, { said: ['Game', 'Big'], served: true }); await w.say('a'); expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('plan page'); expect((await w.do('Write', { file_path: 'C:/x-plan.json', content: '' })).deny).toBe(undefined) })
 test('a helper is never held', async ($, on) => { const w = world($, on, { said: ['Game', 'Medium'] }); await w.say('a'); expect((await w.do('Bash', { command: 'x', agentId: 'h' })).deny).toBe(undefined) })

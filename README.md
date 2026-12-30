@@ -181,6 +181,8 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/diagram` | All of Claude+ as a diagram; click a part to open what is under it |
 | `/check [WHAT]` | A fresh helper checks the work against your words |
 | `/handover GOAL REPO` | Gives a goal to one helper, with its own folder and branch |
+| `/guide SKILL [FILE]` | The text of a skill, or of a file that belongs to it |
+| `/place "SKILL, SKILL" "BRANCH, BRANCH"` | Gives skills of yours a place in the questions of the card |
 | `/note "TITLE" "TEXT"` | Writes into the notebook |
 | `/find WORDS` | Searches notes, goals and all old chats |
 | `/timer WHEN TEXT` | Wakes this chat: 09:00, 35m, "friday 19:30" |
@@ -197,6 +199,7 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/rounds more` | A search for perfect may go on after round 5, up to 10 |
 | `/project` | What this chat is about: see or change your answers |
 | `/afk on or off` | You are away: Claude works alone and asks nothing |
+| `/nostall on or off` | Permission questions get a No by themselves in every chat, so nothing waits for you. Claude then takes another way or leaves that step. A Yes is never given for you: which steps pass without a question, you choose with the permission mode of Claude Code |
 
 `/plan` and `/usage` belong to the app itself, so ours are called `/planpage` and `/accounts`.
 

@@ -70,7 +70,7 @@ class T(unittest.TestCase):
     def test_a_home_with_a_space_asks_nobody(s):
         """the whole way of a real install, in a folder like C:/Users/J Doe: our own programs pass every guard, a change to Claude+ is still asked"""
         p = s.home / "J Doe/.claude-plus"; (p / "plugin/skills/ponytail").mkdir(parents=True); (p / "plugin/skills/ponytail/SKILL.md").write_text("x"); shutil.copytree(s.home / "hooks", p / "hooks"); shutil.copy(SRC / "run.py", p)
-        e = lambda **k: subprocess.run([sys.executable, str(p / "run.py"), *FOUR], input=json.dumps({"session_id": "x", "transcript_path": "", "cwd": str(s.home), **k}), env={**os.environ, "HOME": str(s.home), "USERPROFILE": str(s.home)}, capture_output=True, text=True, encoding="utf-8").stdout
+        e = lambda **k: subprocess.run([sys.executable, str(p / "run.py"), *FOUR], input=json.dumps({"session_id": "x", "transcript_path": "", "cwd": str(s.home), **k}), env={**os.environ, "HOME": str(p.parent), "USERPROFILE": str(p.parent)}, capture_output=True, text=True, encoding="utf-8").stdout
         does = lambda c: json.loads(e(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": c}) or "{}").get("hookSpecificOutput", {}).get("permissionDecision")
         s.assertIsNone(does("ls")); s.assertNotIn(does(f'python "{(p / "hooks/wakemark.py").as_posix()}" on'), ("ask", "deny"))
         s.assertEqual(does(f'rm "{(p / "hooks/door.py").as_posix()}"'), "ask"); s.assertEqual(does(f'python "{(p / "setup.py").as_posix()}" off door'), "ask")

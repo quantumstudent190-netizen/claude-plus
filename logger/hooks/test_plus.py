@@ -1,5 +1,5 @@
 """hooks/plus.py on a notebook and a projects folder of its own: never the real ones."""
-import json, os, sqlite3, subprocess, sys, tempfile, time
+import json, os, shutil, sqlite3, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 with tempfile.TemporaryDirectory() as d:
     db = os.path.join(d, "n b.db")
@@ -23,12 +23,32 @@ with tempfile.TemporaryDirectory() as d:
     f = os.path.join(env["CLAUDEPLUS_PROJECTS"], os.listdir(env["CLAUDEPLUS_PROJECTS"])[0])
     with open(f, "w") as h: h.write("{broken")
     r = do("answers", P); assert r["answers"] is None and "error" in r and os.path.isfile(f + ".bad"); assert do("answers", P) == {"answers": None}
+    with __import__("concurrent.futures").futures.ThreadPoolExecutor(8) as pool: list(pool.map(lambda i: do("answers", {**P, "answers": [*big[:2], ("Small", "Big")[i % 2], "No"]}), range(16)))      # chats of one project at the same moment: always one whole answer, never a half file
+    assert do("answers", P)["answers"][2] in ("Small", "Big") and not [x for x in os.listdir(env["CLAUDEPLUS_PROJECTS"]) if not x.endswith((".json", ".bad"))]
     # skills: each once, never one that is in memory, the blockers of the answers
     r = do("skills", {**P, "answers": big, "loaded": []}); names = [x["name"] for x in r["put"]] + r["gone"]
     assert len(names) == len(set(names)) == 10 and r["block"] == ["keeper", "plan"] and all(x["text"].strip() for x in r["put"]), names
     r2 = do("skills", {**P, "answers": big, "loaded": names[1:]}); assert [x["name"] for x in r2["put"]] + r2["gone"] == names[:1]
     assert do("skills", {**P, "answers": ["Program or other", "Only questions and texts"], "loaded": []})["block"] == []
     assert do("tree", {})["again"] in open(os.path.join(HERE, "..", "quiet", "hooks", "register.ts"), encoding="utf-8").read()      # afk_answer.py knows the card by this question
+    # a stranger's PC: the skills lie in the plugin, a part inside a bigger one; one of their own wins
+    home = os.path.join(d, "J Doe"); P2, C2 = os.path.join(home, ".claude-plus"), os.path.join(home, ".claude"); ROOT = os.path.dirname(HERE); shutil.copytree(HERE, P2 + "/hooks", ignore=shutil.ignore_patterns("*.db*", "__pycache__")); shutil.copytree(ROOT + "/packs", P2 + "/packs")
+    for n in ("one-piece", "ponytail", "good-habits", "ownership", "ponytail/parts/ponytail-review"): os.makedirs(f := f"{P2}/plugin/skills/{n}"); open(f + ("/GUIDE.md" if "parts" in n else "/SKILL.md"), "w").write(f"---\nname: x\ndescription: about it, ours\n---\nOURS {n}")
+    os.makedirs(C2 + "/plugins"); os.makedirs(C2 + "/skills/one-piece"); os.makedirs(C2 + "/skills/baking"); open(C2 + "/skills/baking/SKILL.md", "w").write("---\nname: x\ndescription: bakes the bread\n---\nB"); open(C2 + "/skills/one-piece/SKILL.md", "w").write("---\nname: x\ndescription: about it, theirs\n---\nTHEIRS"); json.dump({"plugins": {"claude-plus@claude-plus": [{"installPath": P2 + "/plugin"}]}}, open(C2 + "/plugins/installed_plugins.json", "w"))
+    r = subprocess.run([sys.executable, P2 + "/hooks/plus.py", "skills"], input=json.dumps({**P, "answers": ["Program or other", "New program", "Small", "No"], "loaded": []}), capture_output=True, text=True, encoding="utf-8", env={**env, "HOME": home, "USERPROFILE": home}); r = json.loads(r.stdout)
+    assert not r["gone"] and [x["name"] for x in r["put"]] == ["one-piece", "ponytail", "good-habits", "ownership"] and "THEIRS" in r["put"][0]["text"] and "OURS" in r["put"][1]["text"], r
+    assert any(x.startswith("- ponytail-review: ") for x in r["more"]) and "Inside ponytail, each a guide of its own, by the command guide NAME:" in r["more"], r["more"]
+    # the first message of a day: once, by one chat, only what has no place; a placed skill comes with its branch
+    at = lambda what, e: json.loads(subprocess.run([sys.executable, P2 + "/hooks/plus.py", what], input=json.dumps({**P, **e}), capture_output=True, text=True, encoding="utf-8", env={**env, "HOME": home, "USERPROFILE": home}).stdout)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as pool: said = [r["say"] for r in pool.map(lambda _: at("daily", {}), range(6))]
+    assert sorted(map(bool, said)) == [False] * 5 + [True] and "- baking: " in max(said) and "one-piece" not in max(said) and "ponytail-review" not in max(said), said
+    day = os.path.join(P2, "days"); assert os.listdir(day) == [time.strftime("%Y-%m-%d")]; os.rename(os.path.join(day, os.listdir(day)[0]), os.path.join(day, "2020-01-01")); assert "baking" in at("daily", {})["say"] and len(os.listdir(day)) == 1
+    assert "no such branch: Cake" in at("place", {"names": ["baking"], "branches": ["Cake"]})["error"] and "not on this PC: x" in at("place", {"names": ["x"], "branches": ["Small"]})["error"] and "error" in at("place", {"names": [], "branches": []})
+    assert at("place", {"names": ["baking"], "branches": ["Small", "Website"]})["left"] == 0; shutil.rmtree(day); assert at("daily", {})["say"] == ""
+    way = lambda size: at("skills", {"answers": ["Program or other", "New program", size, "No"], "loaded": []})["more"]; assert any(x.startswith("- baking: ") for x in way("Small")) and not any("baking" in x for x in way("Big"))
+    shutil.rmtree(C2 + "/skills/baking"); shutil.rmtree(day); assert "not on this PC any more: baking" in at("daily", {})["say"]
+    own = C2 + "/claude-plus/tree.json"; open(own, "w").write("[1"); assert "error" not in at("skills", {"answers": ["Program or other", "New program", "Small", "No"], "loaded": []}) and os.path.isfile(own + ".bad")
     # served: a goal or a step of a goal of this chat, from that moment on; the goals of other chats do not count
     G = "INSERT INTO goals(id, session, at, words, meaning) VALUES(?,?,?,'w','m')"; S = "INSERT INTO state(kind, key, value, at) VALUES('todo',?,'x',?)"; now = time.time(); served = lambda since: do("served", {"sid": "s", "since": since})["served"]
     put(G, (1, "s", now), (2, "other", now + 50)); assert served(now) and served(now - 1) and not served(now + 1)
