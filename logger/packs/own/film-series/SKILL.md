@@ -7,7 +7,7 @@ description: What stays the same from film to film (colours, letters, end card, 
 
 How a film is made stands in ONE place: skill `film-recipe`. `release-video` says which film and which facts. This one only keeps what connects the films.
 
-- **Stays:** colours, round letters, flat strong grounds, 120 beats a minute, the last scene (name, one line, address).
+- **Stays:** colours, round letters, flat strong grounds, the last scene (name, one line, address).
 - **New each time:** which shapes tell it, the order of flat and deep, the colours' order, the song. Shapes carry the story: no hero with eyes, no helpers, no drawn places.
 - Another product has its own colours and its own sign at the end. One product's film never names another.
 - **Feature film:** shows everything the product can do and stands on the site; brought up to date when a feature came or went. It is planned as a film of its own, with the table of film-recipe.

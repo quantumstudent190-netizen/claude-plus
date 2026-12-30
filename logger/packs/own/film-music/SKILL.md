@@ -16,7 +16,7 @@ Write one line for each, from the script and the real scenes:
 - **The turn**: the one moment everything leads to, and what is wrong just before it.
 - **How much there is to read.** Much text = fewer notes and no singing under it; the beat goes on.
 
-**First choice for a film: simply a cool, fast song.** Its beat is the speed of the picture: the film moves on that beat, never a slow song under a film that waits for it. A film made with the kit of film-recipe counts in 120 BPM: order the song at 114 to 126. Only a film with a beat of its own takes another tempo. Music and movement share one speed.
+**First choice for a film: simply a cool, fast song.** Its beat is the speed of the picture: the film moves on that beat, never a slow song under a film that waits for it. A film made with the kit of film-recipe takes the song's tempo as one number: `BPM` in its `src/core.js`. Music and movement share one speed.
 
 ## 2. Pick the family
 Starting points, not laws. The user's own words win. Take the fast end of a row; the slow rows only when the person asks for a calm film.
@@ -63,7 +63,7 @@ The person wants a calm song: that order alone tends to sound sad, so also ask f
 ## 6. Check the fit (Claude cannot hear)
 1. `python SOUND measure SONG@BPM...` (the BPM you ordered; without it soft songs are read 1.5 times too fast): tempo, where the reveal is, loudness before and after it, how steady the beat is. SOUND = `sound.py` in the folder of the skill make-music. Drop a song whose reveal is not clearly louder than its breath, or whose tempo is far from the order. A low steadiness means the tempo may be misread: say so.
 2. Move the song so that its reveal lands on the picture's reveal, not the film to the song.
-   Films made with film-recipe: its `scripts/fit.py` instead (brings a song of 114 to 126 BPM to exactly 120, with its comeback on the moment); below likeness 0.7 tell the user where the join may be heard.
+   Films made with film-recipe: its `scripts/fit.py` instead (puts its comeback on the moment, at exactly the film's tempo); below likeness 0.7 tell the user where the join may be heard.
 3. After the render compare every scene change with its beat: within 2 frames.
 4. **Always judge on the picture.** Send the user the film, not only the song. Send the other songs beside it.
 

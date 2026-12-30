@@ -192,9 +192,9 @@ export const register: Register = on => {
   }).catch(($, e, next) => (next.called ? next(e) : { deny: 'The blocker of Claude+ failed. Tell the person.' }))
 
   // Only ever No, and only while the person is away. Else, or when this fails, the question goes to them as always.
-  // A question card comes along here too, but it is no permission: hooks/afk_answer.py knows Claude's own ones, and the card of Claude+ always waits for a click.
+  // Two things come along here that are no permission: a question card (hooks/afk_answer.py knows Claude's own ones, the card of Claude+ waits for a click) and the yes to a plan.
   on('classic.PermissionRequest', async ($, e, next) => {
-    const r = await next(e); if (r.decision || e.tool_name === 'AskUserQuestion' || !(await gone($))) return r
+    const r = await next(e); if (r.decision || ['AskUserQuestion', 'ExitPlanMode'].includes(e.tool_name) || !(await gone($))) return r
     return { ...r, decision: { behavior: 'deny', message: 'The person is away and cannot allow this, so the answer is No. Take another way that needs no permission, never a trick around this one. None: leave this step, go on with the rest, and name it in the answer.' } }
   })
 

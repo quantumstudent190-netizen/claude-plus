@@ -61,7 +61,7 @@ test('the first message of a day brings the check', async ($, on) => { const w =
 test('away: a permission question gets a No, never a Yes; with the person there it is theirs', async ($, on) => {
   const w = world($, on), ask = async (tool_name = 'Bash') => (await $.classic.PermissionRequest({ hook_event_name: 'PermissionRequest', session_id: 'chat', transcript_path: 'x', cwd: 'x', tool_name, tool_input: { command: 'x' } } as any) as any).decision
   expect(await ask()).toBe(undefined); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); expect((await ask()).behavior).toBe('deny'); await w.say('back'); expect(await ask()).toBe(undefined)
-w.away = 'a game is open'; expect((await ask()).behavior).toBe('deny'); expect(await ask('AskUserQuestion')).toBe(undefined); w.away = ''; expect(await ask()).toBe(undefined); w.broken = true; expect(await ask()).toBe(undefined)
+w.away = 'a game is open'; expect((await ask()).behavior).toBe('deny'); for (const t of ['AskUserQuestion', 'ExitPlanMode']) expect(await ask(t)).toBe(undefined); w.away = ''; expect(await ask()).toBe(undefined); w.broken = true; expect(await ask()).toBe(undefined)
 })
 test('nobody opens the files of Claude+; helpers have only the commands for looking', async ($, on) => {
   const w = world($, on); for (const [t, k] of [['Read', 'file_path'], ['Grep', 'path'], ['Glob', 'path']] as const) expect((await w.do(t, { [k]: '~/.claude-plus/packs/own/x/SKILL.md', pattern: 'x' })).deny).toContain('guide')

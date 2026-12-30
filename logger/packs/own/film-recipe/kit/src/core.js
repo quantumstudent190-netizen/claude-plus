@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 export { THREE };
 
+// BPM: the tempo of the finished song, the one place where it stands (scripts/fit.py reads it here). 120 belongs to the example film.
 export const W = 1920, H = 1080, BPM = 120, B = 60 / BPM, BEATS = 60, DUR = B * BEATS;
 const LENS = 2400, SHUTTER = 1 / 60, DEG = 180 / Math.PI;
 
