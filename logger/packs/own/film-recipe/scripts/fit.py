@@ -1,22 +1,25 @@
-"""python fit.py SONG OUT.wav FILM_DROP FILM_LENGTH [MOMENT|0 [KEEP]]   makes a song fit a film of 120 BPM (seconds):
+"""python fit.py SONG@BPM OUT.wav FILM_DROP FILM_LENGTH [MOMENT|0 [KEEP]]   makes a song fit a film of 120 BPM (seconds):
 its speed becomes exactly 120, whole bars are repeated or left out before and after the big moment where both sides sound most alike,
 MOMENT = which comeback, in seconds at 120 BPM as this program lists them (0 = the strongest);
 KEEP = seconds after the big moment that stay as they are (a second stop and hit that shall land on the end card);
 so that the big moment lies on FILM_DROP and the song's own last chord ends the film. Then lay the film's sounds over it (SKILL.md, step 7), and
 python fit.py finish MIX.wav OUT.wav   sets the finished sound to -14 LUFS"""
-import subprocess, sys
+import re, subprocess, sys
 import numpy as np
 SR, HOP, BPM = 48000, 480, 120
 def read(p, *af): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), *(("-af", ",".join(af)) if af else ()), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
 def spectrum(m, n=2048): p = np.pad(m, (n // 2, n)); w = np.hanning(n); return np.array([np.abs(np.fft.rfft(p[i:i + n] * w)) for i in range(0, len(m), HOP)])
 def onsets(s): s = np.log1p(60 * s); o = np.maximum(0, np.diff(s, axis=0, prepend=s[:1])).sum(1); return np.maximum(o - np.convolve(o, np.ones(60) / 60, "same"), 0)
 def beat_power(o, bpm): t = np.arange(len(o)) * HOP / SR; return abs(np.sum(o * np.exp(-2j * np.pi * t * bpm / 60))) / (o.sum() + 1e-9)
-def speed(o):
-    """beats a minute near the ordered speed; whole and half beats are counted together, so off-beat music is read right"""
-    c = np.arange(BPM * .94, BPM * 1.06, .02); s = [beat_power(o, b) + beat_power(o, 2 * b) for b in c]; i = int(np.argmax(s))
-    w = np.arange(60, 200, .2); p = np.array([beat_power(o, b) + beat_power(o, 2 * b) for b in w]); far = np.all([abs(w / c[i] - r) > .04 for r in (.5, .75, 1, 4 / 3, 1.5, 2)], axis=0) & ((w < c[0]) | (w > c[-1])); j = int(np.argmax(np.where(far, p, 0)))
-    if p[j] > 1.6 * s[i] or i in (0, len(c) - 1): sys.exit(f"REFUSED: this song has another speed than the film ({BPM} beats a minute). Order it at {BPM * .95:.0f} to {BPM * 1.05:.0f}.")
-    return float(c[i]), float(s[i])
+def ordered(song):
+    """SONG@BPM: the speed you ordered. A program cannot tell it from the sound alone (a swinging 80 looks like a 120), so it is said, never guessed"""
+    name, _, b = song.rpartition("@")
+    if not name or not re.fullmatch(r"\d{2,3}(\.\d+)?", b): sys.exit("REFUSED: say the speed you ordered: SONG@BPM, for example song.wav@120")
+    if not BPM * .95 <= float(b) <= BPM * 1.05: sys.exit(f"REFUSED: a song of {b} beats a minute does not fit a film of {BPM}. Order it at {BPM * .95:.0f} to {BPM * 1.05:.0f}.")
+    return name, float(b)
+def speed(o, near):
+    """the exact beats a minute, up to 4 % beside the ordered speed; whole and half beats are counted together, so off-beat music is read right"""
+    c = np.arange(near * .96, near * 1.04, .02); s = [beat_power(o, b) + beat_power(o, 2 * b) for b in c]; i = int(np.argmax(s)); return float(c[i]), float(s[i])
 def loud(x, t, d): a = x[max(0, int(t * SR)):int((t + d) * SR)]; return 20 * np.log10(np.sqrt((a ** 2).mean()) + 1e-6)
 def big_moments(x, near=None):
     """(rise in dB, second) of every comeback after a quiet second, strongest first; near = only there, to the exact hundredth"""
@@ -50,8 +53,8 @@ def finish(src, out):
     print(f"{out}: {now} LUFS")
 if __name__ == "__main__":
     if sys.argv[1] == "finish": finish(*sys.argv[2:4]); raise SystemExit
-    song, out, drop, length = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4]); given = float(sys.argv[5]) if len(sys.argv) > 5 else 0; keep = float(sys.argv[6]) if len(sys.argv) > 6 else 3.9
-    x = read(song); v, sure = speed(onsets(spectrum(x.mean(1)))); x = read(song, f"atempo={BPM / v:.6f}") if abs(v / BPM - 1) > .0005 else x
+    (song, near), out, drop, length = ordered(sys.argv[1]), sys.argv[2], float(sys.argv[3]), float(sys.argv[4]); given = float(sys.argv[5]) if len(sys.argv) > 5 else 0; keep = float(sys.argv[6]) if len(sys.argv) > 6 else 3.9
+    x = read(song); v, sure = speed(onsets(spectrum(x.mean(1))), near); x = read(song, f"atempo={BPM / v:.6f}") if abs(v / BPM - 1) > .0005 else x
     found = big_moments(x); d = big_moments(x, given)[0][1] if given else found[0][1]; print("comebacks (dB, second at 120 BPM):", found)
     print(f"speed {v:.2f} (sureness {sure:.2f}), big moment at {d:.2f} s of {len(x) / SR:.2f} s; before it {loud(x, d - 1, .9):.0f} dB, after it {loud(x, d, 2):.0f} dB")
     front, back = x[:int(d * SR)], x[int(d * SR):]

@@ -21,6 +21,8 @@ Write one line for each, from the script and the real scenes:
 ## 2. Pick the family
 Starting points, not laws. The user's own words win. Take the fast end of a row; the slow rows only when the person asks for a calm film.
 
+For a film made with the kit of film-recipe take only the sound from this table: its tempo is always 114 to 126.
+
 | The film is | Sound | Tempo |
 |---|---|---|
 | Warm, crafted, elegant object | felt piano, strings, harp, round sub bass | 90 to 106 |
