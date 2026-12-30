@@ -188,6 +188,6 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8"); cut = lambda t: [x.strip() for x in t.split(",") if x.strip()]; r = place({"cwd": os.environ.get("CLAUDEPLUS_CWD", ""), "names": cut(sys.argv[2]), "branches": cut(sys.argv[3])})
         sys.exit(r["error"]) if "error" in r else print(f"{r['placed']} have their place. Without one: {r['left']}."); sys.exit()
     sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
-    try: r = {"answers": answers, "skills": skills, "served": served, "away": lambda e: {"why": places.away()}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
+    try: r = {"answers": answers, "skills": skills, "served": served, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
     except Exception as x: r = {"error": f"{type(x).__name__}: {x}"}
     print(json.dumps(r, ensure_ascii=False))

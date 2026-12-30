@@ -24,7 +24,7 @@ const world = ($: any, on: any, o: any = {}) => {
     if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify(w.list ? Object.fromEntries(w.list.map((n: string) => [n, { hint: '', about: 'x' }])) : { note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
     if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); if (w.page === 'broken' && e.argv[3] === 'pstatus') return { value: { exitCode: 1, stdout: '', stderr: 'no page' } }; return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
-    const r = what === 'away' ? { why: w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
+    const r = what === 'away' ? { why: w.front ? '' : JSON.parse(e.init?.stdin ?? e.stdin).afk ? 'said' : w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
       : { put: WAY[i.answers.join()][0].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], block: WAY[i.answers.join()][1] }
     return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: 1767261600.5 }), stderr: '' } }
@@ -148,7 +148,8 @@ test('away, by /afk or by a game: Claude decides, the same question asked again 
   const other = { questions: [{ ...q.questions[0], question: 'y?' }] }, open = async (x: any) => { w.said.unshift('a'); const r = (await w.do('AskUserQuestion', x)).deny; if (r) w.said.shift(); return r }
   w.cards = []; expect(await open(q)).toContain('Decide yourself'); expect(w.cards.length).toBe(0); expect(await open(q)).toBe(undefined); expect(w.cards.length).toBe(1)
   w.away = 'a game is open'; await w.say('b'); expect(w.cards.length).toBe(2); expect(await open(other)).toContain('Decide yourself'); expect(await open(other)).toBe(undefined); expect(await open(other)).toContain('Decide yourself')
-  w.away = ''; expect(await open({ questions: [{ ...q.questions[0], question: 'z?' }] })).toBe(undefined)
+  w.front = true; await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); const z = (n: string) => ({ questions: [{ ...q.questions[0], question: n }] }); expect(await open(z('f?'))).toBe(undefined); w.front = false; expect(await open(z('g?'))).toContain('Decide yourself')      // Claude in front: there, also after /afk; another window: away again
+  w.away = ''; await w.say('c'); expect(await open(z('z?'))).toBe(undefined)
 })
 test('away: a tidy-up does not take it out of memory, and it comes back once; back again: not', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small', 'Skip, go on as before'] }); on('session.append', (_: any, e: any, next: any) => { if (e.door === 'note') w.notes.push(...e.message.content.map((c: any) => c.text)); return next(e) }); await start($); await w.say('a')

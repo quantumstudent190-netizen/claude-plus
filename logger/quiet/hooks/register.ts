@@ -59,10 +59,10 @@ async function undone($: any): Promise<string> {
   } catch { return '' }
 }
 
-// Is the person away? They said so (/afk), or the PC tells it: no key, mouse, controller or message for 10 minutes, or a game is open (hooks/places.py). It cannot be seen: they are there.
+// Is the person away? They said so (/afk), or the PC tells it: no key, mouse, controller or message for 10 minutes, or a game is open (hooks/places.py). Claude in front and a key or the mouse just used: they are there all the same. It cannot be seen: what they said counts.
 async function gone($: any): Promise<boolean> {
-  if ((await read($, chat)).afk) return true
-  try { return !!JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'away'], { stdin: '{}', timeoutMs: 20000 })).stdout).why } catch { return false }
+  const { afk } = await read($, chat)
+  try { return !!JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'away'], { stdin: JSON.stringify({ afk }), timeoutMs: 20000 })).stdout).why } catch { return afk }
 }
 
 async function rest($: any, word: string) { try { await $.fs.write(`${PLUS}quiet/${await $.session.id()}.rest`, word) } catch { /* then nobody looks for signs of life */ } }

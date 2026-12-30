@@ -45,10 +45,34 @@ def game():
     except Exception: return ""
 
 
-def away(most=10):
-    """why the person is not there, or "": a game is open, or for so many minutes no key, no mouse, no controller and no message in any chat (a phone counts too)"""
-    if g := game(): return f"a game is open ({g})"
+def front():
+    """the number of the program whose window is in front, 0 = nobody can say (Linux without X)"""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+            u = ctypes.windll.user32; u.GetForegroundWindow.restype = wintypes.HWND; pid = wintypes.DWORD()
+            u.GetWindowThreadProcessId(wintypes.HWND(u.GetForegroundWindow()), ctypes.byref(pid)); return pid.value
+        run = lambda *a: subprocess.run(a, capture_output=True, text=True, timeout=3).stdout
+        if sys.platform == "darwin": return int(run("lsappinfo", "info", "-only", "pid", run("lsappinfo", "front").strip()).split("=")[1])
+        return int(run("xprop", "-id", run("xprop", "-root", "_NET_ACTIVE_WINDOW").split()[-1], "_NET_WM_PID").split("=")[1])
+    except (OSError, ValueError, IndexError, AttributeError, subprocess.SubprocessError): return 0
+
+
+def with_claude():
+    """is Claude in front? The front window belongs to a program this one was started by: the app, the terminal or the editor Claude runs in. Not the desktop, which starts everything"""
+    try:
+        import psutil
+        pid = front(); return pid > 1 and any(x.pid == pid for x in psutil.Process().parents() if x.name().lower() not in ("explorer.exe", "launchd", "systemd", "gnome-shell"))
+    except Exception: return False
+
+
+def away(most=10, said_so=False):
+    """why the person is not there, or "": they said so (/afk), a game is open, or for so many minutes no key, no mouse, no controller and no message in any chat (a phone counts too). Claude in front and a key or the mouse used within that time: they are there, whatever else"""
     m = idle_minutes()
+    if m < most and with_claude(): return ""
+    if said_so: return "they said so (/afk)"
+    if g := game(): return f"a game is open ({g})"
     if m < most: return ""
     said = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "quiet", "said")
     try: m = min(m, (time.time() - os.path.getmtime(said)) / 60)

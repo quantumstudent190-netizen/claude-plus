@@ -198,7 +198,7 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/finish` | The end of a job: checks that all is done, makes the status page, opens the way for the answer |
 | `/rounds more` | A search for perfect may go on after round 5, up to 10 |
 | `/project` | What this chat is about: see or change your answers |
-| `/afk on or off` | You are away: Claude works alone and asks only what is crucial. No key, mouse, controller or message for 10 minutes, or an open game: then permission questions get a No, and Claude decides its own questions itself |
+| `/afk on or off` | You are away: Claude works alone and asks only what is crucial. No key, mouse, controller or message for 10 minutes, or an open game, counts as away too: then permission questions get a No, and Claude decides its own questions itself. Claude's window in front and a key or the mouse just used: you are there, whatever else is open |
 
 **What counts as a game:** on Windows a program in the folder of a game shop (Steam, Epic, Xbox, Riot, GOG), or one that Windows itself knows as a game; on Linux and macOS a program in Steam's folder. A tool in such a folder is taken for a game by mistake? `python ~/.claude-plus/watchdog/containers.py nogame NAME`; a game that is not found: `game NAME`. On Linux the 10 minutes work with GNOME only, controllers count on Windows only.
 
