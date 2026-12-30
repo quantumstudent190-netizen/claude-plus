@@ -29,6 +29,7 @@ const OURS = new RegExp(`^${PLUS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(plugin/
 
 const AWAY = 'The person is away. Ask nothing, not even where a skill says to ask: take the best way yourself, rather too much than something missing, and note it as "chosen for you". Paying, publishing or deleting without their yes, passwords and codes still wait.'
 
+let remind = false      // a tidy-up took the words about being away out of memory
 const OPEN = '<answer>', SHUT = '</answer>'
 const reader = () => {      // gives back the part of a piece that may be shown; a mark may come in many pieces
   let held = '', inside = false
@@ -199,7 +200,7 @@ export const register: Register = on => {
   // A tidy-up takes the skills out of memory, and that the person is away: both come back with the next step, or with the next message.
   on('session.compact', async ($, e, next) => {
     const r = await next(e)
-    if (e.agentId === undefined && e.trigger !== 'precompute' && r.skip === undefined) await update($, chat, v => ({ ...v, loaded: [], tidied: true }))
+    if (e.agentId === undefined && e.trigger !== 'precompute' && r.skip === undefined) { remind = true; await update($, chat, v => ({ ...v, loaded: [], tidied: true })) }
     return r
   })
   on('session.end', async ($, e, next) => { if (e.reason === 'clear') await update($, chat, () => NEW); return next(e) })
@@ -210,7 +211,7 @@ export const register: Register = on => {
     if (main && resting) { resting = false; await rest($, '0') }
     if (main) try {
       const c = await read($, chat)
-      if (c.tidied && c.afk) { await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: AWAY }] } }); if (!c.answers) await update($, chat, v => ({ ...v, tidied: false })) }
+      if (remind) { remind = false; if (c.afk) await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: AWAY }] } }).catch(() => {}) }      // once, whatever happens to the skills
       if (c.tidied && c.answers) {
         const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'skills'], { stdin: JSON.stringify({ sid: await $.session.id(), cwd: await $.session.cwd(), answers: c.answers, loaded: c.loaded }), timeoutMs: 20000 })).stdout)
         await update($, chat, v => ({ ...v, tidied: false, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))

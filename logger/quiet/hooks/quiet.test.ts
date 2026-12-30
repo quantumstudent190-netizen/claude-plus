@@ -138,6 +138,10 @@ test('away: a tidy-up does not take it out of memory, and it comes back once; ba
   const away = () => w.notes.filter((t: string) => t.includes('is away')).length, tidy = async () => { await $.session.compact({ trigger: 'auto', messages: MSG } as any); await w.step([stop], { index: 4 }); await w.step([stop], { index: 5 }) }
   await tidy(); expect(away()).toBe(0); await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); await tidy(); expect(away()).toBe(1); await tidy(); expect(away()).toBe(2); await w.say('b'); await tidy(); expect(away()).toBe(2)
 })
+test('away and the skills cannot come back: the words come once, not with every step', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small'] }); on('session.append', (_: any, e: any, next: any) => { if (e.door === 'note') w.notes.push(...e.message.content.map((c: any) => c.text)); return next(e) }); await start($); await w.say('a')
+  await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); w.broken = true; await $.session.compact({ trigger: 'auto', messages: MSG } as any); for (let i = 1; i < 21; i++) await w.step([stop], { index: i }); expect(w.notes.filter((t: string) => t.includes('is away')).length).toBe(1)
+})
 test('the plan page opens a big job', async ($, on) => { const w = world($, on, { said: ['Game', 'Big'], served: true }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined) })
 test('the end of a medium job: only after finish, and finish only when all is done', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Medium'], served: true, goals: [7] }), finish = () => w.do('mcp__plus-quiet__command', { name: 'finish' }) as Promise<any>
