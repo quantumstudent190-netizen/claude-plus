@@ -14,7 +14,7 @@ Write one line for each, from the script and the real scenes:
 - **Feeling of the product**, 2 or 3 words (warm, precise, playful). Not the energy of the edit.
 - **Matter on screen**: what it is made of and how it moves (soft rope turning slowly; glass; fast screens).
 - **The turn**: the one moment everything leads to, and what is wrong just before it.
-- **How much there is to read.** Much text = fewer notes, no singing, a calm middle.
+- **How much there is to read.** Much text = fewer notes and no singing under it; the beat goes on.
 
 **First choice for a film: simply a cool, fast song.** Its beat is the speed of the picture: the film moves on that beat, never a slow song under a film that waits for it. A film made with the kit of film-recipe counts in 120 BPM: order the song at 114 to 126. Only a film with a beat of its own takes another tempo. Music and movement share one speed.
 

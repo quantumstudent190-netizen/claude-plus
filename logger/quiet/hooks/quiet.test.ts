@@ -22,7 +22,7 @@ const world = ($: any, on: any, o: any = {}) => {
     if (String(e.argv[1]).endsWith('wakemark.py')) { w.notes.push('no wake'); return { value: { exitCode: 0, stdout: '', stderr: '' } } }
     const what = e.argv[2]
     if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify({ note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
-    if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
+    if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); if (w.page === 'broken' && e.argv[3] === 'pstatus') return { value: { exitCode: 1, stdout: '', stderr: 'no page' } }; return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
     const r = what === 'away' ? { why: w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
@@ -132,6 +132,16 @@ test('the end of a medium job: only after finish, and finish only when all is do
   await start($); await w.say('a'); await w.do('Edit', { file_path: 'x' }); expect((await finish()).isError).toBe(true); w.goals = []
   expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]); expect(await w.end()).toContain('finish'); expect((await finish()).result).toContain('<answer>'); expect(w.commands).toEqual([['pstatus', '']])
   expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined); expect(w.notes).toEqual(['no wake'])
+})
+test('the end: held by a running job and by an open goal, a broken page is said, twice in a row works twice', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'], served: true, jobs: ['build'] }), finish = () => w.do('mcp__plus-quiet__command', { name: 'finish' }) as Promise<any>
+  await start($); await w.say('a'); await w.do('Edit', { file_path: 'x' }); let r = await finish(); expect(r.isError).toBe(true); expect(r.result).toContain('build'); expect(w.commands).toEqual([])
+  w.jobs = []; w.goals = [7]; r = await finish(); expect(r.isError).toBe(true); expect(r.result).toContain('7'); w.goals = []; w.page = 'broken'; r = await finish(); expect(r.isError).toBe(undefined); expect(r.result).toContain('could not be made'); expect((await w.step(ANSWER)).length).toBe(3)
+  w.page = ''; for (let i = 0; i < 2; i++) { r = await finish(); expect(r.isError).toBe(undefined); expect(r.result).toContain('<answer>') } expect(w.commands.length).toBe(3); expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined)
+})
+test('a restart, then a tidy-up: the skills are back once, not twice', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small'] }); await start($); await w.say('a'); await start($); expect(skills(await w.say('b'))).toEqual([])
+  await $.session.compact({ trigger: 'auto', messages: MSG } as any); await start($); expect(skills([...await w.say('c'), ...await w.say('d')])).toEqual(['games'])
 })
 test('round 6 is held, "rounds more" lets it go on to 10, a new search begins at 5', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small'] }), go = async (n: number) => (await w.do('Agent', { description: `Round ${n}: look`, prompt: 'x', subagent_type: 'worker' })).deny; await start($); await w.say('a')

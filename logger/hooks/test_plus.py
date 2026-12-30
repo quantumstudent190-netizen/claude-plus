@@ -20,6 +20,10 @@ with tempfile.TemporaryDirectory() as d:
     assert do("answers", {**P, "answers": big}) == {"answers": big} == do("answers", P)
     for bad in ([], ["Big"], big[:3], big + ["No"], ["x"] * 4): assert "error" in do("answers", {**P, "answers": bad}), bad
     assert do("answers", P) == {"answers": big} and do("answers", {"cwd": d}) == {"answers": None}
+    # chats without a folder: the app gives each one an empty folder of its own, so none takes the answers of another
+    S = [{"cwd": os.path.join(d, "scratch-workspaces", x, "scratch-2026-12-30-" + x)} for x in "ab"]; talk = ["Program or other", "Only questions and texts"]
+    assert do("answers", S[0]) == {"answers": None} and do("answers", {**S[0], "answers": talk}) == {"answers": talk} == do("answers", S[0]) and do("answers", S[1]) == {"answers": None} and do("answers", P) == {"answers": big}
+    os.unlink(max((os.path.join(env["CLAUDEPLUS_PROJECTS"], x) for x in os.listdir(env["CLAUDEPLUS_PROJECTS"])), key=os.path.getmtime))
     f = os.path.join(env["CLAUDEPLUS_PROJECTS"], os.listdir(env["CLAUDEPLUS_PROJECTS"])[0])
     with open(f, "w") as h: h.write("{broken")
     r = do("answers", P); assert r["answers"] is None and "error" in r and os.path.isfile(f + ".bad"); assert do("answers", P) == {"answers": None}
