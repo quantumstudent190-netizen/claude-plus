@@ -13,7 +13,10 @@ def onsets(s): s = np.log1p(60 * s); o = np.maximum(0, np.diff(s, axis=0, prepen
 def beat_power(o, bpm): t = np.arange(len(o)) * HOP / SR; return abs(np.sum(o * np.exp(-2j * np.pi * t * bpm / 60))) / (o.sum() + 1e-9)
 def speed(o):
     """beats a minute near the ordered speed; whole and half beats are counted together, so off-beat music is read right"""
-    c = np.arange(BPM * .94, BPM * 1.06, .02); s = [beat_power(o, b) + beat_power(o, 2 * b) for b in c]; i = int(np.argmax(s)); return float(c[i]), float(s[i])
+    c = np.arange(BPM * .94, BPM * 1.06, .02); s = [beat_power(o, b) + beat_power(o, 2 * b) for b in c]; i = int(np.argmax(s))
+    w = np.arange(60, 200, .2); p = np.array([beat_power(o, b) + beat_power(o, 2 * b) for b in w]); far = np.all([abs(w / c[i] - r) > .04 for r in (.5, .75, 1, 4 / 3, 1.5, 2)], axis=0) & ((w < c[0]) | (w > c[-1])); j = int(np.argmax(np.where(far, p, 0)))
+    if p[j] > 1.6 * s[i] or i in (0, len(c) - 1): sys.exit(f"REFUSED: this song has another speed than the film ({BPM} beats a minute). Order it at {BPM * .95:.0f} to {BPM * 1.05:.0f}.")
+    return float(c[i]), float(s[i])
 def loud(x, t, d): a = x[max(0, int(t * SR)):int((t + d) * SR)]; return 20 * np.log10(np.sqrt((a ** 2).mean()) + 1e-6)
 def big_moments(x, near=None):
     """(rise in dB, second) of every comeback after a quiet second, strongest first; near = only there, to the exact hundredth"""

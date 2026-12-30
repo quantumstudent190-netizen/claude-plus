@@ -26,5 +26,11 @@ S = "/steamapps/common/" if c.POSIX else "\\steamapps\\common\\"
 assert ok("hades", f"d:{S}hades") and ok("steamworlddig", f"d:{S}steamworlddig") and not any(ok(n, f"d:{S}{n}") for n in ("blender", "obs64", "aseprite", "krita")) and not ok("crashhandler", f"d:{S}crash") and not ok("steam", "c:/program files/steam/steam") and not ok("steamwebhelper", "c:/program files/steam/bin/steamwebhelper") and not ok("notepad", "c:\\notepad.exe") and not ok("x", "")
 if not c.POSIX: assert ok("elite64", r"d:\odd\elite64.exe") and not ok("robloxstudiobeta", r"c:\x\robloxstudiobeta.exe")
 conf = c.config; c.config = lambda: {**conf(), "nogames": ["hades"]}; assert not ok("hades", f"d:{S}hades"); c.config = conf
+class P:      # one open program whose name begins like a game of the list
+    info = {"name": "forzatool.exe"}
+    def exe(self): return "/opt/x/forzatool"
+real = c.psutil.process_iter; c.psutil.process_iter = lambda *a, **k: [P()]
+for no, want in (([], "forzatool"), (["forzatool"], "")): c.config = lambda: {**conf(), "games": ["forza"], "nogames": no}; assert c.playing() == want, (no, c.playing())      # your own "no" wins
+c.config = conf; c.psutil.process_iter = real
 asked = []; c.is_game("explorer", lambda: asked.append(1) or ""); assert not asked      # the slow question is only asked when it matters
 print("ALL OK")

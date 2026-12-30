@@ -18,6 +18,8 @@
 - Games are also found by what Windows itself knows as a game; tools for making games (Roblox Studio) are none.
 - Every skill that models, paints or lights something points at the one about realism.
 - New skill `ownership`: the proof that a work is yours (history, dates, licences of parts by others, what stays secret), loaded with every project.
+- Changed: only words and thoughts wait for the end. Pictures, sent files, phone notices and question cards come at once.
+- Gone with the questions at the door: the check of task list, notes and texts at every 12th action, and the proof that a skill was loaded. The keeper checks the result instead. "Nothing left out" now looks in 23 places; the log of the door was the 24th.
 - Gone: "hints only" (`setup.py strict off`). The guards hold in the same way on every PC.
 
 ## 3.5.0

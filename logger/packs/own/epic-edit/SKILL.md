@@ -1,6 +1,6 @@
 ---
 name: epic-edit
-description: Cuts a film like the epic fan edits people make of one great scene and one song - long build, breath, a drop that gives chills, long hold. Use for "epic edit", "sick edit", "cinematic edit", "make it epic", "like those edits", fan edit, AMV, velocity edit, and for every reveal, launch or trailer video after the story is written and before it is rendered.
+description: Cuts a film like the epic fan edits people make of one great scene and one song - long build, breath, a drop that gives chills, one last shot. Use for "epic edit", "sick edit", "cinematic edit", "make it epic", "like those edits", fan edit, AMV, velocity edit, and for every reveal, launch or trailer video after the story is written and before it is rendered.
 ---
 
 # Epic edit
@@ -26,7 +26,7 @@ For product reveals: velocity. Emotional only when the person asks for a calm fi
 | Part | Share | Rule |
 |---|---|---|
 | Build | about a third | long shots, each one closer than the last; the trouble grows |
-| Breath | 2 to 4 beats | no words, nearly no sound, one small movement goes on (never a dead picture) |
+| Breath | 2 to 4 beats | no words, the song nearly silent, one small movement goes on with its own quiet sound (never a dead picture) |
 | **The moment** | 12 beats | biggest change of picture and sound on ONE frame; picture first, words 1 beat later |
 | Climb | shots get shorter: 8, 6, 6, 8 beats | one thought each, nothing to read twice |
 | Hold | 12 to 16 beats | one last slow shot, name, link, the song's real last chord |

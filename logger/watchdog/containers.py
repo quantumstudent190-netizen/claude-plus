@@ -62,7 +62,7 @@ NO_PLAY = ("studio", "editor", "sdk", "blender", "obs32", "obs64", "aseprite", "
 N = os.cpu_count() or 1
 OURS = str(HOME.parent).lower() + os.sep
 POSIX, MAC = os.name != "nt", sys.platform == "darwin"
-if POSIX: NORMAL, BELOW, IDLE = 0, 5, 10; GAME_DIRS = ("/steamapps/common/",)
+if POSIX: NORMAL, BELOW, IDLE = 0, 5, 10; GAME_DIRS = ("/steamapps/common/",)      # Linux and macOS: Steam only
 else: NORMAL, BELOW, IDLE = psutil.NORMAL_PRIORITY_CLASS, psutil.BELOW_NORMAL_PRIORITY_CLASS, psutil.IDLE_PRIORITY_CLASS; ntdll = ctypes.WinDLL("ntdll")
 CLAUDE_APP = ("/claude-desktop/", "/claude.app/")      # the app itself on Linux and macOS, not the command line
 
@@ -197,7 +197,7 @@ def playing():
         def path(p=p):
             try: return p.exe().lower()
             except (psutil.Error, OSError): return ""
-        if named and name.startswith(named) or is_game(name, path): return name
+        if named and name.startswith(named) and name not in config()["nogames"] or is_game(name, path): return name
     return ""
 
 
@@ -280,7 +280,7 @@ class Containers:
             if POSIX and self.kin.get(pid, (0, ""))[:2] == (born, "claude"): family = "claude"      # its parent ended and the system took it over: still Claude's
             if pid in jobs or (ppid in work and parent and parent[2] <= born): work.add(pid)
             if session != mine or pid == self.me: b = "windows"
-            elif any(name.startswith(g) for g in c["games"]): b = "game"
+            elif any(name.startswith(g) for g in c["games"]) and name not in c["nogames"]: b = "game"
             elif name in c["limits"] and name not in ("claude", "apps"): b = name
             elif name.startswith("steam") and is_game(name, lambda: self.path(pid, born)): b = "game"
             elif name.startswith(WINDOWS): b = "windows"
