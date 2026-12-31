@@ -526,7 +526,7 @@ def uninstall(everything):
     if came.get("market") and not any(n.endswith("@claude-plugins-official") for n in read(CLAUDE / "plugins/installed_plugins.json").get("plugins", {})): claude("marketplace", "remove", "claude-plugins-official", need=False)
     remover = PLUS / "switcher-uninstall.ps1"
     if WINDOWS and remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
-        if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print((T("The account switcher could not be removed; run") + " ") + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
+        if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover), "-Said", T("Claude Account Switcher removed.")], stdin=subprocess.DEVNULL).returncode: print((T("The account switcher could not be removed; run") + " ") + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
     s = read(CLAUDE / "settings.json"); before = json.dumps(s)
     for k, v in was.get("settings", {}).items():                         # only what we added and you did not change since
         if k.startswith("env."):

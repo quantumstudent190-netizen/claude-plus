@@ -154,7 +154,7 @@ export const register: Register = on => {
       const list = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'list'], { timeoutMs: 20000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })).stdout) as Record<string, { hint: string; about: string; en?: string }>
       for (const [name, c] of Object.entries(list)) try { await $.command.register({ name, description: c.about, ...(c.hint ? { argumentHint: c.hint } : {}) }); mine.add(name) } catch { /* the app has a command of this name */ }
       await $.tool.register({ name: 'command', description: `The commands of Claude+: a program does what is done the same way each time. Use them instead of doing it by hand.\n${Object.entries(list).map(([n, c]) => `${n} ${c.hint}: ${c.en ?? c.about}`).join('\n')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(list) }, args: { type: 'string', description: 'as one line, words with spaces in quotes' } }, required: ['name'] } })
-    } catch (x) { $.ui.log(`Claude+: no commands in this chat (${String((x as Error)?.message ?? x).slice(0, 200)})`) }
+    } catch (x) { $.ui.log(`Claude+: ${await tell($, 'no commands in this chat')} (${String((x as Error)?.message ?? x).slice(0, 200)})`) }
     return r
   })
   on('command.run', async ($, e, next) => {

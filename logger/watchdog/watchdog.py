@@ -33,12 +33,12 @@ def notify(msg):
     try:   # a notice of the system, no window left open
         import subprocess
         if containers.POSIX:
-            t = "PC watchdog: " + msg[:180]
+            t = T("PC watchdog") + ": " + msg[:180]
             subprocess.Popen(["osascript", "-e", "on run a", "-e", "display notification (item 1 of a)", "-e", "end run", t] if containers.MAC else ["notify-send", t], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return
-        quoted = msg[:180].replace("'", "''")      # an apostrophe (l'app) would end the text
+        quoted = f"{T('PC watchdog')}: {msg[:180]}".replace("'", "''")      # an apostrophe (l'app) would end the text
         ps = ("[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;"
               "$x=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(1);"
-              f"$x.GetElementsByTagName('text')[0].AppendChild($x.CreateTextNode('PC watchdog: {quoted}'))>$null;"
+              f"$x.GetElementsByTagName('text')[0].AppendChild($x.CreateTextNode('{quoted}'))>$null;"
               "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('PC watchdog').Show([Windows.UI.Notifications.ToastNotification]::new($x))")
         subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-c", ps], creationflags=0x08000000)
     except Exception:

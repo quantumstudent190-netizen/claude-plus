@@ -680,5 +680,8 @@
  "{0} saves": "保存{0}件",
  "{0} times, {1} of them failed": "{0}回、うち{1}回は失敗",
  "{0} {1}: done": "{0} {1}：完了",
- "{0}; so nobody can say which chats belong here": "{0}。そのため、どのチャットがここに属するかは誰にも分かりません"
+ "{0}; so nobody can say which chats belong here": "{0}。そのため、どのチャットがここに属するかは誰にも分かりません",
+ "PC watchdog": "PC見張り番",
+ "Claude Account Switcher removed.": "Claude Account Switcherを削除しました。",
+ "no commands in this chat": "このチャットではコマンドを使えません"
 }

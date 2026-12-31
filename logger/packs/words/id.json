@@ -680,5 +680,8 @@
  "{0} saves": "{0} versi tersimpan",
  "{0} times, {1} of them failed": "{0} kali, {1} di antaranya gagal",
  "{0} {1}: done": "{0} {1}: selesai",
- "{0}; so nobody can say which chats belong here": "{0}; jadi tidak ada yang bisa tahu obrolan mana yang termasuk di sini"
+ "{0}; so nobody can say which chats belong here": "{0}; jadi tidak ada yang bisa tahu obrolan mana yang termasuk di sini",
+ "PC watchdog": "Pengawas PC",
+ "Claude Account Switcher removed.": "Claude Account Switcher sudah dihapus.",
+ "no commands in this chat": "tidak ada perintah di chat ini"
 }

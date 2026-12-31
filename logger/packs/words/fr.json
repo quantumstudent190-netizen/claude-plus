@@ -680,5 +680,8 @@
  "{0} saves": "{0} enregistrements",
  "{0} times, {1} of them failed": "{0} fois, dont {1} ratées",
  "{0} {1}: done": "{0} {1} : fait",
- "{0}; so nobody can say which chats belong here": "{0} ; donc personne ne peut dire quels chats ont leur place ici"
+ "{0}; so nobody can say which chats belong here": "{0} ; donc personne ne peut dire quels chats ont leur place ici",
+ "PC watchdog": "Surveillant du PC",
+ "Claude Account Switcher removed.": "Claude Account Switcher a été retiré.",
+ "no commands in this chat": "pas de commandes dans ce chat"
 }

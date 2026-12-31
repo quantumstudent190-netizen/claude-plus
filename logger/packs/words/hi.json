@@ -680,5 +680,8 @@
  "{0} saves": "{0} सेव",
  "{0} times, {1} of them failed": "{0} बार, उनमें से {1} बार विफल",
  "{0} {1}: done": "{0} {1}: हो गया",
- "{0}; so nobody can say which chats belong here": "{0}; इसलिए कोई नहीं बता सकता कि कौन सी चैट यहाँ की हैं"
+ "{0}; so nobody can say which chats belong here": "{0}; इसलिए कोई नहीं बता सकता कि कौन सी चैट यहाँ की हैं",
+ "PC watchdog": "PC पहरेदार",
+ "Claude Account Switcher removed.": "Claude Account Switcher हटा दिया गया।",
+ "no commands in this chat": "इस चैट में कोई कमांड नहीं"
 }

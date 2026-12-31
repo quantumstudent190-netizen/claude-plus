@@ -15,6 +15,8 @@ else:
     make = lambda home: (home / "t.sh").write_bytes(f"set -eu\nO={'darwin' if sys.platform == 'darwin' else 'linux'}\nHOME='{home.as_posix()}'\nunset XDG_CONFIG_HOME || true\nSRC='{ROOT.as_posix()}'\n{part}\nT '{TEXT}'; echo\nT 'no such x$1'; echo\n".replace("$1'; echo", "\\$1'; echo").encode())
 for said in SAID:
     home = Path(tempfile.mkdtemp()); make(home); (home / ".claude").mkdir(); (home / ".claude/settings.json").write_text(json.dumps({"model": "x", "language": said}, indent=2, ensure_ascii=False), encoding="utf-8")
-    r = subprocess.run(run(home), capture_output=True, text=True, encoding="utf-8"); got = r.stdout.splitlines()
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+    if said == "German": (home / ".claude").rename(home / "own"); env["CLAUDE_CONFIG_DIR"] = str(home / "own")      # they keep their settings elsewhere
+    r = subprocess.run(run(home), env=env, capture_output=True, text=True, encoding="utf-8"); got = r.stdout.splitlines()
     assert r.returncode == 0 and got and got[0] == say.words(say.code(said)).get(TEXT, TEXT) and got[1].startswith("no such x"), (said, say.code(said), r.stdout, r.stderr); shutil.rmtree(home)
 print("ALL OK")

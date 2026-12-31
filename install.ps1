@@ -7,7 +7,7 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'logger'))) { 
   Expand-Archive "$tmp\s.zip" $tmp; (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName }
 # The person's language, as logger/hooks/say.py finds it: the one set in Claude Code, else the one of the Claude app, else English
 function Read-Key($file, $key) { try { [string](Get-Content $file -Raw -Encoding UTF8 -EA Stop | ConvertFrom-Json).$key } catch { '' } }
-$words = ''; $said = Read-Key "$HOME\.claude\settings.json" 'language'; if (-not $said) { $said = Read-Key "$env:APPDATA\Claude\config.json" 'locale' }
+$words = ''; $said = Read-Key "$(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" })\settings.json" 'language'; if (-not $said) { $said = Read-Key "$env:APPDATA\Claude\config.json" 'locale' }
 $names = Get-Content "$src\logger\hooks\say.py" -Raw -Encoding UTF8      # its table of names: "de": "german deutsch"
 $code = if ($said -match '^([a-z]{2})([-_]|$)') { $Matches[1] } else { $said.ToLower() -split '[^\p{L}\p{M}]+' | Where-Object { $_ } | ForEach-Object { if ($names -match ('"([a-z]{2})": "([^"]* )?' + [regex]::Escape($_) + '[ "]')) { $Matches[1] } } | Select-Object -First 1 }
 if ($code -and (Test-Path "$src\logger\packs\words\$code.json")) { $words = Get-Content "$src\logger\packs\words\$code.json" -Raw -Encoding UTF8 }

@@ -27,7 +27,7 @@ if [ -z "$SRC" ] || [ ! -f "$SRC/logger/setup.py" ]; then
 # the person's language, as logger/hooks/say.py finds it: the one set in Claude Code, else the one of the Claude app, else English
 key() { [ ! -f "$1" ] || sed -n "s/.*\"$2\": *\"\([^\"]*\)\".*/\1/p" "$1" | head -n 1; }
 if [ "$O" = darwin ]; then APP="$HOME/Library/Application Support/Claude/config.json"; else APP="${XDG_CONFIG_HOME:-$HOME/.config}/Claude/config.json"; fi
-L="$(key "$HOME/.claude/settings.json" language)"; [ -n "$L" ] || L="$(key "$APP" locale)"
+L="$(key "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" language)"; [ -n "$L" ] || L="$(key "$APP" locale)"
 case "$L" in [a-z][a-z]|[a-z][a-z][-_]*) L="$(printf '%.2s' "$L")";; *)      # a name: the table of names in say.py, "de": "german deutsch"
   C=''; for w in $(printf '%s' "$L" | tr 'A-Z' 'a-z' | tr -s '"[](){}|*.+?^$/\\,;:_-' ' '); do [ -n "$C" ] || C="$(LC_ALL=C grep -aoE "\"[a-z]{2}\": \"([^\"]* )?$w[ \"]" "$SRC/logger/hooks/say.py" | head -n 1 | cut -c2-3)"; done; L="$C";; esac
 W="$SRC/logger/packs/words/$L.json"; [ ! -f "$W" ] || WORDS="$W"

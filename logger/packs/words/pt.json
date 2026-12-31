@@ -680,5 +680,8 @@
  "{0} saves": "{0} salvamentos",
  "{0} times, {1} of them failed": "{0} vezes, {1} delas com falha",
  "{0} {1}: done": "{0} {1}: feito",
- "{0}; so nobody can say which chats belong here": "{0}; por isso ninguém pode dizer quais chats são daqui"
+ "{0}; so nobody can say which chats belong here": "{0}; por isso ninguém pode dizer quais chats são daqui",
+ "PC watchdog": "Vigia do PC",
+ "Claude Account Switcher removed.": "Claude Account Switcher foi removido.",
+ "no commands in this chat": "sem comandos neste chat"
 }

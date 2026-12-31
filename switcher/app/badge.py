@@ -115,7 +115,7 @@ def watch_posix():
             try:
                 if note.exists():
                     fresh = time.time() - note.stat().st_mtime < 120; t = note.read_text('utf-8'); note.unlink()
-                    if fresh: subprocess.Popen(['osascript', '-e', 'on run a', '-e', 'display notification (item 1 of a) with title (item 2 of a)', '-e', 'end run', t, T('Claude accounts')] if S.MAC else ['notify-send', 'Claude accounts', t], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    if fresh: subprocess.Popen(['osascript', '-e', 'on run a', '-e', 'display notification (item 1 of a) with title (item 2 of a)', '-e', 'end run', t, T('Claude accounts')] if S.MAC else ['notify-send', T('Claude accounts'), t], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except OSError: pass
             time.sleep(1)
 
