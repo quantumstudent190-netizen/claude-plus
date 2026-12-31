@@ -198,7 +198,7 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/problems` | What went wrong inside Claude+ |
 | `/song NAME SONGS.json` | Makes the songs that stand in the file |
 | `/video FOLDER LINK ...` | Reads videos: spoken words, shown words, caption |
-| `/send MESSAGE` | Sends your message directly: no question card opens, your answers on it stay as they are. For you only, Claude cannot use it. Pictures and `@file` do not work in it: send those as a normal message |
+| `/send MESSAGE` | Sends your message directly: no question card opens, your answers on it stay as they are. For you only, Claude cannot use it. Pictures and `@file` do not work in it: send those as a normal message. While Claude works, it goes in when Claude is done |
 | `/finish` | The end of a job: checks that all is done, makes the status page, opens the way for the answer |
 | `/rounds more` | A search for perfect may go on after round 5, up to 10 |
 | `/project` | What this chat is about: see or change your answers |

@@ -245,6 +245,11 @@ for (const text of ['go on', 'a "b c"\n\n/x @y', '\u{1F41F} $(x) <b> \u0627\u064
   expect(w.sent.map((x: any) => x[0])).toEqual([text]); expect(w.sent[0][1]).toMatchObject({ kind: 'plugin', asUser: true }); expect(w.cards.length).toBe(cards); expect(JSON.stringify(w.saved)).toBe(before)
   w.said.push('Skip, go on as before'); await w.say('next'); expect(w.cards.length).toBe(cards + 1)      // the next normal message finds the card where it was
 })
+for (const middle of [false, true]) test(`a half-clicked card waits at the same question, ${middle ? 'also after /send' : 'without /send'}`, async ($, on) => {
+  const w = world($, on, { list: ['send'], said: ['Game'] }); await start($); await w.say('make a game'); const open = w.cards.length, at = w.cards[open - 1]
+  if (middle) { await $.command.run({ command: 'send', args: 'by the way' } as any); for (let i = 0; i < 200 && w.sent.length < 2; i++) await new Promise(r => setTimeout(r, 5)); expect(w.sent.map((x: any) => x[0])).toEqual(['make a game', 'by the way']); expect(w.cards.length).toBe(open) }
+  w.said.push('Small'); await w.say('and now'); expect(w.cards[open].question).toContain(at.question.split(':').pop().trim())      // it goes on where it was, not from the start
+})
 test('/send: nothing to send, a refusal, and Claude itself', async ($, on) => {
   const w = world($, on, { list: ['send', 'note'] }); await start($)
   for (const args of ['', '  \n ']) expect((await $.command.run({ command: 'send', args } as any) as any).text).toContain('/send')
