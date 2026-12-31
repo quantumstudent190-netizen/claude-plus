@@ -174,7 +174,7 @@ export const register: Register = on => {
       const fresh: { text: string; answers: Answers; plain: boolean }[] = [], me: Half = { text: e.text.slice(0, 4000), answers: null }
       let old = c.seen ? c.trees : [], half: Half[] = [], known = c.seen ? c.answers : null
       if (old.length) try { const { ended } = await plus('living', { trees: old }); old = old.filter((_, i) => !ended[i]) } catch { /* they stay */ }
-      // Every message has its own card, oldest first. A newer message closed one: it and all behind it wait for the next message. The person closed it: its clicks wait, the rest goes on as before.
+      // Every message has its own card, oldest first. A newer message closed one: it and all behind it wait for the next message. The person closed it: it waits with those that waited already, the new message goes on as before.
       for (const todo = [...c.half, me]; todo.length; todo.shift()) {
         const t = todo[0]!, of = t === me ? '' : ` (your message "${t.text.slice(0, 60)}")`
         if (!t.answers && known) {
@@ -186,7 +186,7 @@ export const register: Register = on => {
         while (s.next) { s = await plus('step', { answers: s.answers, said: await ask(s.next.ask + of, s.next.head, s.next.options, s.next.several) }); if ('own' in s) break }
         if (!('own' in s)) { known = s.answers; fresh.push({ text: t.text, answers: s.answers, plain: false }); await plus('answers', { cwd, answers: s.answers }); continue }
         if (s.own) { notes.push(`On the card the person wrote in their own words: ${s.own}`); continue }
-        todo[0] = { text: t.text, answers: s.answers }; half = later ? todo : [todo[0]!]; break
+        todo[0] = { text: t.text, answers: s.answers }; half = later ? todo : todo.filter((x, i) => !i || x !== me); break
       }
       const clicked = fresh.filter(t => !t.plain); if (clicked.length) old = old.filter(t => !t.plain)
       if (!old.length && !fresh.length) {

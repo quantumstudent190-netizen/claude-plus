@@ -83,6 +83,10 @@ test('three messages, each closes the card before it: none is forgotten', async 
   expect(w.cards.map((c: any) => c.question).slice(2)).toEqual(['How big? (your message "one")', 'How big? (your message "one")', 'Is this still the same job? (your message "two")', 'Is this still the same job? (your message "two")', 'What is it? (your message "two")', 'Is this still the same job? (your message "three")', 'Is this still the same job?'])
   expect(w.said).toEqual([]); expect(all[2]!.join()).toContain('Game, Small'); expect(all[3]!.join()).toContain('for the message "two": Talk')
 })
+test('the person closes a card that came back: who waited behind it still waits', async ($, on) => {
+  const w = world($, on, { said: ['Game', GONE, '', 'Small', 'New answers', 'Talk', 'Skip, go on as before'], served: true }); w.said.splice(2, 0, GONE); for (const t of ['one', 'two', 'three']) await w.say(t)
+  expect((await w.say('four')).join()).toContain('for the message "two": Talk'); expect(w.said).toEqual([]); expect(w.cards.length).toBe(8)
+})
 test('two messages, two answers: skills once, each ends with its goal, the rest with the delivery', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small', 'New answers', 'Game, Talk', 'Small', 'New answers', 'Talk'] }), back = async () => { w.put = []; await $.session.compact({ trigger: 'auto', messages: MSG } as any); w.said.push('Skip, go on as before'); return skills(await w.say('again')) }
   expect(skills(await w.say('one'))).toEqual(['games']); expect(skills(await w.say('two'))).toEqual(['manners']); expect(skills(await w.say('three'))).toEqual([])
