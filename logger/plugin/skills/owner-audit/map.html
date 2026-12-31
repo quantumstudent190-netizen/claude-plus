@@ -93,6 +93,8 @@ const on = (e, t, f, o) => e.addEventListener(t, f, o), attr = (e, k, v) => e.se
 const vec = t => document.createElementNS('http://www.w3.org/2000/svg', t), map = mk('div', 'map'), W = mk('div', 'w'), svg = vec('svg'), bar = mk('div', 'bar'), tip = mk('div', 'tip'), info = mk('div', 'info');
 info.hidden = true; W.append(svg); map.append(W, bar, tip); box.append(map, info);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// every text of ours goes through T: D.w holds it in the person's language; a text without an entry stays as it is
+const T = (t, ...x) => x.reduce((a, v, i) => a.replaceAll('{' + i + '}', () => v), D.w && Object.hasOwn(D.w, t) ? D.w[t] : t);
 const WORD = ['complete', 'on work', 'incomplete', 'missing', 'not checked'], U = MODE ? D.u : ['part', 'feature', 'function'], cap = x => x.charAt(0).toUpperCase() + x.slice(1);
 const root = { t: 'root', n: D.n, d: D.d, s: D.s, facts: D.x, kids: [], x: 0, y: 0 }, all = [root];
 const add = (o, up) => { Object.assign(o, { up, kids: [], x: 0, y: 0, dx: 0, dy: 0 }); up.kids.push(o); all.push(o); return o; };
@@ -110,9 +112,9 @@ if (MODE) D.p.forEach(([n, d, s, g, fs]) => {
 const feats = all.filter(o => o.t === 'feat');
 if (!MODE) {
 feats.forEach(F => F.links.split(';').filter(Boolean).forEach(l => { const [, i, j, why] = l.match(/^(\d+)\.(\d+) (.*)$/), B = root.kids[i].kids[j]; F.con.push([B, F.n + ' ' + why]); B.con.push([F, F.n + ' ' + why]); }));
-feats.forEach(F => F.con.forEach(([to, why]) => add({ t: 'link', n: 'works with ' + to.n, d: why + '.', to }, F)));
+feats.forEach(F => F.con.forEach(([to, why]) => add({ t: 'link', n: T('works with {0}', to.n), d: why + '.', to }, F)));
 }
-const word = o => WORD[o.s] || o.s || '', deco = (e, o) => { if (WORD[o.s]) { e.classList.add('s' + o.s); e.prepend(mk('i')); } return e; };
+const word = o => T(WORD[o.s] || '') || o.s || '', deco = (e, o) => { if (WORD[o.s]) { e.classList.add('s' + o.s); e.prepend(mk('i')); } return e; };
 all.forEach(o => {
   const e = o.e = mk('button', 'n ' + o.t + (o.state ? ' off' : ''), o.n); if (MODE) { deco(e, o); if (o.s != null) e.append(mk('small', '', word(o))); } attr(e, 'aria-label', o.n + '. ' + (MODE && o.s != null ? word(o) + '. ' : '') + o.d); if (o.t === 'part') e.style.minWidth = o.kids.length * 18 + 30 + 'px'; W.append(e); o.w = e.offsetWidth; o.h = e.offsetHeight;
   if (o.up) { o.p = vec('path'); attr(o.p, 'class', o.t); svg.append(o.p); }
@@ -166,10 +168,10 @@ function light(o) {
   const on = new Set(); for (let m = o; m; m = m.up) on.add(m); const f = o && (o.con ? o : o.up && o.up.con ? o.up : null); if (f) f.con.forEach(([b]) => on.add(b));
   all.forEach(n => { n.e.classList.toggle('on', on.has(n)); n.e.classList.toggle('sel', n === sel); if (n.p) { let way = false; for (let m = o; m; m = m.up) way = way || m === n; n.p.classList.toggle('on', way); } });
 }
-const num = (n, w) => n + ' ' + w + (n === 1 ? '' : 's'), fns = o => o.kids.filter(k => k.t !== 'link'), count = t => all.filter(n => n.t === t).length;
-const size = o => o.t === 'root' ? num(o.kids.length, U[0]) + ', ' + num(count('feat'), U[1]) + (MODE ? '' : ', ' + num(count('fn'), U[2])) : o.t === 'part' ? num(o.kids.length, U[1]) : !MODE && o.t === 'feat' ? num(fns(o).length, U[2]) + (o.con.length ? ', works with ' + num(o.con.length, 'other') : '') : 'Part of ' + o.up.n;
+const num = (n, w) => n === 1 ? T('1 ' + w) : T('{0} ' + w + 's', n), fns = o => o.kids.filter(k => k.t !== 'link'), count = t => all.filter(n => n.t === t).length;
+const size = o => o.t === 'root' ? num(o.kids.length, U[0]) + ', ' + num(count('feat'), U[1]) + (MODE ? '' : ', ' + num(count('fn'), U[2])) : o.t === 'part' ? num(o.kids.length, U[1]) : !MODE && o.t === 'feat' ? num(fns(o).length, U[2]) + (o.con.length ? ', ' + T('works with {0}', num(o.con.length, 'other')) : '') : T('Part of {0}', o.up.n);
 function hint(o) {
-  tip.classList.toggle('on', !!o); if (!o) return; tip.replaceChildren(mk('b', '', o.n), mk('span', '', MODE && o.d.length > 160 ? o.d.slice(0, 160) + '…' : o.d), mk('small', '', size(o) + (MODE ? o.s != null ? '. ' + cap(word(o)) : '' : o.state ? '. State: ' + o.state : '')));
+  tip.classList.toggle('on', !!o); if (!o) return; tip.replaceChildren(mk('b', '', o.n), mk('span', '', MODE && o.d.length > 160 ? o.d.slice(0, 160) + '…' : o.d), mk('small', '', size(o) + (MODE ? o.s != null ? '. ' + cap(word(o)) : '' : o.state ? '. ' + T('State') + ': ' + o.state : '')));
   const r = rect(tip), x = o.x * cam.s + cam.x, y = o.y * cam.s + cam.y, h = (big(o) ? o.h : 11) * cam.s / 2 + 12;
   tip.style.transform = `translate(${Math.max(8, Math.min(VW - r.width - 8, x - r.width / 2))}px,${Math.max(8, y + h + r.height > VH ? y - h - r.height : y + h)}px)`;
 }
@@ -178,20 +180,20 @@ const grow = a => { a.style.height = 'auto'; a.style.height = a.scrollHeight + '
 // words go into the chat box; a file has no chat box, so there they are copied and stay on screen
 function say(text, near) {
   const old = box.querySelector('.out'), s = mk('section', 'wide out'), note = mk('p'), chat = typeof sendPrompt === 'function'; if (old) old.remove(); attr(s, 'role', 'status'); s.append(note); near.closest('.info > *').after(s);
-  if (chat) try { sendPrompt(text); note.textContent = 'It is in the chat box now. Press send there.'; return; } catch (e) { }
-  const a = mk('textarea'); a.readOnly = true; a.value = text; attr(a, 'aria-label', 'Text for the chat'); s.append(a); grow(a); a.focus({ preventScroll: true }); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
-  note.textContent = ok ? 'Copied. Paste it in the chat.' : 'Copy the text below and paste it in the chat.';
+  if (chat) try { sendPrompt(text); note.textContent = T('It is in the chat box now. Press send there.'); return; } catch (e) { }
+  const a = mk('textarea'); a.readOnly = true; a.value = text; attr(a, 'aria-label', T('Text for the chat')); s.append(a); grow(a); a.focus({ preventScroll: true }); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+  note.textContent = T(ok ? 'Copied. Paste it in the chat.' : 'Copy the text below and paste it in the chat.');
 }
-const go2 = (label, f) => { const b = mk('button', 'go', label); b.onclick = () => f(b); return b; };
+const go2 = (label, f) => { const b = mk('button', 'go', T(label)); b.onclick = () => f(b); return b; };
 // one line of the lower half: a sentence, or [name, text, state, words for the chat, button]
-const cell = v => { if (typeof v === 'string') return mk('p', '', v); const [n, d, s, ask, label] = v, c = mk('div', 'cell'); if (n) c.append(mk('b', '', n)); if (d) c.append(mk('small', '', d)); if (ask) c.append(go2(label, b => say(ask, b))); return deco(c, { s }); };
+const cell = v => { if (typeof v === 'string') return mk('p', '', T(v)); const [n, d, s, ask, label] = v, c = mk('div', 'cell'); if (n) c.append(mk('b', '', T(n))); if (d) c.append(mk('small', '', T(d))); if (ask) c.append(go2(label, b => say(ask, b))); return deco(c, { s }); };
 
 let tab = '';
 function tell(o) {
-  const head = mk('div', 'head'), x = mk('button', 'close', 'Close'), st = mk('div', '', cap(word(o)));
-  const part = (t, ...l) => {
+  const head = mk('div', 'head'), x = mk('button', 'close', T('Close')), st = mk('div', '', cap(word(o)));
+  const part = (t, ...l) => put(t, '', l), put = (t, more, l) => {
     if (!l.length || !l[0]) return; const at = t.indexOf('|') + 1, g = t.slice(0, at); t = t.slice(at); l = l.map(v => v.nodeType ? v : cell(v)); const fold = MODE && t[0] === '+', long = MODE && !fold && l.length > 8 && l.splice(8), s = mk(fold ? 'details' : 'section', l.length > 3 ? 'wide' : ''), b = fold ? s : mk('div', 'list');
-    if (fold) s.append(mk('summary', '', t.slice(1)), ...l); else { b.append(...l); s.append(mk('h3', '', t), b); } if (g) s.dataset.g = g.slice(0, -1); info.append(s); if (long) part(g + '+' + t + ': ' + long.length + ' more', ...long);
+    if (fold) s.append(mk('summary', '', more || T(t.slice(1))), ...l); else { b.append(...l); s.append(mk('h3', '', T(t)), b); } if (g) s.dataset.g = g.slice(0, -1); info.append(s); if (long) put(g + '+' + t, T('{0}: {1} more', T(t), long.length), long);
   };
   x.onclick = shut; if (!MODE || o !== root) head.append(x); head.append(mk('h2', '', o.n)); if (MODE && o.s != null) head.append(deco(st, o)); head.append(mk('p', '', MODE && o.t === 'fn' ? '' : o.d), mk('small', '', size(o))); info.replaceChildren(head);
   if (MODE) {
@@ -199,14 +201,14 @@ function tell(o) {
     if (o === root) { part(`All ${U[0]}s|${cap(U[0])}s`, ...o.kids.map(k => row(k))); }
     // many texts: one group is open, the others wait behind their button
     const L = [...info.children].filter(e => e.dataset.g), G = [...new Set(L.map(e => e.dataset.g))], bar2 = mk('div', 'tabs wide');
-    const open2 = g => { tab = g; L.forEach(e => { e.hidden = e.dataset.g !== g; }); [...bar2.children].forEach(b => { const y = b.textContent === g; b.classList.toggle('on', y); attr(b, 'aria-pressed', y); }); };
-    if (G.length > 1) { G.forEach(g => { const b = mk('button', '', g); b.onclick = () => open2(g); bar2.append(b); }); head.after(bar2); open2(G.includes(tab) ? tab : G[0]); }
+    const open2 = g => { tab = g; L.forEach(e => { e.hidden = e.dataset.g !== g; }); [...bar2.children].forEach(b => { const y = b.dataset.k === g; b.classList.toggle('on', y); attr(b, 'aria-pressed', y); }); };
+    if (G.length > 1) { G.forEach(g => { const b = mk('button', '', T(g)); b.dataset.k = g; b.onclick = () => open2(g); bar2.append(b); }); head.after(bar2); open2(G.includes(tab) ? tab : G[0]); }
   }
   else {
     ((o.t === 'fn' ? o.up : o).facts || []).forEach(g => part(...g));
     if (o.t === 'fn') part('Belongs to', row(o.up)); else part({ root: 'Parts', part: 'Features', feat: 'Functions' }[o.t], ...fns(o).map(k => row(k)));
     if (o.con) part('Works with', ...o.con.map(([b, why]) => row(b, why + '.')));
-    if (MORE) MORE(o, info, part, mk);
+    if (MORE) MORE(o, info, part, mk, T);
   }
   info.hidden = false; measure();
 }
@@ -238,15 +240,15 @@ on(W, 'pointerover', e => { if (e.pointerType !== 'touch') enter(e); }); on(W, '
 on(W, 'focusin', e => { if (e.target.matches(':focus-visible')) enter(e); });
 // the wheel zooms; at the smallest or biggest size it moves the page again
 on(map, 'wheel', e => { const k = Math.exp(-Math.max(-90, Math.min(90, e.deltaY * (e.deltaMode ? 30 : 1))) * .002); if (e.target.closest('.bar') || !e.ctrlKey && bound(cam.s * k) === cam.s) return; e.preventDefault(); hint(); zoom(k, ...spot(e)); }, { passive: false });
-const but = (t, f, l) => { const b = mk('button', '', t); if (l) attr(b, 'aria-label', l); b.onclick = f; bar.append(b); }, near = k => { const c = goal || cam, s = bound(c.s * k); own = true; goal = { s, x: VW / 2 - (VW / 2 - c.x) * s / c.s, y: VH / 2 - (VH / 2 - c.y) * s / c.s }; go(); };
+const but = (t, f, l) => { const b = mk('button', '', T(t)); if (l) attr(b, 'aria-label', T(l)); b.onclick = f; bar.append(b); }, near = k => { const c = goal || cam, s = bound(c.s * k); own = true; goal = { s, x: VW / 2 - (VW / 2 - c.x) * s / c.s, y: VH / 2 - (VH / 2 - c.y) * s / c.s }; go(); };
 but('−', () => near(1 / 1.4), 'Zoom out'); but('+', () => near(1.4), 'Zoom in');
 but('Whole map', () => { open = new Set(); shut(); look(); }); but('Open all', () => { open = new Set(all); shut(); look(); });
 but('Tidy up', () => { all.forEach(o => { o.dx = o.dy = 0; }); root.x = root.y = 0; arrange(); look(); });
-const ask = mk('input'); ask.type = 'search'; ask.placeholder = 'Find'; attr(ask, 'aria-label', 'Find'); bar.append(ask);
+const ask = mk('input'); ask.type = 'search'; ask.placeholder = T('Find'); attr(ask, 'aria-label', T('Find')); bar.append(ask);
 ask.oninput = () => {
   const q = ask.value.trim().toLowerCase().split(/\s+/).filter(Boolean); if (!q.length) return shut(); const t = o => (o.n + ' ' + o.d).toLowerCase();
   const l = all.filter(o => o.t !== 'link' && q.every(w => t(o).includes(w))).sort((a, b) => q.every(w => b.n.toLowerCase().includes(w)) - q.every(w => a.n.toLowerCase().includes(w)));
-  const h = mk('div', 'head'), s = mk('div', 'list wide'); h.append(mk('h2', '', l.length ? num(l.length, 'result') : 'Nothing found')); s.append(...(l.length ? l.slice(0, 40).map(o => row(o)) : [mk('p', '', 'Try another word.')])); info.replaceChildren(h, s); info.hidden = false; measure();
+  const h = mk('div', 'head'), s = mk('div', 'list wide'); h.append(mk('h2', '', l.length ? num(l.length, 'result') : T('Nothing found'))); s.append(...(l.length ? l.slice(0, 40).map(o => row(o)) : [mk('p', '', T('Try another word.'))])); info.replaceChildren(h, s); info.hidden = false; measure();
 };
 ask.onkeydown = e => { if (e.key === 'Enter') { const r = info.querySelector('.row'); if (r) r.click(); } };
 on(box, 'keydown', e => { if (e.key === 'Escape') shut(); });
@@ -260,13 +262,13 @@ return { all, root, feats, big, end, paint, pick, get cam() { return cam; }, get
 const X = /*MORE*/null;
 const KIND = { command: 'Command', option: 'Option', skill: 'Skill', agent: 'Helper', tool: 'Tool', page: 'Page', robot: 'Robot', button: 'Button' };
 const MOMENT = { PreToolUse: 'Before an action', PostToolUse: 'After an action', PostToolUseFailure: 'After an action that failed', UserPromptSubmit: 'With every message you send', Stop: 'When Claude wants to stop', SessionStart: 'When a chat starts or comes back', SubagentStart: 'When a helper starts', SubagentStop: 'When a helper ends', PreCompact: 'Before a summary', PostCompact: 'After a summary', SessionEnd: 'When a chat ends', Notification: 'With a notice' };
-const OA = ownerAudit(/*DATA*/null, (o, info, part, mk) => {
-  const two = (a, b) => { const p = mk('p'); p.append(mk('code', '', a)); if (b) p.append(mk('small', '', b)); return p; }, fold = (t, l) => { if (!l.length) return; const d = mk('details'); d.append(mk('summary', '', t + ' (' + l.length + ')'), ...l.map(([a, b]) => two(a, String(b || '')))); info.append(d); };
-  if (o.t === 'root') { part('Nothing left out', `Version: ${X.version}`, `All ${X.files} files have a place. All ${X.signs} commands, buttons and other signs are named.`); fold('Files that are no function', X.ignored); fold('Files not read', X.closed); fold('Folders left out', X.skipped.map(([a, n]) => [a, n + ' files'])); return; }
+const OA = ownerAudit(/*DATA*/null, (o, info, part, mk, T) => {
+  const two = (a, b) => { const p = mk('p'); p.append(mk('code', '', a)); if (b) p.append(mk('small', '', b)); return p; }, fold = (t, l) => { if (!l.length) return; const d = mk('details'); d.append(mk('summary', '', T(t) + ' (' + l.length + ')'), ...l.map(([a, b]) => two(a, String(b || '')))); info.append(d); };
+  if (o.t === 'root') { part('Nothing left out', T('Version: {0}', X.version), T('All {0} files have a place. All {1} commands, buttons and other signs are named.', X.files, X.signs)); fold('Files that are no function', X.ignored); fold('Files not read', X.closed); fold('Folders left out', X.skipped.map(([a, n]) => [a, T('{0} files', n)])); return; }
   if (o.t === 'part') return;
   const F = o.t === 'fn' ? o.up : o, f = X.parts[F.up.up.kids.indexOf(F.up)][F.up.kids.indexOf(F)];
-  if (o.t === 'fn') { const v = f.fn[F.kids.indexOf(o)]; part('In the project', ...v.proof.map(([k, name, file, line, text]) => two(name, (KIND[k] || k) + ', ' + file + ', line ' + line + (text ? '. ' + text : '')))); part('What you can add', ...v.extra.map(([a, b]) => two(a, b))); }
-  else part('Starts by itself', ...f.hooks.map(([m, on]) => (MOMENT[m] || m) + (on && on !== '*' ? ' (only for: ' + on + ')' : '')));
+  if (o.t === 'fn') { const v = f.fn[F.kids.indexOf(o)]; part('In the project', ...v.proof.map(([k, name, file, line, text]) => two(name, T(KIND[k] || k) + ', ' + T('{0}, line {1}', file, line) + (text ? '. ' + text : '')))); part('What you can add', ...v.extra.map(([a, b]) => two(a, b))); }
+  else part('Starts by itself', ...f.hooks.map(([m, on]) => T(MOMENT[m] || m) + (on && on !== '*' ? ' (' + T('only for: {0}', on) + ')' : '')));
   fold('Proof', f.files); fold('Saves that changed it', f.saves);
 });
 /*PAGE*/

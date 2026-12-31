@@ -10,6 +10,11 @@ from fnmatch import fnmatchcase
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import collect
+sys.path.insert(1, str(collect.HOME / 'hooks'))
+try:
+    import say
+except ImportError:
+    say = None      # the skill alone, without Claude+: English
 NAMED = re.compile(r'(?:Commands?|Options?|Skills?|Names?|Buttons?|Tools?|Pages?|Kind|Answers|Hooks?)\s*:\s*(.+?)(?:\.\s|\.?$|\))', re.I)
 MUST = {'command', 'option', 'skill', 'agent', 'tool', 'page', 'robot', 'button'}
 FIELDS = ('use', 'when', 'limit', 'state')
@@ -374,11 +379,19 @@ def engine(mode, page):
     return css, js.removeprefix('globalThis.ENGINE=')
 
 
+def spoken():
+    """the texts of ours in the person's language, for the page; nothing for English"""
+    return say.words(say.lang(os.environ.get('CLAUDEPLUS_CWD', ''))) if say else {}
+
+
 def write(mode, title, big, smalls, out, facts, more=None):
     """OUT.html = the whole page; OUT-chat.html = the first of the small ones that is short enough for the chat, else the last."""
     with open(os.path.join(HERE, 'map.html'), encoding='utf-8') as f:
         page = f.read()
     css, js = engine(mode, True)
+    if w := spoken():      # only what this page can say
+        used = [k for k in w if safe(k)[1:-1] in js + page + safe(big) or k[0] in '1{']
+        big, smalls = big | {'w': {k: w[k] for k in used}}, [x | {'w': {k: w[k] for k in used}} for x in smalls]
     page = re.sub(r'/\*CHAT\*/.*?/\*END\*/', lambda m: css if m.start() < page.index('</style>') else f'const ownerAudit = {js};', page, flags=re.S)
     if mode:
         page = re.sub(r'/\*AUDIT\*/.*?/\*PAGE\*/', lambda m: 'const OA = ownerAudit(/*DATA*/null);', page, flags=re.S)

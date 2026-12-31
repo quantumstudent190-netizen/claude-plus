@@ -89,14 +89,14 @@ async function tell($: any, text: string, fill = ''): Promise<string> {
 async function command($: any, name: string, args: string): Promise<{ text: string; say: string; failed: boolean }> {
   if (name === 'afk') {
     const now = args.trim() === 'off' ? false : args.trim() === 'on' || !args.trim() ? true : undefined
-    if (now === undefined) return { text: 'Right: /afk on or /afk off', say: '', failed: true }
+    if (now === undefined) return { text: await tell($, 'Right: {0}', '/afk on, /afk off'), say: '', failed: true }
     await update($, chat, v => ({ ...v, afk: now }))
     return now ? { text: await tell($, 'You are away: Claude works alone.'), say: AWAY, failed: false } : { text: await tell($, 'You are back.'), say: '', failed: false }
   }
   if (name === 'project') { const c = await read($, chat); return { text: c.answers ? await tell($, 'This chat: {0}. Your next message brings the questions again.', c.answers.flat().join(', ')) : await tell($, 'Not asked yet: your next message brings the questions.'), say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
   if (name === 'rounds') {
-    if (args.trim() !== 'more') return { text: 'Right: /rounds more', say: '', failed: true }
-    await update($, chat, v => ({ ...v, rounds: 10 })); return { text: 'Up to round 10, then it is the end.', say: '', failed: false }
+    if (args.trim() !== 'more') return { text: await tell($, 'Right: {0}', '/rounds more'), say: '', failed: true }
+    await update($, chat, v => ({ ...v, rounds: 10 })); return { text: await tell($, 'Up to round 10, then it is the end.'), say: '', failed: false }
   }
   if (name === 'finish') {
     const left = await undone($); if (left) return { text: `Not finished yet (${left}). Go on with it. The keeper closes what is done.`, say: '', failed: true }
@@ -161,8 +161,8 @@ export const register: Register = on => {
     if (!mine.has(e.command)) return next(e)
     const r = await command($, e.command, e.args ?? '')
     // Claude has a part in it: the words start a turn. The app lets only a command the person typed do that; else Claude reads them with the next message.
-    if (r.say) try { const sent = await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: `Typed /${e.command}` }); if ((sent as any)?.drop !== undefined) throw new Error('dropped') } catch { return { text: [r.text, 'Claude goes on with it at your next message.'].filter(Boolean).join('\n'), context: [r.say] } }
-    return { text: r.text || `/${e.command}: Claude has it.` }
+    if (r.say) try { const sent = await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: `Typed /${e.command}` }); if ((sent as any)?.drop !== undefined) throw new Error('dropped') } catch { return { text: [r.text, await tell($, 'Claude goes on with it at your next message.')].filter(Boolean).join('\n'), context: [r.say] } }
+    return { text: r.text || await tell($, '{0}: Claude has it.', `/${e.command}`) }
   })
   on('tool.call', { tool: 'mcp__plus-quiet__command' }, async ($, e) => {
     const i = e as any

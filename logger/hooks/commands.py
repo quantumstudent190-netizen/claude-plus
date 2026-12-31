@@ -34,12 +34,17 @@ C = {
 INSIDE = {"finish": ("", "The end of a job: checks that all is done, makes the status page, opens the way for the answer"), "rounds": ("more", "A search for perfect may go on after round 5, up to 10"), "project": ("", "What this chat is about: see or change your answers"), "afk": ("on|off", "You are away: Claude works alone, asks only what is crucial")}      # the add-on does these itself
 
 
+def T(text, *x):
+    """a text in the person's language (say.py)"""
+    sys.path.insert(0, HERE); import say as words; return words.sayer(os.environ.get("CLAUDEPLUS_CWD", ""))(text, *x)
+
+
 def skill(name, file):
     """a program that lies inside a skill: the person's own copy first, then ours"""
     for d in (os.path.join(os.path.dirname(ROOT), ".claude"), ROOT, os.path.join(ROOT, "plugin")):
         f = os.path.join(d, "skills", name, file)
         if os.path.isfile(f): return f
-    sys.exit(f"The skill {name} is not on this PC.")
+    sys.exit(T("The skill {0} is not on this PC.", name))
 
 
 def program(name, args, env):
@@ -47,13 +52,13 @@ def program(name, args, env):
     here = os.environ.get("CLAUDEPLUS_CWD") or os.getcwd(); p, page = C[name][4], ""; sys.path.insert(0, HERE)
     if p == ["status"]: page = os.path.join(here, (args[0] if args else "chat") + "-status.html"); data = page[:-5] + "-data.json"; argv = [skill("pstatus", "status.py"), page, data if os.path.isfile(data) else "-"]; page = page[:-5] + "-chat.html"
     elif p == ["plan"]:
-        f = os.path.join(here, args[0]); page = f[:-5] + ".html" if f.endswith(".json") else sys.exit("The plan file ends in .json. Example: /planpage shop-plan.json")
+        f = os.path.join(here, args[0]); page = f[:-5] + ".html" if f.endswith(".json") else sys.exit(T("The plan file ends in .json. Example: /planpage shop-plan.json"))
         argv = [skill("owner-audit", "build.py"), "plan", f, page, f[:-5] + "-facts.json"]; page = page[:-5] + "-chat.html"
         if not os.path.isfile(argv[-1]): subprocess.run([sys.executable, skill("owner-audit", "collect.py"), here, argv[-1]], check=True, capture_output=True)
     elif p == ["diagram"]: page = os.path.join(here, "claude-plus-diagram-chat.html"); argv = [os.path.join(HERE, "diagram.py"), page]
-    elif p == ["usage"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; print(m.usage('') or 'No account was measured yet. The account switcher measures them; it may not be on this PC.')"]
-    elif p == ["account"]: import places; argv = [os.path.join(places.SWITCHER, "switch.py"), *(["switch", args[0]] if args else ["list"])]; os.path.isfile(argv[0]) or sys.exit("The account switcher is not on this PC.")
-    elif p == ["backup"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; m.backup({os.path.join(ROOT, 'logger', 'logger.db')!r}); print('The notebook is saved.')"]
+    elif p == ["usage"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; print(m.usage('') or {T('No account was measured yet. The account switcher measures them; it may not be on this PC.')!r})"]
+    elif p == ["account"]: import places; argv = [os.path.join(places.SWITCHER, "switch.py"), *(["switch", args[0]] if args else ["list"])]; os.path.isfile(argv[0]) or sys.exit(T("The account switcher is not on this PC."))
+    elif p == ["backup"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; m.backup({os.path.join(ROOT, 'logger', 'logger.db')!r}); print({T('The notebook is saved.')!r})"]
     elif p == ["jobs"]: argv = [os.path.join(ROOT, "jobs", "jobs.py"), *(["status", args[0]] if args else ["ls", "--all"])]
     else:
         argv = [os.path.join(ROOT, p[0]), *p[1:], *args]
@@ -69,19 +74,19 @@ def split(name, line):
 
 
 def run(name, line, sid=""):
-    if name not in C: sys.exit(f"There is no command {name}. There are: {', '.join([*C, *INSIDE])}")
+    if name not in C: sys.exit(T("There is no command {0}. There are: {1}", name, ", ".join([*C, *INSIDE])))
     hint, about, least, most, p, say = C[name]
     try: args = split(name, line)
-    except ValueError: sys.exit(f"A quote is open. Right: /{name} {hint}")
-    if len(args) < least or most is not None and len(args) > most: sys.exit(f"Right: /{name} {hint}".strip())
+    except ValueError: sys.exit(T("A quote is open. Right: {0}", f"/{name} {hint}"))
+    if len(args) < least or most is not None and len(args) > most: sys.exit(T("Right: {0}", f"/{name} {hint}".strip()))
     out = page = ""
     if p:
         argv, page = program(name, args, None)
         try: r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", input="{}", timeout=540, cwd=os.environ.get("CLAUDEPLUS_CWD") or None, env={**os.environ, "PYTHONIOENCODING": "utf-8", **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})})
-        except (OSError, ValueError) as x: sys.exit(f"/{name} cannot take that: {x}")      # too long for the system, or a letter it does not know
+        except (OSError, ValueError) as x: sys.exit(T("{0} cannot take that: {1}", f"/{name}", x))      # too long for the system, or a letter it does not know
         out = (r.stdout + (r.stderr if r.returncode else "")).strip()
-        if r.returncode and "Traceback (most recent call last)" in out: out = f"{name} could not do it: {out.splitlines()[-1]}"      # the reason, without the insides of the program
-        if r.returncode: sys.exit(out or f"{name} ended with the number {r.returncode}")
+        if r.returncode and "Traceback (most recent call last)" in out: out = T("{0} could not do it: {1}", name, out.splitlines()[-1])      # the reason, without the insides of the program
+        if r.returncode: sys.exit(out or T("{0} ended with the number {1}", name, r.returncode))
     print(json.dumps({"text": out, "say": say.replace("{args}", line.strip()).replace("{page}", page.replace("\\", "/")) if say else ""}, ensure_ascii=False))
 
 
@@ -89,9 +94,8 @@ if __name__ == "__main__":
     for s in (sys.stdout, sys.stderr): s.reconfigure(encoding="utf-8")
     sys.stdin.reconfigure(encoding="utf-8-sig")      # Windows PowerShell puts an invisible mark before what it hands over
     if sys.argv[1:] == ["list"]:      # about: for the person, in their language; en: for Claude
-        sys.path.insert(0, HERE); import say; T = say.sayer(os.environ.get("CLAUDEPLUS_CWD", ""))
         print(json.dumps({**{n: {"hint": c[0], "about": T(c[1]), "en": c[1]} for n, c in C.items()}, **{n: {"hint": h, "about": T(a), "en": a, "inside": True} for n, (h, a) in INSIDE.items()}}))
     elif len(sys.argv) in (3, 4) and sys.argv[1] == "run":
         try: run(sys.argv[2], sys.stdin.read(), *sys.argv[3:])
-        except subprocess.TimeoutExpired: sys.exit(f"{sys.argv[2]} did not end within 9 minutes and was stopped.")
+        except subprocess.TimeoutExpired: sys.exit(T("{0} did not end within 9 minutes and was stopped.", sys.argv[2]))
     else: sys.exit(__doc__)

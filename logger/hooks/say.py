@@ -1,7 +1,7 @@
 """The words of Claude+ in the person's language. What Claude reads stays English; what the person reads goes through here.
 Which language: the one they set in Claude Code (settings.json, "language"), else the one of the Claude app (config.json, "locale"), else English.
 The words stand in packs/words/CODE.json, {English: translated}. A language or a word without an entry: English, never an empty place."""
-import json, os, sys
+import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); WORDS = os.path.join(os.path.dirname(HERE), "packs", "words"); sys.path.insert(0, HERE)
 # every way people write the languages the Claude app has (its own list, version 20.12062)
 NAMES = {"de": "german deutsch", "es": "spanish español espanol castellano", "fr": "french français francais", "hi": "hindi हिन्दी हिंदी", "id": "indonesian indonesia bahasa", "it": "italian italiano", "ja": "japanese 日本語 nihongo", "ko": "korean 한국어 hangugeo", "pt": "portuguese português portugues brazilian", "en": "english"}
@@ -49,5 +49,5 @@ def words(L):
 
 
 def sayer(cwd=""):
-    """the one that translates, {0} filled in"""
-    w = words(lang(cwd)); return lambda t, *x: (w.get(t) or t).replace("{0}", str(x[0]) if x else "{0}")
+    """the one that translates; {0}, {1} ... are filled in, in one go: a filling that looks like a mark stays as it is"""
+    w = words(lang(cwd)); return lambda t, *x: re.sub(r"\{(\d)\}", lambda m: str(x[int(m[1])]) if int(m[1]) < len(x) else m[0], w.get(t) or t)
