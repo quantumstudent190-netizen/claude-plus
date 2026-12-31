@@ -19,7 +19,6 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 const NEW: Chat = { seen: false, answers: null, half: [], trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false }
 const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, half: [], trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-3' })
 const PERSON = ['composer', 'bridge']
-const SKIP = 'Skip, go on as before', ANEW = 'New answers'
 const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // the card was closed at the first message
 // Free before the keeper was there: looking, asking, the keeper itself, the task list. Everything else can change something.
 // What the app gives back as the answer when a new message closed the card, and when the person did.
@@ -51,6 +50,16 @@ const reader = () => {      // gives back the part of a piece that may be shown;
   }
 }
 
+// All words, only without the marks: for the one time everything is shown, and when the quiet chat is switched off. No piece given: what was held back.
+const bare = () => {
+  let held = ''
+  return (piece?: string) => {
+    held = (held + (piece ?? '')).replaceAll(OPEN, '').replaceAll(SHUT, '')
+    let keep = piece === undefined ? 0 : Math.min(held.length, SHUT.length - 1); while (keep && !OPEN.startsWith(held.slice(-keep)) && !SHUT.startsWith(held.slice(-keep))) keep--
+    const out = held.slice(0, held.length - keep); held = keep ? held.slice(-keep) : ''; return out
+  }
+}
+
 const pointers = (more: string[]) => more.length ? [`More skills for this kind of job. When the moment of one comes, load it with the Skill tool, or read its guide where that is named:\n${more.join('\n')}`] : []
 
 // What is not done yet: open goals, running jobs, things in the background. '' = everything is done.
@@ -70,15 +79,21 @@ async function gone($: any): Promise<boolean> {
 
 async function rest($: any, word: string) { try { await $.fs.write(`${PLUS}quiet/${await $.session.id()}.rest`, word) } catch { /* then nobody looks for signs of life */ } }
 
+// A text of ours in the person's language (hooks/say.py). It cannot be asked: English.
+async function tell($: any, text: string, fill = ''): Promise<string> {
+  try { const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'say'], { stdin: JSON.stringify({ cwd: await $.session.cwd(), text, with: fill }), timeoutMs: 20000 })).stdout); if (r.text) return r.text } catch { /* English */ }
+  return text.replace('{0}', fill)
+}
+
 // One command of Claude+, for the person's slash and for Claude's tool alike. The table stands in hooks/commands.py.
 async function command($: any, name: string, args: string): Promise<{ text: string; say: string; failed: boolean }> {
   if (name === 'afk') {
     const now = args.trim() === 'off' ? false : args.trim() === 'on' || !args.trim() ? true : undefined
     if (now === undefined) return { text: 'Right: /afk on or /afk off', say: '', failed: true }
     await update($, chat, v => ({ ...v, afk: now }))
-    return now ? { text: 'You are away: Claude works alone.', say: AWAY, failed: false } : { text: 'You are back.', say: '', failed: false }
+    return now ? { text: await tell($, 'You are away: Claude works alone.'), say: AWAY, failed: false } : { text: await tell($, 'You are back.'), say: '', failed: false }
   }
-  if (name === 'project') { const c = await read($, chat); return { text: c.answers ? `This chat: ${c.answers.flat().join(', ')}. Your next message brings the questions again.` : 'Not asked yet: your next message brings the questions.', say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
+  if (name === 'project') { const c = await read($, chat); return { text: c.answers ? await tell($, 'This chat: {0}. Your next message brings the questions again.', c.answers.flat().join(', ')) : await tell($, 'Not asked yet: your next message brings the questions.'), say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
   if (name === 'rounds') {
     if (args.trim() !== 'more') return { text: 'Right: /rounds more', say: '', failed: true }
     await update($, chat, v => ({ ...v, rounds: 10 })); return { text: 'Up to round 10, then it is the end.', say: '', failed: false }
@@ -136,9 +151,9 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     try {
-      const list = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'list'], { timeoutMs: 20000 })).stdout) as Record<string, { hint: string; about: string }>
+      const list = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'list'], { timeoutMs: 20000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })).stdout) as Record<string, { hint: string; about: string; en?: string }>
       for (const [name, c] of Object.entries(list)) try { await $.command.register({ name, description: c.about, ...(c.hint ? { argumentHint: c.hint } : {}) }); mine.add(name) } catch { /* the app has a command of this name */ }
-      await $.tool.register({ name: 'command', description: `The commands of Claude+: a program does what is done the same way each time. Use them instead of doing it by hand.\n${Object.entries(list).map(([n, c]) => `${n} ${c.hint}: ${c.about}`).join('\n')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(list) }, args: { type: 'string', description: 'as one line, words with spaces in quotes' } }, required: ['name'] } })
+      await $.tool.register({ name: 'command', description: `The commands of Claude+: a program does what is done the same way each time. Use them instead of doing it by hand.\n${Object.entries(list).map(([n, c]) => `${n} ${c.hint}: ${c.en ?? c.about}`).join('\n')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(list) }, args: { type: 'string', description: 'as one line, words with spaces in quotes' } }, required: ['name'] } })
     } catch (x) { $.ui.log(`Claude+: no commands in this chat (${String((x as Error)?.message ?? x).slice(0, 200)})`) }
     return r
   })
@@ -176,14 +191,14 @@ export const register: Register = on => {
       if (old.length) try { const { ended } = await plus('living', { trees: old }); old = old.filter((_, i) => !ended[i]) } catch { /* they stay */ }
       // Every message has its own card, oldest first. A newer message closed one: it and all behind it wait for the next message. The person closed it: it waits with those that waited already, the new message goes on as before.
       for (const todo = [...c.half, me]; todo.length; todo.shift()) {
-        const t = todo[0]!, of = t === me ? '' : ` (your message "${t.text.slice(0, 60)}")`
+        const t = todo[0]!, of = t === me ? '' : t.text.slice(0, 60)
         if (!t.answers && known) {
-          const said = await ask(`Is this still the same job?${of}`, 'Job', [SKIP, ANEW])
+          const { next: q } = await plus('step', { cwd, of, same: true }), said = await ask(q.ask, q.head, q.options)
           if (later) { half = todo; break }
-          if (said !== ANEW) { if (!old.length && !fresh.length) fresh.push({ text: t.text, answers: known, plain: true }); continue }      // after a delivery, "go on as before"
+          if (said !== q.options[1]) { if (!old.length && !fresh.length) fresh.push({ text: t.text, answers: known, plain: true }); continue }      // after a delivery, "go on as before"
         }
-        let s = await plus('step', { answers: t.answers ?? [] }).catch(() => plus('step', {}))
-        while (s.next) { s = await plus('step', { answers: s.answers, said: await ask(s.next.ask + of, s.next.head, s.next.options, s.next.several) }); if ('own' in s) break }
+        let s = await plus('step', { cwd, of, answers: t.answers ?? [] }).catch(() => plus('step', { cwd, of }))
+        while (s.next) { s = await plus('step', { cwd, of, answers: s.answers, said: await ask(s.next.ask, s.next.head, s.next.options, s.next.several) }); if ('own' in s) break }
         if (!('own' in s)) { known = s.answers; fresh.push({ text: t.text, answers: s.answers, plain: false }); await plus('answers', { cwd, answers: s.answers }); continue }
         if (s.own) { notes.push(`On the card the person wrote in their own words: ${s.own}`); continue }
         todo[0] = { text: t.text, answers: s.answers }; half = later ? todo : todo.filter((x, i) => !i || x !== me); break
@@ -273,7 +288,12 @@ export const register: Register = on => {
     let last: any[] | undefined, here = false, may: boolean | undefined
     // May Claude talk now? Asked once a step, when the first words of an answer come.
     const free = async () => { early = await undone($); if (!early && (await read($, chat)).owes) early = 'the end was not checked: the command finish'; return !early }
+    const all = bare(); let open: any      // the last piece of words in a step that is not quiet
     for await (const c of stream) {
+      if (main && !quiet) {
+        if (open && (c.kind !== 'text' || c.index !== open.index)) { const text = all(); if (text) yield { ...open, text }; open = undefined }
+        if (c.kind === 'text') { open = c; const text = all(c.text); if (text) yield { ...c, text }; continue }
+      }
       if (c.kind === 'input' && call.has(c.index)) { call.get(c.index)!.push(c); continue }
       for (const index of [...call.keys()]) if (call.get(index)!.length) yield* page(index)
       if (quiet && c.kind === 'thinking') continue      // thoughts are words too: some screens (a phone) show them as talk
@@ -290,6 +310,7 @@ export const register: Register = on => {
       yield c
     }
     for (const index of [...call.keys()]) if (call.get(index)!.length) yield* page(index)
+    if (open) { const text = all(); if (text) yield { ...open, text } }
     if (last) yield* last
     return await stream.result
   })

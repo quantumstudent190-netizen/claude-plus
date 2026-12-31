@@ -88,7 +88,9 @@ def run(name, line, sid=""):
 if __name__ == "__main__":
     for s in (sys.stdout, sys.stderr): s.reconfigure(encoding="utf-8")
     sys.stdin.reconfigure(encoding="utf-8-sig")      # Windows PowerShell puts an invisible mark before what it hands over
-    if sys.argv[1:] == ["list"]: print(json.dumps({**{n: {"hint": c[0], "about": c[1]} for n, c in C.items()}, **{n: {"hint": h, "about": a, "inside": True} for n, (h, a) in INSIDE.items()}}))
+    if sys.argv[1:] == ["list"]:      # about: for the person, in their language; en: for Claude
+        sys.path.insert(0, HERE); import say; T = say.sayer(os.environ.get("CLAUDEPLUS_CWD", ""))
+        print(json.dumps({**{n: {"hint": c[0], "about": T(c[1]), "en": c[1]} for n, c in C.items()}, **{n: {"hint": h, "about": T(a), "en": a, "inside": True} for n, (h, a) in INSIDE.items()}}))
     elif len(sys.argv) in (3, 4) and sys.argv[1] == "run":
         try: run(sys.argv[2], sys.stdin.read(), *sys.argv[3:])
         except subprocess.TimeoutExpired: sys.exit(f"{sys.argv[2]} did not end within 9 minutes and was stopped.")

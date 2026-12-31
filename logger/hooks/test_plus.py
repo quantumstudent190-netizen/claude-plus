@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as d:
     r2 = do("skills", {**P, "ways": [big], "loaded": names[1:]}); assert [x["name"] for x in r2["put"]] + r2["gone"] == names[:1]
     assert do("skills", {**P, "ways": [["Program or other", "Only questions and texts"]], "loaded": []})["blocks"] == [[]]
     # several answers to one question: every set of them, in any order of the clicks, on every way through the tree; each ends, no question comes twice
-    import itertools; sys.path.insert(0, HERE); import plus as M; T = M.tree(); M.tree = lambda: T; ways = 0; todo = [[]]
+    import itertools; sys.path.insert(0, HERE); import plus as M; T = M.tree(); M.tree = lambda: T; W = M.say.sayer(); M.say.sayer = lambda cwd: W; ways = 0; todo = [[]]
     while todo:
         a = todo.pop(); r = M.step({"answers": a}); assert "error" not in r, r
         if "next" not in r: assert M.picked(a) is not None; ways += 1; continue

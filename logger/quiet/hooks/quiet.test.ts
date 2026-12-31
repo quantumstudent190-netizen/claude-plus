@@ -10,10 +10,12 @@ const TREE = { start: 'what', questions: {
 const WAY: any = { 'Game,Small': [['games'], []], 'Game,Medium': [['games', 'planmode'], ['keeper']], 'Game,Big': [['games', 'planmode', 'tools'], ['keeper', 'plan']], Talk: [['manners'], []], 'Game,Talk,Small': [['games', 'manners'], []], 'Program or other,Program that exists,Medium,No': [['planmode'], ['keeper']] }
 
 // plus.py step, played for this small tree; the real one is tried on every way in test_plus.py
-const step = ({ answers = [], said }: any) => {
+const step = ({ answers = [], said, of, same }: any): any => {
+  const about = of ? ` (your message "${of}")` : ''
+  if (same) return { answers, next: { ask: 'Is this still the same job?' + about, head: 'Job', options: ['Skip, go on as before', 'New answers'], several: false } }
   let q: any = answers.length ? ([answers[0]].flat().includes('Game') && answers.length === 1 ? 'size' : '') : 'what'
-  if (said !== undefined) { const l = said.split(', '); if (!l.every((x: string) => (TREE.questions as any)[q].options[x])) return { answers, own: said }; return step({ answers: [...answers, l.length > 1 ? l : l[0]] }) }
-  const x = (TREE.questions as any)[q]; return x ? { answers, next: { ask: x.ask, head: x.head, options: Object.keys(x.options), several: !!x.several } } : { answers }
+  if (said !== undefined) { const l = said.split(', '); if (!l.every((x: string) => (TREE.questions as any)[q].options[x])) return { answers, own: said }; return step({ of, answers: [...answers, l.length > 1 ? l : l[0]] }) }
+  const x = (TREE.questions as any)[q]; return x ? { answers, next: { ask: x.ask + about, head: x.head, options: Object.keys(x.options), several: !!x.several } } : { answers }
 }
 
 // Everything beneath the add-on, played: the card, the disk, the notebook.
@@ -31,7 +33,7 @@ const world = ($: any, on: any, o: any = {}) => {
     if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify(w.list ? Object.fromEntries(w.list.map((n: string) => [n, { hint: '', about: 'x' }])) : { note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
     if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); if (w.page === 'broken' && e.argv[3] === 'pstatus') return { value: { exitCode: 1, stdout: '', stderr: 'no page' } }; return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
-    const r = what === 'away' ? { why: w.front ? '' : JSON.parse(e.init?.stdin ?? e.stdin).afk ? 'said' : w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'step' ? step(i) : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
+    const r = what === 'away' ? { why: w.front ? '' : JSON.parse(e.init?.stdin ?? e.stdin).afk ? 'said' : w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'step' ? step(i) : what === 'say' ? { text: i.text.replace('{0}', i.with) } : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
       : what === 'living' ? { ended: i.trees.map((t: any) => (w.closed ?? []).includes(t.text)), open: !!w.waits }
       : { put: [...new Set<string>(i.ways.flatMap((a: any) => WAY[a.join()][0]))].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], blocks: i.ways.map((a: any) => WAY[a.join()][1]) }
@@ -168,6 +170,12 @@ test('shown once, held again: after an answer and after the third end, also when
   const w = world($, on), c = [text(0, 'stuck'), stop], held = [text(0, SIGN), stop], notice = () => w.say('<task-notification>\n<task-id>b1</task-id>', 'task-notification')
   expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined); w.goals = [7]; await notice(); expect(await w.step(ANSWER)).toEqual(held); expect(await w.end()).toContain('open goals')
   for (let round = 0; round < 3; round++) { await w.do('Read', { file_path: 'x' }); for (let i = 0; i < 3; i++) { expect(await w.step(c, { index: i })).toEqual(held); expect(await w.end()).toBeTruthy() } expect(await w.step(c, { index: 3 })).toEqual(c); expect(await w.end()).toBe(undefined); if (round) await notice() }
+})
+test('the marks never show, whatever is shown', async ($, on) => {
+  const w = world($, on, { off: true }), words = async (c: any) => (await w.step(c)).filter((x: any) => x.kind === 'text').map((x: any) => x.text).join('')
+  expect(await words(ANSWER)).toBe('hid Good day hid'); expect(await words([text(0, 'a < b <answ'), stop])).toBe('a < b <answ')      // half a mark at the very end is a word
+  for (const n of [1, 2, 3, 7]) { const all = 'x <answer>one</answer> y </answer><answer>'; expect(await words([...all.match(new RegExp(`.{1,${n}}`, 'g'))!.map(p => text(0, p)), stop])).toBe('x one y ') }
+  w.off = false; w.goals = [7]; for (let i = 0; i < 3; i++) { await w.step([text(0, 'stuck'), stop], { index: i }); await w.end() }; expect(await words(ANSWER)).toBe('hid Good day hid')      // the third end
 })
 test('switched off, and helpers: all of it is shown', async ($, on) => { const w = world($, on, { off: true }), c = [{ kind: 'thinking', index: 0, text: 'hm' }, text(1, 'look'), stop]; expect(await w.step(c)).toEqual(c); w.off = false; expect(await w.step(c, { agentId: 'h' })).toEqual(c) })
 test('words between two calls leave nothing', async ($, on) => { const w = world($, on), c = [text(0, 'a'), tool(1, 'Bash'), input(1, '{}'), text(2, 'b'), tool(3, 'Read'), input(3, '{}'), stop]; expect(await w.step(c)).toEqual(c.filter(x => x.kind !== 'text')) })

@@ -2,7 +2,8 @@
   answers {cwd, answers?}         what the person chose for this project; with answers: keep them
   skills  {sid, cwd, ways, loaded}  ways: the answers of each message whose job still runs. The goal in work; the skills of all these answers and of its step that are not in memory: their texts, one line for each other skill, what each way holds back
   tree    {}                      the questions, in their order
-  step    {answers, said?}        one click on the card: the answers so far, the next question
+  step    {answers, said?, of?, same?}  one click on the card: the answers so far, the next question in the person's language (of: the message it is about; same: is it still the same job?)
+  say     {text, with?}           a text of the add-on in the person's language
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
   living  {sid, trees: [{text, since}]}  which messages have a goal of their own that is closed; is a goal written since the first of them still open?
   daily   {cwd}                   the first message of a day: which skills on this PC stand in no branch yet, and which of the tree are gone
@@ -12,7 +13,7 @@
 Nothing is guessed: the lists stand in packs/tree.json."""
 import hashlib, itertools, json, os, re, sqlite3, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
-import places, skill_list
+import places, say, skill_list
 NOTEBOOK = os.environ.get("LOGGER_DB") or os.path.join(ROOT, "logger", "logger.db")
 PROJECTS = os.environ.get("CLAUDEPLUS_PROJECTS") or os.path.join(ROOT, "projects")
 
@@ -104,14 +105,15 @@ def step(e):
     """one click on the card: the answers so far and what was said to the question that is open -> the answers now and the next question. Several labels come joined by ", " and a label may hold a comma itself: compared with every set of labels, never cut"""
     done = e.get("answers", []); w = walk(done)
     if w is None: return {"error": "these answers are no way through the questions"}
-    t = tree()["questions"]
+    t, T = tree()["questions"], say.sayer(e.get("cwd", "")); of = " " + T('(your message "{0}")', e["of"]) if e.get("of") else ""
+    if e.get("same"): L = say.SAYS[1:3]; return {"answers": done, "next": {"ask": T(say.SAYS[0]) + of, "head": T("Job"), "options": [T(l) for l in L], "several": False}}
     if "said" in e:
         if not w[1]: return {"error": "no question is open"}
-        q = t[w[1]]; L = list(q["options"]); hit = [c for n in range(1, len(L) + 1 if q.get("several") else 2) for c in itertools.combinations(L, n) if any(", ".join(p) == e["said"] for p in itertools.permutations(c))]
+        q = t[w[1]]; L = list(q["options"]); hit = [c for n in range(1, len(L) + 1 if q.get("several") else 2) for c in itertools.combinations(L, n) if any(e["said"] in (", ".join(p), ", ".join(map(T, p))) for p in itertools.permutations(c))]
         if len(hit) != 1: return {"answers": done, "own": e["said"]}      # their own words
         done = [*done, list(hit[0]) if len(hit[0]) > 1 else hit[0][0]]; w = walk(done)
     if not w[1]: return {"answers": done}
-    q = t[w[1]]; return {"answers": done, "next": {"ask": q["ask"], "head": q["head"], "options": list(q["options"]), "several": bool(q.get("several"))}}
+    q = t[w[1]]; return {"answers": done, "next": {"ask": T(q["ask"]) + of, "head": T(q["head"]), "options": [T(l) for l in q["options"]], "several": bool(q.get("several"))}}
 
 
 def answers(e):
@@ -223,6 +225,6 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8"); cut = lambda t: [x.strip() for x in t.split(",") if x.strip()]; r = place({"cwd": os.environ.get("CLAUDEPLUS_CWD", ""), "names": cut(sys.argv[2]), "branches": cut(sys.argv[3])})
         sys.exit(r["error"]) if "error" in r else print(f"{r['placed']} have their place. Without one: {r['left']}."); sys.exit()
     sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
-    try: r = {"answers": answers, "skills": skills, "served": served, "living": living, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree(), "step": step}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
+    try: r = {"answers": answers, "skills": skills, "served": served, "living": living, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree(), "step": step, "say": lambda e: {"text": say.sayer(e.get("cwd", ""))(e["text"], *([e["with"]] if "with" in e else []))}}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
     except Exception as x: r = {"error": f"{type(x).__name__}: {x}"}
     print(json.dumps(r, ensure_ascii=False))
