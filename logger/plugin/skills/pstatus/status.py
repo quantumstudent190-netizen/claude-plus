@@ -22,7 +22,7 @@ WINDOW = {'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0)}
 day = lambda t: datetime.datetime.fromtimestamp(t).strftime('%d %b, %H:%M').lstrip('0')
 
 
-def count(n, word): return f'{n} {word}' + 's' * (n != 1)
+def count(n, one, many): return collect.T(one if n == 1 else many, n)
 
 
 def run(*cmd):
@@ -50,7 +50,7 @@ def notebook(session, db):
     for no, at, title in notes:
         m = CLOSED.match(title)
         for key in re.findall(KEY, m[1]) if m else ():
-            shut[key] = f'The keeper checked and closed it on {day(at)} (note {no})'
+            shut[key] = collect.T('The keeper checked and closed it on {0} (note {1})', day(at), no)
     return goals, state, shut
 
 
@@ -90,14 +90,14 @@ def copies(folders):
         git = lambda *a: run('git', '--no-optional-locks', '-C', p, *a)
         top = git('rev-parse', '--show-toplevel') if os.path.isdir(p) else None
         if not top or os.path.normcase(os.path.normpath(top.strip())) != os.path.normcase(p):
-            out.append({'name': os.path.basename(p) or p, 'state': 'not checked', 'about': 'It has no version store of its own'})
+            out.append({'name': os.path.basename(p) or p, 'state': 'not checked', 'about': collect.T('It has no version store of its own')})
             continue
         dirty, ahead, last = git('status', '--porcelain'), git('rev-list', '--count', '@{u}..'), git('log', '-1', '--format=%cd', '--date=format:%d %b, %H:%M')
         branch = (git('branch', '--show-current') or '').strip() or 'no branch'
         out.append({'name': build.cut(f'{os.path.basename(p)}, {branch}', 60), 'about': '. '.join([
-            'Changes not saved: ' + ('not checked' if dirty is None else count(len(dirty.splitlines()), 'file') if dirty else 'none'),
-            'Not uploaded: ' + ('not checked, no online copy is linked' if ahead is None else count(int(ahead), 'save') if ahead.strip() != '0' else 'nothing'),
-            'Last save: ' + (last.strip() if last else 'none')])})
+            collect.T('Changes not saved') + ': ' + (collect.T('not checked') if dirty is None else count(len(dirty.splitlines()), '1 file', '{0} files') if dirty else collect.T('none')),
+            collect.T('Not uploaded') + ': ' + (collect.T('not checked, no online copy is linked') if ahead is None else count(int(ahead), '1 save', '{0} saves') if ahead.strip() != '0' else collect.T('nothing')),
+            collect.T('Last save') + ': ' + (last.strip() if last else collect.T('none'))])})
     return out
 
 
@@ -112,7 +112,7 @@ def step(key, text, running):
     if done.strip():
         s['done'] = build.cut(done, 200)
     if waits and waits != 'none':
-        s['waits'] = {'owner': 'You'}.get(waits, f'The job {waits}, ' + ('it stands in the queue' if running[waits].startswith('queued') else 'it is running') if waits in running else waits)
+        s['waits'] = {'owner': collect.T('You')}.get(waits, collect.T('The job {0} stands in the queue' if running[waits].startswith('queued') else 'The job {0} is running', waits) if waits in running else waits)
     return s
 
 
@@ -139,7 +139,7 @@ def gather(session, old, now, named=(), home=HOME):
     for no, project, words, meaning, closed in fresh:
         no = str(no)
         was = before.get(no, {})
-        part = {'key': no, 'name': was.get('name') or build.cut(f'Goal {no}: {words}', 44), 'does': build.cut(meaning or words or '?', 200), 'words': (words or '?')[:build.LONG], 'steps': []}
+        part = {'key': no, 'name': was.get('name') or build.cut(collect.T('Goal {0}', no) + f': {words}', 44), 'does': build.cut(meaning or words or '?', 200), 'words': (words or '?')[:build.LONG], 'steps': []}
         if was.get('perfect'):
             part['perfect'] = was['perfect']
         olds = {s['key']: s for s in was.get('steps', []) if s.get('key')}
@@ -151,18 +151,18 @@ def gather(session, old, now, named=(), home=HOME):
         for k in dict.fromkeys([k for k in shut if k.startswith(no + '/')] + list(olds)):      # steps that left the list: complete only with proof
             if k in here:
                 continue
-            s = {x: v for x, v in olds.get(k, step(k, 'This step is closed.', running)).items() if x in ('key', 'name', 'does', 'done')}
+            s = {x: v for x, v in olds.get(k, step(k, collect.T('This step is closed.'), running)).items() if x in ('key', 'name', 'does', 'done')}
             if k in shut:
                 s |= {'state': 'complete', 'proof': [shut[k]]}
             elif olds[k]['state'] == 'complete':
                 s |= {'state': 'complete', 'proof': olds[k]['proof']}
             else:
-                s |= {'state': 'not checked', 'left': ['It left the list since the last report. Finished or dropped?']}
+                s |= {'state': 'not checked', 'left': [collect.T('It left the list since the last report. Finished or dropped?')]}
             part['steps'].append(s)
         if closed:
-            part |= {'state': 'not checked', 'left': [f'Closed in the notebook on {day(closed)}. Finished, dropped or set aside?']}
+            part |= {'state': 'not checked', 'left': [collect.T('Closed in the notebook on {0}. Finished, dropped or set aside?', day(closed))]}
         elif all(s['state'] == 'complete' for s in part['steps']):
-            part |= {'state': 'incomplete', 'left': ['The goal is still open in the notebook' + ('' if part['steps'] else ', and no step is written for it')]}
+            part |= {'state': 'incomplete', 'left': [collect.T('The goal is still open in the notebook' if part['steps'] else 'The goal is still open in the notebook, and no step is written for it')]}
         seen = {}
         for s in part['steps']:                                                                  # two steps may not share a name
             seen[s['name'].lower()] = seen.get(s['name'].lower(), 0) + 1
@@ -170,8 +170,8 @@ def gather(session, old, now, named=(), home=HOME):
                 s['name'] = build.cut(s['name'], 40) + ' ' + s['key'].split('/')[0] + '.' + str(seen[s['name'].lower()])
         part['steps'].sort(key=lambda s: build.STATES.index(s['state']) if s['state'] != 'complete' else 9)
         d['parts'].append(part)
-    d['closed'] = [{'name': build.cut(f'Goal {g[0]}: {g[2]}', 60), 'about': build.cut(g[3] or '?', 100), 'when': 'closed ' + day(g[4])} for g in goals if g not in fresh]
-    d['name'] = old['name'] if before and old.get('name') else build.cut(os.path.basename(re.split(r'[\\/]+$', fresh[-1][1] or '')[0].replace('\\', '/')) if fresh else 'This chat', build.NAME) or 'This chat'
+    d['closed'] = [{'name': build.cut(collect.T('Goal {0}', g[0]) + f': {g[2]}', 60), 'about': build.cut(g[3] or '?', 100), 'when': collect.T('closed {0}', day(g[4]))} for g in goals if g not in fresh]
+    d['name'] = old['name'] if before and old.get('name') else build.cut(os.path.basename(re.split(r'[\\/]+$', fresh[-1][1] or '')[0].replace('\\', '/')) if fresh else collect.T('This chat'), build.NAME) or collect.T('This chat')
     if len(fresh) == 1:
         d['goal'] = {'words': fresh[0][2] or '?', 'meaning': build.cut(state['final'].get(f'goal {fresh[0][0]}') or fresh[0][3] or '?', build.TEXT)}
     frozen = [(k.rsplit('/', 1)[0], v) for k, v in state['plan'].items() if k.endswith('/frozen') and (m := re.match(r'goals ([\d, ]+);', v)) and {str(g[0]) for g in fresh} & set(re.findall(r'\d+', m[1]))]
@@ -182,7 +182,7 @@ def gather(session, old, now, named=(), home=HOME):
             d['answer'] = {'size': build.cut(size[0], build.NAME)}
     if listed is not None:
         listed = [x for x in listed if x[1].startswith(('running', 'queued'))]     # ended jobs are no work
-        d['jobs'] = [{'name': n[:120], 'state': build.cut(s, 60), 'about': f'Goal {g}', 'when': 'started ' + t} for n, s, g, t in listed if g in mine]
+        d['jobs'] = [{'name': n[:120], 'state': build.cut(s, 60), 'about': collect.T('Goal {0}', g), 'when': collect.T('started {0}', t)} for n, s, g, t in listed if g in mine]
         if others := sum(g not in mine for _, _, g, _ in listed):
             d['jobs'].append(f'{others} more of other chats')
     if fresh:
@@ -281,7 +281,7 @@ def main(args):
     d = {k: v for k, v in d.items() if v is not None}
     shown, book = {p.get('key') for p in d['parts']}, notebook(session, HOME / 'logger/logger.db')
     called = re.sub(r'[\s,]+v?\d[\d.]*$', '', d['name'].split(', ')[0])
-    facts = collect.collect([g[1] for g in book[0] if str(g[0]) in shown] if book else [], {session}, [called] if called != 'This chat' else [])      # everything known about the project; the page shows all of it
+    facts = collect.collect([g[1] for g in book[0] if str(g[0]) in shown] if book else [], {session}, [called] if called != collect.T('This chat') else [])      # everything known about the project; the page shows all of it
     print(build.make('status', d, out, facts))
     n, _, dark = collect.count(facts)
     print(T("Shown below the map: {0} things from {1} places.", n, len(facts["places"]) - len(dark)) + ''.join(f' NOT READ: {k}, {facts["places"][k]["why"]}.' for k in dark))

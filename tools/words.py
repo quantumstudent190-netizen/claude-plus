@@ -5,7 +5,7 @@ import ast, json, re, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; L = ROOT / "logger"; sys.path[:0] = [str(L / "hooks"), str(L / "plugin/skills/owner-audit")]
 import build, collect, commands, diagram, say
-SPEAK = ["logger/setup.py", "logger/jobs/jobs.py", "logger/logger/full_log.py", "logger/hooks/guide.py", "logger/hooks/commands.py", "logger/packs/packs.py", "logger/watchdog/watchdog.py", "logger/watchdog/containers.py", "logger/plugin/skills/pstatus/status.py", "logger/plugin/skills/owner-audit/build.py", "logger/plugin/skills/owner-audit/collect.py", "logger/hooks/diagram.py", "logger/logger/logger.py", "logger/packs/own/make-music/music.py", "switcher/app/switch.py", "switcher/app/tray.py", "switcher/app/api.py"]      # what they print, a person reads
+SPEAK = ["logger/setup.py", "logger/jobs/jobs.py", "logger/logger/full_log.py", "logger/hooks/guide.py", "logger/hooks/commands.py", "logger/packs/packs.py", "logger/watchdog/watchdog.py", "logger/watchdog/containers.py", "logger/plugin/skills/pstatus/status.py", "logger/plugin/skills/owner-audit/build.py", "logger/plugin/skills/owner-audit/collect.py", "logger/hooks/diagram.py", "logger/logger/logger.py", "logger/packs/own/make-music/music.py", "switcher/app/switch.py", "switcher/app/tray.py", "switcher/app/api.py", "switcher/app/badge.py"]      # what they print, a person reads
 ALSO = ["logger/hooks/own_guard.py", "logger/hooks/logger_guard.py", "logger/hooks/plus.py", "logger/hooks/usage_view.py"]
 read = lambda f: (ROOT / f).read_text(encoding="utf-8")
 name = lambda c: getattr(c.func, "id", None) or getattr(c.func, "attr", None)
@@ -52,7 +52,7 @@ def table(f, start):
 
 
 def every():
-    out = {q[k] for q in commands_tree() for k in ("ask", "head")} | {l for q in commands_tree() for l in q["options"]} | set(say.SAYS) | {v[1] for v in [*commands.C.values(), *commands.INSIDE.values()]}
+    out = {q[k] for q in commands_tree() for k in ("ask", "head")} | {l for q in commands_tree() for l in q["options"]} | set(say.SAYS) | {x for v in [*commands.C.values(), *commands.INSIDE.values()] for x in v[:2]} | set(commands.FIELD.values())
     out |= {t for b in diagram.whole() for t in diagram.texts(b)} | set(diagram.BAR)
     for f in SPEAK + ALSO: out |= set(python(f))
     page = "logger/plugin/skills/owner-audit/map.html"
@@ -60,7 +60,7 @@ def every():
     for f in ("install.ps1", "switcher/install.ps1"): out |= set(re.findall(r"\(T '([^']+)'", read(f)))
     out |= set(re.findall(r"(?:\bsay|\|\| stop) '([^']+)'", read("install.sh")))
     out |= {*table(page, "const KIND"), *table(page, "const MOMENT"), "Parts", "Features", "Functions", "Zoom in", "Zoom out", "5-hour", "weekly", *"Mon Tue Wed Thu Fri Sat Sun".split(), *build.STATES, *collect.PLACES.values(), *(t for _, t in build.FACTS)}
-    for u in ("part", "feature", "function", "step", "detail", "goal", "other", "result"): out |= {f"1 {u}", f"{{0}} {u}s"}
+    for u in ("part", "feature", "function", "step", "detail", "goal", "other", "result", "file", "save"): out |= {f"1 {u}", f"{{0}} {u}s"}
     for u in ("part", "goal", "step"): out |= {f"{u.capitalize()}s", f"All {u}s"}
     for fn in ast.parse(read("logger/plugin/skills/owner-audit/build.py")).body:      # the headings of the status and the plan page: "Group|Heading"
         if getattr(fn, "name", "") in ("tree", "plan", "line"): out |= {p.lstrip("+") for c in ast.walk(fn) if isinstance(c, ast.Constant) and isinstance(c.value, str) and re.match(r"\+?[A-Z]", c.value) and c.value != ast.get_docstring(fn, False) for p in c.value.split("|")}

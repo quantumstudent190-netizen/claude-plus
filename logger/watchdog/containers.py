@@ -34,10 +34,13 @@ background level while a game runs or the Mac is busy, and comes back after.
   python containers.py game NAME             also treat NAME as a game
   python containers.py nogame NAME           never treat NAME as a game (a tool that lies in a folder of games)
   python containers.py on | off              off gives every program the whole PC back"""
-import ctypes, json, math, os, struct, subprocess, sys, time
+import ctypes, json, math, os, re, struct, subprocess, sys, time
 from collections import deque
 from pathlib import Path
 import psutil
+sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
+try: from say import T      # the person's language (hooks/say.py)
+except ImportError: T = lambda text, *x: re.sub(r"\{(\d)\}", lambda m: str(x[int(m[1])]), text)      # this file alone: English
 
 HOME = Path(__file__).resolve().parent
 CONF, STATE, KNOWN = HOME / "containers.json", HOME / "containers-now.json", HOME / "containers-known.json"

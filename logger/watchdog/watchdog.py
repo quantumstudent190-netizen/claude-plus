@@ -10,8 +10,8 @@ import json, os, sys, time
 from collections import defaultdict, deque
 from pathlib import Path
 import psutil
-sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")); from say import T      # the person's language
 import containers
+from containers import T
 
 HOME = Path(__file__).resolve().parent.parent / "watchdog"
 LOG = HOME / "watchdog.log"

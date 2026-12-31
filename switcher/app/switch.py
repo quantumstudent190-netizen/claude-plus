@@ -205,8 +205,8 @@ def sync_chats():
     script = Path.home() / '.claude' / 'skills' / 'port-sessions' / 'sync.ps1'; pwsh = shutil.which('pwsh')
     if not script.exists() or not pwsh: return same_lists()
     try: r = subprocess.run([pwsh, '-NoProfile', '-NonInteractive', '-File', str(script)], capture_output=True, timeout=10, creationflags=NO_WIN)
-    except subprocess.TimeoutExpired: return '; chat sync took too long, it goes on in the background'
-    return '' if r.returncode == 0 else '; chat sync failed, it is tried again in the background'
+    except subprocess.TimeoutExpired: return '; ' + T('chat sync took too long, it goes on in the background')
+    return '' if r.returncode == 0 else '; ' + T('chat sync failed, it is tried again in the background')
 
 def same_lists():
     """The chats themselves are shared on this PC, only the list belongs to one account: each account gets the newest readable entry of every chat.
@@ -233,7 +233,7 @@ def same_lists():
         HOME.mkdir(parents=True, exist_ok=True); t = note.with_suffix('.tmp')
         t.write_text(json.dumps({d.as_posix(): sorted({f.name for f in d.glob('local_*.json')} | {n for n in had.get(d.as_posix(), ()) if any((x / n).is_file() for x in dirs)}) for d in dirs}), 'utf-8'); os.replace(t, note)
     except OSError: pass
-    return f'; {bad} chats could not be put into the list of the other account' if bad else ''
+    return '; ' + T('{0} chats could not be put into the list of the other account', bad) if bad else ''
 
 def launch(*link):
     """Linux and macOS: the app, or a link in it, free of what a chat's own programs carry in their environment"""
@@ -283,7 +283,7 @@ def tell(sid, text):
     if chats().get(sid): raise Fail(T("the chat {0} is archived: bring it back first", sid))
     import usage_store
     with usage_store.alone(OUTBOX): box = letters(); box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
-    return f'sent to {sid}' if post() else f'queued for {sid}'
+    return T('sent to {0}', sid) if post() else T('queued for {0}', sid)
 
 def post():
     """sends what waits, unless the account in use is known to be full; the badge looks again at every scan"""
@@ -443,12 +443,12 @@ def resume(session, text, own=False):
     """Continue a chat in the app, where you can see it; nothing runs hidden (owner 2026-12-24). A note waits for the chat, the app opens it
     (claude://resume), and Claude+'s start hook (logger/hooks/wake.py) wakes it with that note.
     SID.txt = go on; it may be dropped when the chat is at work anyway. own: SID.*.own = a message or a timer, each a file of its own; only the chat itself takes it away."""
-    if not session: return 'no session resumed'
+    if not session: return T('no session resumed')
     d = HOME / 'wake'; d.mkdir(parents=True, exist_ok=True); one = f'{time.time_ns()}-{next(COUNT):06}-{os.getpid()}-{os.urandom(3).hex()}'      # in the order they were written; two in one tick of the clock too
     if not own: text = text.replace('Continue the work where you left off.', '').strip() + GO_ON
     tmp = d / f'{one}.tmp'; tmp.write_text(text, encoding='utf-8'); os.replace(tmp, d / (f'{session[0]}.{one}.own' if own else f'{session[0]}.txt'))
     if waker(): detach(['_wake'])                                    # else the one at work takes this note too
-    return f'wakes session {session[0]} in the app'
+    return T('wakes session {0} in the app', session[0])
 
 def waker():
     """True for the one that may wake chats now; a sign older than 2 minutes was left by a crash"""
@@ -506,8 +506,8 @@ def run_checks(cmd, name):
 
 def run(cmd, name, restart):
     s = state()
-    if cmd == 'list': return '\n'.join(('* ' if a == s['current'] else '  ') + a for a in accounts()) or '(no accounts saved)'
-    if cmd == 'current': return s['current'] or '(unknown)'
+    if cmd == 'list': return '\n'.join(('* ' if a == s['current'] else '  ') + a for a in accounts()) or T('(no accounts saved)')
+    if cmd == 'current': return s['current'] or T('(unknown)')
     if cmd == 'json':
         try: cfg = read_config()
         except Fail: cfg = {}
@@ -525,13 +525,13 @@ def run(cmd, name, restart):
         for d in (HOME / 'accounts' / name, HOME / 'accounts' / (name + '.old')):
             if d.exists(): shutil.rmtree(d)
         if s['current'] == name: s['current'] = None; put_state(s)
-        return f'removed {name}'
+        return T('removed {0}', name)
     run_checks(cmd, name)
     if cmd == 'save':
         if restart: close_app()
         save(name)
         if restart: open_app()
-        return f'saved current sign-in as {name}'
+        return T('saved current sign-in as {0}', name)
     if restart: close_app(); step('closed');
     if s['current'] and s['current'] != name and any(k in read_config() for k in KEYS[:2]):
         save(s['current'])                       # tokens refresh: keep the leaving account's newest copy
@@ -542,7 +542,7 @@ def run(cmd, name, restart):
     if restart: step('account changed')
     note = sync_chats() if restart else ''
     if restart: step('chat lists copied'); open_app(); step('opened')
-    return f'{cmd} {name}: done' + note + ('; sign in now (it is saved automatically on the next switch)' if cmd == 'add' else '')
+    return T('{0} {1}: done', cmd, name) + note + ('; ' + T('sign in now (it is saved automatically on the next switch)') if cmd == 'add' else '')
 
 class one_at_a_time:
     """two clicks must never run two switches; a lock older than 5 minutes was left by a crash"""
@@ -583,15 +583,15 @@ def main(argv):
     restarts = restart and args[0] in ('switch', 'add', 'save')
     if restarts and '--here' not in argv:
         try: run_checks(args[0], args[1] if len(args) > 1 else ''); detach(args)
-        except Fail as e: print('error:', e, file=sys.stderr); return 1
+        except Fail as e: print(T('error:'), e, file=sys.stderr); return 1
         print(T("{0} {1}: Claude will close and reopen in a few seconds", args[0], args[1])); return 0
     if not restarts:
         try: print(run(args[0], ' '.join(args[1:]) if args[0] == 'tell' else (args[1] if len(args) > 1 else ''), restart)); return 0
         except OSError as e: print(T("error: file problem, nothing half-done is kept:"), e, file=sys.stderr); return 1
-        except Fail as e: print('error:', e, file=sys.stderr); return 1
+        except Fail as e: print(T('error:'), e, file=sys.stderr); return 1
     try:
         with one_at_a_time(): return _restart(args)
-    except Busy as e: print('error:', e, file=sys.stderr); return 1
+    except Busy as e: print(T('error:'), e, file=sys.stderr); return 1
 
 def _restart(args):
     """close Claude, swap, open it, wake the chats. Whatever goes wrong, Claude is opened again and the chats go on."""
@@ -601,7 +601,7 @@ def _restart(args):
     was = app_pids(); step(f'{len(stopped)} chats to wake')
     try: print(run(args[0], args[1] if len(args) > 1 else '', True))
     except Exception as e:
-        bad = 1; print('error:' if isinstance(e, Fail) else T("error, nothing half-done is kept:"), e if isinstance(e, Fail) else repr(e), file=sys.stderr)
+        bad = 1; print(T('error:') if isinstance(e, Fail) else T("error, nothing half-done is kept:"), e if isinstance(e, Fail) else repr(e), file=sys.stderr)
         notice(T("The account was not changed: {0}", e) if isinstance(e, Fail) else T("The account could not be changed. The reason is in switch.log."))
         if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
         open_app()

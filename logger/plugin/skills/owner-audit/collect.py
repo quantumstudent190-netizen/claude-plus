@@ -51,9 +51,9 @@ def run(*cmd, cwd=None):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, cwd=cwd, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise Unread(f'{cmd[0]} did not answer: {type(e).__name__}')
+        raise Unread(T('{0} did not answer: {1}', cmd[0], type(e).__name__))
     if r.returncode:
-        raise Unread(f'{cmd[0]} said: ' + ' '.join((r.stderr or r.stdout).split())[:160])
+        raise Unread(T('{0} said', cmd[0]) + ': ' + ' '.join((r.stderr or r.stdout).split())[:160])
     return r.stdout
 
 
@@ -101,7 +101,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
             finally:
                 c.close()
         except sqlite3.Error as e:
-            raise Unread(f'the notebook: {e}')
+            raise Unread(T('the notebook') + f': {e}')
 
     def put(place, rows):
         """Every row gets its own id; two of the same name are told apart by a number, never dropped."""
@@ -133,9 +133,9 @@ def collect(folders, sessions=(), names=(), home=HOME):
         if not live:
             raise FileNotFoundError
         if big := [r for r in live if (norm(Path.home()) + '/').startswith(r + '/')]:
-            raise Unread(f'{big[0]} is the whole home folder, not one project')
+            raise Unread(T('{0} is the whole home folder, not one project', big[0]))
         scans.update({r: scan.scan(r) for r in live})
-        return [(at(r, f['path']), at(r, f['path']), f['about'] or f['why'], '') for r in live for f in scans[r]['files']] + [(at(r, p) + '/', at(r, p) + '/', f'{n} files made by programs or kept by git: counted, not listed', '') for r in live for p, n in scans[r]['skipped'].items()]
+        return [(at(r, f['path']), at(r, f['path']), f['about'] or f['why'], '') for r in live for f in scans[r]['files']] + [(at(r, p) + '/', at(r, p) + '/', T('{0} files made by programs or kept by git: counted, not listed', n), '') for r in live for p, n in scans[r]['skipped'].items()]
 
     def saves():
         if not own:
@@ -164,9 +164,9 @@ def collect(folders, sessions=(), names=(), home=HOME):
         rows, parts = [], iter(git(r, 'status', '--porcelain', '-z', *only[r]).split('\0'))
         for x in parts:
             if x:
-                was = f', it was called {next(parts)}' if x[0] in 'RC' else ''
+                was = ', ' + T('it was called {0}', next(parts)) if x[0] in 'RC' else ''
                 rows.append((x[3:], x[3:], ('new, never saved' if x[:2] == '??' else 'changed since the last save') + was, ''))
-        return rows + [(a, 'Put aside: ' + c, git(r, 'stash', 'show', '--name-only', a).strip(), b[:16]) for a, b, c in (x.split('\x1f') for x in git(r, 'stash', 'list', '--format=%gd%x1f%ci%x1f%s').splitlines() if r in tops)]
+        return rows + [(a, T('Put aside') + ': ' + c, git(r, 'stash', 'show', '--name-only', a).strip(), b[:16]) for a, b, c in (x.split('\x1f') for x in git(r, 'stash', 'list', '--format=%gd%x1f%ci%x1f%s').splitlines() if r in tops)]
 
     place('unsaved', every(unsaved))
 
@@ -190,9 +190,9 @@ def collect(folders, sessions=(), names=(), home=HOME):
     place('summaries', lambda: [(i, t, s, day(a)) for i, a, p, t, s in ask('SELECT id, at, project, title, summary FROM folds ORDER BY id') if inside(p) or called.search(f'{t}\n{s}')])
     place('standing', lambda: [(f'{kind} {k}', f'{kind}: {k}', v, day(t)) for kind, k, v, t in state()
                                if kind not in ('todo', 'timer', 'schedule') and (called.search(f'{k}\n{v}') or (m := re.match(r'goal (\d+)\b', k)) and m[1] in mine)]
-          + [(f'folder {p}', f'Folder {p}', f'Kept by chat {o}, for goal {g}. Last safe copy: {s} {day(t)}', day(a)) for p, o, g, a, s, t in table('folders', 'path, owner, goal, at, safe, safe_at') if inside(p)]
-          + [(f'chat {s[:8]} is doing', f'What chat {s[:8]} said it does', f'{d}\n{f}', day(t)) for s, d, f, t, p in table('sessions', 'session, doing, files, last, project') if s in said or inside(p)]
-          + [(f'task {i}', t, f'Ended {day(e)}: {o}' if e else 'Not ended', day(a)) for i, s, p, t, a, e, o in table('tasks', 'id, session, project, title, started, ended, outcome') if s in said or inside(p)])
+          + [(f'folder {p}', T('Folder {0}', p), T('Kept by chat {0}, for goal {1}. Last safe copy: {2}', o, g, f'{s} {day(t)}'), day(a)) for p, o, g, a, s, t in table('folders', 'path, owner, goal, at, safe, safe_at') if inside(p)]
+          + [(f'chat {s[:8]} is doing', T('What chat {0} said it does', s[:8]), f'{d}\n{f}', day(t)) for s, d, f, t, p in table('sessions', 'session, doing, files, last, project') if s in said or inside(p)]
+          + [(f'task {i}', t, T('Ended {0}', day(e)) + f': {o}' if e else T('Not ended'), day(a)) for i, s, p, t, a, e, o in table('tasks', 'id, session, project, title, started, ended, outcome') if s in said or inside(p)])
     place('timers', lambda: [(k, k, v, day(t)) for kind, k, v, t in state() if kind == 'timer' and (called.search(f'{k}\n{v}') or any(s in v for s in said))])
 
     # the chats themselves
@@ -221,7 +221,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
 
     def chats():
         if not talk:
-            raise Unread(f'{torn}; so nobody can say which chats belong here') if torn else FileNotFoundError
+            raise Unread(T('{0}; so nobody can say which chats belong here', torn)) if torn else FileNotFoundError
         sys.path.insert(0, str(HOME / 'logger'))
         import logger
         rows = []
@@ -238,7 +238,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
                         own_ = '\n'.join(b['text'] for b in m['message']['content'] if b.get('type') == 'text').strip() if m.get('type') == 'assistant' else ''
                     except (ValueError, AttributeError, KeyError, TypeError):
                         if raw.strip():
-                            unread.append(f'{sid[:8]} line {n}')
+                            unread.append(T('{0} line {1}', sid[:8], n))
                         continue
                     title = m.get('customTitle') or m.get('aiTitle') or title
                     last = str(m.get('timestamp') or last)
@@ -248,16 +248,16 @@ def collect(folders, sessions=(), names=(), home=HOME):
                     if words:
                         typed.append((f'{sid[:8]}:{n}', words.splitlines()[0], words, last[:16].replace('T', ' ')))
             also = sorted({os.path.basename(str(g).rstrip('/\\')) for g in elsewhere.get(sid, ())})
-            rows.append((sid, title or 'A chat without a title', f'{n} lines, from {first[:16]} to {last[:16]} (world time)' + (f". It also worked on: {', '.join(also)}. No program can tell which words meant which, so all of them are here" if also else ''), last[:16].replace('T', ' ')))
+            rows.append((sid, title or T('A chat without a title'), T('{0} lines, from {1} to {2} (world time)', n, first[:16], last[:16]) + ('. ' + T('It also worked on: {0}. No program can tell which words meant which, so all of them are here', ', '.join(also)) if also else ''), last[:16].replace('T', ' ')))
         return rows
 
     place('chats', chats)
     if torn and talk:
-        out['chats']['why'] = f'Perhaps not all: {torn}'
+        out['chats']['why'] = T('Perhaps not all') + f': {torn}'
     elif out['chats']['state'] == 'read' and (lost := said - set(talk)):
-        out['chats']['why'] = f'{len(lost)} more chats are in the notebook, but their text is no longer on this PC'
+        out['chats']['why'] = T('{0} more chats are in the notebook, but their text is no longer on this PC', len(lost))
     if unread:
-        out['chats']['why'] = (out['chats']['why'] + '. ' if out['chats']['why'] else '') + f'{len(unread)} lines could not be read: ' + ', '.join(unread[:9])
+        out['chats']['why'] = (out['chats']['why'] + '. ' if out['chats']['why'] else '') + T('{0} lines could not be read', len(unread)) + ': ' + ', '.join(unread[:9])
 
     def after_chats():
         if out['chats']['state'] == 'not read':
@@ -278,7 +278,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
     place('words', lambda: after_chats() or typed)
     place('replies', lambda: after_chats() or wrote)
     place('helpers', helpers)
-    place('actions', lambda: [(t, t, f'{n} times, {bad} of them failed', day(last)) for t, n, bad, last in ask('SELECT tool, COUNT(*), SUM(ok=0), MAX(at) FROM calls WHERE session IN (SELECT value FROM json_each(?)) GROUP BY tool ORDER BY 2 DESC', json.dumps(sorted(said)))])
+    place('actions', lambda: [(t, t, T('{0} times, {1} of them failed', n, bad), day(last)) for t, n, bad, last in ask('SELECT tool, COUNT(*), SUM(ok=0), MAX(at) FROM calls WHERE session IN (SELECT value FROM json_each(?)) GROUP BY tool ORDER BY 2 DESC', json.dumps(sorted(said)))])
 
     # texts kept for Claude
     def memory():
@@ -295,7 +295,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
         rows = []
         for p in [*(Path(r) / n for r in live for n in ('CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md')), claude / 'CLAUDE.md', claude / 'MEMORY-MAP.md', *sorted((claude / 'rules-on-demand').glob('*.md')), *sorted((claude / 'claude-plus').glob('*.md')), *sorted((home / 'own').glob('*.md'))]:
             if p.is_file() and not CLOSED.search(str(p)):
-                lines = [f'line {i}: {x.strip()}' for i, x in enumerate(read(p).splitlines(), 1) if x.strip() and (called.search(x) or inside(p.parent))]
+                lines = [T('line {0}', i) + f': {x.strip()}' for i, x in enumerate(read(p).splitlines(), 1) if x.strip() and (called.search(x) or inside(p.parent))]
                 if lines:
                     rows.append((str(p).replace('\\', '/'), p.name, '\n'.join(lines), day(p.stat().st_mtime)))
         return rows
@@ -360,8 +360,9 @@ def page(facts):
     e, (n, left, dark) = html.escape, count(facts)
     row = lambda k, i: f"<article><h4>{e(i['title'])}</h4><small>{e(' '.join(x for x in (i['when'], '' if i['title'] == i['id'] else i['id']) if x))}</small>" + (f"<p>{e(i['text'])}</p>" if i['text'] else '') + (f"<p><b>{e(T('Left out of the page: {0}', facts['left'][k + '/' + i['id']]))}</b></p>" if k + '/' + i['id'] in facts['left'] else '') + '</article>'
     say = T('{0} things were found in {1} places on {2}. {3} are shown here, {4} are left out with a reason.', n, len(facts['places']) - len(dark), facts['made'], n - left, left) + ' ' + (T('NOT READ') + f": {', '.join(T(facts['places'][k]['about']) for k in dark)}." if dark else T('Every place could be read.'))
+    known, find = e(T('Everything that is known')), e(T('Find in everything'))
     out = ['<style>#every{max-width:1100px;margin:48px auto;padding:0 20px 80px;font:15px/1.55 system-ui,sans-serif}#every h4{margin:0;font-size:15px}#every article{padding:12px 0;content-visibility:auto;contain-intrinsic-size:auto 90px}#every p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:80ch}#every small{opacity:.75}#every details{padding:10px 0}#every summary{cursor:pointer;font-weight:600;padding:6px 0}#every input{font:inherit;width:100%;max-width:420px;padding:10px 14px;box-sizing:border-box}</style>',
-           f'<section id="every"><h2>{e(T('Everything that is known'))}</h2><p id="every-count">{e(say)}</p><p><input type="search" aria-label="{e(T('Find in everything'))}" placeholder="{e(T('Find in everything'))}"></p><p role="status"></p>']
+           f'<section id="every"><h2>{known}</h2><p id="every-count">{e(say)}</p><p><input type="search" aria-label="{find}" placeholder="{find}"></p><p role="status"></p>']
     for k, p in facts['places'].items():
         gone = [i for i in p['found'] if i not in {x['id'] for x in p['items']}]
         out.append(f'<details data-place="{k}"><summary>{e(T(p["about"]))}: {len(p["found"])}</summary>' + (f'<p>{e(p["why"])}</p>' if p['why'] else '') + ''.join(row(k, i) for i in p['items'])

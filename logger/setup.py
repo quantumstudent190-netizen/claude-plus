@@ -450,7 +450,7 @@ def number(v):
 
 def autoupdate(on):
     f = PLUS / "autoupdate-off"; f.unlink(missing_ok=True) if on else f.write_text("", encoding="utf-8")
-    print(f"Claude+ {'looks once a day for a new version and installs it' if on else 'stays as it is; by hand: setup.py update'}.")
+    print(T('Claude+ looks once a day for a new version and installs it.' if on else 'Claude+ stays as it is; by hand: setup.py update.'))
 
 
 def update(itself=False):
@@ -479,7 +479,7 @@ def update(itself=False):
         (PLUS / "updated.txt").write_text(f"Claude+ updated itself from {have} to {new}. What is new: https://github.com/quantumstudent190-netizen/claude-plus/releases/tag/v{new}", encoding="utf-8"); print(T("Claude+ {0} is now {1}. Restart Claude Code once.", have, new))
     except (OSError, zipfile.BadZipFile, http.client.HTTPException) as e:
         if not began: sys.exit(T("The update could not be fetched ({0}). Nothing was changed.", e))
-        t = f"The update of Claude+ from {have} to {new} did not finish ({e}). Run the install line again."; (PLUS / "updated.txt").write_text(t, encoding="utf-8"); sys.exit(t)
+        t = T("The update of Claude+ from {0} to {1} did not finish ({2}). Run the install line again.", have, new, e); (PLUS / "updated.txt").write_text(t, encoding="utf-8"); sys.exit(t)
     finally: shutil.rmtree(tmp, ignore_errors=True)
 
 

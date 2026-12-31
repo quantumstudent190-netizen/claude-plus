@@ -4,7 +4,7 @@ from pathlib import Path
 WIN = os.name == "nt" and sys.argv[1:] != ["sh"]      # sh: the part of Linux and macOS, on Windows with Git
 ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT / "logger/hooks")); import say
 TEXT = "The Python download is not signed by its makers. Nothing was installed." if WIN else "it was not switched on (reason above)."
-SAID = ["pt-BR", "German", "Brazilian Portuguese", "FRENCH", "es-419", "ja", "Polish", "Arabic", "ar", "", "en-US", "x\"; echo bad", "$(echo bad)"]
+SAID = ["pt-BR", "German", "Brazilian Portuguese", "FRENCH", "Português (Brasil)", "français", "Español", "日本語", "한국어", "हिन्दी", "es-419", "ja", "Polish", "Arabic", "ar", "", "en-US", "x\"; echo bad", "$(echo bad)"]
 if WIN:
     t = (ROOT / "install.ps1").read_text(encoding="utf-8"); part = t[t.index("function Read-Key"):t.index("# What a new PC may lack")]
     run = lambda home: ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(home / "t.ps1")]
@@ -12,9 +12,9 @@ if WIN:
 else:
     t = (ROOT / "install.sh").read_text(encoding="utf-8"); part = t[t.index("WORDS=''"):t.index("say() {")] + t[t.index("key() {"):t.index("# its own Python")]
     run = lambda home: ["sh", str(home / "t.sh")]
-    make = lambda home: (home / "t.sh").write_text(f"set -eu\nO={'darwin' if sys.platform == 'darwin' else 'linux'}\nHOME='{home.as_posix()}'\nunset XDG_CONFIG_HOME || true\nSRC='{ROOT.as_posix()}'\n{part}\nT '{TEXT}'; echo\nT 'no such x$1'; echo\n".replace("$1'; echo", "\\$1'; echo"), encoding="utf-8", newline="\n")
+    make = lambda home: (home / "t.sh").write_bytes(f"set -eu\nO={'darwin' if sys.platform == 'darwin' else 'linux'}\nHOME='{home.as_posix()}'\nunset XDG_CONFIG_HOME || true\nSRC='{ROOT.as_posix()}'\n{part}\nT '{TEXT}'; echo\nT 'no such x$1'; echo\n".replace("$1'; echo", "\\$1'; echo").encode())
 for said in SAID:
-    home = Path(tempfile.mkdtemp()); make(home); (home / ".claude").mkdir(); (home / ".claude/settings.json").write_text(json.dumps({"model": "x", "language": said}, indent=2), encoding="utf-8")
+    home = Path(tempfile.mkdtemp()); make(home); (home / ".claude").mkdir(); (home / ".claude/settings.json").write_text(json.dumps({"model": "x", "language": said}, indent=2, ensure_ascii=False), encoding="utf-8")
     r = subprocess.run(run(home), capture_output=True, text=True, encoding="utf-8"); got = r.stdout.splitlines()
     assert r.returncode == 0 and got and got[0] == say.words(say.code(said)).get(TEXT, TEXT) and got[1].startswith("no such x"), (said, say.code(said), r.stdout, r.stderr); shutil.rmtree(home)
 print("ALL OK")

@@ -67,7 +67,7 @@ const pointers = (more: string[]) => more.length ? [`More skills for this kind o
 async function undone($: any): Promise<string> {
   try {
     const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'open'], { stdin: JSON.stringify({ sid: await $.session.id() }), timeoutMs: 20000 })).stdout), { running } = await read($, chat)
-    return r.error ? '' : [r.goals.length && `open goals: ${r.goals.join(', ')}`, r.jobs.length && `running jobs: ${r.jobs.join(', ')}`, running.length && `running in the background: ${running.join(', ')}`].filter(Boolean).join('; ')
+    return r.error ? '' : [r.goals.length && `${await tell($, 'open goals')}: ${r.goals.join(', ')}`, r.jobs.length && `${await tell($, 'running jobs')}: ${r.jobs.join(', ')}`, running.length && `${await tell($, 'running in the background')}: ${running.join(', ')}`].filter(Boolean).join('; ')
   } catch { return '' }
 }
 
@@ -99,13 +99,13 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
     await update($, chat, v => ({ ...v, rounds: 10 })); return { text: await tell($, 'Up to round 10, then it is the end.'), say: '', failed: false }
   }
   if (name === 'finish') {
-    const left = await undone($); if (left) return { text: `Not finished yet (${left}). Go on with it. The keeper closes what is done.`, say: '', failed: true }
+    const left = await undone($); if (left) return { text: await tell($, 'Not finished yet: {0}. The keeper closes what is done.', left), say: '', failed: true }
     const r = await command($, 'pstatus', args); await update($, chat, v => ({ ...v, owes: false }))
     if (r.failed) return { ...r, failed: false, say: 'The status page could not be made: say so in one line of the answer, between <answer> and </answer>.' }
     return { ...r, say: `${r.say}\nThen the answer, between <answer> and </answer>, in a few short sentences.` }
   }
   const r = await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'run', name, await $.session.id()], { stdin: args, timeoutMs: 590000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })
-  if (r.exitCode !== 0) return { text: (r.stderr || r.stdout || `${name} failed`).trim().slice(-2000), say: '', failed: true }
+  if (r.exitCode !== 0) return { text: (r.stderr || r.stdout || await tell($, '{0} did not work.', `/${name}`)).trim().slice(-2000), say: '', failed: true }
   if (name === 'planpage') await update($, chat, v => ({ ...v, trees: v.trees.map(t => ({ ...t, plan: true })) }))
   return { ...JSON.parse(r.stdout), failed: false }
 }
@@ -161,7 +161,7 @@ export const register: Register = on => {
     if (!mine.has(e.command)) return next(e)
     const r = await command($, e.command, e.args ?? '')
     // Claude has a part in it: the words start a turn. The app lets only a command the person typed do that; else Claude reads them with the next message.
-    if (r.say) try { const sent = await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: `Typed /${e.command}` }); if ((sent as any)?.drop !== undefined) throw new Error('dropped') } catch { return { text: [r.text, await tell($, 'Claude goes on with it at your next message.')].filter(Boolean).join('\n'), context: [r.say] } }
+    if (r.say) try { const sent = await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: await tell($, 'Typed: {0}', `/${e.command}`) }); if ((sent as any)?.drop !== undefined) throw new Error('dropped') } catch { return { text: [r.text, await tell($, 'Claude goes on with it at your next message.')].filter(Boolean).join('\n'), context: [r.say] } }
     return { text: r.text || await tell($, '{0}: Claude has it.', `/${e.command}`) }
   })
   on('tool.call', { tool: 'mcp__plus-quiet__command' }, async ($, e) => {

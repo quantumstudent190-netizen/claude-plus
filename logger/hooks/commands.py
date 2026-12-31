@@ -69,19 +69,35 @@ def split(name, line):
     x = shlex.shlex(re.sub(r'\\(?!")', r"\\\\", line), posix=True); x.whitespace_split = True; x.quotes = '"'; x.commenters = ""; return list(x)
 
 
+# what the notebook hands over, as a person reads it. A field without a line here keeps its own name
+FIELD = {"goal": "Goal", "id": "Number", "at": "Time", "session": "Chat", "project": "Folder", "words": "Your words", "meaning": "What it means", "steps": "Steps", "message": "Message", "repeat": "Repeat", "state": "State", "last_seen": "Last seen", "since": "Since", "doing": "Doing now", "files": "Files", "keyword": "Looked for", "found": "Found", "hits": "Places", "in": "Place", "title": "Title", "text": "Text", "error": "Not done"}
+
+
+def listed(out):
+    """the JSON of the notebook as lines in the person's language; anything else stays as it is"""
+    try: v = json.loads(out)
+    except ValueError: return out
+    def lines(x, pad=""):
+        for k, y in (x.items() if isinstance(x, dict) else [("", y) for y in x]):
+            head = f"{pad}{T(FIELD[k]) if k in FIELD else k}:" if k else f"{pad}-"
+            if isinstance(y, (dict, list)): yield from ([head, *lines(y, pad + "  ")] if y else [])
+            elif y not in (None, ""): yield f"{head} {y}"
+    return "\n".join(lines(v)) or T("nothing yet") if isinstance(v, (dict, list)) else out
+
+
 def run(name, line, sid=""):
     if name not in C: sys.exit(T("There is no command {0}. There are: {1}", name, ", ".join([*C, *INSIDE])))
     hint, about, least, most, p, say = C[name]
     try: args = split(name, line)
-    except ValueError: sys.exit(T("A quote is open. Right: {0}", f"/{name} {hint}"))
-    if len(args) < least or most is not None and len(args) > most: sys.exit(T("Right: {0}", f"/{name} {hint}".strip()))
+    except ValueError: sys.exit(T("A quote is open. Right: {0}", f"/{name} {T(hint)}"))
+    if len(args) < least or most is not None and len(args) > most: sys.exit(T("Right: {0}", f"/{name} {T(hint) if hint else ''}".strip()))
     out = page = ""
     if p:
         argv, page = program(name, args, None)
         try: r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", input="{}", timeout=540, cwd=os.environ.get("CLAUDEPLUS_CWD") or None, env={**os.environ, "PYTHONIOENCODING": "utf-8", **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})})
         except (OSError, ValueError) as x: sys.exit(T("{0} cannot take that: {1}", f"/{name}", x))      # too long for the system, or a letter it does not know
         out = (r.stdout + (r.stderr if r.returncode else "")).strip()
-        if out == "[]": out = T("nothing yet")      # an empty list of the notebook
+        if p[0] == LOG[0]: out = listed(out)
         if r.returncode and "Traceback (most recent call last)" in out: out = T("{0} could not do it: {1}", name, out.splitlines()[-1])      # the reason, without the insides of the program
         if r.returncode: sys.exit(out or T("{0} ended with the number {1}", name, r.returncode))
     print(json.dumps({"text": out, "say": say.replace("{args}", line.strip()).replace("{page}", page.replace("\\", "/")) if say else ""}, ensure_ascii=False))
@@ -91,7 +107,7 @@ if __name__ == "__main__":
     for s in (sys.stdout, sys.stderr): s.reconfigure(encoding="utf-8")
     sys.stdin.reconfigure(encoding="utf-8-sig")      # Windows PowerShell puts an invisible mark before what it hands over
     if sys.argv[1:] == ["list"]:      # about: for the person, in their language; en: for Claude
-        print(json.dumps({**{n: {"hint": c[0], "about": T(c[1]), "en": c[1]} for n, c in C.items()}, **{n: {"hint": h, "about": T(a), "en": a, "inside": True} for n, (h, a) in INSIDE.items()}}))
+        print(json.dumps({**{n: {"hint": c[0] and T(c[0]), "about": T(c[1]), "en": c[1]} for n, c in C.items()}, **{n: {"hint": h and T(h), "about": T(a), "en": a, "inside": True} for n, (h, a) in INSIDE.items()}}))
     elif len(sys.argv) in (3, 4) and sys.argv[1] == "run":
         try: run(sys.argv[2], sys.stdin.read(), *sys.argv[3:])
         except subprocess.TimeoutExpired: sys.exit(T("{0} did not end within 9 minutes and was stopped.", sys.argv[2]))

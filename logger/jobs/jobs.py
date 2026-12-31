@@ -20,7 +20,9 @@
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
 import json, locale, os, re, shlex, shutil, sqlite3, subprocess, sys, time
 from pathlib import Path
-sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")); from say import T      # the person's language
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
+try: from say import T      # the person's language (hooks/say.py)
+except ImportError: T = lambda text, *x: re.sub(r"\{(\d)\}", lambda m: str(x[int(m[1])]), text)      # this file alone: English
 
 HOME = Path(__file__).resolve().parent.parent / "jobs"
 REG = HOME / "registry.json"

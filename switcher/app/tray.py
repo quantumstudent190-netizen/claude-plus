@@ -50,5 +50,5 @@ if __name__ == '__main__':
     except Exception: pass
     from claude_look import start_hidden_window; start_hidden_window()
     import badge; threading.Thread(target=badge.watch, daemon=True).start()
-    ICON.append(pystray.Icon('claude-accounts', icon(), 'Claude accounts', menu=pystray.Menu(lambda: items())))
+    ICON.append(pystray.Icon('claude-accounts', icon(), T('Claude accounts'), menu=pystray.Menu(lambda: items())))
     threading.Thread(target=notes, daemon=True).start(); ICON[0].run()

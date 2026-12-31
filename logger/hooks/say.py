@@ -19,7 +19,7 @@ def code(said):
 def read(f, key):
     try:
         with open(f, encoding="utf-8-sig") as h: v = json.load(h).get(key); return v if isinstance(v, str) else ""
-    except (OSError, ValueError, AttributeError): return ""
+    except (OSError, ValueError, AttributeError, RecursionError): return ""
 
 
 def app():
@@ -44,8 +44,9 @@ def lang(cwd=""):
 
 def words(L):
     try:
-        with open(os.path.join(WORDS, L + ".json"), encoding="utf-8") as f: return json.load(f) if L else {}
-    except (OSError, ValueError): return {}
+        with open(os.path.join(WORDS, L + ".json"), encoding="utf-8") as f: w = json.load(f) if L else {}
+        return {k: v for k, v in w.items() if isinstance(v, str)} if isinstance(w, dict) else {}
+    except (OSError, ValueError, RecursionError): return {}
 
 
 def sayer(cwd=""):

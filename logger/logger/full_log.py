@@ -6,7 +6,9 @@ full_log.py PART [N]     the newest lines of one part, such as mind
 Switch it off:  python "$HOME/.claude-plus/setup.py" off full_log"""
 import json, os, re, sys, time
 from pathlib import Path
-sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")); from say import T      # the person's language
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
+try: from say import T      # the person's language (hooks/say.py)
+except ImportError: T = lambda text, *x: re.sub(r"\{(\d)\}", lambda m: str(x[int(m[1])]), text)      # this file alone: English
 PLUS = Path(__file__).resolve().parent.parent; F = PLUS / "logger/full.log"; LIMIT = 4 << 20
 LISTENS = {"wake"}                                                        # waits for days on purpose; it ends with the chat
 SECRET = re.compile(r"-----BEGIN[^-]+-----.*|\b(sk|pk|rk|ghp|gho|ghs|github_pat|glpat|xox[a-z]|AKIA|AIza|ya29|eyJ)[-_\w.]{12,}|((?:pass(?:word|wd)?|secret|token|api[-_ ]?key|authorization|cookie|bearer)[\"']?\s*[:= ]\s*[\"']?(?:(?:bearer|basic|token)\s+)?)[^\s\"',;]{4,}|\b[A-Za-z0-9+/_-]*(?=[A-Za-z0-9+/_-]{40})(?=[^\s]*\d)(?=[^\s]*[A-Z])[A-Za-z0-9+/_-]{40,}", re.I | re.S)

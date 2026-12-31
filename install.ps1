@@ -7,11 +7,11 @@ $src = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'logger'))) { 
   Expand-Archive "$tmp\s.zip" $tmp; (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName }
 # The person's language, as logger/hooks/say.py finds it: the one set in Claude Code, else the one of the Claude app, else English
 function Read-Key($file, $key) { try { [string](Get-Content $file -Raw -Encoding UTF8 -EA Stop | ConvertFrom-Json).$key } catch { '' } }
-$words = $null; $said = Read-Key "$HOME\.claude\settings.json" 'language'; if (-not $said) { $said = Read-Key "$env:APPDATA\Claude\config.json" 'locale' }
+$words = ''; $said = Read-Key "$HOME\.claude\settings.json" 'language'; if (-not $said) { $said = Read-Key "$env:APPDATA\Claude\config.json" 'locale' }
 $names = Get-Content "$src\logger\hooks\say.py" -Raw -Encoding UTF8      # its table of names: "de": "german deutsch"
-$code = if ($said -match '^([a-z]{2})([-_]|$)') { $Matches[1] } else { $said.ToLower() -split '\W+' | Where-Object { $_ } | ForEach-Object { if ($names -match ('"([a-z]{2})": "([^"]* )?' + [regex]::Escape($_) + '[ "]')) { $Matches[1] } } | Select-Object -First 1 }
-if ($code -and (Test-Path "$src\logger\packs\words\$code.json")) { $words = Get-Content "$src\logger\packs\words\$code.json" -Raw -Encoding UTF8 | ConvertFrom-Json }
-function T($text, $a = '') { $p = if ($words) { $words.PSObject.Properties[$text] }; $(if ($p) { $p.Value } else { $text }).Replace('{0}', [string]$a) }
+$code = if ($said -match '^([a-z]{2})([-_]|$)') { $Matches[1] } else { $said.ToLower() -split '[^\p{L}\p{M}]+' | Where-Object { $_ } | ForEach-Object { if ($names -match ('"([a-z]{2})": "([^"]* )?' + [regex]::Escape($_) + '[ "]')) { $Matches[1] } } | Select-Object -First 1 }
+if ($code -and (Test-Path "$src\logger\packs\words\$code.json")) { $words = Get-Content "$src\logger\packs\words\$code.json" -Raw -Encoding UTF8 }
+function T($text, $a = '') { $m = [regex]::Match($words, '(?m)^ *"' + [regex]::Escape($text) + '": "([^"\\]+)"'); $(if ($m.Success) { $m.Groups[1].Value } else { $text }).Replace('{0}', [string]$a) }      # one line of the file; ConvertFrom-Json takes "None" and "none" for the same
 # What a new PC may lack, from its makers and only when it is missing: Python (runs everything) and Node.js (the clicking browser)
 function Test-Python { $ErrorActionPreference = 'Continue'; try { (& python -c 'import sys;print(sys.version_info>=(3,9))' 2>$null) -eq 'True' } catch { $false } }      # a new Windows has a "python" that only opens the Store
 function Add-UserPath($dir) {                                             # for you, not for the whole PC; the entries that are there stay as they are written

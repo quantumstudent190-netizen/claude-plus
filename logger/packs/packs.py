@@ -2,7 +2,9 @@
 packs.py list | on PACK | off PACK        all are on after an install; skills that belong together share one line in every chat (groups.json), a pack that is off costs nothing"""
 import hashlib, http.client, importlib.metadata, io, json, os, re, shutil, subprocess, sys, tarfile, urllib.request, zlib
 from pathlib import Path, PurePosixPath
-sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")); from say import T      # the person's language
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
+try: from say import T      # the person's language (hooks/say.py)
+except ImportError: T = lambda text, *x: re.sub(r"\{(\d)\}", lambda m: str(x[int(m[1])]), text)      # this file alone: English
 HERE = Path(__file__).resolve().parent; GROUPS = HERE / "groups.json"; KEPT = HERE / "kept"; ON = HERE / "on.txt"; REALISM = HERE / "realism.json"; LIMIT = 300 << 20
 LICENCE = re.compile(r"^(licen[cs]e|copying)(\.\w+)?$", re.I)
 

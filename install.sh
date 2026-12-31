@@ -29,7 +29,7 @@ key() { [ ! -f "$1" ] || sed -n "s/.*\"$2\": *\"\([^\"]*\)\".*/\1/p" "$1" | head
 if [ "$O" = darwin ]; then APP="$HOME/Library/Application Support/Claude/config.json"; else APP="${XDG_CONFIG_HOME:-$HOME/.config}/Claude/config.json"; fi
 L="$(key "$HOME/.claude/settings.json" language)"; [ -n "$L" ] || L="$(key "$APP" locale)"
 case "$L" in [a-z][a-z]|[a-z][a-z][-_]*) L="$(printf '%.2s' "$L")";; *)      # a name: the table of names in say.py, "de": "german deutsch"
-  C=''; for w in $(printf '%s' "$L" | tr 'A-Z' 'a-z' | tr -c 'a-z' ' '); do [ -n "$C" ] || C="$(grep -oE "\"[a-z]{2}\": \"([^\"]* )?$w[ \"]" "$SRC/logger/hooks/say.py" | head -n 1 | cut -c2-3)"; done; L="$C";; esac
+  C=''; for w in $(printf '%s' "$L" | tr 'A-Z' 'a-z' | tr -s '"[](){}|*.+?^$/\\,;:_-' ' '); do [ -n "$C" ] || C="$(LC_ALL=C grep -aoE "\"[a-z]{2}\": \"([^\"]* )?$w[ \"]" "$SRC/logger/hooks/say.py" | head -n 1 | cut -c2-3)"; done; L="$C";; esac
 W="$SRC/logger/packs/words/$L.json"; [ ! -f "$W" ] || WORDS="$W"
 # its own Python, from the makers of uv, checked: the one of the system may be missing, too old, or closed to additions
 mkdir -p "$PLUS"; PYTHON="$PLUS/python/bin/python3"
