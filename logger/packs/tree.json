@@ -31,15 +31,15 @@
    "options": {
     "Roblox": {
      "skills": [
-      "roblox-game-foundations"
+      "roblox-game-foundations",
+      "photoreal-threejs",
+      "visual-critic",
+      "roblox"
      ],
      "next": "size",
      "more": [
-      "roblox",
-      "photoreal-threejs",
       "roblox-stylized-world",
       "quick-3d",
-      "visual-critic",
       "make-music",
       "design-proof",
       "blender-core"
@@ -47,38 +47,38 @@
     },
     "3D on a website": {
      "skills": [
-      "photoreal-threejs"
+      "photoreal-threejs",
+      "visual-critic",
+      "design-proof"
      ],
      "next": "size",
      "more": [
-      "design-proof",
       "quick-3d",
       "webapp-testing",
-      "visual-critic",
       "make-music",
       "blender-core"
      ]
     },
     "Blender": {
      "skills": [
-      "blender-core"
+      "blender-core",
+      "photoreal-threejs",
+      "visual-critic"
      ],
      "next": "size",
      "more": [
-      "photoreal-threejs",
-      "quick-3d",
-      "visual-critic"
+      "quick-3d"
      ]
     },
     "Simple 3D model": {
      "skills": [
-      "quick-3d"
+      "quick-3d",
+      "photoreal-threejs",
+      "visual-critic"
      ],
      "next": "size",
      "more": [
-      "blender-core",
-      "photoreal-threejs",
-      "visual-critic"
+      "blender-core"
      ]
     }
    }
@@ -91,12 +91,12 @@
     "Website": {
      "skills": [
       "design-proof",
-      "visual-critic"
+      "visual-critic",
+      "photoreal-threejs"
      ],
      "next": "size",
      "more": [
       "webapp-testing",
-      "photoreal-threejs",
       "quick-3d",
       "film-recipe"
      ]

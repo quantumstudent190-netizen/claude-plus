@@ -10,9 +10,12 @@ export type Tree = {
   plain: boolean        // nobody clicked: it holds until somebody does
 }
 
+// answers: the clicks so far; null: not even "the same job?" was answered
+export type Half = { text: string; answers: Answers | null }
+
 export type Chat = {
   seen: boolean         // the person has written in this chat before
-  half: { text: string; answers: Answers } | null      // a card that was closed before its end, and its message
+  half: Half[]          // messages whose card a newer message closed, oldest first
   answers: Answers | null      // the newest ones
   trees: Tree[]
   loaded: string[]      // the skills that are in memory since the last tidy-up

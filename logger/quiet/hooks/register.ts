@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { Answers, Chat, Tree } from '../types'
+import type { Answers, Chat, Half, Tree } from '../types'
 
 const PLUS = '~/.claude-plus/'      // setup.py writes the real folder and the real Python here
 const PYTHON = 'python'
@@ -16,14 +16,14 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 // 4. Only words between <answer> and </answer> are shown, and only when everything is done: no goal of this chat open, nothing it started still running.
 //    What only the person can decide goes through the question card, at any time.
 
-const NEW: Chat = { seen: false, answers: null, half: null, trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false }
-const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, half: null, trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-2' })
+const NEW: Chat = { seen: false, answers: null, half: [], trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false }
+const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, half: [], trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-3' })
 const PERSON = ['composer', 'bridge']
 const SKIP = 'Skip, go on as before', ANEW = 'New answers'
 const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // the card was closed at the first message
 // Free before the keeper was there: looking, asking, the keeper itself, the task list. Everything else can change something.
-// What the app gives back as the answer when a card was closed, or a new message closed it.
-const CLOSED = /^\[(User did not answer|User dismissed)/
+// What the app gives back as the answer when a new message closed the card, and when the person did.
+const LATER = /^\[User did not answer/, SHUTS = /^\[User dismissed/
 const FREE = /^(Read|Grep|Glob|LS|ToolSearch|Skill|AskUserQuestion|SendMessage|TodoWrite|Task(Create|Update|List|Get|Stop)|WebFetch|WebSearch|mcp__ccd_turn__update_plan|mcp__logger__\w+|mcp__plus-quiet__\w+)$/
 
 // Claude's own question while the person is away: Claude decides. Truly theirs to decide: asked once more, the same question opens and waits.
@@ -169,23 +169,24 @@ export const register: Register = on => {
     const work = line.then(async () => {
       const notes: string[] = [], cwd = await $.session.cwd(); let c = NEW
       await update($, chat, v => (c = { ...v, afk: false }))      // their message: they are back. Taken from the write itself, so it is never an old copy
-      const ask = async (question: string, header: string, options: string[], several = false) => { asked.add(question); try { const a: string = await $.ui.ask(question, { header, options, ...(several ? { multiSelect: true as const } : {}) }); return CLOSED.test(a) ? '' : a } catch { return '' } }
-      const fresh: { text: string; answers: Answers; plain: boolean }[] = []; let half: Chat['half'] = null
-      const card = async (text: string, from: Answers) => {      // the questions, from the first one that is open
-        let s = await plus('step', { answers: from }).catch(() => plus('step', {}))
-        while (s.next) {
-          s = await plus('step', { answers: s.answers, said: await ask(s.next.ask, s.next.head, s.next.options, s.next.several) })
-          if ('own' in s) { if (s.own) notes.push(`On the card the person wrote in their own words: ${s.own}`); else half = { text, answers: s.answers }; return }
-        }
-        fresh.push({ text, answers: s.answers, plain: false }); await plus('answers', { cwd, answers: s.answers })
-      }
-      let old = c.seen ? c.trees : []
+      let later = false      // a newer message closed the card
+      const ask = async (question: string, header: string, options: string[], several = false) => { asked.add(question); try { const a: string = await $.ui.ask(question, { header, options, ...(several ? { multiSelect: true as const } : {}) }); later = LATER.test(a); return later || SHUTS.test(a) ? '' : a } catch { return '' } }
+      const fresh: { text: string; answers: Answers; plain: boolean }[] = [], me: Half = { text: e.text.slice(0, 4000), answers: null }
+      let old = c.seen ? c.trees : [], half: Half[] = [], known = c.seen ? c.answers : null
       if (old.length) try { const { ended } = await plus('living', { trees: old }); old = old.filter((_, i) => !ended[i]) } catch { /* they stay */ }
-      if (c.half) await card(c.half.text, c.half.answers)
-      if (!half) {
-        const before = fresh[0]?.answers ?? c.answers
-        if (!(c.seen || fresh.length) || !before || (await ask('Is this still the same job?', 'Job', [SKIP, ANEW])) === ANEW) await card(e.text.slice(0, 4000), [])
-        else if (!old.length && !fresh.length) fresh.push({ text: e.text.slice(0, 4000), answers: before, plain: true })      // after a delivery, "go on as before"
+      // Every message has its own card, oldest first. A newer message closed one: it and all behind it wait for the next message. The person closed it: its clicks wait, the rest goes on as before.
+      for (const todo = [...c.half, me]; todo.length; todo.shift()) {
+        const t = todo[0]!, of = t === me ? '' : ` (your message "${t.text.slice(0, 60)}")`
+        if (!t.answers && known) {
+          const said = await ask(`Is this still the same job?${of}`, 'Job', [SKIP, ANEW])
+          if (later) { half = todo; break }
+          if (said !== ANEW) { if (!old.length && !fresh.length) fresh.push({ text: t.text, answers: known, plain: true }); continue }      // after a delivery, "go on as before"
+        }
+        let s = await plus('step', { answers: t.answers ?? [] }).catch(() => plus('step', {}))
+        while (s.next) { s = await plus('step', { answers: s.answers, said: await ask(s.next.ask + of, s.next.head, s.next.options, s.next.several) }); if ('own' in s) break }
+        if (!('own' in s)) { known = s.answers; fresh.push({ text: t.text, answers: s.answers, plain: false }); await plus('answers', { cwd, answers: s.answers }); continue }
+        if (s.own) { notes.push(`On the card the person wrote in their own words: ${s.own}`); continue }
+        todo[0] = { text: t.text, answers: s.answers }; half = later ? todo : [todo[0]!]; break
       }
       const clicked = fresh.filter(t => !t.plain); if (clicked.length) old = old.filter(t => !t.plain)
       if (!old.length && !fresh.length) {

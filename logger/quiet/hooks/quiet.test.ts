@@ -66,16 +66,22 @@ test('own words on the card reach Claude', async ($, on) => { const w = world($,
 test('a card closed half way goes on where it stopped, with the next message', async ($, on) => {
   const w = world($, on, { said: ['Game', ''] }), asks = () => w.cards.map((c: any) => c.question)
   expect(skills(await w.say('a'))).toEqual(['planmode']); expect(asks()).toEqual(['What is it?', 'How big?'])      // closed at the second question: it does not hang, the plain answers hold meanwhile
-  w.said.push(''); await w.say('b'); expect(asks().slice(2)).toEqual(['How big?'])      // closed once more
-  w.said.push('Small', 'Skip, go on as before'); expect(skills(await w.say('c'))).toEqual(['games']); expect(asks().slice(3)).toEqual(['How big?', 'Is this still the same job?']); expect(w.saved).toEqual(['Game', 'Small'])
+  w.said.push(''); await w.say('b'); expect(asks().slice(2)).toEqual(['How big? (your message "a")'])      // closed once more
+  w.said.push('Small', 'Skip, go on as before'); expect(skills(await w.say('c'))).toEqual(['games']); expect(asks().slice(3)).toEqual(['How big? (your message "a")', 'Is this still the same job?']); expect(w.saved).toEqual(['Game', 'Small'])
   expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)      // the plain answers of the closed card hold nobody any more
 })
 
 const GONE = '[User did not answer this question — they sent a message instead. Treat that message as their response; do not re-ask.]'      // the app's own words, seen on 2026-12-30
 test('a new message closes the open card: its clicks stay, no message is lost, each gets its own answers', async ($, on) => {
   const w = world($, on, { said: ['Game', GONE, 'Medium', 'New answers', 'Talk'], served: true }), [a, b] = await Promise.all([w.say('first one'), w.say('second one')])
-  expect(w.cards.map((c: any) => c.question)).toEqual(['What is it?', 'How big?', 'How big?', 'Is this still the same job?', 'What is it?'])
+  expect(w.cards.map((c: any) => c.question)).toEqual(['What is it?', 'How big?', 'How big? (your message "first one")', 'Is this still the same job?', 'What is it?'])
   expect(a.join()).not.toContain('did not answer'); expect(b.join()).toContain('for the message "first one": Game, Medium'); expect(b.join()).toContain('for the message "second one": Talk'); expect(skills(b)).toEqual(['games', 'manners'])      // planmode came with the plain answers already
+})
+test('three messages, each closes the card before it: none is forgotten', async ($, on) => {
+  const w = world($, on, { said: ['Game', GONE, GONE, 'Small', GONE, 'New answers', 'Talk', 'Skip, go on as before', 'Skip, go on as before'], served: true }), all: string[][] = []
+  for (const t of ['one', 'two', 'three', 'four']) all.push(await w.say(t))
+  expect(w.cards.map((c: any) => c.question).slice(2)).toEqual(['How big? (your message "one")', 'How big? (your message "one")', 'Is this still the same job? (your message "two")', 'Is this still the same job? (your message "two")', 'What is it? (your message "two")', 'Is this still the same job? (your message "three")', 'Is this still the same job?'])
+  expect(w.said).toEqual([]); expect(all[2]!.join()).toContain('Game, Small'); expect(all[3]!.join()).toContain('for the message "two": Talk')
 })
 test('two messages, two answers: skills once, each ends with its goal, the rest with the delivery', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small', 'New answers', 'Game, Talk', 'Small', 'New answers', 'Talk'] }), back = async () => { w.put = []; await $.session.compact({ trigger: 'auto', messages: MSG } as any); w.said.push('Skip, go on as before'); return skills(await w.say('again')) }
