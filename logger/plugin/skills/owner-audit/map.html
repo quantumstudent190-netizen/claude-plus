@@ -94,7 +94,7 @@ const vec = t => document.createElementNS('http://www.w3.org/2000/svg', t), map 
 info.hidden = true; W.append(svg); map.append(W, bar, tip); box.append(map, info);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // every text of ours goes through T: D.w holds it in the person's language; a text without an entry stays as it is
-const T = (t, ...x) => x.reduce((a, v, i) => a.replaceAll('{' + i + '}', () => v), D.w && Object.hasOwn(D.w, t) ? D.w[t] : t);
+const T = (t, ...x) => (D.w && Object.hasOwn(D.w, t) ? D.w[t] : t).replace(/\{(\d)\}/g, (m, i) => i < x.length ? x[i] : m);
 const WORD = ['complete', 'on work', 'incomplete', 'missing', 'not checked'], U = MODE ? D.u : ['part', 'feature', 'function'], cap = x => x.charAt(0).toUpperCase() + x.slice(1);
 const root = { t: 'root', n: D.n, d: D.d, s: D.s, facts: D.x, kids: [], x: 0, y: 0 }, all = [root];
 const add = (o, up) => { Object.assign(o, { up, kids: [], x: 0, y: 0, dx: 0, dy: 0 }); up.kids.push(o); all.push(o); return o; };
