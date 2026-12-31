@@ -101,8 +101,8 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
   if (name === 'finish') {
     const left = await undone($); if (left) return { text: await tell($, 'Not finished yet: {0}. The keeper closes what is done.', left), say: '', failed: true }
     const r = await command($, 'pstatus', args); await update($, chat, v => ({ ...v, owes: false }))
-    if (r.failed) return { ...r, failed: false, say: 'The status page could not be made: say so in one line of the answer, between <answer> and </answer>.' }
-    return { ...r, say: `${r.say}\nThen the answer, between <answer> and </answer>, in a few short sentences.` }
+    if (r.failed) return { ...r, failed: false, say: 'The status page could not be made: say so in one line of the answer, between the answer marks.' }
+    return { ...r, say: `${r.say}\nThen the answer, between the answer marks, in a few short sentences.` }
   }
   const r = await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'run', name, await $.session.id()], { stdin: args, timeoutMs: 590000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })
   if (r.exitCode !== 0) return { text: (r.stderr || r.stdout || await tell($, '{0} did not work.', `/${name}`)).trim().slice(-2000), say: '', failed: true }

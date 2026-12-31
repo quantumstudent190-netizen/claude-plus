@@ -219,14 +219,14 @@ test('the plan page opens a big job', async ($, on) => { const w = world($, on, 
 test('the end of a medium job: only after finish, and finish only when all is done', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Medium'], served: true, goals: [7] }), finish = () => w.do('mcp__plus-quiet__command', { name: 'finish' }) as Promise<any>
   await start($); await w.say('a'); await w.do('Edit', { file_path: 'x' }); expect((await finish()).isError).toBe(true); w.goals = []
-  expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]); expect(await w.end()).toContain('finish'); expect((await finish()).result).toContain('<answer>'); expect(w.commands).toEqual([['pstatus', '']])
+  expect(await w.step(ANSWER)).toEqual([text(0, SIGN), stop]); expect(await w.end()).toContain('finish'); expect((await finish()).result).toMatch(/^(?!.*<answer>).*answer marks/s); expect(w.commands).toEqual([['pstatus', '']])
   expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined); expect(w.notes).toEqual(['no wake'])
 })
 test('the end: held by a running job and by an open goal, a broken page is said, twice in a row works twice', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Medium'], served: true, jobs: ['build'] }), finish = () => w.do('mcp__plus-quiet__command', { name: 'finish' }) as Promise<any>
   await start($); await w.say('a'); await w.do('Edit', { file_path: 'x' }); let r = await finish(); expect(r.isError).toBe(true); expect(r.result).toContain('build'); expect(w.commands).toEqual([])
   w.jobs = []; w.goals = [7]; r = await finish(); expect(r.isError).toBe(true); expect(r.result).toContain('7'); w.goals = []; w.page = 'broken'; r = await finish(); expect(r.isError).toBe(undefined); expect(r.result).toContain('could not be made'); expect((await w.step(ANSWER)).length).toBe(3)
-  w.page = ''; for (let i = 0; i < 2; i++) { r = await finish(); expect(r.isError).toBe(undefined); expect(r.result).toContain('<answer>') } expect(w.commands.length).toBe(3); expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined)
+  w.page = ''; for (let i = 0; i < 2; i++) { r = await finish(); expect(r.isError).toBe(undefined); expect(r.result).toMatch(/^(?!.*<answer>).*answer marks/s) } expect(w.commands.length).toBe(3); expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined)
 })
 test('a restart, then a tidy-up: the skills are back once, not twice', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small'] }); await start($); await w.say('a'); await start($); expect(skills(await w.say('b'))).toEqual([])
