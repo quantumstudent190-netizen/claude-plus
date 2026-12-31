@@ -1,5 +1,6 @@
 export type Chat = {
   seen: boolean         // the person has written in this chat before
+  half: (string | string[])[] | null      // the answers of a card that was closed before its end
   answers: (string | string[])[] | null
   loaded: string[]      // the skills that are in memory since the last tidy-up
   block: string[]       // what the answers ask for before anything is changed: keeper, plan

@@ -15,8 +15,8 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 // 4. Only words between <answer> and </answer> are shown, and only when everything is done: no goal of this chat open, nothing it started still running.
 //    What only the person can decide goes through the question card, at any time.
 
-const NEW: Chat = { seen: false, answers: null, loaded: [], block: [], since: 0, served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false }
-const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, loaded: [], block: [], since: 0, served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-1' })
+const NEW: Chat = { seen: false, answers: null, half: null, loaded: [], block: [], since: 0, served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false }
+const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, half: null, loaded: [], block: [], since: 0, served: false, plan: false, afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-1' })
 const PERSON = ['composer', 'bridge']
 const SKIP = 'Skip, go on as before', ANEW = 'New answers'
 const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // the card was closed at the first message
@@ -154,12 +154,12 @@ export const register: Register = on => {
       const notes: string[] = [], cwd = await $.session.cwd(); let c = NEW
       await update($, chat, v => (c = { ...v, afk: false }))      // their message: they are back. Taken from the write itself, so it is never an old copy
       const ask = async (question: string, header: string, options: string[], several = false) => { asked.add(question); try { return await $.ui.ask(question, { header, options, ...(several ? { multiSelect: true as const } : {}) }) } catch { return '' } }
-      let answers: (string | string[])[] | null = null
-      if (!c.seen || !c.answers || (await ask('Is this still the same job?', 'Job', [SKIP, ANEW])) === ANEW) {
-        let s = await plus('step', {})
+      let answers: (string | string[])[] | null = null, half: typeof answers = null      // half: a card that was closed, or a new message closed it; the next message goes on at the same question
+      if (c.half || !c.seen || !c.answers || (await ask('Is this still the same job?', 'Job', [SKIP, ANEW])) === ANEW) {
+        let s = c.half ? await plus('step', { answers: c.half }).catch(() => plus('step', {})) : await plus('step', {})
         while (s.next) {
           s = await plus('step', { answers: s.answers, said: await ask(s.next.ask, s.next.head, s.next.options, s.next.several) })
-          if ('own' in s) { if (s.own) notes.push(`On the card the person wrote in their own words: ${s.own}`); break }
+          if ('own' in s) { if (s.own) notes.push(`On the card the person wrote in their own words: ${s.own}`); else half = s.answers; break }
         }
         answers = 'own' in s ? null : s.answers
         if (!answers && !c.answers) { answers = (await plus('answers', { cwd })).answers ?? PLAIN; notes.push(`No whole answer on the card, so this holds: ${answers!.flat().join(', ')}. Say it in one line; /project changes it.`) }
@@ -171,7 +171,7 @@ export const register: Register = on => {
       if (r.gone.length) notes.push(`Not on this PC: the skills ${r.gone.join(', ')}.`)
       if (answers || !c.loaded.length) notes.push(...pointers(r.more))
       if (answers) notes.push(`The person chose: ${answers.flat().join(', ')}.${r.block.length ? ` Before anything is changed: ${r.block.includes('keeper') ? 'the logger-keeper writes the goal of this message' : ''}${r.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
-      await update($, chat, v => ({ ...v, seen: true, tidied: false, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])], ...(answers ? { answers, block: r.block, since: r.now, served: !r.block.length, plan: false } : {}) }))
+      await update($, chat, v => ({ ...v, seen: true, tidied: false, half, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])], ...(answers ? { answers, block: r.block, since: r.now, served: !r.block.length, plan: false } : {}) }))
       return [...r.put.map((p: any) => p.text), ...notes] as string[]
     })
     line = work.catch(() => {})

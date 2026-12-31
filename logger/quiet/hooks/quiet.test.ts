@@ -62,6 +62,14 @@ test('first message: the questions without Skip, later ones with it', async ($, 
 test('the card is closed at the first message: the plain way, and it is said', async ($, on) => { const w = world($, on); const c = await w.say('a'); expect(skills(c)).toEqual(['planmode']); expect(c.join()).toContain('No whole answer') })
 test('the card is closed later: the same as Skip', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); expect(await w.say('b')).toEqual([]) })
 test('own words on the card reach Claude', async ($, on) => { const w = world($, on, { said: ['a boat'] }); expect((await w.say('a')).join()).toContain('a boat') })
+test('a card closed half way goes on where it stopped, with the next message', async ($, on) => {
+  const w = world($, on, { said: ['Game', ''] }), asks = () => w.cards.map((c: any) => c.question)
+  expect(skills(await w.say('a'))).toEqual(['planmode']); expect(asks()).toEqual(['What is it?', 'How big?'])      // closed at the second question: it does not hang, the plain answers hold meanwhile
+  w.said.push(''); await w.say('b'); expect(asks().slice(2)).toEqual(['How big?'])      // closed once more
+  w.said.push('Small'); expect(skills(await w.say('c'))).toEqual(['games']); expect(asks().slice(3)).toEqual(['How big?']); expect(w.saved).toEqual(['Game', 'Small'])
+  w.said.push('Skip, go on as before'); await w.say('d'); expect(w.cards.length).toBe(5); expect(w.cards[4].options[0].label).toBe('Skip, go on as before')
+})
+
 test('several answers to one question', async ($, on) => {
   const w = world($, on, { said: ['Game, Talk', 'Small'] }); expect(skills(await w.say('a'))).toEqual(['games', 'manners']); expect(w.saved).toEqual([['Game', 'Talk'], 'Small']); expect(w.cards.map((c: any) => !!c.multiSelect)).toEqual([true, false])
 })
