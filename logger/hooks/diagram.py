@@ -1,9 +1,11 @@
 """All of Claude+ as one diagram. python diagram.py OUT.html
-Every box with something under it opens a diagram of its own, down to the single decision. Nothing is typed twice: the questions come from packs/tree.json, the commands from commands.py,
-the guards and helpers from their own files. A page for the chat: no head, no net, nothing from outside."""
-import ast, html, json, os, re, sys
+Every box with something under it opens a diagram of its own, down to the single decision. Nothing is typed twice: the questions come from packs/tree.json, the commands from commands.py. A page for the chat: no head, no net, nothing from outside."""
+import html, json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
-import commands
+import commands, say
+
+
+class Raw(str): """a name (skill, program, command): the same in every language"""
 
 
 def box(name, about="", kids=(), kind="", flow=False): return {"n": name, "d": about, "k": list(kids), "t": kind, "f": flow}
@@ -12,35 +14,33 @@ def ask(name, about, ways): return box(name, about, ways, "ask")
 
 def tree():
     with open(os.path.join(ROOT, "packs", "tree.json"), encoding="utf-8") as f: t = json.load(f)
-    say = {"keeper": "the keeper writes the goal first", "plan": "the plan page comes first"}
+    until = {"keeper": "the keeper writes the goal first", "plan": "the plan page comes first"}
     def way(label, o):
-        kids = [box("Put into memory", ", ".join(o["skills"]))] if o["skills"] else []
-        if o.get("more"): kids.append(box("Named, loaded when needed", ", ".join(o["more"])))
-        if o.get("block"): kids.append(box("Held back until", "; ".join(say[b] for b in o["block"]), kind="stop"))
+        kids = [box("Put into memory", Raw(", ".join(o["skills"])))] if o["skills"] else []
+        if o.get("more"): kids.append(box("Named, loaded when needed", Raw(", ".join(o["more"]))))
+        if o.get("block"): kids.append(box("Held back until", [until[b] for b in o["block"]], kind="stop"))
         if o.get("next"): kids.append(question(o["next"]))
         return box(label, "", kids or [box("Nothing more")], "way", True)
     def question(q): x = t["questions"][q]; return ask(x["ask"], "You click one answer", [way(l, o) for l, o in x["options"].items()])
     return question(t["start"])
 
 
-def first(f):
-    """the first sentence a program says about itself"""
-    with open(f, encoding="utf-8") as h: d = ast.get_docstring(ast.parse(h.read())) or ""
-    return re.split(r"(?<=[.:]) ", " ".join(d.split()))[0][:220]
+# what each part does for the person, in their words; a part without a line here stops the diagram
+ABOUT = {
+    "advisor": "Thinks before a hard decision (Opus). Only reads.", "art": "Makes films, music, sites, design and posts.", "helper": "Does simple work: run, fetch, sort, count (Haiku).",
+    "logger-keeper": "Writes the goals, checks them, and closes what is proved.", "worker": "Does real work with a clear end (Sonnet).",
+    "folder_guard": "One project folder, one chat that writes.", "logger_guard": "Only the keeper writes goals.", "own_guard": "A change to Claude+ itself asks you first.", "never": "What you forbade does not come back.",
+    "prompt_memory": "With your message Claude sees timers, the account and the usage.", "after_compact": "A new or shortened chat gets the rules and the open goals back.", "wake": "Goes on with a chat after a limit or a restart.",
+    "helper_end": "A helper that ends leaves nothing running.", "web_route": "Web pages are read by the hidden browser.", "log_calls": "Writes down every action."}
 
 
-def agents():
-    out, d = [], os.path.join(ROOT, "plugin", "agents")
-    for f in sorted(os.listdir(d)):
-        with open(os.path.join(d, f), encoding="utf-8") as h: m = re.search(r"^description: *(.+)$", h.read(), re.M)
-        out.append(box(f[:-3], (m[1] if m else "").strip("\"'")[:220]))
-    return out
+def agents(): return [box(Raw(f[:-3]), ABOUT[f[:-3]]) for f in sorted(os.listdir(os.path.join(ROOT, "plugin", "agents")))]
 
 
 def whole():
-    guard = lambda f: box(f[:-3].replace("_", " "), first(os.path.join(HERE, f)))
+    guard = lambda f: box(Raw(f[:-3].replace("_", " ")), ABOUT[f[:-3]])
     here = lambda *names: [guard(n) for n in names if os.path.isfile(os.path.join(HERE, n))]
-    menu = [box("/" + n, c[1] + (f". Write: /{n} {c[0]}" if c[0] else "")) for n, c in commands.C.items()] + [box("/" + n, a) for n, (_, a) in commands.INSIDE.items()]
+    menu = [box(Raw("/" + n), [c[1], Raw(f"/{n} {c[0]}")] if c[0] else c[1]) for n, c in commands.C.items()] + [box(Raw("/" + n), a) for n, (_, a) in commands.INSIDE.items()]
     return [
         box("You write a message", "Only your own messages start this way. Notices and other chats pass by.", kind="start"),
         box("The question card", "What is this job? Your answers decide the skills.", [ask("Is it your first message here?", "", [
@@ -76,18 +76,33 @@ JS = """(()=>{const r=document.getElementById('cd'),all=[...r.querySelectorAll('
 r.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.all)all.forEach(x=>set(x,b.dataset.all==='1'));else if(b.hasAttribute('aria-expanded'))set(b,b.getAttribute('aria-expanded')!=='true')})})()"""
 
 
+def texts(b):
+    """every text of a box and of all under it that has a language"""
+    for t in (b["n"], *(b["d"] if isinstance(b["d"], list) else [b["d"]])):
+        if t and not isinstance(t, Raw): yield t
+    for k in b["k"]: yield from texts(k)
+
+
+T = str      # page() puts the person's language here
+told = lambda x: ". ".join(map(told, x)) if isinstance(x, list) else x if isinstance(x, Raw) else T(x)
+
+
 def draw(b):
-    e = html.escape; words = f"<b>{e(b['n'])}</b>" + (f"<small>{e(b['d'])}</small>" if b["d"] else ""); cls = f' class="{b["t"]}"' if b["t"] else ""
+    e = html.escape; words = f"<b>{e(told(b['n']))}</b>" + (f"<small>{e(told(b['d']))}</small>" if b["d"] else ""); cls = f' class="{b["t"]}"' if b["t"] else ""
     if not b["k"]: return f"<div><button{cls}>{words}</button></div>"
     return f'<div><button{cls} aria-expanded="false">{words}</button><div class="sub {"col" if b["f"] else "row"}" hidden>' + ('<div class="down"></div>' if b["f"] else "").join(map(draw, b["k"])) + "</div></div>"
 
 
-def page():
-    return f'<style>{CSS}</style><div id="cd"><div class="bar"><button data-all="1">Open all</button><button data-all="0">Close all</button></div><div class="col">' + '<div class="down"></div>'.join(map(draw, whole())) + f"</div></div><script>{JS}</script>"
+BAR = ("Open all", "Close all")
+
+
+def page(cwd=""):
+    global T; T = say.sayer(cwd)
+    return f'<style>{CSS}</style><div id="cd"><div class="bar"><button data-all="1">{html.escape(T(BAR[0]))}</button><button data-all="0">{html.escape(T(BAR[1]))}</button></div><div class="col">' + '<div class="down"></div>'.join(map(draw, whole())) + f"</div></div><script>{JS}</script>"
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2: sys.exit(__doc__)
     t = f"{sys.argv[1]}.{os.getpid()}"
-    with open(t, "w", encoding="utf-8", newline="\n") as f: f.write(page())
+    with open(t, "w", encoding="utf-8", newline="\n") as f: f.write(page(os.environ.get("CLAUDEPLUS_CWD", "")))
     os.replace(t, sys.argv[1]); print(f"The diagram is ready: {sys.argv[1]}")
