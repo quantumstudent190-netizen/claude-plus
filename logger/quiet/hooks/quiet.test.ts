@@ -5,9 +5,16 @@ const W = 'mcp__visualize__show_widget', stop = { kind: 'stop', stopReason: 'end
 const way = (e: any) => String(e.path).replaceAll('\\', '/')
 const MSG: any = [{ role: 'user', text: 'x', content: [{ type: 'text', text: 'x' }], toolUses: [], handle: 'h1' }]
 const TREE = { start: 'what', questions: {
-  what: { ask: 'What is it?', head: 'Job', options: { Game: { skills: ['games'], next: 'size' }, Talk: { skills: ['manners'] } } },
+  what: { ask: 'What is it?', head: 'Job', several: true, options: { Game: { skills: ['games'], next: 'size' }, Talk: { skills: ['manners'] } } },
   size: { ask: 'How big?', head: 'Size', options: { Small: { skills: [] }, Medium: { skills: ['planmode'], block: ['keeper'] }, Big: { skills: ['planmode', 'tools'], block: ['keeper', 'plan'] } } } } }
-const WAY: any = { 'Game,Small': [['games'], []], 'Game,Medium': [['games', 'planmode'], ['keeper']], 'Game,Big': [['games', 'planmode', 'tools'], ['keeper', 'plan']], Talk: [['manners'], []], 'Program or other,Program that exists,Medium,No': [['planmode'], ['keeper']] }
+const WAY: any = { 'Game,Small': [['games'], []], 'Game,Medium': [['games', 'planmode'], ['keeper']], 'Game,Big': [['games', 'planmode', 'tools'], ['keeper', 'plan']], Talk: [['manners'], []], 'Game,Talk,Small': [['games', 'manners'], []], 'Program or other,Program that exists,Medium,No': [['planmode'], ['keeper']] }
+
+// plus.py step, played for this small tree; the real one is tried on every way in test_plus.py
+const step = ({ answers = [], said }: any) => {
+  let q: any = answers.length ? ([answers[0]].flat().includes('Game') && answers.length === 1 ? 'size' : '') : 'what'
+  if (said !== undefined) { const l = said.split(', '); if (!l.every((x: string) => (TREE.questions as any)[q].options[x])) return { answers, own: said }; return step({ answers: [...answers, l.length > 1 ? l : l[0]] }) }
+  const x = (TREE.questions as any)[q]; return x ? { answers, next: { ask: x.ask, head: x.head, options: Object.keys(x.options), several: !!x.several } } : { answers }
+}
 
 // Everything beneath the add-on, played: the card, the disk, the notebook.
 const world = ($: any, on: any, o: any = {}) => {
@@ -24,7 +31,7 @@ const world = ($: any, on: any, o: any = {}) => {
     if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify(w.list ? Object.fromEntries(w.list.map((n: string) => [n, { hint: '', about: 'x' }])) : { note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
     if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); if (w.page === 'broken' && e.argv[3] === 'pstatus') return { value: { exitCode: 1, stdout: '', stderr: 'no page' } }; return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
-    const r = what === 'away' ? { why: w.front ? '' : JSON.parse(e.init?.stdin ?? e.stdin).afk ? 'said' : w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'tree' ? TREE : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
+    const r = what === 'away' ? { why: w.front ? '' : JSON.parse(e.init?.stdin ?? e.stdin).afk ? 'said' : w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'step' ? step(i) : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
       : { put: WAY[i.answers.join()][0].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], block: WAY[i.answers.join()][1] }
     return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: 1767261600.5 }), stderr: '' } }
@@ -55,6 +62,10 @@ test('first message: the questions without Skip, later ones with it', async ($, 
 test('the card is closed at the first message: the plain way, and it is said', async ($, on) => { const w = world($, on); const c = await w.say('a'); expect(skills(c)).toEqual(['planmode']); expect(c.join()).toContain('No whole answer') })
 test('the card is closed later: the same as Skip', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); expect(await w.say('b')).toEqual([]) })
 test('own words on the card reach Claude', async ($, on) => { const w = world($, on, { said: ['a boat'] }); expect((await w.say('a')).join()).toContain('a boat') })
+test('several answers to one question', async ($, on) => {
+  const w = world($, on, { said: ['Game, Talk', 'Small'] }); expect(skills(await w.say('a'))).toEqual(['games', 'manners']); expect(w.saved).toEqual([['Game', 'Talk'], 'Small']); expect(w.cards.map((c: any) => !!c.multiSelect)).toEqual([true, false])
+})
+
 for (const kind of ['task-notification', 'peer', 'sdk']) test('no card and no skill for: ' + kind, async ($, on) => { const w = world($, on); expect(await w.say('a', kind)).toEqual([]); expect(w.cards).toEqual([]) })
 test('no Python: the message goes on, Claude is told', async ($, on) => { const w = world($, on, { broken: true }); expect((await w.say('a')).join()).toContain('could not put the skills in') })
 test('the first message of a day brings the check', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'], day: 'give baking a place' }); expect((await w.say('a')).join()).toContain('give baking a place'); w.day = ''; expect((await w.say('b')).join()).not.toContain('baking') })

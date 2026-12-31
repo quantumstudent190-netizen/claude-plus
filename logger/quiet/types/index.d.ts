@@ -1,6 +1,6 @@
 export type Chat = {
   seen: boolean         // the person has written in this chat before
-  answers: string[] | null
+  answers: (string | string[])[] | null
   loaded: string[]      // the skills that are in memory since the last tidy-up
   block: string[]       // what the answers ask for before anything is changed: keeper, plan
   since: number         // when these answers came, in seconds as the notebook counts them

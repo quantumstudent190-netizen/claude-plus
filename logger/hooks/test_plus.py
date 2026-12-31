@@ -34,6 +34,21 @@ with tempfile.TemporaryDirectory() as d:
     assert len(names) == len(set(names)) == 10 and r["block"] == ["keeper", "plan"] and all(x["text"].strip() for x in r["put"]), names
     r2 = do("skills", {**P, "answers": big, "loaded": names[1:]}); assert [x["name"] for x in r2["put"]] + r2["gone"] == names[:1]
     assert do("skills", {**P, "answers": ["Program or other", "Only questions and texts"], "loaded": []})["block"] == []
+    # several answers to one question: every set of them, in any order of the clicks, on every way through the tree; each ends, no question comes twice
+    import itertools; sys.path.insert(0, HERE); import plus as M; ways = 0; todo = [[]]
+    while todo:
+        a = todo.pop(); r = M.step({"answers": a}); assert "error" not in r, r
+        if "next" not in r: assert M.picked(a) is not None; ways += 1; continue
+        assert M.picked(a) is None; L = r["next"]["options"]
+        for n in range(1, len(L) + 1 if r["next"]["several"] else 2):
+            for c in itertools.combinations(L, n):
+                got = {json.dumps(M.step({"answers": a, "said": ", ".join(p)})["answers"]) for p in itertools.permutations(c)}; assert len(got) == 1, (a, c); todo.append(json.loads(got.pop()))
+    assert ways > 1000, ways
+    assert M.step({"answers": [], "said": "a game, please"}) == {"answers": [], "own": "a game, please"} and M.step({"answers": [], "said": ""})["own"] == "" and "error" in M.step({"answers": ["x"]}) and "error" in M.step({"answers": ["Film or music", "Song", "Small", "No"], "said": "No"})
+    for no in ([[]], [["Game or 3D", "Game or 3D"]], [["Film or music", 5]], "Small", None, [{}]): assert M.picked(no) is None, no
+    two = [["Website or design", "Program or other"], "Website", "Program that exists", "Medium", "No"]; r = do("skills", {**P, "answers": two, "loaded": []}); both = [x["name"] for x in r["put"]] + r["gone"]
+    assert do("answers", {**P, "answers": two}) == {"answers": two} == do("answers", P) and "design-proof" in both and "ponytail" in both and len(both) == len(set(both)) and r["block"] == ["keeper"], both
+    do("answers", {**P, "answers": big})
     # a stranger's PC: the skills lie in the plugin, a part inside a bigger one; one of their own wins
     home = os.path.join(d, "J Doe"); P2, C2 = os.path.join(home, ".claude-plus"), os.path.join(home, ".claude"); ROOT = os.path.dirname(HERE); shutil.copytree(HERE, P2 + "/hooks", ignore=shutil.ignore_patterns("*.db*", "__pycache__")); shutil.copytree(ROOT + "/packs", P2 + "/packs")
     for n in ("one-piece", "ponytail", "good-habits", "ownership", "ponytail/parts/ponytail-review"): os.makedirs(f := f"{P2}/plugin/skills/{n}"); open(f + ("/GUIDE.md" if "parts" in n else "/SKILL.md"), "w").write(f"---\nname: x\ndescription: about it, ours\n---\nOURS {n}")

@@ -75,7 +75,7 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
     await update($, chat, v => ({ ...v, afk: now }))
     return now ? { text: 'You are away: Claude works alone.', say: AWAY, failed: false } : { text: 'You are back.', say: '', failed: false }
   }
-  if (name === 'project') { const c = await read($, chat); return { text: c.answers ? `This chat: ${c.answers.join(', ')}. Your next message brings the questions again.` : 'Not asked yet: your next message brings the questions.', say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
+  if (name === 'project') { const c = await read($, chat); return { text: c.answers ? `This chat: ${c.answers.flat().join(', ')}. Your next message brings the questions again.` : 'Not asked yet: your next message brings the questions.', say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
   if (name === 'rounds') {
     if (args.trim() !== 'more') return { text: 'Right: /rounds more', say: '', failed: true }
     await update($, chat, v => ({ ...v, rounds: 10 })); return { text: 'Up to round 10, then it is the end.', say: '', failed: false }
@@ -153,16 +153,16 @@ export const register: Register = on => {
     const work = line.then(async () => {
       const notes: string[] = [], cwd = await $.session.cwd(); let c = NEW
       await update($, chat, v => (c = { ...v, afk: false }))      // their message: they are back. Taken from the write itself, so it is never an old copy
-      const ask = async (question: string, header: string, options: string[]) => { asked.add(question); try { return await $.ui.ask(question, { header, options }) } catch { return '' } }
-      let answers: string[] | null = null
+      const ask = async (question: string, header: string, options: string[], several = false) => { asked.add(question); try { return await $.ui.ask(question, { header, options, ...(several ? { multiSelect: true as const } : {}) }) } catch { return '' } }
+      let answers: (string | string[])[] | null = null
       if (!c.seen || !c.answers || (await ask('Is this still the same job?', 'Job', [SKIP, ANEW])) === ANEW) {
-        const tree = await plus('tree', {}); answers = []
-        for (let q = tree.start; q; ) {
-          const x = tree.questions[q], labels = Object.keys(x.options), said: string = await ask(x.ask, x.head, labels)
-          if (!labels.includes(said)) { answers = null; if (said) notes.push(`On the card the person wrote in their own words: ${said}`); break }
-          answers.push(said); q = x.options[said].next
+        let s = await plus('step', {})
+        while (s.next) {
+          s = await plus('step', { answers: s.answers, said: await ask(s.next.ask, s.next.head, s.next.options, s.next.several) })
+          if ('own' in s) { if (s.own) notes.push(`On the card the person wrote in their own words: ${s.own}`); break }
         }
-        if (!answers && !c.answers) { answers = (await plus('answers', { cwd })).answers ?? PLAIN; notes.push(`No whole answer on the card, so this holds: ${answers!.join(', ')}. Say it in one line; /project changes it.`) }
+        answers = 'own' in s ? null : s.answers
+        if (!answers && !c.answers) { answers = (await plus('answers', { cwd })).answers ?? PLAIN; notes.push(`No whole answer on the card, so this holds: ${answers!.flat().join(', ')}. Say it in one line; /project changes it.`) }
         else if (answers) await plus('answers', { cwd, answers })
       }
       try { const d = (await plus('daily', { cwd })).say; if (d) notes.push(d) } catch { /* tomorrow again */ }
@@ -170,7 +170,7 @@ export const register: Register = on => {
       if (r.goal) notes.push(r.goal)
       if (r.gone.length) notes.push(`Not on this PC: the skills ${r.gone.join(', ')}.`)
       if (answers || !c.loaded.length) notes.push(...pointers(r.more))
-      if (answers) notes.push(`The person chose: ${answers.join(', ')}.${r.block.length ? ` Before anything is changed: ${r.block.includes('keeper') ? 'the logger-keeper writes the goal of this message' : ''}${r.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
+      if (answers) notes.push(`The person chose: ${answers.flat().join(', ')}.${r.block.length ? ` Before anything is changed: ${r.block.includes('keeper') ? 'the logger-keeper writes the goal of this message' : ''}${r.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
       await update($, chat, v => ({ ...v, seen: true, tidied: false, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])], ...(answers ? { answers, block: r.block, since: r.now, served: !r.block.length, plan: false } : {}) }))
       return [...r.put.map((p: any) => p.text), ...notes] as string[]
     })

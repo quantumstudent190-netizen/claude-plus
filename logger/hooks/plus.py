@@ -2,13 +2,14 @@
   answers {cwd, answers?}         what the person chose for this project; with answers: keep them
   skills  {sid, cwd, answers, loaded}  the goal in work; the skills of these answers and of its step that are not in memory: their texts, one line for each other skill, what is held back
   tree    {}                      the questions, in their order
+  step    {answers, said?}        one click on the card: the answers so far, the next question
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
   daily   {cwd}                   the first message of a day: which skills on this PC stand in no branch yet, and which of the tree are gone
   place   {names, branches}       gives skills a place in the tree of this PC (~/.claude/claude-plus/tree.json)
   away    {}                      why the person is not there: no sign of life, or a game; "" = they are there
   open    {sid}                   what is not done yet in this chat: goals and jobs. Only when both are empty Claude may talk
 Nothing is guessed: the lists stand in packs/tree.json."""
-import hashlib, json, os, re, sqlite3, sys, time
+import hashlib, itertools, json, os, re, sqlite3, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
 import places, skill_list
 NOTEBOOK = os.environ.get("LOGGER_DB") or os.path.join(ROOT, "logger", "logger.db")
@@ -81,14 +82,35 @@ def place(e):
     patient(lambda: os.replace(t, OWN)); return {"placed": len(e["names"]), "left": len(homeless(e.get("cwd", "")))}
 
 
+def walk(answers):
+    """the way of these answers through the tree: the options behind them, and the question that comes next ("" = the end). Several answers to one question: each of their ways is followed, a question both lead to comes once, after them. None: these are no answers of this tree"""
+    t = tree(); todo, seen, out = [t["start"]], {t["start"]}, []
+    for a in answers:
+        q = t["questions"].get(todo.pop(0)) if todo else None; labels = a if isinstance(a, list) else [a]
+        if q is None or not labels or len(labels) > 1 and not q.get("several") or len(set(map(str, labels))) < len(labels) or not all(isinstance(l, str) and l in q["options"] for l in labels): return None
+        for l in labels:
+            out.append(o := q["options"][l]); n = o.get("next")
+            if n and n not in seen: seen.add(n); todo.append(n)
+    return out, todo[0] if todo else ""
+
+
 def picked(answers):
-    """the options behind the answers, in the order of the tree; None when they are no whole way through it"""
-    t = tree(); q, out = t["start"], []
-    for label in answers:
-        o = t["questions"].get(q or "", {}).get("options", {}).get(label)
-        if o is None: return None
-        out.append(o); q = o.get("next")
-    return None if q else out
+    """the options behind the answers; None when they are no whole way through the tree"""
+    w = walk(answers) if isinstance(answers, list) else None; return w[0] if w and not w[1] else None
+
+
+def step(e):
+    """one click on the card: the answers so far and what was said to the question that is open -> the answers now and the next question. Several labels come joined by ", " and a label may hold a comma itself: compared with every set of labels, never cut"""
+    done = e.get("answers", []); w = walk(done)
+    if w is None: return {"error": "these answers are no way through the questions"}
+    t = tree()["questions"]
+    if "said" in e:
+        if not w[1]: return {"error": "no question is open"}
+        q = t[w[1]]; L = list(q["options"]); hit = [c for n in range(1, len(L) + 1 if q.get("several") else 2) for c in itertools.combinations(L, n) if any(", ".join(p) == e["said"] for p in itertools.permutations(c))]
+        if len(hit) != 1: return {"answers": done, "own": e["said"]}      # their own words
+        done = [*done, list(hit[0]) if len(hit[0]) > 1 else hit[0][0]]; w = walk(done)
+    if not w[1]: return {"answers": done}
+    q = t[w[1]]; return {"answers": done, "next": {"ask": q["ask"], "head": q["head"], "options": list(q["options"]), "several": bool(q.get("several"))}}
 
 
 def answers(e):
@@ -188,6 +210,6 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8"); cut = lambda t: [x.strip() for x in t.split(",") if x.strip()]; r = place({"cwd": os.environ.get("CLAUDEPLUS_CWD", ""), "names": cut(sys.argv[2]), "branches": cut(sys.argv[3])})
         sys.exit(r["error"]) if "error" in r else print(f"{r['placed']} have their place. Without one: {r['left']}."); sys.exit()
     sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
-    try: r = {"answers": answers, "skills": skills, "served": served, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree()}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
+    try: r = {"answers": answers, "skills": skills, "served": served, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree(), "step": step}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
     except Exception as x: r = {"error": f"{type(x).__name__}: {x}"}
     print(json.dumps(r, ensure_ascii=False))

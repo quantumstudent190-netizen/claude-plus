@@ -4,6 +4,7 @@
   "what": {
    "ask": "What is this about?",
    "head": "Job",
+   "several": true,
    "options": {
     "Game or 3D": {
      "skills": [],
@@ -26,6 +27,7 @@
   "game": {
    "ask": "What kind of game or 3D?",
    "head": "Kind",
+   "several": true,
    "options": {
     "Roblox": {
      "skills": [
@@ -36,7 +38,11 @@
       "roblox",
       "photoreal-threejs",
       "roblox-stylized-world",
-      "quick-3d"
+      "quick-3d",
+      "visual-critic",
+      "make-music",
+      "design-proof",
+      "blender-core"
      ]
     },
     "3D on a website": {
@@ -48,7 +54,9 @@
       "design-proof",
       "quick-3d",
       "webapp-testing",
-      "visual-critic"
+      "visual-critic",
+      "make-music",
+      "blender-core"
      ]
     },
     "Blender": {
@@ -69,7 +77,8 @@
      "next": "size",
      "more": [
       "blender-core",
-      "photoreal-threejs"
+      "photoreal-threejs",
+      "visual-critic"
      ]
     }
    }
@@ -77,6 +86,7 @@
   "design": {
    "ask": "What kind of design?",
    "head": "Kind",
+   "several": true,
    "options": {
     "Website": {
      "skills": [
@@ -85,7 +95,10 @@
      ],
      "next": "size",
      "more": [
-      "webapp-testing"
+      "webapp-testing",
+      "photoreal-threejs",
+      "quick-3d",
+      "film-recipe"
      ]
     },
     "App window": {
@@ -103,7 +116,10 @@
       "design-proof",
       "visual-critic"
      ],
-     "next": "size"
+     "next": "size",
+     "more": [
+      "hyperframes"
+     ]
     }
    }
   },
@@ -120,7 +136,12 @@
      "more": [
       "hyperframes",
       "agent-wrapped",
-      "claude-real-video"
+      "claude-real-video",
+      "photoreal-threejs",
+      "quick-3d",
+      "make-music",
+      "design-proof",
+      "blender-core"
      ]
     },
     "Song": {
@@ -139,7 +160,11 @@
      "more": [
       "hyperframes",
       "agent-wrapped",
-      "claude-real-video"
+      "claude-real-video",
+      "photoreal-threejs",
+      "quick-3d",
+      "design-proof",
+      "blender-core"
      ]
     }
    }
@@ -154,7 +179,9 @@
      "more": [
       "ponytail",
       "mcp-builder",
-      "write-a-skill"
+      "write-a-skill",
+      "design-proof",
+      "webapp-testing"
      ]
     },
     "Program that exists": {
@@ -164,7 +191,10 @@
       "ponytail",
       "webapp-testing",
       "untangle-codebase",
-      "zoom-out"
+      "zoom-out",
+      "design-proof",
+      "mcp-builder",
+      "write-a-skill"
      ]
     },
     "Only questions and texts": {
@@ -209,7 +239,13 @@
       "switch",
       "find-skills",
       "video-sort",
-      "own-rules"
+      "own-rules",
+      "robustness",
+      "generalize",
+      "tools",
+      "laziness",
+      "planmode",
+      "second-check"
      ]
     },
     "Medium": {
@@ -237,7 +273,10 @@
       "switch",
       "find-skills",
       "video-sort",
-      "own-rules"
+      "own-rules",
+      "robustness",
+      "generalize",
+      "tools"
      ]
     },
     "Big": {
