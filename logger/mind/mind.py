@@ -58,12 +58,15 @@ def rows(path, start=0, stop=None):
             if isinstance(d, dict): yield d
 
 
+def typed(o): return o.get("kind") == "human" or o.get("kind") == "plugin" and o.get("asUser") is True      # the second: typed after /send
+
+
 def said(d):
     """the owner's own words in one chat row, '' for anything else. Only rows the app marks as typed by a human count:
     helpers' reports, other sessions and notices are never shown as the owner's words"""
     a = d.get("attachment") if d.get("type") == "attachment" else None
     src = a if isinstance(a, dict) and a.get("type") == "queued_command" else d if d.get("type") == "user" else {}
-    if (src.get("origin") or {}).get("kind") != "human" or d.get("isMeta") or d.get("isCompactSummary") or d.get("isSidechain"): return ""
+    if not typed(src.get("origin") or {}) or d.get("isMeta") or d.get("isCompactSummary") or d.get("isSidechain"): return ""
     t = a.get("prompt") if src is a else (d.get("message") or {}).get("content")
     if isinstance(t, list): t = "\n".join(b.get("text", "") for b in t if isinstance(b, dict) and b.get("type") == "text")
     t = re.sub(r"<system-reminder>.*?</system-reminder>", "", str(t or ""), flags=re.S).strip()

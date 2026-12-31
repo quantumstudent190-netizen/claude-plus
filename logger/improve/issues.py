@@ -44,6 +44,9 @@ def change(how):
     finally: os.remove(lock)
 
 
+def typed(e): o = e.get("origin") or {}; return o.get("kind") == "human" or o.get("kind") == "plugin" and o.get("asUser") is True      # the second: typed after /send
+
+
 def text_of(c): return c if isinstance(c, str) else "\n".join(str(x.get("text", "")) for x in c if isinstance(x, dict) and x.get("type") == "text") if isinstance(c, list) else ""
 
 
@@ -61,7 +64,7 @@ def look(path, since):
             except ValueError: continue
             if when < since: continue
             m, a = e.get("message") or {}, e.get("attachment") or {}; c = m.get("content"); t = text_of(c)
-            if e.get("type") == "user" and (e.get("origin") or {}).get("kind") == "human" or a.get("type") == "queued_command" and (a.get("origin") or {}).get("kind") == "human":
+            if e.get("type") == "user" and typed(e) or a.get("type") == "queued_command" and typed(a):
                 said = str(a.get("prompt") or t)
                 if said and not said.startswith("<"): owner.append((place, clean(said, 420), clean(before, 200)))
             elif e.get("isApiErrorMessage"): out["a usage limit or a fault of the service"].append((place, clean(t, 200)))

@@ -443,7 +443,7 @@ def _owner_text(m):
     """the owner's own typed text of one chat line, or None (tool results, hook text and Claude's lines are not)"""
     at = m.get("attachment") if m.get("type") == "attachment" else None
     if isinstance(at, dict):   # a message the owner typed while Claude was working (queued, then shown mid-turn)
-        ok = at.get("type") == "queued_command" and (at.get("origin") or {}).get("kind") == "human" and not m.get("isSidechain")
+        ok = at.get("type") == "queued_command" and ((at.get("origin") or {}).get("kind") == "human" or (at.get("origin") or {}).get("kind") == "plugin" and (at.get("origin") or {}).get("asUser") is True) and not m.get("isSidechain")
         if not ok: return None
         pr = at.get("prompt") or ""
         if isinstance(pr, list): pr = "\n".join(b.get("text", "") for b in pr if isinstance(b, dict) and b.get("type") == "text")

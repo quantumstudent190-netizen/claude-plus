@@ -165,6 +165,7 @@ Type `/diagram` to see all of it as a picture you can open piece by piece.
 - **Perfect means perfect.** A goal in which you ask for perfect is refused by the notebook itself until fresh helpers searched for weak points and only small ones are left. After round 5 Claude must decide whether it is good enough; 10 is the end.
 - **Nothing left out.** Plan, status and map pages list everything that is known about the project from 23 places, searchable, and are refused by name while one thing is missing.
 - **You are away:** `/afk`, or say it. Claude decides itself until you write again. Only something crucial opens as a question and waits for you.
+- One message without the card: `/send MESSAGE`. Your answers on the card stay as they are.
 - Helpers, planned runs and messages of other chats never see the card.
 
 What it cannot do: it knows that a skill is in memory, not that it was followed.
@@ -197,6 +198,7 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/problems` | What went wrong inside Claude+ |
 | `/song NAME SONGS.json` | Makes the songs that stand in the file |
 | `/video FOLDER LINK ...` | Reads videos: spoken words, shown words, caption |
+| `/send MESSAGE` | Sends your message directly: no question card opens, your answers on it stay as they are. For you only, Claude cannot use it. Pictures and `@file` do not work in it: send those as a normal message |
 | `/finish` | The end of a job: checks that all is done, makes the status page, opens the way for the answer |
 | `/rounds more` | A search for perfect may go on after round 5, up to 10 |
 | `/project` | What this chat is about: see or change your answers |

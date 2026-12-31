@@ -79,6 +79,9 @@ async function gone($: any): Promise<boolean> {
 
 async function rest($: any, word: string) { try { await $.fs.write(`${PLUS}quiet/${await $.session.id()}.rest`, word) } catch { /* then nobody looks for signs of life */ } }
 
+// A message, from a phone too, is a sign of life for every chat.
+async function alive($: any) { try { await $.fs.write(`${PLUS}quiet/said`, '1') } catch { /* then only keys and mouse count */ } }
+
 // A text of ours in the person's language (hooks/say.py). It cannot be asked: English.
 async function tell($: any, text: string, fill = ''): Promise<string> {
   try { const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'say'], { stdin: JSON.stringify({ cwd: await $.session.cwd(), text, with: fill }), timeoutMs: 20000 })).stdout); if (r.text) return r.text } catch { /* English */ }
@@ -153,12 +156,24 @@ export const register: Register = on => {
     try {
       const list = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'list'], { timeoutMs: 20000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })).stdout) as Record<string, { hint: string; about: string; en?: string }>
       for (const [name, c] of Object.entries(list)) try { await $.command.register({ name, description: c.about, ...(c.hint ? { argumentHint: c.hint } : {}) }); mine.add(name) } catch { /* the app has a command of this name */ }
-      await $.tool.register({ name: 'command', description: `The commands of Claude+: a program does what is done the same way each time. Use them instead of doing it by hand.\n${Object.entries(list).map(([n, c]) => `${n} ${c.hint}: ${c.en ?? c.about}`).join('\n')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(list) }, args: { type: 'string', description: 'as one line, words with spaces in quotes' } }, required: ['name'] } })
+      await $.tool.register({ name: 'command', description: `The commands of Claude+: a program does what is done the same way each time. Use them instead of doing it by hand.\n${Object.entries(list).filter(([n]) => n !== 'send').map(([n, c]) => `${n} ${c.hint}: ${c.en ?? c.about}`).join('\n')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(list).filter(n => n !== 'send') }, args: { type: 'string', description: 'as one line, words with spaces in quotes' } }, required: ['name'] } })
     } catch (x) { $.ui.log(`Claude+: ${await tell($, 'no commands in this chat')} (${String((x as Error)?.message ?? x).slice(0, 200)})`) }
     return r
   })
+  const begin = () => { spoke = told = false; hidden = early = ''; pushes = 0 }      // a message of the person: a new round
   on('command.run', async ($, e, next) => {
     if (!mine.has(e.command)) return next(e)
+    if (e.command === 'send') {      // the message goes in as the person's own words. It comes from the add-on, so the card below never sees it and its answers stay as they are
+      if (!(e.args ?? '').trim()) return { text: await tell($, 'Right: {0}', '/send ...') }
+      begin(); await alive($); await update($, chat, v => ({ ...v, afk: false }))
+      const text = e.args, lost = async (why: unknown) => `${await tell($, 'Not sent: {0}', String((why as Error)?.message ?? why).slice(0, 300))}\n\n${text}`
+      let sent: any
+      try { sent = await $.prompt.submit({ text, asUser: true, consent: await tell($, 'Typed: {0}', '/send') }) } catch {      // the app did not see a person type it here: then it goes in right after this command has ended
+        const later = (wait: number) => { $.clock.after(wait, async () => { try { const r = await $.prompt.submit({ text, asUser: true }) as any; if (r?.drop !== undefined) $.ui.log(await lost(r.drop)) } catch (x) { if (wait < 5000) later(wait * 5); else $.ui.log(await lost(x)) } }) }
+        later(50)      // not ended yet: again after 0.25, 1.25 and 6.25 seconds, then it says so
+      }
+      return { text: sent?.drop !== undefined ? await lost(sent.drop) : await tell($, '{0}: Claude has it.', '/send'), isTextDisplayOnly: true }
+    }
     const r = await command($, e.command, e.args ?? '')
     // Claude has a part in it: the words start a turn. The app lets only a command the person typed do that; else Claude reads them with the next message.
     if (r.say) try { const sent = await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: await tell($, 'Typed: {0}', `/${e.command}`) }); if ((sent as any)?.drop !== undefined) throw new Error('dropped') } catch { return { text: [r.text, await tell($, 'Claude goes on with it at your next message.')].filter(Boolean).join('\n'), context: [r.say] } }
@@ -166,6 +181,7 @@ export const register: Register = on => {
   })
   on('tool.call', { tool: 'mcp__plus-quiet__command' }, async ($, e) => {
     const i = e as any
+    if (i.name === 'send') return { deny: 'Only the person sends messages.' }
     if (e.agentId !== undefined && !HELPERS.includes(String(i.name))) return { deny: `A helper has only these commands: ${HELPERS.join(', ')}.` }
     const r = await command($, String(i.name), String(i.args ?? ''))
     return r.failed ? { result: r.text, isError: true } as any : { result: [r.text, r.say].filter(Boolean).join('\n\n') || 'Done.' }
@@ -175,8 +191,7 @@ export const register: Register = on => {
     const back = [...e.text.matchAll(/<task-id>([\w-]+)<\/task-id>/g)].map(m => m[1]!)
     if (e.origin.kind === 'task-notification' && back.length) await update($, chat, v => ({ ...v, running: v.running.filter(x => !back.includes(x)) }))
     if (!PERSON.includes(e.origin.kind) || e.command) return next(e)
-    spoke = told = false; hidden = early = ''; pushes = 0
-    try { await $.fs.write(`${PLUS}quiet/said`, '1') } catch { /* then only keys and mouse count */ }      // a message, from a phone too, is a sign of life for every chat
+    begin(); await alive($)
     const plus = async (what: string, input: unknown) => {
       const r = await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, what], { stdin: JSON.stringify({ sid: await $.session.id(), ...(input as object) }), timeoutMs: 20000 })
       const said = JSON.parse(r.stdout); if (said.error && !('answers' in said)) throw new Error(said.error); return said

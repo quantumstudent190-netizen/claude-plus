@@ -683,5 +683,8 @@
  "{0}; so nobody can say which chats belong here": "{0}. 그래서 어떤 채팅이 여기에 속하는지 아무도 알 수 없습니다",
  "PC watchdog": "PC 감시 프로그램",
  "Claude Account Switcher removed.": "Claude Account Switcher를 제거했습니다.",
- "no commands in this chat": "이 채팅에서는 명령을 쓸 수 없습니다"
+ "no commands in this chat": "이 채팅에서는 명령을 쓸 수 없습니다",
+ "MESSAGE": "메시지",
+ "Sends your message directly: no question card opens, your answers on it stay as they are": "메시지를 바로 보냅니다. 질문 카드는 열리지 않고, 카드의 답도 그대로 남습니다",
+ "Not sent: {0}": "보내지 못했습니다: {0}"
 }

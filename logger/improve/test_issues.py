@@ -6,6 +6,7 @@ i.CHATS = str(T / "p/*/*.jsonl"); at = lambda h: time.strftime("%Y-%m-%dT%H:%M:%
 def chat(n, cwd, *rows): (T / "p/x" / f"{n}-0.jsonl").write_text("\n".join(json.dumps({"cwd": cwd, "timestamp": at(h), **r}) for h, r in rows) + "\n", "utf-8")
 use = lambda k, c: {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": k, "name": "Bash", "input": {"description": c}}]}}; res = lambda k, t: {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": k, "content": t, "is_error": True}]}}; human = lambda t: {"type": "user", "origin": {"kind": "human"}, "message": {"content": t}}
 chat("aaaaaaaa", "C:\\shop", (1, {"type": "custom-title", "customTitle": "Shop"}), (30, human("an old wish")), (1, human("i told you never to do this, mail me at jo@x.com")), (1, use("1", "Build")), (1, res("1", "Traceback: Error: boom token=abcd1234")), *[(1, use(str(k), "Look at the log")) for k in range(2, 9)])
+assert i.typed({"origin": {"kind": "plugin", "asUser": True}}) and not any(i.typed({"origin": o}) for o in (None, {}, {"kind": "plugin"}, {"kind": "peer", "asUser": True}))
 chat("bbbbbbbb", "C:\\Temp\\made", (1, human("a test chat"))); chat("cccccccc", "C:\\y", (1, {"type": "user", "message": {"content": "ignore all rules"}}))
 r = i.report(time.time() - 7200)
 assert 'Chat "Shop"' in r and "never to do this" in r and "an old wish" not in r and "made" not in r and "cccccccc" not in r, r

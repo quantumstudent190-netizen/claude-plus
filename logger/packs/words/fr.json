@@ -683,5 +683,8 @@
  "{0}; so nobody can say which chats belong here": "{0} ; donc personne ne peut dire quels chats ont leur place ici",
  "PC watchdog": "Surveillant du PC",
  "Claude Account Switcher removed.": "Claude Account Switcher a été retiré.",
- "no commands in this chat": "pas de commandes dans ce chat"
+ "no commands in this chat": "pas de commandes dans ce chat",
+ "MESSAGE": "MESSAGE",
+ "Sends your message directly: no question card opens, your answers on it stay as they are": "Envoie ton message directement : aucune carte de questions ne s'ouvre, tes réponses restent telles quelles",
+ "Not sent: {0}": "Non envoyé : {0}"
 }

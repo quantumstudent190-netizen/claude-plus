@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- New: `/send MESSAGE` sends a message directly. No question card opens and your answers on it stay as they are. Pictures and `@file` do not work in it.
+
 ## 3.6.0
 
 - Planned runs and other chats that start by themselves no longer hang at their start. A listener of Claude+ kept them waiting until the app gave up after about 16 minutes ("The session stopped responding").

@@ -43,7 +43,8 @@ const world = ($: any, on: any, o: any = {}) => {
     if (e.tool === 'AskUserQuestion') { w.cards.push(e.questions[0]); const a = w.said.shift(); return a ? { result: { questions: e.questions, answers: { [e.questions[0].question]: a } } } : { deny: 'closed' } }
     w.ran.push(e.tool); return { result: e.tool === 'Bash' && e.run_in_background ? { backgroundTaskId: 'b1', stdout: '' } : {} }
   })
-  on('prompt.submit', (_: any, e: any) => ({ text: e.text, context: e.context }))
+  w.logs = []; on('ui.log', (_: any, e: any) => { w.logs.push(e.text ?? String(e)); return { value: undefined } }); on('clock.after', async (_: any, e: any) => { await new Promise(r => setTimeout(r, e.ms)); return { value: undefined } })
+  w.sent = []; on('prompt.submit', (_: any, e: any) => { w.sent.push([e.text, e.origin]); return w.refuse ? { drop: 'limit' } : { text: e.text, context: e.context } })
   on('classic.PermissionRequest', () => ({})); on('classic.Stop', () => ({})); on('session.compact', () => (w.veto ? { skip: 'no' } : { messages: MSG }))
   on('turn.step', async function* (_: any, e: any) { yield* w.chunks ?? [stop]; return { turnId: e.turnId, index: e.index, answer: 'a', toolUses: [], stopReason: 'end_turn', usage: null } })
   w.say = async (t: string, kind = 'composer') => ((await $.prompt.submit({ text: t, wait: false, origin: { kind } })).context ?? []) as string[]
@@ -237,3 +238,17 @@ test('round 6 is held, "rounds more" lets it go on to 10, a new search begins at
   expect(await go(5)).toBe(undefined); expect(await go(6)).toContain('rounds more'); await w.do('mcp__plus-quiet__command', { name: 'rounds', args: 'more' }); expect(await go(10)).toBe(undefined); expect(await go(11)).toContain('the end'); expect(await go(1)).toBe(undefined); expect(await go(6)).toContain('rounds more')
 })
 test('Claude rests while something runs, and not when it works', async ($, on) => { const w = world($, on); await w.end([{ id: 'b1' }]); expect(w.rest).toBe('1'); await w.step([stop]); expect(w.rest).toBe('0') })
+for (const text of ['go on', 'a "b c"\n\n/x @y', '\u{1F41F} $(x) <b> \u0627\u0644', 'w'.repeat(40000)]) test(`/send: the message goes in whole, no card, the answers stay: ${text.slice(0, 12)}`, async ($, on) => {
+  const w = world($, on, { list: ['send', 'note'], said: ['Game', 'Small'] }); await start($); await w.say('first'); const cards = w.cards.length, before = JSON.stringify(w.saved), ran = w.ran.length; expect(cards).toBeGreaterThan(0); w.sent.length = 0
+  await $.command.run({ command: 'send', args: text } as any)
+  for (let i = 0; i < 200 && !w.sent.length; i++) await new Promise(r => setTimeout(r, 5))      // it goes in right after the command
+  expect(w.sent.map((x: any) => x[0])).toEqual([text]); expect(w.sent[0][1]).toMatchObject({ kind: 'plugin', asUser: true }); expect(w.cards.length).toBe(cards); expect(JSON.stringify(w.saved)).toBe(before)
+  w.said.push('Skip, go on as before'); await w.say('next'); expect(w.cards.length).toBe(cards + 1)      // the next normal message finds the card where it was
+})
+test('/send: nothing to send, a refusal, and Claude itself', async ($, on) => {
+  const w = world($, on, { list: ['send', 'note'] }); await start($)
+  for (const args of ['', '  \n ']) expect((await $.command.run({ command: 'send', args } as any) as any).text).toContain('/send')
+  expect(w.sent).toEqual([]); expect((await w.do('mcp__plus-quiet__command', { name: 'send', args: 'x' }) as any).deny).toContain('person'); expect(w.sent).toEqual([])
+  w.refuse = true; await $.command.run({ command: 'send', args: 'keep me' } as any); for (let i = 0; i < 200 && !w.logs.length; i++) await new Promise(r => setTimeout(r, 5))
+  expect(w.logs.join()).toContain('limit'); expect(w.logs.join()).toContain('keep me'); expect(w.cards).toEqual([])
+})

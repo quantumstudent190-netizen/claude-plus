@@ -683,5 +683,8 @@
  "{0}; so nobody can say which chats belong here": "{0}; इसलिए कोई नहीं बता सकता कि कौन सी चैट यहाँ की हैं",
  "PC watchdog": "PC पहरेदार",
  "Claude Account Switcher removed.": "Claude Account Switcher हटा दिया गया।",
- "no commands in this chat": "इस चैट में कोई कमांड नहीं"
+ "no commands in this chat": "इस चैट में कोई कमांड नहीं",
+ "MESSAGE": "संदेश",
+ "Sends your message directly: no question card opens, your answers on it stay as they are": "आपका संदेश सीधे भेजता है: कोई प्रश्न कार्ड नहीं खुलता, उस पर आपके जवाब वैसे ही रहते हैं",
+ "Not sent: {0}": "नहीं भेजा गया: {0}"
 }
