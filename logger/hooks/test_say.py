@@ -8,7 +8,7 @@ ALL = {q["ask"] for q in Q.values()} | HEADS | {l for q in Q.values() for l in q
 HAVE = sorted(f[:-5] for f in os.listdir(say.WORDS)); assert HAVE == sorted(set(say.NAMES) - {"en"}), HAVE
 for L in HAVE:
     w = json.load(open(os.path.join(say.WORDS, L + ".json"), encoding="utf-8"))
-    assert set(w) == ALL, (L, "missing or no longer used:", set(w) ^ ALL); assert all(v.strip() and ("{0}" in v) == ("{0}" in k) for k, v in w.items()), L
+    assert ALL <= set(w), (L, "missing:", ALL - set(w)); assert all(v.strip() and ("{0}" in v) == ("{0}" in k) for k, v in w.items()), L
     assert all(len(w[h]) <= 12 for h in HEADS), (L, "a chip takes 12 letters")
     for q in Q.values(): assert len({w[l] for l in q["options"]}) == len(q["options"]), (L, q["ask"])
     # the card in this language: every click, several too, gives the English answers of the tree

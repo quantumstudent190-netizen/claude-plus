@@ -5,17 +5,20 @@
 songs.json: [{"name", "description", "lyrics" (optional: sections in tags), "duration" (seconds), "seeds": [1, 2], "abc": true (writes a score first)}]
 Results: ~/Music/claude-plus/NAME. How to write a good song: skill make-music.
 License of the model: songs may be used, also in ads; the maker itself may not be offered as a music service."""
-import json, os, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 from pathlib import Path
+sys.path.append(str(Path.home() / ".claude-plus/hooks"))
+try: from say import T      # the person's language (hooks/say.py)
+except ImportError: T = lambda text, *x: re.sub(r"\{(\d)\}", lambda m: str(x[int(m[1])]), text)
 sys.stdout.reconfigure(encoding="utf8", errors="replace")
 OUT = Path.home() / "Music/claude-plus"; USER = ""
 def user():
     """the Kaggle name of the person who is signed in"""
     import re, shutil
     if os.environ.get("KAGGLE_USERNAME"): return os.environ["KAGGLE_USERNAME"]
-    if not shutil.which("kaggle"): sys.exit("The kaggle program is missing: pip install kaggle")
+    if not shutil.which("kaggle"): sys.exit(T("The kaggle program is missing: pip install kaggle"))
     m = re.search(r"username: *(\S+)", sh("kaggle", "config", "view").stdout)
-    if not m or m[1] == "None": sys.exit("Not signed in to Kaggle yet: run  kaggle auth login  once (a free account is enough).")
+    if not m or m[1] == "None": sys.exit(T("Not signed in to Kaggle yet: run  kaggle auth login  once (a free account is enough)."))
     return m[1]
 RUN = r'''import json, threading, queue, sys, base64, os, subprocess, time, tarfile, hashlib, urllib.request as u, urllib.error
 SONGS = json.loads(%r); OUT = "/kaggle/working"; T0 = time.time(); os.makedirs("/tmp/a", exist_ok=True)
@@ -76,8 +79,8 @@ def sh(*a): return subprocess.run(a, text=True, capture_output=True, encoding="u
 def push(name, songs):
     songs = json.loads(Path(songs).read_text(encoding="utf8"))
     for s in songs:
-        if not s.get("name") or not s.get("description"): sys.exit("STOPPED: every song needs a name and a description")
-        if len(s["description"] + s.get("lyrics", "")) > 4096: sys.exit(f"STOPPED: {s['name']}: description and lyrics are over 4096 letters")
+        if not s.get("name") or not s.get("description"): sys.exit(T("STOPPED: every song needs a name and a description"))
+        if len(s["description"] + s.get("lyrics", "")) > 4096: sys.exit(T("STOPPED: {0}: description and lyrics are over 4096 letters", s['name']))
     set_aside(OUT / name)
     k = OUT / name / "sent"; k.mkdir(parents=True, exist_ok=True); (k / "run.py").write_text(RUN.replace("%r", repr(json.dumps(songs)), 1), encoding="utf8"); compile((k / "run.py").read_text(encoding="utf8"), "run.py", "exec")
     (k / "kernel-metadata.json").write_text(json.dumps({"id": f"{USER}/music-{name}", "title": f"music-{name}", "code_file": "run.py", "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True}))
@@ -86,7 +89,7 @@ def push(name, songs):
         if "successfully" in said: print("sent", name, flush=True); return
         if "aximum" not in said: break
         time.sleep(60)
-    sys.exit("STOPPED, Kaggle did not take it: " + said[-600:])
+    sys.exit((T("STOPPED, Kaggle did not take it:") + " ") + said[-600:])
 def set_aside(o, stays=None):
     """songs of an earlier run under this name go into a folder of their own: they never pass for new ones, and none is lost"""
     old = [f for f in o.glob("*") if f.is_file() and not (stays and stays.exists() and f.samefile(stays))]
@@ -99,7 +102,7 @@ def wait(name):
         s = sh("kaggle", "kernels", "status", f"{USER}/music-{name}"); t = (s.stdout + s.stderr).lower(); print(t.strip()[-120:], flush=True)
         if any(w in t for w in ("complete", "error\"", "status.error", "cancel")): break
         lost = 0 if "has status" in t else lost + 1
-        if lost == 15: sys.exit("LOST: no answer from Kaggle for 15 minutes")
+        if lost == 15: sys.exit(T("LOST: no answer from Kaggle for 15 minutes"))
         time.sleep(45)
     o = OUT / name; o.mkdir(parents=True, exist_ok=True); r = sh("kaggle", "kernels", "output", f"{USER}/music-{name}", "-p", str(o)); print(r.stdout[-400:], r.stderr[-300:])
     made = sorted(o.glob("*.flac")); print("songs:", [p.name for p in made] or "NONE", flush=True)
@@ -107,7 +110,7 @@ def wait(name):
         if any(w in l["data"] for w in (" made in ", "FAILED", "STOPPED", "Error", "SONGS MADE")): print(l["data"].strip()[:400], flush=True)
     finish(made); return bool(made) and "error" not in t
 def make(name, songs):
-    if not name.replace("-", "").isalnum(): sys.exit("STOPPED: NAME may hold letters, numbers and - only")
+    if not name.replace("-", "").isalnum(): sys.exit(T("STOPPED: NAME may hold letters, numbers and - only"))
     push(name, songs); time.sleep(20); sys.exit(0 if wait(name) else 1)
 def ending(level, step=.1):
     """level = loudness in dB per step. Where the song really ends: (seconds, why). A song that ended early starts again and is cut: the first silence in the last fifth is the end (an earlier one is a planned breath)."""
@@ -128,7 +131,7 @@ def finish(files):
         loud += f":measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}"
         for ext, codec in ((".wav", ["-c:a", "pcm_s24le"]), (".mp3", ["-b:a", "320k"])): subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(f), "-af", f"{cut},{loud}", "-ar", "48000", *codec, "-metadata", "comment=AI-made music (ACE Music v1 Flash)", str(f.with_name(f.stem + "-final" + ext))], check=True)
         m = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(f.with_name(f.stem + "-final.mp3")), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr; m = m[m.rindex("Summary:"):].split()
-        print(f"{f.name}: {why}; {len(raw) / 8000:.1f}s -> {end:.1f}s, {m[m.index('I:') + 1]} LUFS, peak {m[m.index('Peak:') + 1]} dB", flush=True)
+        print(T("{0}: {1}; {2}s -> {3}s, {4} LUFS, peak {5} dB", f.name, why, format(len(raw) / 8000, '.1f'), format(end, '.1f'), m[m.index('I:') + 1], m[m.index('Peak:') + 1]), flush=True)
 def online(name, songs, only=None):
     import urllib.request as u
     base = "https://ace-music-ace-music-v1-flash.hf.space/gradio_api"; o = OUT / name; o.mkdir(parents=True, exist_ok=True); bad = 0
@@ -148,13 +151,13 @@ def online(name, songs, only=None):
                 if kind != "complete": raise RuntimeError(f"{kind or 'no answer'}: {data[:300]}")
                 r = json.loads(data)[0]; url = r.get("flac_url") or r.get("mp3_url"); url = url and (base.removesuffix("/gradio_api") + url if url.startswith("/") else url)
                 if not url: raise RuntimeError(f"no song in the answer: {data[:300]}")
-                p = o / (to + (Path(url.split("?")[0]).suffix or ".wav")); p.write_bytes(u.urlopen(url, timeout=120).read()); print(f"{p.name}: made in {time.time() - t:.0f}s, {p.stat().st_size // 1024} KB", flush=True); finish([p])
-            except Exception as e: bad += 1; print(f"{to}: FAILED after {time.time() - t:.0f}s: {e}", flush=True)
+                p = o / (to + (Path(url.split("?")[0]).suffix or ".wav")); p.write_bytes(u.urlopen(url, timeout=120).read()); print(T("{0}: made in {1}s, {2} KB", p.name, format(time.time() - t, '.0f'), p.stat().st_size // 1024), flush=True); finish([p])
+            except Exception as e: bad += 1; print(T("{0}: FAILED after {1}s: {2}", to, format(time.time() - t, '.0f'), e), flush=True)
     sys.exit(bool(bad))
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] in (["make"], ["wait"]): USER = user()
-    if a and not __import__("shutil").which("ffmpeg"): sys.exit("ffmpeg is missing: winget install Gyan.FFmpeg")
+    if a and not __import__("shutil").which("ffmpeg"): sys.exit(T("ffmpeg is missing: winget install Gyan.FFmpeg"))
     if len(a) == 3 and a[0] == "make": make(a[1], a[2])
     elif len(a) in (3, 4) and a[0] == "online": online(*a[1:])
     elif len(a) > 1 and a[0] == "finish": finish(a[1:])

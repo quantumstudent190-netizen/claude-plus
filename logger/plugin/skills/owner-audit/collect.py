@@ -11,6 +11,23 @@ sys.path.insert(0, str(HERE))
 import scan
 
 HOME = next((p for p in HERE.parents if (p / 'logger/logger.py').exists()), Path.home() / '.claude-plus')      # the folder that holds the notebook
+sys.path.insert(1, str(HOME / 'hooks'))
+try:
+    import say as language
+except ImportError:
+    language = None      # the skill alone, without Claude+: English
+
+
+def spoken():
+    """the texts of ours in the person's language; nothing for English"""
+    return language.words(language.lang(os.environ.get('CLAUDEPLUS_CWD', ''))) if language else {}
+
+
+def T(text, *x):
+    """one text of ours in the person's language; {0} {1} are filled in"""
+    return re.sub(r'\{(\d)\}', lambda m: str(x[int(m[1])]) if int(m[1]) < len(x) else m[0], spoken().get(text) or text)
+
+
 PLACES = {'files': 'Files', 'abilities': 'Commands, buttons and other signs', 'saves': 'Saves (git)', 'branches': 'Branches and versions', 'unsaved': 'Changes not saved',
           'goals': 'Goals', 'steps': 'Open steps', 'notes': 'Notes in the notebook', 'summaries': 'Day summaries', 'standing': 'Standing facts, plans and accounts', 'timers': 'Timers',
           'chats': 'Chats', 'words': 'Your words', 'replies': 'What Claude wrote to you', 'helpers': 'Helpers', 'actions': 'Actions, by tool', 'memory': 'Memory notes', 'rules': 'Rules that name it',
@@ -335,22 +352,23 @@ def count(facts):
 
 def lines(facts):
     """One line for each place: how much it holds, or why nothing."""
-    return [[p['about'], (f"{len(p['found'])} found" if p['found'] else '') + ('. ' if p['found'] and p['why'] else '') + (('NOT READ: ' if p['state'] == 'not read' else '') + p['why'] if p['why'] else '')] for p in facts['places'].values()]
+    return [[T(p['about']), (T('{0} found', len(p['found'])) if p['found'] else '') + ('. ' if p['found'] and p['why'] else '') + ((T('NOT READ') + ': ' if p['state'] == 'not read' else '') + p['why'] if p['why'] else '')] for p in facts['places'].values()]
 
 
 def page(facts):
     """All of it as the lower part of a page: a list for each place, a field to search in."""
     e, (n, left, dark) = html.escape, count(facts)
-    row = lambda k, i: f"<article><h4>{e(i['title'])}</h4><small>{e(' '.join(x for x in (i['when'], '' if i['title'] == i['id'] else i['id']) if x))}</small>" + (f"<p>{e(i['text'])}</p>" if i['text'] else '') + (f"<p><b>Left out of the page: {e(facts['left'][k + '/' + i['id']])}</b></p>" if k + '/' + i['id'] in facts['left'] else '') + '</article>'
-    say = f"{n} things were found in {len(facts['places']) - len(dark)} places on {facts['made']}. {n - left} are shown here, {left} are left out with a reason." + (f" NOT READ: {', '.join(facts['places'][k]['about'] for k in dark)}." if dark else ' Every place could be read.')
+    row = lambda k, i: f"<article><h4>{e(i['title'])}</h4><small>{e(' '.join(x for x in (i['when'], '' if i['title'] == i['id'] else i['id']) if x))}</small>" + (f"<p>{e(i['text'])}</p>" if i['text'] else '') + (f"<p><b>{e(T('Left out of the page: {0}', facts['left'][k + '/' + i['id']]))}</b></p>" if k + '/' + i['id'] in facts['left'] else '') + '</article>'
+    say = T('{0} things were found in {1} places on {2}. {3} are shown here, {4} are left out with a reason.', n, len(facts['places']) - len(dark), facts['made'], n - left, left) + ' ' + (T('NOT READ') + f": {', '.join(T(facts['places'][k]['about']) for k in dark)}." if dark else T('Every place could be read.'))
     out = ['<style>#every{max-width:1100px;margin:48px auto;padding:0 20px 80px;font:15px/1.55 system-ui,sans-serif}#every h4{margin:0;font-size:15px}#every article{padding:12px 0;content-visibility:auto;contain-intrinsic-size:auto 90px}#every p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:80ch}#every small{opacity:.75}#every details{padding:10px 0}#every summary{cursor:pointer;font-weight:600;padding:6px 0}#every input{font:inherit;width:100%;max-width:420px;padding:10px 14px;box-sizing:border-box}</style>',
-           f'<section id="every"><h2>Everything that is known</h2><p id="every-count">{e(say)}</p><p><input type="search" aria-label="Find in everything" placeholder="Find in everything"></p><p role="status"></p>']
+           f'<section id="every"><h2>{e(T('Everything that is known'))}</h2><p id="every-count">{e(say)}</p><p><input type="search" aria-label="{e(T('Find in everything'))}" placeholder="{e(T('Find in everything'))}"></p><p role="status"></p>']
     for k, p in facts['places'].items():
         gone = [i for i in p['found'] if i not in {x['id'] for x in p['items']}]
-        out.append(f'<details data-place="{k}"><summary>{e(p["about"])}: {len(p["found"])}</summary>' + (f'<p>{e(p["why"])}</p>' if p['why'] else '') + ''.join(row(k, i) for i in p['items'])
-                   + ''.join(f"<article><h4>{e(i)}</h4><p><b>Left out of the page: {e(facts['left'][k + '/' + i])}</b></p></article>" for i in gone) + '</details>')
-    return '\n'.join(out) + """<script>{const q=document.querySelector('#every input'),s=document.querySelector('#every [role=status]');let t;q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{const w=q.value.trim().toLowerCase();let n=0;for(const d of document.querySelectorAll('#every details')){let k=0;for(const a of d.querySelectorAll('article')){const y=!w||a.textContent.toLowerCase().includes(w);a.hidden=!y;k+=y}d.hidden=!!w&&!k;d.open=!!w&&k>0&&k<200;n+=k}s.textContent=w?n+' found':''},200)}}</script></section>
-"""
+        out.append(f'<details data-place="{k}"><summary>{e(T(p["about"]))}: {len(p["found"])}</summary>' + (f'<p>{e(p["why"])}</p>' if p['why'] else '') + ''.join(row(k, i) for i in p['items'])
+                   + ''.join(f"<article><h4>{e(i)}</h4><p><b>{e(T('Left out of the page: {0}', facts['left'][k + '/' + i]))}</b></p></article>" for i in gone) + '</details>')
+    found = json.dumps(T('{0} found')).replace('<', '\\u003c')
+    return '\n'.join(out) + """<script>{const q=document.querySelector('#every input'),s=document.querySelector('#every [role=status]');let t;q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{const w=q.value.trim().toLowerCase();let n=0;for(const d of document.querySelectorAll('#every details')){let k=0;for(const a of d.querySelectorAll('article')){const y=!w||a.textContent.toLowerCase().includes(w);a.hidden=!y;k+=y}d.hidden=!!w&&!k;d.open=!!w&&k>0&&k<200;n+=k}s.textContent=w?FOUND.replace('{0}',n):''},200)}}</script></section>
+""".replace('FOUND', found, 1)
 
 
 def far(p):
@@ -363,7 +381,7 @@ def load(path):
         with open(path, encoding='utf-8') as f:
             return json.load(f)
     except (OSError, ValueError) as e:
-        sys.exit(f'REFUSED: the facts file cannot be read: {e}. Make it: python collect.py PROJECT FACTS.json')
+        sys.exit(T("REFUSED: the facts file cannot be read: {0}. Make it: python collect.py PROJECT FACTS.json", e))
 
 
 def save(facts, path):
@@ -376,7 +394,7 @@ def main(a):
     if a and a[0] == 'show' and 2 <= len(a) <= 4:
         facts = load(a[1])
         if len(a) > 2 and a[2] not in facts['places']:
-            sys.exit(f'REFUSED: no place "{a[2]}". Known: {", ".join(facts["places"])}')
+            sys.exit(T("REFUSED: no place \"{0}\". Known: {1}", a[2], ", ".join(facts["places"])))
         for k, p in facts['places'].items():
             if len(a) > 2 and k != a[2]:
                 continue
@@ -388,20 +406,20 @@ def main(a):
         facts = load(a[1])
         k, _, i = a[2].partition('/')
         if i not in facts['places'].get(k, {'found': []})['found'] or not a[3].strip():
-            sys.exit(f'REFUSED: "{a[2]}" was not found, or the reason is empty')
+            sys.exit(T("REFUSED: \"{0}\" was not found, or the reason is empty", a[2]))
         facts['left'][a[2]] = a[3]
         facts['places'][k]['items'] = [x for x in facts['places'][k]['items'] if x['id'] != i]
         save(facts, a[1])
-        print('Left out, with its reason:', a[2])
+        print(T("Left out, with its reason:"), a[2])
     elif len(a) >= 2 and a[0] not in ('show', 'leave') and len(a) % 2 == 0 and all(x == '--name' for x in a[2::2]):
         if not os.path.isdir(a[0]):
-            sys.exit(f'REFUSED: there is no folder {a[0]}')
+            sys.exit(T("REFUSED: there is no folder {0}", a[0]))
         facts = collect([a[0]], names=a[3::2])
         save(facts, a[1])
         for name, text in lines(facts):
             print(f'{name}: {text}')
         n, _, dark = count(facts)
-        print(f'{n} things in {len(PLACES) - len(dark)} places, known by the names {", ".join(facts["names"])}. ' + ('NOT READ: ' + ', '.join(dark) if dark else 'Every place could be read.'))
+        print((T("{0} things in {1} places, known by the names {2}.", n, len(PLACES) - len(dark), ", ".join(facts["names"])) + " ") + ((T("NOT READ:") + " ") + ', '.join(dark) if dark else T("Every place could be read.")))
     else:
         sys.exit(__doc__)
 

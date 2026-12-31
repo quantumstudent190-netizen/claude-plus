@@ -10,6 +10,7 @@ import json, os, sys, time
 from collections import defaultdict, deque
 from pathlib import Path
 import psutil
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")); from say import T      # the person's language
 import containers
 
 HOME = Path(__file__).resolve().parent.parent / "watchdog"
@@ -34,9 +35,10 @@ def notify(msg):
         if containers.POSIX:
             t = "PC watchdog: " + msg[:180]
             subprocess.Popen(["osascript", "-e", "on run a", "-e", "display notification (item 1 of a)", "-e", "end run", t] if containers.MAC else ["notify-send", t], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return
+        quoted = msg[:180].replace("'", "''")      # an apostrophe (l'app) would end the text
         ps = ("[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;"
               "$x=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(1);"
-              f"$x.GetElementsByTagName('text')[0].AppendChild($x.CreateTextNode('PC watchdog: {msg[:180]}'))>$null;"
+              f"$x.GetElementsByTagName('text')[0].AppendChild($x.CreateTextNode('PC watchdog: {quoted}'))>$null;"
               "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('PC watchdog').Show([Windows.UI.Notifications.ToastNotification]::new($x))")
         subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-c", ps], creationflags=0x08000000)
     except Exception:
@@ -106,7 +108,7 @@ def storm_guard(snap, seen, births, kin=None):
                 except psutil.Error:
                     pass
             if stopped: log(f"storm: {len(alive)} new {name} in {STORM_SECONDS}s; stopped {stopped} newest (kept {STORM_KEEP})")
-            if stopped: notify(f"{name} was started {len(alive)} times in {STORM_SECONDS} s: stopped the extra copies.")
+            if stopped: notify(T("{0} was started {1} times in {2} s: stopped the extra copies.", name, len(alive), STORM_SECONDS))
             q.clear()
 
 
@@ -167,7 +169,7 @@ def run():
 def main(a):
     if a[:1] in (["on"], ["off"]): return containers.main(a[:1])
     if a[:1] == ["status"]:
-        containers.show(); print("\n".join(LOG.read_text(encoding="utf-8").splitlines()[-6:]) if LOG.exists() else "(no log yet)"); return
+        containers.show(); print("\n".join(LOG.read_text(encoding="utf-8").splitlines()[-6:]) if LOG.exists() else T("(no log yet)")); return
     run()
 
 

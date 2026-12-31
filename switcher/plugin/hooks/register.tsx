@@ -1,6 +1,6 @@
 import type { Register } from 'claude-code'
 
-type Known = { accounts: string[]; current: string | null }
+type Known = { accounts: string[]; current: string | null; say?: Record<string, string> }      // say: the words of the menu in the person's language
 
 // The installer puts the app in %LOCALAPPDATA%; PowerShell finds it for each user, spaces in the path included.
 const q = (a: string) => "'\"" + a.replace(/'/g, "''") + "\"'"      // in quotes for cmd too: python.cmd would take an & in a name for a second command
@@ -16,9 +16,10 @@ const run = async ($: any, ...args: string[]) =>
 let now: Known = { accounts: [], current: null }
 const DIRECT = 5                              // more accounts than this: the rest is in the accounts window, which always has its own row
 
+const T = (text: string, fill = '') => (now.say?.[text] ?? text).replace('{0}', () => fill)
 const show = ($: any, v: any) => {
-  if (!v || !Array.isArray(v.accounts) || JSON.stringify([v.accounts, v.current]) === JSON.stringify([now.accounts, now.current])) return
-  now = { accounts: v.accounts, current: v.current ?? null }
+  if (!v || !Array.isArray(v.accounts) || JSON.stringify([v.accounts, v.current, v.say]) === JSON.stringify([now.accounts, now.current, now.say])) return
+  now = { accounts: v.accounts, current: v.current ?? null, say: v.say }
   $.ui.invalidate('ui.render')
 }
 const reread = async ($: any) => show($, await $.store.get('accounts'))
@@ -27,7 +28,7 @@ const refresh = async ($: any) => {
   const r = await run($, 'json')
   if (r.exitCode !== 0) return
   const s = JSON.parse(r.stdout)
-  const v = { accounts: s.accounts, current: s.current }
+  const v = { accounts: s.accounts, current: s.current, say: s.say }
   await $.store.set('accounts', v)
   show($, v)
 }
@@ -45,18 +46,18 @@ export const register: Register = on => {
     const others = now.accounts.filter(a => a !== now.current)
     const press = (name: string) => async () => {
       const r = await run($, 'switch', name)
-      if (r.exitCode !== 0) { $.ui.toast(String(r.stderr).replace(/^error:\s*/, '').trim() || 'Could not switch'); void refresh($) }
+      if (r.exitCode !== 0) { $.ui.toast(String(r.stderr).replace(/^error:\s*/, '').trim() || T('Could not switch')); void refresh($) }
     }
     const all = async () => {
       const r = await run($, 'window')
-      if (r.exitCode !== 0) $.ui.toast('Could not open the accounts window')
+      if (r.exitCode !== 0) $.ui.toast(T('Could not open the accounts window'))
     }
     return (
       <Box flexDirection="column">
         {others.slice(0, DIRECT).map(name => (
-          <Button key={'switch:' + name} onPress={press(name)}>Switch to {name}</Button>
+          <Button key={'switch:' + name} onPress={press(name)}>{T('Switch to {0}', name)}</Button>
         ))}
-        <Button key="manage" onPress={all}>Accounts…</Button>
+        <Button key="manage" onPress={all}>{T('Accounts…')}</Button>
       </Box>
     )
   })

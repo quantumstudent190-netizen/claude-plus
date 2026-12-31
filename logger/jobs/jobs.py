@@ -20,6 +20,7 @@
 State lives in ~/.claude-plus/jobs/: registry.json, NAME.log, NAME.exit (written by the wrapper when the command ends)."""
 import json, locale, os, re, shlex, shutil, sqlite3, subprocess, sys, time
 from pathlib import Path
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")); from say import T      # the person's language
 
 HOME = Path(__file__).resolve().parent.parent / "jobs"
 REG = HOME / "registry.json"
@@ -263,7 +264,7 @@ def main(a):
         except OSError:   # the parent's job object forbids breakaway: still detached and in its own group
             p = subprocess.Popen([sys.executable, __file__, "_wrap", name], creationflags=(flags & ~0x01000000) if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(HOME / f"{name}.runner.log", "ab"), close_fds=True, start_new_session=os.name != "nt")
         update(name, pid=p.pid)
-        print((f"queued {name}: it starts by itself after {', '.join(ahead)}. A server, or a job that only waits: use --now" if ahead else f"started {name}") + f" (runner pid {p.pid}); log {log}")
+        print((T("queued {0}: it starts by itself after {1}. A server, or a job that only waits: use --now", name, ', '.join(ahead)) if ahead else f"started {name}") + (" " + T("(runner pid {0}); log {1}", p.pid, log)))
         return 0
     r = load()
     if c == "ls":
@@ -271,19 +272,19 @@ def main(a):
             s = state(n, j)
             if s == "queued" and (ahead := blockers(n, r)): s = "queued behind " + ", ".join(ahead)
             if "--all" in a or s.startswith(("running", "queued", "lost")):
-                print(f"{n:24} {s:34} goal {j.get('goal', '-')!s:4} started {j['started']}  {' '.join(j['cmd'].split())[:70]}")
+                print(f"{n:24} {s:34} goal {j.get('goal', '-')!s:4} started {j['started']}  {' '.join(j['cmd'].split())[:70]}")      # plain: programs read it
         return 0
     if c == "rearm":
         for n, j in r.items():
             if state(n, j) in ACTIVE:
-                me = Path(__file__).as_posix(); print(f'{n}: Monitor command -> until python "{me}" done {n}; do sleep 15; done; python "{me}" status {n}')
+                me = Path(__file__).as_posix(); print(f'{n}: Monitor command -> until python "{me}" done {n}; do sleep 15; done; python "{me}" status {n}')      # plain: programs read it
             elif state(n, j) != "done" and not state(n, j).startswith(("failed", "stopped")):
                 print(f"{n}: {state(n, j)}")
         return 0
     if c not in ("status", "tail", "done", "stop", "forget"): raise SystemExit(f"unknown command {c}\n\n{__doc__}")
     if len(a) < 2: raise SystemExit(f"which job? jobs.py {c} NAME (all names: jobs.py ls --all)")
     n = a[1]
-    if n not in r and c == "done": print(f"no job named {n}: nothing to wait for"); return 0      # a watcher must end
+    if n not in r and c == "done": print(T("no job named {0}: nothing to wait for", n)); return 0      # a watcher must end
     if n not in r: raise SystemExit(f"no job named {n}")
     j = r[n]
     if c == "done":
@@ -291,12 +292,12 @@ def main(a):
     if c == "tail":
         if len(a) > 2 and not a[2].isdigit(): raise SystemExit("how many lines? a number, please")
         k = int(a[2]) if len(a) > 2 else 20
-        print("\n".join(plain(x) for x in Path(j["log"]).read_bytes().splitlines()[-k:]) if Path(j["log"]).exists() else "(no log yet)"); return 0
+        print("\n".join(plain(x) for x in Path(j["log"]).read_bytes().splitlines()[-k:]) if Path(j["log"]).exists() else T("(no log yet)")); return 0
     if c == "status":
-        print(json.dumps(j | {"state": state(n, j)}, indent=1)); print("--- log tail ---")
+        print(json.dumps(j | {"state": state(n, j)}, indent=1)); print(T("--- log tail ---"))
         main(["tail", n, "15"]); return 0
     if c == "stop":
-        if state(n, j) not in ACTIVE: print(f"{n} is not running: {state(n, j)}"); return 0
+        if state(n, j) not in ACTIVE: print(T("{0} is not running: {1}", n, state(n, j))); return 0
         import psutil; sys.path.append(str(HOME.parent / "hooks")); import family
         for x, q in r.items():                                                                    # the jobs it started are a part of it
             if q.get("father") == n and x != n and state(x, q) in ACTIVE: main(["stop", x])
@@ -317,7 +318,7 @@ def main(a):
         for x in tree:
             try: x.kill()
             except psutil.Error: pass
-        psutil.wait_procs(tree, 5); ends(n, "stopped"); update(n, code="stopped"); print(f"stopped {n} ({len(tree)} programs)"); return 0
+        psutil.wait_procs(tree, 5); ends(n, "stopped"); update(n, code="stopped"); print(T("stopped {0} ({1} programs)", n, len(tree))); return 0
     if c == "forget":
         with _Lock():
             r = load()

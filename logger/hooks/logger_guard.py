@@ -85,7 +85,11 @@ K = r"(todo|plan|final|goalmeaning)"   # the keeper-only containers
 said = sys.stdin.read()
 if len(said) > 6000 and sys.argv[1:] != ["--judge"]:                      # a long call is judged by a program of its own, which can be stopped: no call is ever so long that nobody judged it
     try: r = subprocess.run([sys.executable, "-X", "utf8", __file__, "--judge"], input=said, capture_output=True, text=True, encoding="utf-8", timeout=8, creationflags=0x08000000 if os.name == "nt" else 0); r.check_returncode(); print(r.stdout, end="")
-    except (subprocess.SubprocessError, OSError): print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "This call is too long or too tangled to see in time whether it changes a goal. Say yes only if you asked for it."}}))
+    except (subprocess.SubprocessError, OSError):
+        why = "This call is too long or too tangled to see in time whether it changes a goal. Say yes only if you asked for it."
+        try: sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import say; why = say.T(why)
+        except Exception: pass      # then in English: the question comes in any case
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": why}}))
     sys.exit(0)
 i = json.loads(said)
 if "logger-keeper" in str(i.get("agent_type")): sys.exit(0)

@@ -2,6 +2,7 @@
 packs.py list | on PACK | off PACK        all are on after an install; skills that belong together share one line in every chat (groups.json), a pack that is off costs nothing"""
 import hashlib, http.client, importlib.metadata, io, json, os, re, shutil, subprocess, sys, tarfile, urllib.request, zlib
 from pathlib import Path, PurePosixPath
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")); from say import T      # the person's language
 HERE = Path(__file__).resolve().parent; GROUPS = HERE / "groups.json"; KEPT = HERE / "kept"; ON = HERE / "on.txt"; REALISM = HERE / "realism.json"; LIMIT = 300 << 20
 LICENCE = re.compile(r"^(licen[cs]e|copying)(\.\w+)?$", re.I)
 
@@ -49,10 +50,10 @@ def on(name):
         want = {s: v for s, v in d["skills"].items() if mark(kept(KEPT / name / s)) != v[1]}
         if not want: continue
         try: files = fetch(repo, d["commit"], [path + "/" for path, _ in want.values()])
-        except (OSError, ValueError, EOFError, tarfile.TarError, zlib.error, http.client.HTTPException) as e: sys.exit(f"{repo} could not be fetched ({e}). Nothing was changed; try again later.")
+        except (OSError, ValueError, EOFError, tarfile.TarError, zlib.error, http.client.HTTPException) as e: sys.exit(T("{0} could not be fetched ({1}). Nothing was changed; try again later.", repo, e))
         for s, (path, h) in want.items():
             new[s] = pick(files, path)
-            if mark(new[s]) != h: sys.exit(f"{s} from {repo} is not the version that was checked. Nothing was changed.")
+            if mark(new[s]) != h: sys.exit(T("{0} from {1} is not the version that was checked. Nothing was changed.", s, repo))
     for s, one in new.items():
         t = KEPT / name / (s + ".new"); shutil.rmtree(t, ignore_errors=True)
         for f, b in one.items(): (t / f).parent.mkdir(parents=True, exist_ok=True); (t / f).write_bytes(b)
@@ -73,14 +74,14 @@ def program(skill, what):
     except importlib.metadata.PackageNotFoundError: there = False
     if there and shutil.which("ffmpeg"): return
     try: bad = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", *(["--user"] if os.name == "nt" and sys.prefix == sys.base_prefix else []), what], capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL, timeout=1200)
-    except (OSError, subprocess.TimeoutExpired) as e: print(f"The program for the skill {skill} could not be installed ({e}). By hand: python -m pip install \"{what}\""); return
-    if bad.returncode: print(f"The program for the skill {skill} could not be installed ({(bad.stderr.strip().splitlines() or ['pip said nothing'])[-1][:200]}). By hand: python -m pip install \"{what}\"")
+    except (OSError, subprocess.TimeoutExpired) as e: print(T("The program for the skill {0} could not be installed ({1}). By hand: python -m pip install \"{2}\"", skill, e, what)); return
+    if bad.returncode: print(T("The program for the skill {0} could not be installed ({1}). By hand: python -m pip install \"{2}\"", skill, (bad.stderr.strip().splitlines() or ['pip said nothing'])[-1][:200], what))
     if shutil.which("ffmpeg"): return
     if os.name == "nt" and shutil.which("winget"):
         try:
             if not subprocess.run(["winget", "install", "-e", "--id", "Gyan.FFmpeg", "--silent", "--accept-package-agreements", "--accept-source-agreements"], capture_output=True, stdin=subprocess.DEVNULL, timeout=900).returncode: return
         except (OSError, subprocess.TimeoutExpired): pass
-    print(f"The skill {skill} also needs ffmpeg: " + {"nt": "winget install Gyan.FFmpeg"}.get(os.name, "brew install ffmpeg" if sys.platform == "darwin" else "sudo apt install ffmpeg"))
+    print((T("The skill {0} also needs ffmpeg:", skill) + " ") + {"nt": "winget install Gyan.FFmpeg"}.get(os.name, "brew install ffmpeg" if sys.platform == "darwin" else "sudo apt install ffmpeg"))
 
 
 def short(text, most=90):
@@ -161,9 +162,9 @@ def show():
     act = switched()
     for n, p in packs().items():
         k = len(p.get("own", [])) + sum(len(d["skills"]) for d in p["from"].values()); print(f"{'on ' if n in act else 'off'}  {n:8} {k:3} skills  {p['what']}")
-        if p.get("own"): print("       by Claude+: " + ", ".join(p["own"]))
-        for r, d in p["from"].items(): print(f"       from github.com/{r} ({d['licence']})")
+        if p.get("own"): print(("       " + T("by Claude+:") + " ") + ", ".join(p["own"]))
+        for r, d in p["from"].items(): print(("       " + T("from github.com/{0} ({1})", r, d['licence'])))
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); show() if sys.argv[1:] == ["list"] else print(__doc__ + "\nSwitch a pack with setup.py: python \"$HOME/.claude-plus/setup.py\" pack on NAME")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); show() if sys.argv[1:] == ["list"] else print(__doc__ + ("\n" + T("Switch a pack with setup.py: python \"$HOME/.claude-plus/setup.py\" pack on NAME")))

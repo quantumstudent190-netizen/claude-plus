@@ -260,6 +260,13 @@ While Claude waits for something in the background, `wake.py` looks for signs of
 
 What it cannot do: other chats that Claude started are not watched this way. A program that prints a line now and then without getting anywhere looks alive. For PowerShell commands, and where `psutil` is missing, only the output counts, so a silent one that works hard can be named too: then Claude looks and goes on waiting.
 
+## Your language
+Everything Claude+ shows you comes in your language: German, Spanish, French, Hindi, Indonesian, Italian, Japanese, Korean or Portuguese. Any other: English.
+
+- It takes the language you set in Claude Code (`"language": "german"` in its settings), else the one of the Claude app. A change counts for chats opened after it; the accounts window and the tray icon take it after a restart.
+- The words stand in `logger/packs/words/`, one file for each language. Claude wrote them. Something sounds wrong: tell us in an issue.
+- English in every case: the skills and guides, which only Claude reads, the help texts of the programs, and what names a command, a file or a skill.
+
 ## Signs of trouble
 
 `python "$HOME/.claude-plus/improve/issues.py" 24` lists what went wrong in all chats of the last 24 hours, with the exact place: failed steps, refusals, limits, the same step again and again. No Claude usage.

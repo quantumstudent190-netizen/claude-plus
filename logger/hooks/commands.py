@@ -3,7 +3,8 @@
   python commands.py run NAME              arguments as one line on stdin; prints what came out
 run  = a program does all of it.   say = Claude has a part in it: these words go to Claude.   Both = first the program, then the words."""
 import json, os, re, shlex, subprocess, sys
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
+from say import T
 LOG, JOBS = ["logger/logger.py"], ["jobs/jobs.py"]
 SHOW = 'Show the page: show_widget with {"title": "%s", "widget_code": "page: {page}"}. Then one line on what they see.'
 # name: (hint for the arguments, one line for the menu, fewest arguments, most arguments, program or None, words for Claude or None)
@@ -34,11 +35,6 @@ C = {
 INSIDE = {"finish": ("", "The end of a job: checks that all is done, makes the status page, opens the way for the answer"), "rounds": ("more", "A search for perfect may go on after round 5, up to 10"), "project": ("", "What this chat is about: see or change your answers"), "afk": ("on|off", "You are away: Claude works alone, asks only what is crucial")}      # the add-on does these itself
 
 
-def T(text, *x):
-    """a text in the person's language (say.py)"""
-    sys.path.insert(0, HERE); import say as words; return words.sayer(os.environ.get("CLAUDEPLUS_CWD", ""))(text, *x)
-
-
 def skill(name, file):
     """a program that lies inside a skill: the person's own copy first, then ours"""
     for d in (os.path.join(os.path.dirname(ROOT), ".claude"), ROOT, os.path.join(ROOT, "plugin")):
@@ -56,7 +52,7 @@ def program(name, args, env):
         argv = [skill("owner-audit", "build.py"), "plan", f, page, f[:-5] + "-facts.json"]; page = page[:-5] + "-chat.html"
         if not os.path.isfile(argv[-1]): subprocess.run([sys.executable, skill("owner-audit", "collect.py"), here, argv[-1]], check=True, capture_output=True)
     elif p == ["diagram"]: page = os.path.join(here, "claude-plus-diagram-chat.html"); argv = [os.path.join(HERE, "diagram.py"), page]
-    elif p == ["usage"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; print(m.usage('') or {T('No account was measured yet. The account switcher measures them; it may not be on this PC.')!r})"]
+    elif p == ["usage"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; import say; print(m.usage('', say.T) or {T('No account was measured yet. The account switcher measures them; it may not be on this PC.')!r})"]
     elif p == ["account"]: import places; argv = [os.path.join(places.SWITCHER, "switch.py"), *(["switch", args[0]] if args else ["list"])]; os.path.isfile(argv[0]) or sys.exit(T("The account switcher is not on this PC."))
     elif p == ["backup"]: argv = ["-c", f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'logger')!r}]; import prompt_memory as m; m.backup({os.path.join(ROOT, 'logger', 'logger.db')!r}); print({T('The notebook is saved.')!r})"]
     elif p == ["jobs"]: argv = [os.path.join(ROOT, "jobs", "jobs.py"), *(["status", args[0]] if args else ["ls", "--all"])]
@@ -85,6 +81,7 @@ def run(name, line, sid=""):
         try: r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", input="{}", timeout=540, cwd=os.environ.get("CLAUDEPLUS_CWD") or None, env={**os.environ, "PYTHONIOENCODING": "utf-8", **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})})
         except (OSError, ValueError) as x: sys.exit(T("{0} cannot take that: {1}", f"/{name}", x))      # too long for the system, or a letter it does not know
         out = (r.stdout + (r.stderr if r.returncode else "")).strip()
+        if out == "[]": out = T("nothing yet")      # an empty list of the notebook
         if r.returncode and "Traceback (most recent call last)" in out: out = T("{0} could not do it: {1}", name, out.splitlines()[-1])      # the reason, without the insides of the program
         if r.returncode: sys.exit(out or T("{0} ended with the number {1}", name, r.returncode))
     print(json.dumps({"text": out, "say": say.replace("{args}", line.strip()).replace("{page}", page.replace("\\", "/")) if say else ""}, ensure_ascii=False))

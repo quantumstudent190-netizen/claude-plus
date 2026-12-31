@@ -10,6 +10,7 @@ from pathlib import Path
 import pystray
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent)); import switch as S
+from words import T
 HERE = Path(__file__).parent
 
 def icon(): return Image.open(HERE / 'icon-32.png')      # the simple drawing: it is shown at 16 to 32 pixels
@@ -24,7 +25,7 @@ def go(n):
 ICON = []
 def note(text):
     """a Windows message from the tray icon"""
-    try: ICON[0].notify(text, 'Claude accounts')
+    try: ICON[0].notify(text, T("Claude accounts"))
     except Exception as e: sys.stderr.write(f'message: {e!r}\n')
 
 def notes():
@@ -41,8 +42,8 @@ def items():
     S.state()['current']
     rows = [pystray.MenuItem(a, (lambda n: lambda *_: go(n))(a), checked=(lambda n: lambda _: S.state()['current'] == n)(a), radio=True)
             for a in S.accounts()]
-    return rows + [pystray.Menu.SEPARATOR, pystray.MenuItem('Manage accounts…', open_window, default=True),
-                   pystray.MenuItem('Quit', lambda i, *_: i.stop())]
+    return rows + [pystray.Menu.SEPARATOR, pystray.MenuItem(T('Manage accounts…'), open_window, default=True),
+                   pystray.MenuItem(T('Quit'), lambda i, *_: i.stop())]
 
 if __name__ == '__main__':
     try: ctypes.windll.shcore.SetProcessDpiAwareness(2)

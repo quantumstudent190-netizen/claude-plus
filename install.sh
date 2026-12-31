@@ -4,8 +4,9 @@
 # Everything goes into your home folder, for your user only: no sudo, nothing of the system is changed.
 set -eu
 main() {
-say() { printf 'Claude+: %s\n' "$1"; }
-stop() { printf 'Claude+: %s\n' "$1" >&2; exit 1; }
+WORDS=''; T() { t=''; [ -z "$WORDS" ] || t="$(grep -F " \"$1\": \"" "$WORDS" | head -n 1 | sed 's/^ *".*": "//; s/",\{0,1\}$//')"; printf '%s' "${t:-$1}"; }      # a text in the person's language: one line of packs/words/CODE.json
+say() { printf 'Claude+: %s\n' "$(T "$1")"; }
+stop() { printf 'Claude+: %s\n' "$(T "$1")" >&2; exit 1; }
 HOME_="${CLAUDEPLUS_HOME:-$HOME}"; PLUS="$HOME_/.claude-plus"
 case "$(uname -m)" in x86_64|amd64) A=x64;; arm64|aarch64) A=arm64;; *) stop "this processor ($(uname -m)) is not supported.";; esac
 case "$(uname -s)" in Linux) O=linux;; Darwin) O=darwin;; *) stop "this system ($(uname -s)) is not supported. Windows: install.ps1.";; esac
@@ -23,6 +24,13 @@ fetch() { curl -fsSL --retry 3 -o "$2" "$1" || stop "$1 could not be downloaded.
 case "$0" in *install.sh) SRC="$(cd "$(dirname "$0")" && pwd)";; *) SRC=;; esac      # piped into sh: never a folder that happens to be open
 if [ -z "$SRC" ] || [ ! -f "$SRC/logger/setup.py" ]; then
   say 'fetching Claude+...'; curl -fsSL --retry 3 https://github.com/quantumstudent190-netizen/claude-plus/archive/refs/heads/main.tar.gz | tar -xz -C "$TMP" || true; SRC="$(ls -d "$TMP"/claude-plus-* 2>/dev/null || true)"; [ -f "$SRC/logger/setup.py" ] || stop 'Claude+ could not be downloaded. Run this again later.'; fi
+# the person's language, as logger/hooks/say.py finds it: the one set in Claude Code, else the one of the Claude app, else English
+key() { [ ! -f "$1" ] || sed -n "s/.*\"$2\": *\"\([^\"]*\)\".*/\1/p" "$1" | head -n 1; }
+if [ "$O" = darwin ]; then APP="$HOME/Library/Application Support/Claude/config.json"; else APP="${XDG_CONFIG_HOME:-$HOME/.config}/Claude/config.json"; fi
+L="$(key "$HOME/.claude/settings.json" language)"; [ -n "$L" ] || L="$(key "$APP" locale)"
+case "$L" in [a-z][a-z]|[a-z][a-z][-_]*) L="$(printf '%.2s' "$L")";; *)      # a name: the table of names in say.py, "de": "german deutsch"
+  C=''; for w in $(printf '%s' "$L" | tr 'A-Z' 'a-z' | tr -c 'a-z' ' '); do [ -n "$C" ] || C="$(grep -oE "\"[a-z]{2}\": \"([^\"]* )?$w[ \"]" "$SRC/logger/hooks/say.py" | head -n 1 | cut -c2-3)"; done; L="$C";; esac
+W="$SRC/logger/packs/words/$L.json"; [ ! -f "$W" ] || WORDS="$W"
 # its own Python, from the makers of uv, checked: the one of the system may be missing, too old, or closed to additions
 mkdir -p "$PLUS"; PYTHON="$PLUS/python/bin/python3"
 if ! "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 13))' 2>/dev/null; then

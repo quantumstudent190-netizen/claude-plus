@@ -186,7 +186,7 @@ function say(text, near) {
 }
 const go2 = (label, f) => { const b = mk('button', 'go', T(label)); b.onclick = () => f(b); return b; };
 // one line of the lower half: a sentence, or [name, text, state, words for the chat, button]
-const cell = v => { if (typeof v === 'string') return mk('p', '', T(v)); const [n, d, s, ask, label] = v, c = mk('div', 'cell'); if (n) c.append(mk('b', '', T(n))); if (d) c.append(mk('small', '', T(d))); if (ask) c.append(go2(label, b => say(ask, b))); return deco(c, { s }); };
+const cell = v => { if (typeof v === 'string') return mk('p', '', T(v)); const [n, d, s, ask, label] = v, c = mk('div', 'cell'); if (n) c.append(mk('b', '', T(n))); if (d) c.append(mk('small', '', T(d))); if (ask) c.append(go2(label, b => say(T(ask), b))); return deco(c, { s }); };
 
 let tab = '';
 function tell(o) {

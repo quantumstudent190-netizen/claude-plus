@@ -22,6 +22,9 @@ import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
+try: from say import T      # the person's language (hooks/say.py)
+except ImportError: T = lambda text, *x: re.sub(r"\{(\d)\}", lambda m: str(x[int(m[1])]), text)
 
 DB = Path(os.environ.get("LOGGER_DB") or Path(__file__).resolve().parent.parent / "logger" / "logger.db")
 ALIVE_MIN = 15  # a session that has not checked in for this many minutes is "recent", not "alive"
@@ -754,8 +757,8 @@ def cli(argv):
 
 if __name__ == "__main__":
     try: cli(sys.argv[1:])
-    except sqlite3.OperationalError as e: sys.exit(f"The notebook could not do that: {e}")
+    except sqlite3.OperationalError as e: sys.exit(T("The notebook could not do that: {0}", e))
     except sqlite3.DatabaseError as e:
         good = sorted((DB.parent / "backups").glob("notebook-*.db"))
-        sys.exit(f"The notebook {DB} is damaged ({e}). Nothing was changed. " + (f"The newest checked copy: {good[-1]}. With the person's yes: close Claude, keep the damaged file under another name, delete {DB.name}-wal and {DB.name}-shm, put the copy in its place." if good else "There is no checked copy yet."))
-    except ValueError as e: sys.exit(f"Not done: {e}")
+        sys.exit((T("The notebook {0} is damaged ({1}). Nothing was changed.", DB, e) + " ") + (T("The newest checked copy: {0}. With the person's yes: close Claude, keep the damaged file under another name, delete {1}-wal and {2}-shm, put the copy in its place.", good[-1], DB.name, DB.name) if good else T("There is no checked copy yet.")))
+    except ValueError as e: sys.exit(T("Not done: {0}", e))

@@ -10,11 +10,7 @@ from fnmatch import fnmatchcase
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import collect
-sys.path.insert(1, str(collect.HOME / 'hooks'))
-try:
-    import say
-except ImportError:
-    say = None      # the skill alone, without Claude+: English
+from collect import T, spoken
 NAMED = re.compile(r'(?:Commands?|Options?|Skills?|Names?|Buttons?|Tools?|Pages?|Kind|Answers|Hooks?)\s*:\s*(.+?)(?:\.\s|\.?$|\))', re.I)
 MUST = {'command', 'option', 'skill', 'agent', 'tool', 'page', 'robot', 'button'}
 FIELDS = ('use', 'when', 'limit', 'state')
@@ -293,7 +289,7 @@ def tree(d, every, most=0):
     if most:
         short = lambda v: cut(v, most) if isinstance(v, str) else [short(x) for x in v] if isinstance(v, list) else {k: x if k in ('ask', 'note') else short(x) for k, x in v.items()} if isinstance(v, dict) else v
         less = short(d)
-        d = less if less == d else less | {'made': (less.get('made', '') + ' Long texts are cut here, the page has everything.').strip()}
+        d = less if less == d else less | {'made': (less.get('made', '') + ' ' + T('Long texts are cut here, the page has everything.')).strip()}
     known = lambda v, f=lambda x: x: ['Not checked'] if v is None else [f(x) for x in v] or ['None']
     one = lambda v, f=str: ['Not checked'] if v is None else [f(v)]
     a, g, acc = d.get('answer', {}), d.get('goal', {}), d.get('accounts', {})
@@ -308,12 +304,12 @@ def tree(d, every, most=0):
                                     ('Waits on', [p['waits']] if p.get('waits') else None), ('Your words', [p['words']] if full and p.get('words') else None),
                                     ('+Everything that names this goal', [x[:2] for x in told if p.get('key', '').isdigit() and int(p['key']) in x[2]] or None))]
         unknown = [t for t, v in have if v is None and t != 'Your words' and t[0] != '+' and not (p['steps'] and t in ('Proof', 'Left to do'))]      # proof and work left are told by its steps
-        return [[t, *(v or ['None'])] for t, v in have if v is not None] + ([['Not checked', ', '.join(unknown)]] if unknown else [])
+        return [[t, *(v or ['None'])] for t, v in have if v is not None] + ([['Not checked', ', '.join(map(T, unknown))]] if unknown else [])
     parts = [[p['name'], p['does'], STATES.index(p['state']), about(p), [[s['name'], s['does'], STATES.index(s['state']), facts(s)] for s in p['steps']]] for p in d['parts']]
-    use = known(acc.get('use'), lambda u: [u['name'], ', '.join(x for x in (u['percent'] + '% used' if u.get('percent') else 'not checked', 'resets ' + u['resets'] if u.get('resets') else '', 'read ' + u['seen'] if u.get('seen') else '') if x)])
+    use = known(acc.get('use'), lambda u: [u['name'], ', '.join(x for x in (T('{0}% used', u['percent']) if u.get('percent') else T('not checked'), T('resets {0}', u['resets']) if u.get('resets') else '', T('read {0}', u['seen']) if u.get('seen') else '') if x)])
     x = [['For you|Problems right now', *known(d.get('problems'), line)], ['For you|Waits on you', *known(acc.get('you'), line)], ['For you|Next steps', *known(d.get('next'), line)],
          ['The goal|The goal, in your words', g.get('words') or ('Each part holds your words.' if any(p.get('words') for p in d['parts']) else 'Not checked')], ['The goal|What it means', *one(g.get('meaning'))],
-         ['The goal|In numbers', *([f'{n} {s}', '', STATES.index(s)] for s, n in count.items() if n or s != 'not checked')],
+         ['The goal|In numbers', *([f'{n} {T(s)}', '', STATES.index(s)] for s, n in count.items() if n or s != 'not checked')],
          ['The goal|Size and speed', ['Size', a.get('size') or 'Not set yet'], ['Speed', a.get('pace') or 'Not checked']], ['The goal|The plan', *one(d.get('frozen'))],
          ['Work|Work running', *known(d.get('jobs'), line)], ['Work|Checks and robots', *known(d.get('checks'), line)], ['Work|Code and copies', *known(d.get('copies'), line)],
          ['Limits|Accounts', *use], ['Limits|Money spent', *one(acc.get('money'))], ['Limits|Risks', *known(d.get('risks'), line)]]
@@ -323,14 +319,14 @@ def tree(d, every, most=0):
     x.append(['Everything|Found and shown', *collect.lines(every)])
     if d.get('made'):
         x.append(['More|Where this comes from', d['made']])
-    say = 'Yes, done' if d['done'] else 'Not yet'
-    return {'n': d['name'], 'd': a.get('why') or f'{count["complete"]} of {len(steps)} steps are complete.', 's': say + (', ' + pct(a) if pct(a) else ', percent not checked'), 'u': ['part', 'step', 'detail'], 'x': x, 'p': parts}
+    say = T('Yes, done') if d['done'] else T('Not yet')
+    return {'n': d['name'], 'd': a.get('why') or T('{0} of {1} steps are complete.', count['complete'], len(steps)), 's': say + (', ' + pct(a) if pct(a) else ', ' + T('percent not checked')), 'u': ['part', 'step', 'detail'], 'x': x, 'p': parts}
 
 
 def plan(d, facts):
     """Plan data as the engine wants it."""
     listed = lambda v: [v] if isinstance(v, str) else v or ['None']
-    dots = lambda n: f'{n} open point' + ('' if n == 1 else 's') if n else 'ready'
+    dots = lambda n: T('1 open point') if n == 1 else T('{0} open points', n) if n else T('ready')
     both = lambda k: [*d.get(k, []), *([s['name'], x] for g in d['goals'] for s in g['steps'] for x in s[k])]
     n = len(both('open'))
     return {'n': d['name'], 'd': d['about'], 's': dots(n), 'u': ['goal', 'step', 'detail'],
@@ -369,19 +365,14 @@ def engine(mode, page):
             for name, value in (('MODE', str(mode)), ('PAGE', str(page).lower())):
                 js = re.sub(rf'\b{name}\b', value, js)
             if '</' in js or '<!--' in js:
-                sys.exit('REFUSED: map.html holds a text that would end the page too early')
+                sys.exit(T("REFUSED: map.html holds a text that would end the page too early"))
             return css, js[js.index('function ownerAudit'):].strip().rstrip(';')
         r = subprocess.run([bun, 'build', '--minify-whitespace', '--minify-syntax', '--minify-identifiers', '--no-bundle', '--define', f'MODE={mode}', '--define', f'PAGE={str(page).lower()}', src],
                            capture_output=True, text=True, encoding='utf-8', timeout=60, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     js = r.stdout.strip().rstrip(';')
     if r.returncode or not js.startswith('globalThis.ENGINE=function') or '</' in js or '<!--' in js:
-        sys.exit('REFUSED: bun could not make the code small: ' + r.stderr[-500:])
+        sys.exit((T("REFUSED: bun could not make the code small:") + " ") + r.stderr[-500:])
     return css, js.removeprefix('globalThis.ENGINE=')
-
-
-def spoken():
-    """the texts of ours in the person's language, for the page; nothing for English"""
-    return say.words(say.lang(os.environ.get('CLAUDEPLUS_CWD', ''))) if say else {}
 
 
 def write(mode, title, big, smalls, out, facts, more=None):
@@ -390,7 +381,7 @@ def write(mode, title, big, smalls, out, facts, more=None):
         page = f.read()
     css, js = engine(mode, True)
     if w := spoken():      # only what this page can say
-        used = [k for k in w if safe(k)[1:-1] in js + page + safe(big) or k[0] in '1{']
+        used = [k for k in w if safe(k)[1:-1] in js + page + safe(big) or k[0] in '1{' or k.startswith('All ')]
         big, smalls = big | {'w': {k: w[k] for k in used}}, [x | {'w': {k: w[k] for k in used}} for x in smalls]
     page = re.sub(r'/\*CHAT\*/.*?/\*END\*/', lambda m: css if m.start() < page.index('</style>') else f'const ownerAudit = {js};', page, flags=re.S)
     if mode:
@@ -408,7 +399,7 @@ def write(mode, title, big, smalls, out, facts, more=None):
     for path, text in ((out, page), (name, chat)):
         with open(path, 'w', encoding='utf-8', newline='\n') as f:
             f.write(text)
-    return f'Page: {out} ({len(page)} letters). Chat text: {name} ({len(chat)} letters' + ').'
+    return T('Page: {0} ({1} letters). Chat text: {2} ({3} letters).', out, len(page), name, len(chat))
 
 
 def whole(facts):
@@ -416,7 +407,7 @@ def whole(facts):
     bad = collect.check(facts)
     if bad:
         print('\n'.join(bad))
-        sys.exit(f'REFUSED: {len(bad)} things about the project are missing on the page. No page was made.')
+        sys.exit(T("REFUSED: {0} things about the project are missing on the page. No page was made.", len(bad)))
 
 
 def make(use, d, out, facts):
@@ -424,7 +415,7 @@ def make(use, d, out, facts):
     whole(facts)
     bad = []
     if not isinstance(d, dict):
-        sys.exit('REFUSED: the data must be a group with names')
+        sys.exit(T("REFUSED: the data must be a group with names"))
     d = fits(d, {'status': STATUS, 'plan': PLAN}[use], '', bad)
     if use == 'status' and not bad:
         d['done'] = judge(d, bad)
@@ -432,10 +423,10 @@ def make(use, d, out, facts):
         bad += ['goals: there is no goal'] * (not d['goals']) + [f'goal "{g["name"]}": has no step' for g in d['goals'] if not g['steps']]
     if bad:
         print('\n'.join(bad))
-        sys.exit(f'REFUSED: {len(bad)} things to repair in the {use} data. No page was made.')
+        sys.exit(T("REFUSED: {0} things to repair in the {1} data. No page was made.", len(bad), use))
     if use == 'plan':
         p = plan(d, facts)
-        return f'OK: {len(d["goals"])} goals, {sum(len(g["steps"]) for g in d["goals"])} steps, {p["s"]}. ' + write(2, d['name'] + ', plan', p, [p], out, facts)
+        return f'OK: {T("{0} goals", len(d["goals"]))}, {T("{0} steps", sum(len(g["steps"]) for g in d["goals"]))}, {p["s"]}. ' + write(2, d['name'] + ', plan', p, [p], out, facts)
     t = tree(d, facts)
     return f'OK: {t["s"]}. {t["d"]} ' + write(1, d['name'] + ', status', t, (tree(d, facts, n) for n in (TEXT, 160, 90)), out, facts)
 
@@ -445,7 +436,7 @@ def main(inv_path, map_path, out, facts=None):
         whole(facts)
     for p in (inv_path, map_path):
         if not os.path.isfile(p):
-            sys.exit(f'REFUSED: there is no file {p}')
+            sys.exit(T("REFUSED: there is no file {0}", p))
     with open(inv_path, encoding='utf-8') as f:
         inv = json.load(f)
     with open(map_path, encoding='utf-8') as f:
@@ -454,7 +445,7 @@ def main(inv_path, map_path, out, facts=None):
     bad += more
     if bad:
         print('\n'.join(bad))
-        sys.exit(f'REFUSED: {len(bad)} things to repair in the map. No page was made.')
+        sys.exit(T("REFUSED: {0} things to repair in the map. No page was made.", len(bad)))
     d = data(inv, m, ignored, count, facts or {'places': {'saves': {'items': []}}})
     if out == '--report':
         print(json.dumps(report(d), ensure_ascii=False))
@@ -462,8 +453,7 @@ def main(inv_path, map_path, out, facts=None):
     small, more = split(d)
     said = write(0, d['project'] + ' map', small, [small], out, facts, more)
     feats = [f for p in d['parts'] for f in p['f']]
-    print(f"OK: {len(d['parts'])} parts, {len(feats)} features, {sum(len(f['fn']) for f in feats)} functions, {sum(len(f['link']) for f in feats)} strands. "
-          f"All {d['files']} files have a place, all {count} signs are named. {said}")
+    print(T("OK: {0} parts, {1} features, {2} functions, {3} strands. All {4} files have a place, all {5} signs are named. {6}", len(d['parts']), len(feats), sum(len(f['fn']) for f in feats), sum(len(f['link']) for f in feats), d['files'], count, said))
 
 
 if __name__ == '__main__':
@@ -472,12 +462,12 @@ if __name__ == '__main__':
         sys.exit(__doc__)
     if sys.argv[1] in ('status', 'plan'):
         if not os.path.isfile(sys.argv[2]):
-            sys.exit(f'REFUSED: there is no file {sys.argv[2]}')
+            sys.exit(T("REFUSED: there is no file {0}", sys.argv[2]))
         with open(sys.argv[2], encoding='utf-8-sig') as f:
             try:
                 data = json.load(f)
             except ValueError as e:
-                sys.exit(f'REFUSED: {sys.argv[2]} is no JSON: {e}')
+                sys.exit(T("REFUSED: {0} is no JSON: {1}", sys.argv[2], e))
         print(make(sys.argv[1], data, sys.argv[3], collect.load(sys.argv[4])))
     else:
         main(*sys.argv[1:4], *(collect.load(x) for x in sys.argv[4:]))

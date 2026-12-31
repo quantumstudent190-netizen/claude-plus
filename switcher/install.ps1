@@ -3,12 +3,13 @@
 $ErrorActionPreference = 'Stop'
 $repo = 'quantumstudent190-netizen/claude-plus'   # the switcher lives in Claude+ (old repo removed 2026-12-21)
 $dest = Join-Path $env:LOCALAPPDATA 'claude-account-switcher'
-Write-Host 'Claude Account Switcher: installing...' -ForegroundColor Cyan
+if (-not (Get-Command T -CommandType Function -EA SilentlyContinue)) { function T($text, $a = '') { $text.Replace('{0}', [string]$a) } }      # Claude+ brings the words in the person's language; alone it is English
+Write-Host "Claude Account Switcher: $(T 'installing...')" -ForegroundColor Cyan
 
 # 1. Python (the switcher is a small Python app)
 $py = Get-Command python -EA SilentlyContinue
 if (-not $py -or (& python -c "import sys;print(sys.version_info>=(3,9))") -ne 'True') {
-  Write-Host '  Installing Python 3.12 (winget)...'
+  Write-Host "  $(T 'Installing Python 3.12 (winget)...')"
   winget install -e --id Python.Python.3.12 --scope user --silent --accept-package-agreements --accept-source-agreements | Out-Null
   $env:Path = [Environment]::GetEnvironmentVariable('Path','User') + ';' + [Environment]::GetEnvironmentVariable('Path','Machine')
 }
@@ -51,7 +52,7 @@ if (Get-Command claude -EA SilentlyContinue) {
   claude plugin marketplace add $feed 2>&1 | Out-Null
   claude plugin install plus-usage-feed@plus-tools 2>&1 | Out-Null
   claude plugin update plus-usage-feed@plus-tools 2>&1 | Out-Null
-  Write-Host '  Claude Code plugin installed.'
-} else { Write-Host '  Claude Code CLI not found: the tray icon works; for the in-app menu install Claude Code, then run this again.' -ForegroundColor Yellow }
+  Write-Host "  $(T 'Claude Code plugin installed.')"
+} else { Write-Host "  $(T 'Claude Code CLI not found: the tray icon works; for the in-app menu install Claude Code, then run this again.')" -ForegroundColor Yellow }
 
-Write-Host 'Done. Restart Claude once, then right-click in a chat (or use the tray icon) to switch.' -ForegroundColor Green
+Write-Host (T 'Done. Restart Claude once, then right-click in a chat (or use the tray icon) to switch.') -ForegroundColor Green

@@ -2,7 +2,8 @@
 one number, `BPM` in src/core.js; run this in the film's folder and it is read there. The song's speed becomes exactly that, whole bars are repeated or left out before and after the big moment where both sides sound most alike,
 MOMENT = which comeback, in seconds at that speed as this program lists them (0 = the strongest);
 KEEP = seconds after the big moment that stay as they are (a second stop and hit that shall land on the end card);
-so that the big moment lies on FILM_DROP and the song's own last chord ends the film. Then lay the film's sounds over it (SKILL.md, step 7), and
+so that the big moment lies on FILM_DROP and the song's own last chord ends the film. Then
+python fit.py mix SONG.wav SOUNDS.wav MIX.wav   lays the film's sounds over it, at the loudness the owner approved on 2026-12-30: one and a half times the song; the song dips under each, and
 python fit.py finish MIX.wav OUT.wav   sets the finished sound to -14 LUFS"""
 import os, re, subprocess, sys
 import numpy as np
@@ -55,7 +56,17 @@ def finish(src, out):
         if abs(now + 14) < .15: break
         gain += -14 - now
     print(f"{out}: {now} LUFS")
+def mix(song, sounds, out):
+    """song and sounds each at their own level (the mean of their loudest hundredth), then the song dips 3 to 5 dB under every sound"""
+    loudest = lambda v: float(np.sqrt(np.mean(np.sort((v ** 2).mean(1)[::50])[-max(1, len(v) // 100 // 50):]))) if len(v) else 0
+    a, b = loudest(read(song)), loudest(read(sounds))
+    if not a or not b: sys.exit(f"REFUSED: there is no sound in {song if not a else sounds}")
+    f = f"[0]volume={.16 / a:.6f}[m];[1]volume={.24 / b:.6f},asplit[a][k];[m][k]sidechaincompress=threshold=0.02:ratio=8:attack=5:release=120:mix=0.45[s];[s][a]amix=inputs=2:duration=shortest:normalize=0"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", song, "-i", sounds, "-filter_complex", f, "-c:a", "pcm_f32le", out], check=True); print(f"song at .16, sounds at .24 (they were {a:.2f} and {b:.2f}): {out}")
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "mix": mix(*sys.argv[2:5]); raise SystemExit
     if sys.argv[1] == "finish": finish(*sys.argv[2:4]); raise SystemExit
     (song, near), out, drop, length = ordered(sys.argv[1]), sys.argv[2], float(sys.argv[3]), float(sys.argv[4]); given = float(sys.argv[5]) if len(sys.argv) > 5 else 0; keep = float(sys.argv[6]) if len(sys.argv) > 6 else 3.9
     x = music(song)

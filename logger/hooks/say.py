@@ -51,3 +51,11 @@ def words(L):
 def sayer(cwd=""):
     """the one that translates; {0}, {1} ... are filled in, in one go: a filling that looks like a mark stays as it is"""
     w = words(lang(cwd)); return lambda t, *x: re.sub(r"\{(\d)\}", lambda m: str(x[int(m[1])]) if int(m[1]) < len(x) else m[0], w.get(t) or t)
+
+
+ONE = {}
+
+
+def T(text, *x):
+    """one text in the person's language. The language is looked up once in a program's life"""
+    here = os.environ.get("CLAUDEPLUS_CWD", ""); ONE.setdefault(here, None) or ONE.update({here: sayer(here)}); return ONE[here](text, *x)

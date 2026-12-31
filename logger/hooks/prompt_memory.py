@@ -45,14 +45,14 @@ def shutting(now, hour, minute):
     return (now.hour * 60 + now.minute - (hour * 60 + minute) + 30) % 1440 < 210
 
 
-def usage(sid):
+def usage(sid, T=None):
     f = os.path.expanduser("~/.claude/claude-switch/usage.json")
     if not os.path.exists(f): return
     with open(f, encoding="utf-8") as h: u = json.load(h)
     import usage_view as V
     try: sys.path.insert(0, places.SWITCHER); import switch; current = switch.state().get("current")
     except Exception: current = None
-    out = V.report(u, current); import logger
+    out = V.report(u, current, **({"T": T} if T else {})); import logger
     at = [r["value"] for r in logger.state_get("fact", "shutdown-at")]      # only when you set it: logger.py state fact shutdown-at HH:MM
     m = re.fullmatch(r"\s*([01]?\d|2[0-3]):([0-5]\d)\s*", at[0]) if at else None
     if at and not m: out += f"\nThe shutdown time {at[0]!r} is no time of day. Tell the person, and write it anew: logger.py state fact shutdown-at 22:00"

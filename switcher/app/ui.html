@@ -77,45 +77,47 @@ input:focus,textarea:focus,.inset:focus{border-color:rgb(255 195 43/.55)!importa
 <footer id="note" aria-live="polite"></footer>
 <script>
 const $=id=>document.getElementById(id),api=()=>window.pywebview.api,el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+const T=(t,...x)=>(Object.hasOwn(S.words||{},t)?S.words[t]:t).replace(/\{(\d)\}/g,(m,i)=>i<x.length?x[i]:m)
 let S={accounts:[],current:null,signedIn:false}
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches,quint=x=>1-Math.pow(1-x,5)
 function countUp(b,n){if(still){b.textContent=n+'%';return}const t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/900);b.textContent=Math.round(n*quint(k))+'%';if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 const note=(t,err)=>{$('note').textContent=t||'';$('note').className=err?'err':''}
 const close=()=>api().close()
 function hint(){
-  if(!S.current&&S.signedIn) return note('Name the account you are signed in to, so you can come back to it.')
-  if(S.accounts.length<2) return note('Add another account to switch between them. Claude restarts on the one you pick.')
-  note('Pick an account. Claude restarts on it in a few seconds.')
+  if(!S.current&&S.signedIn) return note(T('Name the account you are signed in to, so you can come back to it.'))
+  if(S.accounts.length<2) return note(T('Add another account to switch between them. Claude restarts on the one you pick.'))
+  note(T('Pick an account. Claude restarts on it in a few seconds.'))
 }
 function usage(t,a){                         // groove bar + "N% used · resets T"
   const u=(S.usage||{})[a],bar=el('div','bar'+(u&&u.percent>=100?' full':''),'<i></i>'),txt=el('div','use')
-  if(u){txt.innerHTML='<span><b></b> used</span><span></span>';countUp(txt.querySelector('b'),u.percent);txt.lastChild.textContent=u.passed?'limit has reset':u.resets?'resets '+u.resets:''
+  if(u){txt.innerHTML='<span>'+T('{0} used','<b></b>')+'</span><span></span>';countUp(txt.querySelector('b'),u.percent);txt.lastChild.textContent=u.passed?T('limit has reset'):u.resets?T('resets {0}',u.resets):''
     requestAnimationFrame(()=>requestAnimationFrame(()=>bar.firstChild.style.setProperty('--w',Math.min(100,u.percent)/100)))}
-  else txt.textContent='Usage shows after you use it'
+  else txt.textContent=T('Usage shows after you use it')
   t.append(bar,txt)
 }
 function tile(a){
   const cur=a===S.current,t=el(cur?'div':'button','tile raise'+(cur?' hero wide':''))
   const top=el('div','top','<span class="av"></span><span class="nm"></span>');top.firstChild.textContent=[...a][0].toUpperCase();top.children[1].textContent=a
-  if(cur)top.appendChild(el('span','cur','Signed in'))
+  if(cur)top.appendChild(el('span','cur',T('Signed in')))
   t.appendChild(top);usage(t,a)
-  if((S.ended||[]).includes(a))t.appendChild(el('div','use','You logged out of this one: sign in once after the switch'))
-  if(!cur){t.setAttribute('aria-label','Switch to '+a);t.onclick=e=>{if(!e.target.closest('.rm,.confirm'))go('switch',a)}
+  if((S.ended||[]).includes(a))t.appendChild(el('div','use',T('You logged out of this one: sign in once after the switch')))
+  if(!cur){t.setAttribute('aria-label',T('Switch to {0}',a));t.onclick=e=>{if(!e.target.closest('.rm,.confirm'))go('switch',a)}
     const x=el('span','rm','<svg width="10" height="10" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>')
-    x.title='Remove '+a;x.setAttribute('role','button');x.tabIndex=0
-    x.onclick=e=>{e.stopPropagation();const c=el('div','confirm','<span>Remove this account?</span><div><span class="chip raise no" role="button">Keep</span><span class="chip yes" role="button">Remove</span></div>')
+    x.title=T('Remove {0}',a);x.setAttribute('role','button');x.tabIndex=0
+    x.onclick=e=>{e.stopPropagation();const c=el('div','confirm','<span>'+T('Remove this account?')+'</span><div><span class="chip raise no" role="button">'+T('Keep')+'</span><span class="chip yes" role="button">'+T('Remove')+'</span></div>')
       t.appendChild(c);c.querySelector('.no').onclick=ev=>{ev.stopPropagation();c.remove()}
-      c.querySelector('.yes').onclick=async ev=>{ev.stopPropagation();const o=await api().act('remove',a);o.ok?(shown='',await draw(),note('Removed '+a+'. The account itself was not touched.')):note(o.msg,1)}}
+      c.querySelector('.yes').onclick=async ev=>{ev.stopPropagation();const o=await api().act('remove',a);o.ok?(shown='',await draw(),note(T('Removed {0}. The account itself was not touched.',a))):note(o.msg,1)}}
     t.appendChild(x)}
   return t
 }
 function addTile(){
   const naming=!S.current&&S.signedIn,t=el('div','tile raise add')
-  const b=el('button','addin','<span class="plus">+</span><span></span>');b.lastChild.textContent=naming?'Name this account':'Add account'
-  const f=el('form','','<input maxlength="60" autocomplete="off" aria-label="Account name"><button class="btn" disabled>Add</button>'),n=f.firstChild,ok=f.lastChild
-  n.placeholder=naming?'e.g. Work or you@mail.com':'Name or email'
+  const b=el('button','addin','<span class="plus">+</span><span></span>');b.lastChild.textContent=T(naming?'Name this account':'Add account')
+  const f=el('form','','<input maxlength="60" autocomplete="off" ><button class="btn" disabled></button>'),n=f.firstChild,ok=f.lastChild
+  n.setAttribute('aria-label',T('Account name'));ok.textContent=T('Add')
+  n.placeholder=T(naming?'e.g. Work or you@mail.com':'Name or email')
   b.onclick=()=>{b.style.display='none';t.classList.remove('add');f.classList.add('open');n.focus()}
-  n.oninput=()=>{const v=n.value.trim(),dup=S.accounts.includes(v);ok.disabled=!v||dup;dup?note('You already have an account called '+v+'.',1):hint()}
+  n.oninput=()=>{const v=n.value.trim(),dup=S.accounts.includes(v);ok.disabled=!v||dup;dup?note(T('You already have an account called {0}.',v),1):hint()}
   f.onsubmit=e=>{e.preventDefault();const v=n.value.trim();if(v)go(naming?'save':'add',v)}
   t.append(b,f);return t
 }
@@ -123,6 +125,7 @@ let shown=''
 async function draw(){
   if(paging)return
   S=await api().state()
+  $('title').textContent=T('Accounts');if(!paging){$('gear').title=T('Settings');$('gear').setAttribute('aria-label',T('Settings'))}$('x').title=T('Close')+' (Esc)';$('x').setAttribute('aria-label',T('Close'))
   const key=JSON.stringify([S.accounts,S.current,S.signedIn,S.theme,S.usage,S.ended])
   if(key===shown){hint();return}                    // nothing changed: keep the grid as it is (no flicker)
   shown=key;document.body.classList.toggle('light',S.theme==='light')
@@ -135,7 +138,7 @@ async function draw(){
 }
 async function go(cmd,name){shown=''
   document.body.classList.add('busy')
-  note(cmd==='switch'?'Switching to '+name+'. Claude will close and reopen…':cmd==='save'?'Saving '+name+'. Claude restarts for a moment…':'Adding '+name+'. Claude reopens signed out: sign in there with the new account.')
+  note(T(cmd==='switch'?'Switching to {0}. Claude will close and reopen…':cmd==='save'?'Saving {0}. Claude restarts for a moment…':'Adding {0}. Claude reopens signed out: sign in there with the new account.',name))
   const o=await api().act(cmd,name)
   if(!o.ok){document.body.classList.remove('busy');return note(o.msg,1)}
   setTimeout(close,200)
@@ -143,13 +146,13 @@ async function go(cmd,name){shown=''
 // ---- settings: one tick box behind the gear
 let paging=false
 async function settings(){
-  const g=$('grid');g.innerHTML='';$('title').textContent='Settings'
-  const au=el('label','tile raise wide opt','<span class="txt"><span>Change the account by itself at 100%</span><span class="sub">When the account in use is full and another saved one has room, Claude closes, opens with that one, and your unfinished chats go on. Never while a chat is still answering.</span></span><input type="checkbox" class="tg">'),a=au.querySelector('input')
-  a.checked=await api().auto();a.onchange=async()=>{a.checked=await api().auto(a.checked);note(a.checked?'On: at 100% the account changes by itself.':'Off: only you change the account.')}
+  const g=$('grid');g.innerHTML='';$('title').textContent=T('Settings')
+  const au=el('label','tile raise wide opt','<span class="txt"><span>'+T('Change the account by itself at 100%')+'</span><span class="sub">'+T('When the account in use is full and another saved one has room, Claude closes, opens with that one, and your unfinished chats go on. Never while a chat is still answering.')+'</span></span><input type="checkbox" class="tg">'),a=au.querySelector('input')
+  a.checked=await api().auto();a.onchange=async()=>{a.checked=await api().auto(a.checked);note(T(a.checked?'On: at 100% the account changes by itself.':'Off: only you change the account.'))}
   g.append(au);note('')
 }
-function toggle(){paging=!paging;document.body.classList.toggle('set',paging);$('gear').title=paging?'Back to accounts':'Settings';$('gear').setAttribute('aria-label',$('gear').title)
-  if(paging)settings();else{$('title').textContent='Accounts';shown='';draw()}enter()}
+function toggle(){paging=!paging;document.body.classList.toggle('set',paging);$('gear').title=T(paging?'Back to accounts':'Settings');$('gear').setAttribute('aria-label',$('gear').title)
+  if(paging)settings();else{shown='';draw()}enter()}
 $('gear').onclick=toggle
 $('x').onclick=close
 document.addEventListener('keydown',e=>{

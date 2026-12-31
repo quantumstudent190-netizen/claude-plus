@@ -424,20 +424,20 @@ def show():
     b = snapshot(); box, _ = k.sort(b, c, windows_open(b)[1]); used = k.usage(b, box)
     try: now = json.loads(STATE.read_text(encoding="utf-8"))
     except (OSError, ValueError): now = {}
-    print(f"containers {'on' if c['on'] else 'OFF'}   PC now {psutil.cpu_percent(1):.0f}% processor, {psutil.virtual_memory().percent:.0f}% RAM")
+    print(T("containers {0}   PC now {1}% processor, {2}% RAM", T("on") if c['on'] else T("OFF"), format(psutil.cpu_percent(1), '.0f'), format(psutil.virtual_memory().percent, '.0f')))
     print(f"{'container':<12}{'programs':>9}{'uses now':>10}{'can use':>9}{'RAM GB':>8}")
     for n in ["game", "open", "claude", "apps", *(n for n in c["limits"] if n not in ("claude", "apps")), "windows"]:
         pids = [p for p, x in box.items() if x == n]
         t = now.get("threads", {}).get(n)
         print(f"{n:<12}{len(pids):>9}{used.get(n, 0):>9.0f}%{(f'{t / N * 100:.0f}%' if t and c['on'] else 'no limit'):>9}{sum(b[p][4] for p in pids) / 1e9:>8.1f}")
-    if c["on"] and now.get("game"): print(f"kept away from jobs and background programs: {now['kept']} of {N} threads")
-    if now.get("refused"): print(f"{now['refused']} programs refused a limit (they run as administrator)")
+    if c["on"] and now.get("game"): print(T("kept away from jobs and background programs: {0} of {1} threads", now['kept'], N))
+    if now.get("refused"): print(T("{0} programs refused a limit (they run as administrator)", now['refused']))
 
 
 def main(a):
     c, bad = config(), wrong()
-    if bad: print(f"The settings file {CONF} does not count: {bad}. Repair it, or delete it to begin anew.", file=sys.stderr)
-    pct = lambda s: int(s) if s.isdigit() and 1 <= int(s) <= 100 else sys.exit("give a percent from 1 to 100")
+    if bad: print(T("The settings file {0} does not count: {1}. Repair it, or delete it to begin anew.", CONF, bad), file=sys.stderr)
+    pct = lambda s: int(s) if s.isdigit() and 1 <= int(s) <= 100 else sys.exit(T("give a percent from 1 to 100"))
     if not a or a == ["status"]: return show()
     if a in (["on"], ["off"]): c["on"] = a[0] == "on"
     elif len(a) == 2 and a[0] in ("claude", "apps"): c[a[0]] = pct(a[1])
@@ -447,12 +447,12 @@ def main(a):
         c[into] = sorted({*c[into], n}); c[out] = [x for x in c[out] if x != n]
     elif len(a) == 3 and a[0] == "limit":
         n = a[1].lower().removesuffix(".exe")
-        if n in ("game", "open", "windows") or n.startswith(WINDOWS): sys.exit(f"{n} cannot have its own limit")
+        if n in ("game", "open", "windows") or n.startswith(WINDOWS): sys.exit(T("{0} cannot have its own limit", n))
         c["limits"] = {k: v for k, v in c["limits"].items() if k != n}
         if a[2] != "off": c["limits"][n] = pct(a[2])
     else: sys.exit(__doc__)
-    if bad: sys.exit("Nothing was saved.")
-    save(c); print("saved; the watchdog applies it within 2 seconds")
+    if bad: sys.exit(T("Nothing was saved."))
+    save(c); print(T("saved; the watchdog applies it within 2 seconds"))
 
 
 if __name__ == "__main__":

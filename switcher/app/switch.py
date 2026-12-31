@@ -4,6 +4,7 @@ Usage: switch.py list | current | save NAME | switch NAME | add NAME | remove NA
        [--no-restart]  (skip closing/reopening Claude; for tests and manual use)"""
 import contextlib, ctypes, itertools, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent)); from words import T
 POSIX, MAC = os.name != 'nt', sys.platform == 'darwin'
 
 def _find_data():
@@ -75,15 +76,15 @@ def accounts():
 
 def check_name(n, new=False):
     if not n or n.strip() != n or any(c in n for c in '\\/:*?"<>|') or n in ('.', '..'):
-        raise Fail(f'bad account name: {n!r}')
-    if new and (any(c in n for c in '&^%!') or n.endswith(('.', '.old', '.tmp'))): raise Fail(f'bad account name: {n!r}. Not in a name: & ^ % ! and a dot, .old or .tmp at its end')
-    if new and (twin := next((a for a in accounts() if a.lower() == n.lower()), None)): raise Fail(f'there is an account {twin!r} already: write it the same way, or take another name')      # Windows and macOS keep both in one folder
+        raise Fail(T("bad account name: {0}", format(repr(n), '')))
+    if new and (any(c in n for c in '&^%!') or n.endswith(('.', '.old', '.tmp'))): raise Fail(T("bad account name: {0}. Not in a name: & ^ % ! and a dot, .old or .tmp at its end", format(repr(n), '')))
+    if new and (twin := next((a for a in accounts() if a.lower() == n.lower()), None)): raise Fail(T("there is an account {0} already: write it the same way, or take another name", format(repr(twin), '')))      # Windows and macOS keep both in one folder
 
 def read_config():
     p = DATA / 'config.json'
-    if not p.exists(): raise Fail(f'Claude data not found: {p}')
+    if not p.exists(): raise Fail(T("Claude data not found: {0}", p))
     try: return json.loads(p.read_text(encoding='utf-8'))
-    except ValueError as e: raise Fail(f'{p} of Claude itself is damaged ({e}). Open Claude once and sign in; it writes a new one')
+    except ValueError as e: raise Fail(T("{0} of Claude itself is damaged ({1}). Open Claude once and sign in; it writes a new one", p, e))
 
 def write_config(cfg):
     p = DATA / 'config.json'; tmp = p.with_suffix('.json.switchtmp')
@@ -92,9 +93,9 @@ def write_config(cfg):
 def save(name):
     check_name(name); mend()
     cfg = read_config()
-    if not any(k in cfg for k in KEYS[:2]): raise Fail('Claude is not signed in: nothing to save')
+    if not any(k in cfg for k in KEYS[:2]): raise Fail(T("Claude is not signed in: nothing to save"))
     dst = HOME / 'accounts' / name; tmp = dst.with_name(name + '.tmp'); was, now = owner_id(name), cfg.get('lastKnownAccountUuid')
-    if was and now and was != now: raise Fail(f'{name!r} holds the sign-in of another account: remove it first if you want to replace it')
+    if was and now and was != now: raise Fail(T("{0} holds the sign-in of another account: remove it first if you want to replace it", format(repr(name), '')))
     shutil.rmtree(tmp, ignore_errors=True); (tmp / 'Network').mkdir(parents=True)
     try:
         for f in FILES:
@@ -143,7 +144,7 @@ def mend():
 
 def restore(name):
     src = folder(name)
-    if not (src / 'auth.json').exists(): raise Fail(f'no saved account called {name!r}')
+    if not (src / 'auth.json').exists(): raise Fail(T("no saved account called {0}", format(repr(name), '')))
     with all_or_nothing():
         for f in FILES:
             if (src / f).exists(): (DATA / f).parent.mkdir(exist_ok=True); shutil.copy2(src / f, DATA / f)
@@ -197,7 +198,7 @@ def close_app():
             except psutil.Error: pass
         psutil.wait_procs(alive, timeout=3)
         pids = app_pids(); wait = .3
-        if pids and time.time() > end: raise Fail(f'Claude would not close ({len(pids)} parts still run); nothing was changed')
+        if pids and time.time() > end: raise Fail(T("Claude would not close ({0} parts still run); nothing was changed", len(pids)))
 
 def sync_chats():
     """Claude is closed: copy the newest chat list to every account (by a sync script of their own, when there is one)."""
@@ -273,13 +274,13 @@ OUTBOX = HOME / 'outbox.json'
 def letters():
     """what waits to be sent; a damaged list is kept aside"""
     try: box = json.loads(OUTBOX.read_text('utf-8')) if OUTBOX.exists() else []
-    except ValueError: os.replace(OUTBOX, OUTBOX.with_suffix('.damaged')); box = []; print(f'the list of waiting messages was damaged; it lies in {OUTBOX.with_suffix(".damaged")}', file=sys.stderr)
+    except ValueError: os.replace(OUTBOX, OUTBOX.with_suffix('.damaged')); box = []; print(T("the list of waiting messages was damaged; it lies in {0}", OUTBOX.with_suffix(".damaged")), file=sys.stderr)
     return [m for m in box if isinstance(m, dict) and m.get('session') and m.get('text')] if isinstance(box, list) else []
 
 def tell(sid, text):
     """Queue a message for a session; it is sent when Claude has usage free."""
-    if not re.fullmatch(r'[\w-]+', sid) or not session_info(sid): raise Fail(f'no chat with the number {sid!r}: tell SESSION_ID TEXT')
-    if chats().get(sid): raise Fail(f'the chat {sid} is archived: bring it back first')
+    if not re.fullmatch(r'[\w-]+', sid) or not session_info(sid): raise Fail(T("no chat with the number {0}: tell SESSION_ID TEXT", format(repr(sid), '')))
+    if chats().get(sid): raise Fail(T("the chat {0} is archived: bring it back first", sid))
     import usage_store
     with usage_store.alone(OUTBOX): box = letters(); box.append({'session': sid, 'text': text}); tmp = OUTBOX.with_suffix('.tmp'); tmp.write_text(json.dumps(box)); os.replace(tmp, OUTBOX)
     return f'sent to {sid}' if post() else f'queued for {sid}'
@@ -299,7 +300,7 @@ def flush_outbox(after_switch=False):
             if after_switch and m['text'].startswith('Usage reset'): continue   # the switch's own resume already says continue
             info = session_info(m['session'])
             if info: resume(info, m['text'], own=True); told.add(info[0])
-            else: print(f"the chat {m['session']} is gone; nobody hears its message", file=sys.stderr)
+            else: print(T("the chat {0} is gone; nobody hears its message", m['session']), file=sys.stderr)
         OUTBOX.unlink(missing_ok=True)                                  # last: stopped before this, a message comes twice, never not at all
     return told
 
@@ -495,13 +496,13 @@ def step(what): print(time.strftime('%Y-%m-%d %H:%M:%S'), what, flush=True)     
 def run_checks(cmd, name):
     check_name(name, new=cmd in ('save', 'add') and name not in accounts())
     if cmd == 'save':
-        if not any(k in read_config() for k in KEYS[:2]): raise Fail('Claude is not signed in: nothing to save')
+        if not any(k in read_config() for k in KEYS[:2]): raise Fail(T("Claude is not signed in: nothing to save"))
         return
-    if cmd == 'switch' and name not in accounts(): raise Fail(f'no saved account called {name!r}')
-    if cmd == 'add' and name in accounts(): raise Fail(f'{name!r} already exists')
-    if cmd == 'switch' and name == state()['current']: raise Fail(f'already on {name}')
+    if cmd == 'switch' and name not in accounts(): raise Fail(T("no saved account called {0}", format(repr(name), '')))
+    if cmd == 'add' and name in accounts(): raise Fail(T("{0} already exists", format(repr(name), '')))
+    if cmd == 'switch' and name == state()['current']: raise Fail(T("already on {0}", name))
     if not state()['current'] and any(k in read_config() for k in KEYS[:2]):
-        raise Fail('the account signed in now has no name yet: run save NAME first, or it would be lost')
+        raise Fail(T("the account signed in now has no name yet: run save NAME first, or it would be lost"))
 
 def run(cmd, name, restart):
     s = state()
@@ -510,7 +511,7 @@ def run(cmd, name, restart):
     if cmd == 'json':
         try: cfg = read_config()
         except Fail: cfg = {}
-        return json.dumps({'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in cfg for k in KEYS[:2]),
+        return json.dumps({'say': {t: T(t) for t in ('Switch to {0}', 'Accounts…', 'Could not switch', 'Could not open the accounts window')}, 'accounts': accounts(), 'current': s['current'], 'signedIn': any(k in cfg for k in KEYS[:2]),
                                          'theme': cfg.get('userThemeMode', 'system'),
                                          'ended': [a for a in s.get('ended', []) if a in accounts() and a != s['current']], 'usage': usage()})
     if cmd == 'window' and POSIX: subprocess.Popen([sys.executable, str(Path(__file__).with_name('page.py'))], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return ''
@@ -520,7 +521,7 @@ def run(cmd, name, restart):
         sid, _, text = name.partition(' '); return tell(sid, text or 'Continue the work.')
     if cmd == 'remove':
         check_name(name)
-        if name not in accounts(): raise Fail(f'no saved account called {name!r}')
+        if name not in accounts(): raise Fail(T("no saved account called {0}", format(repr(name), '')))
         for d in (HOME / 'accounts' / name, HOME / 'accounts' / (name + '.old')):
             if d.exists(): shutil.rmtree(d)
         if s['current'] == name: s['current'] = None; put_state(s)
@@ -536,7 +537,7 @@ def run(cmd, name, restart):
         save(s['current'])                       # tokens refresh: keep the leaving account's newest copy
     if cmd == 'switch': restore(name); s = state(); s['current'] = name
     elif cmd == 'add': sign_out_locally(); s = state(); s['current'] = name
-    else: raise Fail(f'unknown command {cmd!r}')
+    else: raise Fail(T("unknown command {0}", format(repr(cmd), '')))
     put_state(s)
     if restart: step('account changed')
     note = sync_chats() if restart else ''
@@ -549,7 +550,7 @@ class one_at_a_time:
         HOME.mkdir(parents=True, exist_ok=True); s.f = HOME / 'switching'
         if s.f.exists() and time.time() - s.f.stat().st_mtime > 300: s.f.unlink(missing_ok=True)
         try: os.close(os.open(s.f, os.O_CREAT | os.O_EXCL))
-        except FileExistsError: raise Busy('another switch is running')
+        except FileExistsError: raise Busy(T("another switch is running"))
     def __exit__(s, *_): s.f.unlink(missing_ok=True); (HOME / 'started').unlink(missing_ok=True)
 
 def detach(args):
@@ -557,8 +558,8 @@ def detach(args):
     HOME.mkdir(parents=True, exist_ok=True)
     if args[0] in ('switch', 'add', 'save'):
         for f, old in ((HOME / 'started', 120), (HOME / 'switching', 300)):
-            if f.exists() and time.time() - f.stat().st_mtime < old: raise Fail('The account is being changed already. Claude closes and opens by itself, please wait a moment.')
-        (HOME / 'started').touch(); notice(f'Changing to {args[1]}. Claude closes and opens by itself, please do not open it.' if args[0] == 'switch' else 'Claude closes and opens by itself.')
+            if f.exists() and time.time() - f.stat().st_mtime < old: raise Fail(T("The account is being changed already. Claude closes and opens by itself, please wait a moment."))
+        (HOME / 'started').touch(); notice(T("Changing to {0}. Claude closes and opens by itself, please do not open it.", args[1]) if args[0] == 'switch' else T("Claude closes and opens by itself."))
     log = open(HOME / 'switch.log', 'a', encoding='utf-8')
     log.write(time.strftime('%Y-%m-%d %H:%M:%S ') + ' '.join(args) + '\n'); log.flush()
     cmd = [sys.executable, '-u', __file__, '--here', '--log'] + args
@@ -576,17 +577,17 @@ def main(argv):
     args = [a for a in argv if a not in ('--no-restart', '--here', '--log', '--resume-latest')]   # --resume-latest: old name, every restart wakes all now
     for out in (sys.stdout, sys.stderr): getattr(out, 'reconfigure', lambda **k: None)(encoding='utf-8', errors='replace')      # a name may hold any letter
     if not args or args[0] in ('-h', '--help', 'help'): print(__doc__); return 0 if args else 2
-    if args[0] not in WORDS: print(f'error: unknown command {args[0]!r}. There are: {", ".join(w for w in WORDS if w[0] != "_")}', file=sys.stderr); return 1
-    if len(args) > 2 and args[0] in ('switch', 'add', 'save', 'remove'): print(f'error: one name, please. A name with spaces goes in quotes: {args[0]} "{" ".join(args[1:])}"', file=sys.stderr); return 1
-    if args[0] in ('switch', 'add', 'save', 'remove') and not ''.join(args[1:]).strip(): print(f'error: which account? switch.py {args[0]} NAME' + (f'. There are: {", ".join(accounts())}' if accounts() and args[0] != 'add' else ''), file=sys.stderr); return 1
+    if args[0] not in WORDS: print(T("error: unknown command {0}. There are: {1}", format(repr(args[0]), ''), ", ".join(w for w in WORDS if w[0] != "_")), file=sys.stderr); return 1
+    if len(args) > 2 and args[0] in ('switch', 'add', 'save', 'remove'): print(T("error: one name, please. A name with spaces goes in quotes: {0} \"{1}\"", args[0], " ".join(args[1:])), file=sys.stderr); return 1
+    if args[0] in ('switch', 'add', 'save', 'remove') and not ''.join(args[1:]).strip(): print(T("error: which account? switch.py {0} NAME", args[0]) + (T(". There are: {0}", ", ".join(accounts())) if accounts() and args[0] != 'add' else ''), file=sys.stderr); return 1
     restarts = restart and args[0] in ('switch', 'add', 'save')
     if restarts and '--here' not in argv:
         try: run_checks(args[0], args[1] if len(args) > 1 else ''); detach(args)
         except Fail as e: print('error:', e, file=sys.stderr); return 1
-        print(f'{args[0]} {args[1]}: Claude will close and reopen in a few seconds'); return 0
+        print(T("{0} {1}: Claude will close and reopen in a few seconds", args[0], args[1])); return 0
     if not restarts:
         try: print(run(args[0], ' '.join(args[1:]) if args[0] == 'tell' else (args[1] if len(args) > 1 else ''), restart)); return 0
-        except OSError as e: print('error: file problem, nothing half-done is kept:', e, file=sys.stderr); return 1
+        except OSError as e: print(T("error: file problem, nothing half-done is kept:"), e, file=sys.stderr); return 1
         except Fail as e: print('error:', e, file=sys.stderr); return 1
     try:
         with one_at_a_time(): return _restart(args)
@@ -596,15 +597,15 @@ def _restart(args):
     """close Claude, swap, open it, wake the chats. Whatever goes wrong, Claude is opened again and the chats go on."""
     stopped, bad = [], 0
     try: stopped = soon(stopped_sessions, 8, marked_only)                                  # read before Claude closes
-    except Exception as e: print('could not list the working sessions:', repr(e), file=sys.stderr)   # never blocks the switch
+    except Exception as e: print(T("could not list the working sessions:"), repr(e), file=sys.stderr)   # never blocks the switch
     was = app_pids(); step(f'{len(stopped)} chats to wake')
     try: print(run(args[0], args[1] if len(args) > 1 else '', True))
     except Exception as e:
-        bad = 1; print('error:' if isinstance(e, Fail) else 'error, nothing half-done is kept:', e if isinstance(e, Fail) else repr(e), file=sys.stderr)
-        notice(f'The account was not changed: {e}' if isinstance(e, Fail) else 'The account could not be changed. The reason is in switch.log.')
+        bad = 1; print('error:' if isinstance(e, Fail) else T("error, nothing half-done is kept:"), e if isinstance(e, Fail) else repr(e), file=sys.stderr)
+        notice(T("The account was not changed: {0}", e) if isinstance(e, Fail) else T("The account could not be changed. The reason is in switch.log."))
         if was and set(app_pids()) == set(was): return 1               # Claude never closed: nothing to wake
         open_app()
-    if was and not opened(): bad = 1; step('CLAUDE DID NOT OPEN: open it by hand'); notice('Claude did not open by itself. Please open it; your chats then go on.')
+    if was and not opened(): bad = 1; step('CLAUDE DID NOT OPEN: open it by hand'); notice(T("Claude did not open by itself. Please open it; your chats then go on."))
     try: flush_outbox(after_switch=True)
     except Exception as e: print('outbox:', repr(e), file=sys.stderr)
     text = f'Claude was closed and reopened by the account switcher ({" ".join(args[:2])}{", which failed" if bad else ""}). Helpers and background commands you had running were stopped. Continue the work where you left off.'

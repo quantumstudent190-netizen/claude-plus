@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
 PLUS, CLAUDE = ROOT / ".claude-plus", ROOT / ".claude"
 SRC = Path(__file__).resolve().parent
+sys.path.append(str(SRC / "hooks")); from say import T      # the person's language
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
 VERSION = "3.6.0"
@@ -26,8 +27,8 @@ hash_ = lambda b: hashlib.sha256(b).hexdigest()
 def read(p):
     if not p.exists(): return {}
     try: d = json.loads(p.read_text(encoding="utf-8-sig") or "{}")
-    except ValueError as e: sys.exit(f"{p} is not valid JSON ({e}). Nothing was changed; repair it and run this again.")
-    if not isinstance(d, dict): sys.exit(f"{p} does not hold a JSON object. Nothing was changed.")
+    except ValueError as e: sys.exit(T("{0} is not valid JSON ({1}). Nothing was changed; repair it and run this again.", p, e))
+    if not isinstance(d, dict): sys.exit(T("{0} does not hold a JSON object. Nothing was changed.", p))
     return d
 
 
@@ -62,7 +63,7 @@ def whole():
             try:
                 if old is None: p.unlink(missing_ok=True)
                 elif p.read_bytes() != old: t = Path(f"{p}.tmp-claudeplus"); t.write_bytes(old); swap(t, p)
-            except OSError: print(f"{p} could not be put back. Run the install line again.")
+            except OSError: print(T("{0} could not be put back. Run the install line again.", p))
         raise
     finally: CHANGED = None
 
@@ -79,7 +80,7 @@ def put(files):
             for t, p in ready: CHANGED[0].setdefault(p, p.read_bytes() if p.is_file() else None); swap(t, p)
         except OSError as e:                                       # one file is held or the disk is full: never half of one version and half of another
             for t, _ in ready: t.unlink(missing_ok=True)
-            sys.exit(f"{p} cannot be written ({e.strerror or e}). Another program holds it, or the disk is full. Nothing was changed; close that program and run this again.")
+            sys.exit(T("{0} cannot be written ({1}). Another program holds it, or the disk is full. Nothing was changed; close that program and run this again.", p, e.strerror or e))
 
 
 def swap(t, p):
@@ -121,11 +122,11 @@ def app_claude():
 def claude(*a, need=True):
     exe = shutil.which("claude") or app_claude()
     if not exe:
-        if need: sys.exit("Claude Code was not found. Install it, then run this again.")
+        if need: sys.exit(T("Claude Code was not found. Install it, then run this again."))
         return ""
     env = {**os.environ, **({"CLAUDE_CONFIG_DIR": str(CLAUDE)} if os.environ.get("CLAUDEPLUS_HOME") else {})}
     r = subprocess.run([exe, "plugin", *a], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, stdin=subprocess.DEVNULL)
-    if need and r.returncode: sys.exit(f"Claude Code refused `plugin {' '.join(a)}`: {(r.stderr or r.stdout).strip()[-400:]}")
+    if need and r.returncode: sys.exit(T("Claude Code refused `plugin {0}`: {1}", ' '.join(a), (r.stderr or r.stdout).strip()[-400:]))
     return r.stdout
 
 
@@ -157,9 +158,9 @@ OLD_HOOKS = {"goal_gate.py", "keep_going.py", "report_due.py", "advisor_gate.py"
 def tidy_old():
     """before the new files come: what parts that are gone now had fetched or started. Nothing of yours is among it"""
     run = lambda *a: subprocess.run([sys.executable, *map(str, a)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
-    if (f := PLUS / "brain/brain.py").is_file(): attempt("stopping the old mini brain", lambda: run(f, "remove"))
-    if (f := PLUS / "mind/recall.py").is_file(): attempt("stopping the old notes", lambda: run(f, "stop"))
-    if (f := PLUS / "browser/hands/door.py").is_file() and (Path(os.environ.get("APPDATA", "")) / "Mozilla/Firefox/made-by-claude-door").exists(): attempt("taking back the copy of the sign-ins", lambda: run(f, "close"))
+    if (f := PLUS / "brain/brain.py").is_file(): attempt(T("stopping the old mini brain"), lambda: run(f, "remove"))
+    if (f := PLUS / "mind/recall.py").is_file(): attempt(T("stopping the old notes"), lambda: run(f, "stop"))
+    if (f := PLUS / "browser/hands/door.py").is_file() and (Path(os.environ.get("APPDATA", "")) / "Mozilla/Firefox/made-by-claude-door").exists(): attempt(T("taking back the copy of the sign-ins"), lambda: run(f, "close"))
     if (PLUS / "browser/gunwale/node_modules/playwright").is_dir():                              # one update later, so that chats which still use the old tool can finish
         for d in ("hands", "moli") if WINDOWS else ("hands",): shutil.rmtree(PLUS / "browser" / d, ignore_errors=True)
     for d in ("brain", "mind/model", "mind/lib", "mind/lib.part"): shutil.rmtree(PLUS / d, ignore_errors=True)
@@ -194,7 +195,7 @@ def move_old():
     save(CLAUDE / "settings.json", s)
     old = c.get("mcpServers", {}).get("logger")
     if old and f"{CLAUDE.as_posix()}/logger/logger.py" in " ".join(map(str, old.get("args", []))).replace("\\", "/"): del c["mcpServers"]["logger"]; save(ROOT / ".claude.json", c)
-    print(f"Moved the old Claude+ to its own folder ({gone} old settings entries taken out). Its old files stay in {CLAUDE} and are no longer used.")
+    print(T("Moved the old Claude+ to its own folder ({0} old settings entries taken out). Its old files stay in {1} and are no longer used.", gone, CLAUDE))
 
 
 def packs():
@@ -204,9 +205,9 @@ def packs():
 
 def pack(name, on):
     p = packs()
-    if name not in p.packs(): sys.exit(f"No pack named {name}. Packs: {', '.join(p.packs())}")
+    if name not in p.packs(): sys.exit(T("No pack named {0}. Packs: {1}", name, ', '.join(p.packs())))
     (p.on if on else p.off)(name); refresh()
-    print(f"The pack {name} is {'on' if on else 'off'}. Restart Claude Code once.")
+    print(T("The pack {0} is {1}. Restart Claude Code once.", name, T("on") if on else T("off")))
 
 
 def for_this_pc(t):
@@ -231,8 +232,8 @@ def plugin_():
     f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("'~/.claude-plus/'", json.dumps(PLUS.as_posix() + "/")).replace("PYTHON = 'python'", "PYTHON = " + json.dumps(Path(sys.executable).as_posix())), encoding="utf-8")
     for f in out.rglob("*.md"): f.write_text(for_this_pc(f.read_text(encoding="utf-8")), encoding="utf-8")
     p = packs()
-    for n in sorted(p.switched() & set(p.packs())): attempt(f"the newer skills of the pack {n} (the ones you have stay)", lambda n=n: p.on(n))      # fetches only what changed
-    if left := p.place(out, CLAUDE): print("You have these skills yourself, so yours stay: " + ", ".join(left))
+    for n in sorted(p.switched() & set(p.packs())): attempt(T("the newer skills of the pack {0} (the ones you have stay)", n), lambda n=n: p.on(n))      # fetches only what changed
+    if left := p.place(out, CLAUDE): print((T("You have these skills yourself, so yours stay:") + " ") + ", ".join(left))
     want = json.loads((SRC / "settings.example.json").read_text(encoding="utf-8")); py = f'"{Path(sys.executable).as_posix()}"'
     for groups in want["hooks"].values():
         for g in groups:
@@ -258,20 +259,20 @@ def remember():
 
 
 def install():
-    if not isinstance(read(CLAUDE / "settings.json").get("env", {}), dict): sys.exit(f"In {CLAUDE / 'settings.json'} \"env\" is no group like {{}}. Nothing was changed; repair it and run this again.")
+    if not isinstance(read(CLAUDE / "settings.json").get("env", {}), dict): sys.exit(T("In {0} \"env\" is no group like {}. Nothing was changed; repair it and run this again.", CLAUDE / 'settings.json'))
     read(ROOT / ".claude.json")          # a broken file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
     had = read(PLUS / "installed.json").get("version")
     newly = had and tuple(map(int, had.split("."))) < (3, 3)
     if (PLUS / "hooks/door.db").exists(): shutil.rmtree(PLUS / "quiet", ignore_errors=True)      # until 3.5 a file in there kept a chat silent: chats that are open during this update talk again
-    for f in ("strict", "friendly", *(f"hooks/door.db{x}" for x in ("", "-wal", "-shm"))): attempt("an old file", lambda f=f: (PLUS / f).unlink(missing_ok=True))
+    for f in ("strict", "friendly", *(f"hooks/door.db{x}" for x in ("", "-wal", "-shm"))): attempt(T("an old file"), lambda f=f: (PLUS / f).unlink(missing_ok=True))
     (PLUS / "quiet").mkdir(exist_ok=True)
     move_old(); remember(); tidy_old(); real = not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")
     with whole():                                                        # the new version comes whole, or the old one stays
         files = copy_code()
-        if real and not (PLUS / "browser/no").exists(): print("Fetching the two hidden browsers..."); attempt("the hidden browsers", fetch_browsers)
+        if real and not (PLUS / "browser/no").exists(): print(T("Fetching the two hidden browsers...")); attempt(T("the hidden browsers"), fetch_browsers)
         p = packs()
-        if real and (newly or not p.ON.exists()): print(f"Fetching the skills of {len(p.packs())} packs (a few minutes)..."); p.ON.write_text("\n".join(p.packs()), encoding="utf-8")      # all on, once: whoever switches one off keeps it so
+        if real and (newly or not p.ON.exists()): print(T("Fetching the skills of {0} packs (a few minutes)...", len(p.packs()))); p.ON.write_text("\n".join(p.packs()), encoding="utf-8")      # all on, once: whoever switches one off keeps it so
         want = plugin()
         s, mine = read(CLAUDE / "settings.json"), read(PLUS / "installed.json").get("settings", {}); before = json.dumps(s)
         for k, v in want.items():                                            # a few numbers a plugin cannot set: only where you have none, or still ours
@@ -286,11 +287,11 @@ def install():
     renew(); put({PLUS / "installed.json": json.dumps(state, indent=1).encode()})
     if real: theirs()
     if real:
-        if not WINDOWS: attempt("the account switcher", lambda: switcher(True))
-        if not (PLUS / "watchdog/no").exists(): attempt("the PC watchdog", lambda: watchdog(True))
-        attempt("the search through your old chats", lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
-    if switched_off(): print(f"Still off, as you left it: {switched_off()}. On again: setup.py on NAME")
-    print("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: delete the lines you do not want in its rules.md, habits.md and tools.md (keep the file rules.md, even empty); Claude also names the timers and never-rules it made, ask it to take them out. All of Claude+ away: setup.py uninstall --all")
+        if not WINDOWS: attempt(T("the account switcher"), lambda: switcher(True))
+        if not (PLUS / "watchdog/no").exists(): attempt(T("the PC watchdog"), lambda: watchdog(True))
+        attempt(T("the search through your old chats"), lambda: subprocess.Popen([sys.executable, str(PLUS / "logger/logger.py"), "tx-index"], creationflags=0x08004000 if os.name == "nt" else 0, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))      # in the background, low priority
+    if switched_off(): print(T("Still off, as you left it: {0}. On again: setup.py on NAME", switched_off()))
+    print(T("Claude+ is on. Restart Claude Code once. Your own hooks, agents, skills, commands and CLAUDE.md were not changed.\nIn your first new chat Claude copies your own rules into ~/.claude/claude-plus, so that Claude+ follows them too. Undo: delete the lines you do not want in its rules.md, habits.md and tools.md (keep the file rules.md, even empty); Claude also names the timers and never-rules it made, ask it to take them out. All of Claude+ away: setup.py uninstall --all"))
 
 
 def browser_apps(): return ("obscura", "obscura", OBSCURA), (("gunwale-app", "gunwale", CLICKS) if WINDOWS else ("moli", "moli", CLICKS))
@@ -302,26 +303,26 @@ def fetched(name, app, sha):
 def fetch_browsers():
     """two hidden browsers: Obscura reads pages, gunwale clicks and types (on Gunwale; on Linux and macOS on Moli, a light browser made for agents); both use one store of sign-ins on this PC, empty until you sign in"""
     b = PLUS / "browser"; npm = shutil.which("npm")
-    if not npm: sys.exit("Node.js was not found. Install it from nodejs.org, then run: setup.py browser on")
+    if not npm: sys.exit(T("Node.js was not found. Install it from nodejs.org, then run: setup.py browser on"))
     # first the tool itself: without its own browser it still takes Edge or Chrome
     r = subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=b / "gunwale", capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode: sys.exit("npm could not install the clicking browser: " + r.stderr.strip()[-300:])
+    if r.returncode: sys.exit((T("npm could not install the clicking browser:") + " ") + r.stderr.strip()[-300:])
     for name, app, (url, sha) in browser_apps():
         if fetched(name, app, sha): continue
         try: data = urllib.request.urlopen(url, timeout=120).read()
-        except (OSError, http.client.HTTPException) as e: sys.exit(f"The {app} download failed ({e}). Later: setup.py browser on")
-        if hash_(data) != sha: sys.exit(f"The {app} download is not the file we checked. The browsers stay as they were.")
+        except (OSError, http.client.HTTPException) as e: sys.exit(T("The {0} download failed ({1}). Later: setup.py browser on", app, e))
+        if hash_(data) != sha: sys.exit(T("The {0} download is not the file we checked. The browsers stay as they were.", app))
         new, old = b / (name + ".new"), b / (name + ".old"); shutil.rmtree(new, ignore_errors=True); shutil.rmtree(old, ignore_errors=True)      # beside it first: a half copy is never used
         if url.endswith(".exe"): put({new / (app + EXE): data})
         elif url.endswith(".zip"): zipfile.ZipFile(io.BytesIO(data)).extractall(new)
         else:
             with tarfile.open(fileobj=io.BytesIO(data)) as t: t.extractall(new, filter="data")
-        if not any(f.is_file() for f in new.rglob(app + EXE)): shutil.rmtree(new, ignore_errors=True); sys.exit(f"The {app} download holds no {app}{EXE}. The browsers stay as they were.")
+        if not any(f.is_file() for f in new.rglob(app + EXE)): shutil.rmtree(new, ignore_errors=True); sys.exit(T("The {0} download holds no {1}{2}. The browsers stay as they were.", app, app, EXE))
         (new / "from.txt").write_text(sha)
         try:
             if (b / name).exists(): (b / name).rename(old)
             new.rename(b / name)
-        except OSError: sys.exit(f"{app} is in use, so its new version waits. The next update check tries again, or: setup.py browser on")
+        except OSError: sys.exit(T("{0} is in use, so its new version waits. The next update check tries again, or: setup.py browser on", app))
         shutil.rmtree(old, ignore_errors=True)
     t = b / "obscura-sync/token.txt"
     if not t.exists(): t.write_text(secrets.token_hex(24))
@@ -335,14 +336,11 @@ def lacking_browsers():
 
 def browser(on):
     b = PLUS / "browser"
-    if not (PLUS / "installed.json").exists(): sys.exit("Install Claude+ first.")
+    if not (PLUS / "installed.json").exists(): sys.exit(T("Install Claude+ first."))
     if on: fetch_browsers(); (b / "no").unlink(missing_ok=True)
     else: forget_browser(); (b / "no").write_text("")                    # an update leaves them off
     refresh()
-    print(f"""The hidden browsers are on. Restart Claude Code once.
-Sign in to a site for Claude:  node "{(b / 'gunwale/gunwale.js').as_posix()}" login https://SITE
-Or share all sign-ins of your browser: extensions page, developer mode, Load unpacked, {b / 'obscura-sync' / 'extension'}
-The sign-ins are kept as a plain file on this PC ({b / 'cookies'}). `browser off` deletes them.""" if on else "The hidden browsers are off and their copy of your sign-ins is deleted.")
+    print(T("The hidden browsers are on. Restart Claude Code once.\nSign in to a site for Claude:  node \"{0}\" login https://SITE\nOr share all sign-ins of your browser: extensions page, developer mode, Load unpacked, {1}\nThe sign-ins are kept as a plain file on this PC ({2}). `browser off` deletes them.", (b / 'gunwale/gunwale.js').as_posix(), b / 'obscura-sync' / 'extension', b / 'cookies') if on else T("The hidden browsers are off and their copy of your sign-ins is deleted."))
 
 
 def refresh():
@@ -363,7 +361,7 @@ def theirs():
     if missing: claude("marketplace", "add", "anthropics/claude-plugins-official", need=False)
     for n in missing: claude("install", n, need=False)
     now = there(); left = [n for n in missing if n not in now]
-    if left: print("These plugins of Anthropic could not be installed now, the daily look tries again: " + ", ".join(left))
+    if left: print((T("These plugins of Anthropic could not be installed now, the daily look tries again:") + " ") + ", ".join(left))
     state["theirs"] = {"plugins": [*(old or {}).get("plugins", []), *(n for n in missing if n in now)], "left": left, "market": (old or {}).get("market") or not market}; put({PLUS / "installed.json": json.dumps(state, indent=1).encode()})
 
 
@@ -402,7 +400,7 @@ def switcher(on):
         for p in psutil.process_iter(["cmdline"]):
             if any(str(d / "app") in a for a in p.info["cmdline"] or []): p.kill()
     except ImportError:
-        if on: sys.exit("psutil is missing.")
+        if on: sys.exit(T("psutil is missing."))
     if not on:
         shortcut("switcher").unlink(missing_ok=True)
         if not d.exists(): return
@@ -421,15 +419,15 @@ def switcher(on):
 def watchdog(on):
     """the PC watchdog now and at every start of Windows"""
     d = PLUS / "watchdog"
-    if not on: stop_watchdog(); shortcut().unlink(missing_ok=True); (d / "no").write_text(""); print("The PC watchdog is off, also after a restart."); return
+    if not on: stop_watchdog(); shortcut().unlink(missing_ok=True); (d / "no").write_text(""); print(T("The PC watchdog is off, also after a restart.")); return
     try: import psutil
     except ImportError:
-        if subprocess.run([sys.executable, "-m", "pip", "install", "-q", *(["--user"] if WINDOWS else []), "psutil<8"], capture_output=True).returncode: sys.exit("The PC watchdog needs psutil, and pip could not install it.")
+        if subprocess.run([sys.executable, "-m", "pip", "install", "-q", *(["--user"] if WINDOWS else []), "psutil<8"], capture_output=True).returncode: sys.exit(T("The PC watchdog needs psutil, and pip could not install it."))
         import site, importlib; sys.path.append(site.getusersitepackages()); importlib.invalidate_caches(); import psutil
     f = d / "watchdog.py"
     for p in psutil.process_iter(["cmdline"]):
         c = p.info["cmdline"] or []
-        if len(c) > 1 and Path(c[1]).name == "watchdog.py" and Path(c[1]).parent.name == "watchdog" and Path(c[1]).resolve() != f.resolve(): sys.exit(f"Another PC watchdog runs already ({c[1]}); two would fight over the same programs.")
+        if len(c) > 1 and Path(c[1]).name == "watchdog.py" and Path(c[1]).parent.name == "watchdog" and Path(c[1]).resolve() != f.resolve(): sys.exit(T("Another PC watchdog runs already ({0}); two would fight over the same programs.", c[1]))
     exe = Path(sys.executable).with_name("pythonw.exe"); exe = exe if exe.exists() else Path(sys.executable)
     (d / "no").unlink(missing_ok=True)
     if not WINDOWS: at_sign_in("watchdog", f)
@@ -438,7 +436,7 @@ def watchdog(on):
         for flags in (0x09000208, 0x08000208):               # first out of the group of programs that Claude holds; where Windows refuses that, inside (hooks/prompt_memory.py starts it again when it ends)
             try: subprocess.Popen([str(exe), str(f)], cwd=d, creationflags=flags, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); break
             except PermissionError: pass
-    print("The PC watchdog is on: " + ("games and Windows come first, Claude's heavy work waits." if WINDOWS else "Claude's heavy work gives way to you.") + "  Off: setup.py watchdog off")
+    print((T("The PC watchdog is on:") + " ") + (T("games and Windows come first, Claude's heavy work waits.") if WINDOWS else T("Claude's heavy work gives way to you.")) + ("  " + T("Off: setup.py watchdog off")))
 
 
 NEWEST = "https://github.com/quantumstudent190-netizen/claude-plus/releases/latest"      # leads to .../tag/vX; GitHub's own question address allows only 60 an hour for one address
@@ -459,28 +457,28 @@ def update(itself=False):
     """the newest released version, by the same installer as the first time. By itself: once a day, never where it was switched off"""
     if itself and (PLUS / "autoupdate-off").exists(): return
     have = read(PLUS / "installed.json").get("version")
-    if not number(have): sys.exit("Claude+ is not installed here.")
+    if not number(have): sys.exit(T("Claude+ is not installed here."))
     try:
         with urllib.request.urlopen(urllib.request.Request(NEWEST, headers={"User-Agent": "claude-plus"}), timeout=30) as r: new = r.geturl().rpartition("/tag/v")[2]
-    except (OSError, ValueError, http.client.HTTPException) as e: sys.exit(f"The newest version could not be read ({e}). Nothing was changed.")
-    if not number(new): sys.exit("The newest version could not be read. Nothing was changed.")
+    except (OSError, ValueError, http.client.HTTPException) as e: sys.exit(T("The newest version could not be read ({0}). Nothing was changed.", e))
+    if not number(new): sys.exit(T("The newest version could not be read. Nothing was changed."))
     if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"):
-        print(f"Claude+ {have} is the newest version.")
-        if (not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")) and lacking_browsers(): print("Fetching the hidden browsers, which could not be fetched before..."); attempt("the hidden browsers", fetch_browsers); refresh()
-        if gone := packs().lacking(): print("Skills that could not be fetched before: " + ", ".join(gone)); refresh()
+        print(T("Claude+ {0} is the newest version.", have))
+        if (not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")) and lacking_browsers(): print(T("Fetching the hidden browsers, which could not be fetched before...")); attempt(T("the hidden browsers"), fetch_browsers); refresh()
+        if gone := packs().lacking(): print((T("Skills that could not be fetched before:") + " ") + ", ".join(gone)); refresh()
         if "theirs" in read(PLUS / "installed.json"): theirs()
         return
     tmp = Path(tempfile.mkdtemp(prefix="claudeplus-")); began = False
     try:
         with urllib.request.urlopen(CODE_AT.format(new), timeout=120) as r, zipfile.ZipFile(io.BytesIO(r.read())) as z: z.extractall(tmp)
         src = next((d for d in tmp.iterdir() if (d / "logger/setup.py").is_file()), None)
-        if not src or f'VERSION = "{new}"' not in (src / "logger/setup.py").read_text(encoding="utf-8"): sys.exit(f"The download is not Claude+ {new}. Nothing was changed.")
+        if not src or f'VERSION = "{new}"' not in (src / "logger/setup.py").read_text(encoding="utf-8"): sys.exit(T("The download is not Claude+ {0}. Nothing was changed.", new))
         began = True; r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(src / "install.ps1")] if WINDOWS else ["sh", str(src / "install.sh")], cwd=src, stdin=subprocess.DEVNULL)
         now = read(PLUS / "installed.json").get("version")
         if r.returncode or now != new: raise OSError(f"code {r.returncode}")
-        (PLUS / "updated.txt").write_text(f"Claude+ updated itself from {have} to {new}. What is new: https://github.com/quantumstudent190-netizen/claude-plus/releases/tag/v{new}", encoding="utf-8"); print(f"Claude+ {have} is now {new}. Restart Claude Code once.")
+        (PLUS / "updated.txt").write_text(f"Claude+ updated itself from {have} to {new}. What is new: https://github.com/quantumstudent190-netizen/claude-plus/releases/tag/v{new}", encoding="utf-8"); print(T("Claude+ {0} is now {1}. Restart Claude Code once.", have, new))
     except (OSError, zipfile.BadZipFile, http.client.HTTPException) as e:
-        if not began: sys.exit(f"The update could not be fetched ({e}). Nothing was changed.")
+        if not began: sys.exit(T("The update could not be fetched ({0}). Nothing was changed.", e))
         t = f"The update of Claude+ from {have} to {new} did not finish ({e}). Run the install line again."; (PLUS / "updated.txt").write_text(t, encoding="utf-8"); sys.exit(t)
     finally: shutil.rmtree(tmp, ignore_errors=True)
 
@@ -488,8 +486,8 @@ def update(itself=False):
 def attempt(what, f):
     """an extra never breaks the install"""
     try: f()
-    except SystemExit as e: print(f"Left out, {what}: {e.code}")
-    except Exception as e: print(f"Left out, {what}: {type(e).__name__}: {e}")
+    except SystemExit as e: print(T("Left out, {0}: {1}", what, e.code))
+    except Exception as e: print(T("Left out, {0}: {1}: {2}", what, type(e).__name__, e))
 
 
 def forget_browser():
@@ -500,7 +498,7 @@ def forget_browser():
         except (OSError, http.client.HTTPException): pass          # not running, or it just stopped
     for d in ("cookies", "obscura", "moli", "gunwale-app", "gunwale/node_modules", "hands", Path(tempfile.gettempdir(), "claude-gunwale-profiles")): shutil.rmtree(b / d, ignore_errors=True)
     for f in ("token.txt", "last.json", "extension/token.js"): (b / "obscura-sync" / f).unlink(missing_ok=True)
-    if (b / "cookies").exists(): sys.exit(f"The sign-ins in {b / 'cookies'} could not be deleted. Close Claude Code and run this again.")
+    if (b / "cookies").exists(): sys.exit(T("The sign-ins in {0} could not be deleted. Close Claude Code and run this again.", b / 'cookies'))
 
 
 def stop_watchdog():
@@ -513,13 +511,13 @@ def stop_watchdog():
         if not any(str(PLUS / "watchdog").lower() in str(Path(a)).lower() for a in p.cmdline()): return      # that number belongs to another program now
         subprocess.run([sys.executable, str(PLUS / "watchdog/watchdog.py"), "off"], stdout=subprocess.DEVNULL); f.unlink(missing_ok=True); time.sleep(5); p.kill(); p.wait(5)      # without its number nobody takes it for one that has died
     except (OSError, ValueError, psutil.Error): return
-    print("The PC watchdog was stopped.")
+    print(T("The PC watchdog was stopped."))
 
 
 def uninstall(everything):
     if (PLUS / "jobs/jobs.py").is_file():
         said = subprocess.run([sys.executable, str(PLUS / "jobs/jobs.py"), "ls"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout
-        if names := re.findall(r"(?m)^(\S+) +(?:running|queued) ", said): sys.exit(f"Nothing was changed: these jobs still run: {', '.join(names)}. Wait for them, or stop each one (python \"{(PLUS / 'jobs/jobs.py').as_posix()}\" stop NAME). Then uninstall again.")
+        if names := re.findall(r"(?m)^(\S+) +(?:running|queued) ", said): sys.exit(T("Nothing was changed: these jobs still run: {0}. Wait for them, or stop each one (python \"{1}\" stop NAME). Then uninstall again.", ', '.join(names), (PLUS / 'jobs/jobs.py').as_posix()))
     was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog(); shortcut().unlink(missing_ok=True)
     if not WINDOWS: switcher(False)
     for i in OURS: claude("uninstall", i, need=False)
@@ -528,7 +526,7 @@ def uninstall(everything):
     if came.get("market") and not any(n.endswith("@claude-plugins-official") for n in read(CLAUDE / "plugins/installed_plugins.json").get("plugins", {})): claude("marketplace", "remove", "claude-plugins-official", need=False)
     remover = PLUS / "switcher-uninstall.ps1"
     if WINDOWS and remover.is_file() and not os.environ.get("CLAUDEPLUS_HOME"):
-        if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print("The account switcher could not be removed; run " + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
+        if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(remover)], stdin=subprocess.DEVNULL).returncode: print((T("The account switcher could not be removed; run") + " ") + str(remover)); everything = False; was.get("files", {}).pop("switcher-uninstall.ps1", None)
     s = read(CLAUDE / "settings.json"); before = json.dumps(s)
     for k, v in was.get("settings", {}).items():                         # only what we added and you did not change since
         if k.startswith("env."):
@@ -553,8 +551,8 @@ def uninstall(everything):
         for d in ("plugin", "quiet-addon", "quiet", ".claude-plugin", "packs/kept"): shutil.rmtree(PLUS / d, ignore_errors=True)
         if not WINDOWS: shutil.rmtree(PLUS / "node", ignore_errors=True); shutil.rmtree(PLUS / "python", ignore_errors=True)      # fetched by install.sh; the program that runs now goes on without its files
         (PLUS / "installed.json").unlink(missing_ok=True);
-    print("Claude+ is off and out of your settings." + ("" if everything else f" Your notes and jobs stay in {PLUS}; delete that folder when you do not want them any more."))
-    if everything and PLUS.exists(): print(f"Some files in {PLUS} are still in use and stayed. Close Claude Code, then delete that folder.")
+    print(T("Claude+ is off and out of your settings.") + ("" if everything else (" " + T("Your notes and jobs stay in {0}; delete that folder when you do not want them any more.", PLUS))))
+    if everything and PLUS.exists(): print(T("Some files in {0} are still in use and stayed. Close Claude Code, then delete that folder.", PLUS))
 
 
 def switched_off(): return ", ".join((PLUS / "off.txt").read_text(encoding="utf-8").split()) if (PLUS / "off.txt").exists() else ""
@@ -562,10 +560,10 @@ def switched_off(): return ", ".join((PLUS / "off.txt").read_text(encoding="utf-
 
 def switch(name, on):
     parts = sorted({"full_log"} | {f.stem for d in ("hooks", "mind") for f in (PLUS / d).glob("*.py") if not f.stem.startswith("test_")})
-    if name not in parts: sys.exit(f"No part named {name}. Parts: {', '.join(parts)}")
+    if name not in parts: sys.exit(T("No part named {0}. Parts: {1}", name, ', '.join(parts)))
     f = PLUS / "off.txt"; off = set(f.read_text(encoding="utf-8").split()) if f.exists() else set()
     off = off - {name} if on else off | {name}; f.write_text("\n".join(sorted(off)), encoding="utf-8")
-    print(f"{name} is {'on' if on else 'off'}.")
+    print(T("{0} is on.", name) if on else T("{0} is off.", name))
 
 
 if __name__ == "__main__":
@@ -581,5 +579,5 @@ if __name__ == "__main__":
     elif a == ["pack", "list"]: packs().show()
     elif a[:2] in (["pack", "on"], ["pack", "off"]) and len(a) == 3: pack(a[2], a[1] == "on")
     elif a in (["watchdog", "on"], ["watchdog", "off"]): watchdog(a[1] == "on")
-    elif a == ["parts"]: print("off: " + (switched_off() or "nothing"))
+    elif a == ["parts"]: print(T("off: {0}", switched_off() or T("nothing")))
     else: print(__doc__)

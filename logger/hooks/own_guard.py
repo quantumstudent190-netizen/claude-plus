@@ -129,15 +129,15 @@ def touches(text, looks_only, inside, shell):
         if k and k[2] and (why := bad(k[2], looks_only, bool(near), shell)): return why      # a job: what it starts counts, and it may start in a folder of ours named anywhere in the line
     t = plain(rest)
     if m := OFF.search(t): return m[0]
-    if HIDDEN.search(rest) and RUNS.search(rest): return "a hidden program (encoded text that is run)"
+    if HIDDEN.search(rest) and RUNS.search(rest): return T("a hidden program (encoded text that is run)")
     # One rule for the whole line: when it names our folder (or stands in it), every command in it may only look. What one finds, the next could delete.
     acts = [p.strip() for p in re.split(r"\|\|?|&&|;|\n|&", re.sub(QUIET, " ", t)) if p.strip() and not looks_only(p, shell)]      # what only sends words away is taken out first, so every & left ends a command
     if shell == "Bash" and "`" in rest: acts.append("`...`")              # plain() takes that sign away, and what stands between two of them runs
-    if flows: return "what a command of Claude+ prints, given to another one"
+    if flows: return T("what a command of Claude+ prints, given to another one")
     if not acts: return ""
     if inside or OURS.search(t) or stars(t): return next((a for a in acts if OURS.search(a)), acts[0])[:160]
     if re.search(r"\.claude(?:/settings(?:\.local)?)?\.json\b", t) and re.search(r">|\bsed\s+-i|\b(?:tee|cp|mv|rm|del|move|copy|dump|write\w*|Set-Content|Out-File|Remove-Item)\b", t, re.I): return acts[0][:160]
-    if m := re.search(r"\.claude-plus|claude-plus@|logger\.db", joined(rest), re.I): return f"{m[0]}, written in pieces"
+    if m := re.search(r"\.claude-plus|claude-plus@|logger\.db", joined(rest), re.I): return T("{0}, written in pieces", m[0])
     return ""
 
 
@@ -148,8 +148,8 @@ def judge(tool, given, cwd=""):
     if re.search(r"logger\.py\s+(?:--session\s+\S+\s+)?write\s+OWNER WORDS", plain(text)): return "deny", "A note titled OWNER WORDS is made only by `logger.py owner-said`, from what the person really typed."
     if tool in ("Edit", "Write", "NotebookEdit"):
         if OURS.search(f): return "ask", f
-        if re.search(r"\.claude/settings(?:\.local)?\.json$|\.claude\.json$", f) and re.search(r"claude-plus|account-switcher|disableAllHooks|enabledPlugins", text): return "ask", "the switch of Claude+ in " + f
-        if re.search(r"\.(?:py|pyw|js|mjs|cjs|sh|ps1|bat|cmd|vbs)$", f) and re.search(r"\.claude-plus|logger\.db", plain(text) + joined(text)) and "/.claude-plus/" not in plain(cwd): return "ask", "a program that works on the files of Claude+: " + f
+        if re.search(r"\.claude/settings(?:\.local)?\.json$|\.claude\.json$", f) and re.search(r"claude-plus|account-switcher|disableAllHooks|enabledPlugins", text): return "ask", T("the switch of Claude+ in {0}", f)
+        if re.search(r"\.(?:py|pyw|js|mjs|cjs|sh|ps1|bat|cmd|vbs)$", f) and re.search(r"\.claude-plus|logger\.db", plain(text) + joined(text)) and "/.claude-plus/" not in plain(cwd): return "ask", T("a program that works on the files of Claude+: {0}", f)
         return "yes", ""
     mine = tool in ("Bash", "PowerShell")
     for shell in (tool,) if mine else ("Bash", "PowerShell"):             # a terminal of the app may be either
@@ -159,14 +159,14 @@ def judge(tool, given, cwd=""):
             p = os.path.join(cwd, os.path.expanduser(name))
             if ".claude-plus/" in p or not os.path.isfile(p) or os.path.getsize(p) > 2_000_000: continue
             with open(p, encoding="utf-8", errors="replace") as h: body = h.read()
-            if re.search(r"\.claude-plus|logger\.db", plain(body)) or OFF.search(plain(body)): return "ask", f"{name}, a program that names the files of Claude+"
+            if re.search(r"\.claude-plus|logger\.db", plain(body)) or OFF.search(plain(body)): return "ask", T("{0}, a program that names the files of Claude+", name)
     return "yes", ""
 
 
 def in_time(said, limit=8):
     """a long call is judged by a program of its own, which can be stopped: no call is ever so long that nobody judged it"""
     try: r = subprocess.run([sys.executable, "-X", "utf8", __file__, "--judge"], input=said, capture_output=True, text=True, encoding="utf-8", timeout=limit, creationflags=0x08000000 if os.name == "nt" else 0); r.check_returncode(); print(r.stdout, end="")
-    except (subprocess.SubprocessError, OSError): tell("ask", "a call too long or too tangled to read in time")
+    except (subprocess.SubprocessError, OSError): tell("ask", T("a call too long or too tangled to read in time"))
 
 
 def main():
@@ -175,8 +175,14 @@ def main():
     e = json.loads(said); tell(*judge(str(e.get("tool_name") or ""), e.get("tool_input") or {}, str(e.get("cwd") or "")))
 
 
+def T(text, *x):
+    """in the person's language; whatever goes wrong there, the guard still asks"""
+    try: import say; return say.T(text, *x)
+    except Exception: return text.replace("{0}", str(x[0]) if x else "")
+
+
 def tell(how, why):
-    if how != "yes": print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": how, "permissionDecisionReason": why if how == "deny" else f"Claude wants to change Claude+ itself: {why}. Say yes only if you asked for it."}}))
+    if how != "yes": print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": how, "permissionDecisionReason": why if how == "deny" else T("Claude wants to change Claude+ itself: {0}. Say yes only if you asked for it.", why)}}))
 
 
 if __name__ == "__main__": main()

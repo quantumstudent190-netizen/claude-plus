@@ -3,21 +3,22 @@ Only skills that are on this PC, and only what lies inside a skill's own folder.
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import skill_list
+from say import T
 MOST = 200_000      # letters
 
 
 def show(name, file="", cwd=""):
     F = skill_list.short(skill_list.files(cwd))
-    if name not in F: sys.exit(f"There is no skill {name} on this PC.")
+    if name not in F: sys.exit(T("There is no skill {0} on this PC.", name))
     base = os.path.dirname(os.path.realpath(F[name])); f = os.path.realpath(os.path.join(base, file)) if file else os.path.realpath(F[name])
     homes = {os.path.dirname(os.path.realpath(x)) for x in F.values()}      # a guide may point at the one beside it
-    if not any(f.startswith(h + os.sep) for h in homes): sys.exit(f"{file} does not lie inside a skill.")
-    if not os.path.isfile(f): sys.exit(f"The skill {name} has no file {file}.")
-    if os.path.getsize(f) > 4 * MOST: sys.exit(f"{file or name} is too big to show ({os.path.getsize(f)} bytes).")
+    if not any(f.startswith(h + os.sep) for h in homes): sys.exit(T("{0} does not lie inside a skill.", file))
+    if not os.path.isfile(f): sys.exit(T("The skill {0} has no file {1}.", name, file))
+    if os.path.getsize(f) > 4 * MOST: sys.exit(T("{0} is too big to show ({1} bytes).", file or name, os.path.getsize(f)))
     with open(f, "rb") as h: raw = h.read()
-    if b"\0" in raw: sys.exit(f"{file} is no text.")
+    if b"\0" in raw: sys.exit(T("{0} is no text.", file))
     text = raw.decode("utf-8", "replace")
-    if len(text) > MOST: sys.exit(f"{file or name} is too long to show ({len(text)} letters).")
+    if len(text) > MOST: sys.exit(T("{0} is too long to show ({1} letters).", file or name, len(text)))
     if file: return text
     beside = sorted(os.path.relpath(os.path.join(d, n), base).replace("\\", "/") for d, _, names in os.walk(base) for n in names if not n.endswith(".pyc") and os.path.join(d, n) != f)
     beside = [x for x in beside if not x.startswith(("parts/", "node_modules/"))]

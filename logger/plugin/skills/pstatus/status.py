@@ -9,6 +9,7 @@ from pathlib import Path
 HOME = next((p for p in Path(__file__).resolve().parents if (p / 'logger/logger.py').exists()), Path.home() / '.claude-plus')      # the folder that holds the notebook
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'owner-audit'))
 import build, collect
+from collect import T
 
 KEY = r'\d+/[\w.-]+'
 CLOSED = re.compile(rf'keeper closed (?:goal )?({KEY}(?:(?:, | and )(?:goal )?{KEY})*)(?![\w/.-])', re.I)      # the title the keeper gives its closing notes
@@ -129,7 +130,7 @@ def gather(session, old, now, named=(), home=HOME):
     it only gets a box when Claude names it. Gives the data and the numbers of the closed goals in it."""
     book, listed = notebook(session, home / 'logger/logger.db'), jobs(run(sys.executable, str(home / 'jobs/jobs.py'), 'ls'))
     d = {'session': session, 'accounts': {'use': usage((home.with_name('.claude') if home.name == '.claude-plus' else home) / 'claude-switch/usage.json', now)}, 'parts': [],
-         'made': f'Made on {day(now.timestamp())} from the goal notebook, the job list, the usage file and git.' + (' The goal notebook could not be read.' if book is None else '')}
+         'made': collect.T('Made on {0} from the goal notebook, the job list, the usage file and git.', day(now.timestamp())) + (' ' + collect.T('The goal notebook could not be read.') if book is None else '')}
     book = hidden(book)
     goals, state, shut = book or ([], {'todo': {}, 'plan': {}, 'final': {}}, {})
     before = {p['key']: p for p in old.get('parts', []) if p.get('key')} if old.get('session') == session else {}
@@ -245,7 +246,7 @@ def main(args):
     if not 1 <= len(args) <= 2 or not args[0].lower().endswith(('.html', '.htm')):
         sys.exit(__doc__)
     if not session:
-        sys.exit('REFUSED: which chat? Add --session ID')
+        sys.exit(T("REFUSED: which chat? Add --session ID"))
     out = os.path.abspath(args[0])
     kept, bad, old = os.path.splitext(out)[0] + '.json', [], {}
     if os.path.exists(kept):
@@ -257,7 +258,7 @@ def main(args):
             if bad_old:
                 raise ValueError(bad_old[0])
         except (ValueError, OSError) as e:
-            print(f'The last report could not be used ({e}): names and proofs start new.')
+            print(T("The last report could not be used ({0}): names and proofs start new.", e))
             old = {}
     more = {}
     if len(args) == 2:
@@ -268,22 +269,22 @@ def main(args):
                 with open(args[1], encoding='utf-8-sig') as f:
                     more = json.load(f)
         except (ValueError, OSError) as e:
-            sys.exit(f'REFUSED: MORE cannot be read: {e}')
+            sys.exit(T("REFUSED: MORE cannot be read: {0}", e))
     named = more.get('goals') if isinstance(more, dict) else None
     d, closed = gather(session, old, datetime.datetime.now(), {str(k).removeprefix('goal ') for k in named} if isinstance(named, dict) else ())
     merge(d, more, closed, bad)
     if bad:
         print('\n'.join(bad))
-        sys.exit(f'REFUSED: {len(bad)} things to repair in MORE. No page was made.')
+        sys.exit(T("REFUSED: {0} things to repair in MORE. No page was made.", len(bad)))
     if not d['parts']:
-        sys.exit('REFUSED: the notebook has no goal for this chat. Give the parts in MORE: {"parts": [{"name", "does", "steps": [{"name", "does", "state", "proof"}]}]}')
+        sys.exit(T("REFUSED: the notebook has no goal for this chat. Give the parts in MORE: {\"parts\": [{\"name\", \"does\", \"steps\": [{\"name\", \"does\", \"state\", \"proof\"}]}]}"))
     d = {k: v for k, v in d.items() if v is not None}
     shown, book = {p.get('key') for p in d['parts']}, notebook(session, HOME / 'logger/logger.db')
     called = re.sub(r'[\s,]+v?\d[\d.]*$', '', d['name'].split(', ')[0])
     facts = collect.collect([g[1] for g in book[0] if str(g[0]) in shown] if book else [], {session}, [called] if called != 'This chat' else [])      # everything known about the project; the page shows all of it
     print(build.make('status', d, out, facts))
     n, _, dark = collect.count(facts)
-    print(f'Shown below the map: {n} things from {len(facts["places"]) - len(dark)} places.' + ''.join(f' NOT READ: {k}, {facts["places"][k]["why"]}.' for k in dark))
+    print(T("Shown below the map: {0} things from {1} places.", n, len(facts["places"]) - len(dark)) + ''.join(f' NOT READ: {k}, {facts["places"][k]["why"]}.' for k in dark))
     with open(kept, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(d, f, ensure_ascii=False, indent=1)
     for p in d['parts']:

@@ -6,6 +6,7 @@ full_log.py PART [N]     the newest lines of one part, such as mind
 Switch it off:  python "$HOME/.claude-plus/setup.py" off full_log"""
 import json, os, re, sys, time
 from pathlib import Path
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")); from say import T      # the person's language
 PLUS = Path(__file__).resolve().parent.parent; F = PLUS / "logger/full.log"; LIMIT = 4 << 20
 LISTENS = {"wake"}                                                        # waits for days on purpose; it ends with the chat
 SECRET = re.compile(r"-----BEGIN[^-]+-----.*|\b(sk|pk|rk|ghp|gho|ghs|github_pat|glpat|xox[a-z]|AKIA|AIza|ya29|eyJ)[-_\w.]{12,}|((?:pass(?:word|wd)?|secret|token|api[-_ ]?key|authorization|cookie|bearer)[\"']?\s*[:= ]\s*[\"']?(?:(?:bearer|basic|token)\s+)?)[^\s\"',;]{4,}|\b[A-Za-z0-9+/_-]*(?=[A-Za-z0-9+/_-]{40})(?=[^\s]*\d)(?=[^\s]*[A-Z])[A-Za-z0-9+/_-]{40,}", re.I | re.S)
@@ -85,19 +86,19 @@ def never(all_):
 
 def main(a):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace"); all_ = lines(); n = next((int(x) for x in a if x.isdigit()), 40)
-    if a[:1] == ["last"]: print("\n".join(map(tell, all_[-n:])) or "nothing yet"); return
+    if a[:1] == ["last"]: print("\n".join(map(tell, all_[-n:])) or T("nothing yet")); return
     if a[:1] == ["problems"]:
-        print("\n".join([tell(x) for x in all_ if x["what"] in BAD][-n:]) or "nothing failed")
-        off = sorted({x["part"] for x in all_ if x["what"] == "off"}); off and print("switched off, so it did not run: " + ", ".join(off))
+        print("\n".join([tell(x) for x in all_ if x["what"] in BAD][-n:]) or T("nothing failed"))
+        off = sorted({x["part"] for x in all_ if x["what"] == "off"}); off and print((T("switched off, so it did not run:") + " ") + ", ".join(off))
         for n, state, word in beside():
             if state.isupper() or state.startswith("FAILED"): print(f"{n}: {state}  {word}".rstrip())
-        for p, ev in never(all_): print(f"did not run although it should: {p} ({ev})")
+        for p, ev in never(all_): print(T("did not run although it should: {0} ({1})", p, ev))
         return
-    if a: print("\n".join([tell(x) for x in all_ if x["part"] == a[0]][-n:]) or f"no line of {a[0]}"); return
+    if a: print("\n".join([tell(x) for x in all_ if x["part"] == a[0]][-n:]) or T("no line of {0}", a[0])); return
     for n, state, word in beside(): print(f"{n:24}{state:22}{word}".rstrip())
-    if not all_: print("nothing yet"); return
+    if not all_: print(T("nothing yet")); return
     print()
-    print(f"since {time.strftime('%Y-%m-%d %H:%M', time.localtime(all_[0]['at']))}\n{'part':16}{'ran':>7}{'spoke':>7}{'stopped':>9}{'failed':>8}{'cut off':>9}{'off':>6}{'middle ms':>11}  last")
+    print(f"since {time.strftime('%Y-%m-%d %H:%M', time.localtime(all_[0]['at']))}\n{'part':16}{'ran':>7}{'spoke':>7}{'stopped':>9}{'failed':>8}{'cut off':>9}{'off':>6}{'middle ms':>11}  last")      # plain: the columns of a table
     for p in sorted({x["part"] for x in all_} | set(due())):
         mine = [x for x in all_ if x["part"] == p]; k = lambda w: sum(x["what"] == w for x in mine); ms = sorted(x["ms"] for x in mine if "ms" in x)
         print(f"{p:16}{sum(x['what'] in ('quiet', 'spoke', 'stopped', 'failed') for x in mine):7}{k('spoke'):7}{k('stopped'):9}{k('failed'):8}{k('cut off'):9}{k('off') + k('missing'):6}{ms[len(ms) // 2] if ms else '-':>11}  {time.strftime('%m-%d %H:%M', time.localtime(mine[-1]['at'])) if mine else 'never'}")

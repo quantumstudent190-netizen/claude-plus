@@ -3,6 +3,7 @@ Every box with something under it opens a diagram of its own, down to the single
 import html, json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
 import commands, say
+from say import T
 
 
 class Raw(str): """a name (skill, program, command): the same in every language"""
@@ -83,7 +84,6 @@ def texts(b):
     for k in b["k"]: yield from texts(k)
 
 
-T = str      # page() puts the person's language here
 told = lambda x: ". ".join(map(told, x)) if isinstance(x, list) else x if isinstance(x, Raw) else T(x)
 
 
@@ -96,13 +96,12 @@ def draw(b):
 BAR = ("Open all", "Close all")
 
 
-def page(cwd=""):
-    global T; T = say.sayer(cwd)
+def page():
     return f'<style>{CSS}</style><div id="cd"><div class="bar"><button data-all="1">{html.escape(T(BAR[0]))}</button><button data-all="0">{html.escape(T(BAR[1]))}</button></div><div class="col">' + '<div class="down"></div>'.join(map(draw, whole())) + f"</div></div><script>{JS}</script>"
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2: sys.exit(__doc__)
     t = f"{sys.argv[1]}.{os.getpid()}"
-    with open(t, "w", encoding="utf-8", newline="\n") as f: f.write(page(os.environ.get("CLAUDEPLUS_CWD", "")))
-    os.replace(t, sys.argv[1]); print(f"The diagram is ready: {sys.argv[1]}")
+    with open(t, "w", encoding="utf-8", newline="\n") as f: f.write(page())
+    os.replace(t, sys.argv[1]); print(T("The diagram is ready: {0}", sys.argv[1]))
