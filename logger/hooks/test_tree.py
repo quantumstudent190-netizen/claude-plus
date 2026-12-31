@@ -38,6 +38,13 @@ for w in all_ways:
     size = sum(len(open(F[s], encoding="utf-8", errors="replace").read()) for s in names if s in F) // 4; away |= {s for s in names if s not in F}; big = max(big, size)
     assert size <= MOST, f"{[l for l, _ in w]}: {size} tokens"
     for s in names + [m for _, o in w for m in o.get("more", [])]: reached |= {s} | inside(s)
+# what belongs to which branch (the person, 2026-12-30: "ensure that all skills that fit into a job are into it"). IN: its whole text; BY: at least named with its moment
+O = {l: o for k, x in Q.items() for l, o in x["options"].items() if k not in ("what", "others")}; THREE_D = list(Q["game"]["options"]); FILMS = ["Film", "Film with song"]; CODE = ["New program", "Program that exists"]
+IN = {"photoreal-threejs": [*THREE_D, "Website"], "visual-critic": [*THREE_D, *Q["design"]["options"], *FILMS], "design-proof": [*Q["design"]["options"], "3D on a website"], "roblox": ["Roblox"], "blender-core": ["Blender"], "film-recipe": FILMS, "make-music": ["Song", "Film with song"],
+      "one-piece": ["Small", "Medium", "Big"], "ponytail": ["Small", "Medium", "Big"], "good-habits": ["Small", "Medium", "Big"], "ownership": ["Small", "Medium", "Big"]}
+BY = {"photoreal-threejs": FILMS, "quick-3d": [*THREE_D, "Website", *FILMS], "blender-core": ["Roblox", "3D on a website", "Simple 3D model", *FILMS], "make-music": ["Roblox", "3D on a website", "Film"], "hyperframes": [*FILMS, "Slides, paper or poster"], "design-proof": ["Roblox", *CODE, *FILMS],
+      "webapp-testing": ["Website", "App window", "3D on a website", *CODE], **{n: ["Small", "Medium", "Big"] for n in ("planmode", "laziness", "second-check", "generalize", "robustness", "tools")}}
+lost = [f"{n} in {l}" for n, L in IN.items() for l in L if n not in O[l]["skills"]] + [f"{n} beside {l}" for n, L in BY.items() for l in L if n not in O[l]["skills"] + O[l].get("more", [])]; assert not lost, f"a skill is missing where it fits: {lost}"
 every = {s for x in Q.values() for o in x["options"].values() for s in o["skills"] if s in F}; whole = sum(len(open(F[s], encoding="utf-8", errors="replace").read()) for s in every) // 4
 assert whole <= 1.5 * MOST, f"all answers clicked at once: {whole} tokens"; assert all(x.get("several") in (None, True) for x in Q.values())
 assert not set(EVERY) - reached, f"no way through the tree leads to: {sorted(set(EVERY) - reached)}"      # the person, 2026-12-30: every single skill stands in at least one last branch
