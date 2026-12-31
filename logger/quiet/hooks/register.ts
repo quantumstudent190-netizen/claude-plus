@@ -172,7 +172,7 @@ export const register: Register = on => {
         const later = (wait: number) => { $.clock.after(wait, async () => { try { const r = await $.prompt.submit({ text, asUser: true }) as any; if (r?.drop !== undefined) $.ui.log(await lost(r.drop)) } catch (x) { if (wait < 5000) later(wait * 5); else $.ui.log(await lost(x)) } }) }
         later(50)      // not ended yet: again after 0.25, 1.25 and 6.25 seconds, then it says so
       }
-      return { text: sent?.drop !== undefined ? await lost(sent.drop) : await tell($, '{0}: Claude has it.', '/send'), isTextDisplayOnly: true }
+      return sent?.drop !== undefined ? { text: await lost(sent.drop), isTextDisplayOnly: true } : {}      // no line of ours: only their message shows
     }
     const r = await command($, e.command, e.args ?? '')
     // Claude has a part in it: the words start a turn. The app lets only a command the person typed do that; else Claude reads them with the next message.

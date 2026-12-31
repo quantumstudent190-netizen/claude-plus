@@ -240,7 +240,7 @@ test('round 6 is held, "rounds more" lets it go on to 10, a new search begins at
 test('Claude rests while something runs, and not when it works', async ($, on) => { const w = world($, on); await w.end([{ id: 'b1' }]); expect(w.rest).toBe('1'); await w.step([stop]); expect(w.rest).toBe('0') })
 for (const text of ['go on', 'a "b c"\n\n/x @y', '\u{1F41F} $(x) <b> \u0627\u0644', 'w'.repeat(40000)]) test(`/send: the message goes in whole, no card, the answers stay: ${text.slice(0, 12)}`, async ($, on) => {
   const w = world($, on, { list: ['send', 'note'], said: ['Game', 'Small'] }); await start($); await w.say('first'); const cards = w.cards.length, before = JSON.stringify(w.saved), ran = w.ran.length; expect(cards).toBeGreaterThan(0); w.sent.length = 0
-  await $.command.run({ command: 'send', args: text } as any)
+  expect((await $.command.run({ command: 'send', args: text } as any) as any).text).toBe(undefined)      // no line of ours beside the message
   for (let i = 0; i < 200 && !w.sent.length; i++) await new Promise(r => setTimeout(r, 5))      // it goes in right after the command
   expect(w.sent.map((x: any) => x[0])).toEqual([text]); expect(w.sent[0][1]).toMatchObject({ kind: 'plugin', asUser: true }); expect(w.cards.length).toBe(cards); expect(JSON.stringify(w.saved)).toBe(before)
   w.said.push('Skip, go on as before'); await w.say('next'); expect(w.cards.length).toBe(cards + 1)      // the next normal message finds the card where it was
