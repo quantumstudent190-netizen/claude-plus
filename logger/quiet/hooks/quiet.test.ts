@@ -33,8 +33,9 @@ const world = ($: any, on: any, o: any = {}) => {
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
     const r = what === 'away' ? { why: w.front ? '' : JSON.parse(e.init?.stdin ?? e.stdin).afk ? 'said' : w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'step' ? step(i) : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
-      : { put: WAY[i.answers.join()][0].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], block: WAY[i.answers.join()][1] }
-    return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: 1767261600.5 }), stderr: '' } }
+      : what === 'living' ? { ended: i.trees.map((t: any) => (w.closed ?? []).includes(t.text)), open: !!w.waits }
+      : { put: [...new Set<string>(i.ways.flatMap((a: any) => WAY[a.join()][0]))].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], blocks: i.ways.map((a: any) => WAY[a.join()][1]) }
+    return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: (w.clock = (w.clock ?? 1767261600.5) + 1) }), stderr: '' } }
   })
   on('tool.call', (_: any, e: any) => {
     if (e.tool === 'AskUserQuestion') { w.cards.push(e.questions[0]); const a = w.said.shift(); return a ? { result: { questions: e.questions, answers: { [e.questions[0].question]: a } } } : { deny: 'closed' } }
@@ -66,12 +67,28 @@ test('a card closed half way goes on where it stopped, with the next message', a
   const w = world($, on, { said: ['Game', ''] }), asks = () => w.cards.map((c: any) => c.question)
   expect(skills(await w.say('a'))).toEqual(['planmode']); expect(asks()).toEqual(['What is it?', 'How big?'])      // closed at the second question: it does not hang, the plain answers hold meanwhile
   w.said.push(''); await w.say('b'); expect(asks().slice(2)).toEqual(['How big?'])      // closed once more
-  w.said.push('Small'); expect(skills(await w.say('c'))).toEqual(['games']); expect(asks().slice(3)).toEqual(['How big?']); expect(w.saved).toEqual(['Game', 'Small'])
-  w.said.push('Skip, go on as before'); await w.say('d'); expect(w.cards.length).toBe(5); expect(w.cards[4].options[0].label).toBe('Skip, go on as before')
+  w.said.push('Small', 'Skip, go on as before'); expect(skills(await w.say('c'))).toEqual(['games']); expect(asks().slice(3)).toEqual(['How big?', 'Is this still the same job?']); expect(w.saved).toEqual(['Game', 'Small'])
+  expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)      // the plain answers of the closed card hold nobody any more
+})
+
+const GONE = '[User did not answer this question — they sent a message instead. Treat that message as their response; do not re-ask.]'      // the app's own words, seen on 2026-12-30
+test('a new message closes the open card: its clicks stay, no message is lost, each gets its own answers', async ($, on) => {
+  const w = world($, on, { said: ['Game', GONE, 'Medium', 'New answers', 'Talk'], served: true }), [a, b] = await Promise.all([w.say('first one'), w.say('second one')])
+  expect(w.cards.map((c: any) => c.question)).toEqual(['What is it?', 'How big?', 'How big?', 'Is this still the same job?', 'What is it?'])
+  expect(a.join()).not.toContain('did not answer'); expect(b.join()).toContain('for the message "first one": Game, Medium'); expect(b.join()).toContain('for the message "second one": Talk'); expect(skills(b)).toEqual(['games', 'manners'])      // planmode came with the plain answers already
+})
+test('two messages, two answers: skills once, each ends with its goal, the rest with the delivery', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small', 'New answers', 'Game, Talk', 'Small', 'New answers', 'Talk'] }), back = async () => { w.put = []; await $.session.compact({ trigger: 'auto', messages: MSG } as any); w.said.push('Skip, go on as before'); return skills(await w.say('again')) }
+  expect(skills(await w.say('one'))).toEqual(['games']); expect(skills(await w.say('two'))).toEqual(['manners']); expect(skills(await w.say('three'))).toEqual([])
+  expect(await back()).toEqual(['games', 'manners']); w.closed = ['one', 'two']; expect(await back()).toEqual(['manners'])      // only "three" is left
+  w.goals = [7]; await w.step(ANSWER); await w.end(); w.goals = []; expect(await back()).toEqual(['manners'])      // work is open: no delivery
+  w.waits = true; await w.step(ANSWER); await w.end(); expect(await back()).toEqual(['manners'])      // a goal waits for the person: no delivery
+  w.waits = false; await w.step([text(0, 'waiting'), stop]); await w.end([{ id: 'b' }]); expect(await back()).toEqual(['manners'])      // waiting is none
+  await w.say('<task-id>b</task-id>', 'task-notification'); await w.step(ANSWER); await w.end(); w.said.push('New answers', 'Game', 'Small'); await $.session.compact({ trigger: 'auto', messages: MSG } as any); expect(skills(await w.say('next job'))).toEqual(['games'])      // delivered: only the new one
 })
 
 test('several answers to one question', async ($, on) => {
-  const w = world($, on, { said: ['Game, Talk', 'Small'] }); expect(skills(await w.say('a'))).toEqual(['games', 'manners']); expect(w.saved).toEqual([['Game', 'Talk'], 'Small']); expect(w.cards.map((c: any) => !!c.multiSelect)).toEqual([true, false])
+  const w = world($, on, { said: ['Game, Talk', 'Small'] }); expect(skills(await w.say('a'))).toEqual(['games', 'manners']); expect(w.saved).toEqual([['Game', 'Talk'], 'Small']); expect((w.cards as any[]).map((c: any) => !!c.multiSelect)).toEqual([true, false])
 })
 
 for (const kind of ['task-notification', 'peer', 'sdk']) test('no card and no skill for: ' + kind, async ($, on) => { const w = world($, on); expect(await w.say('a', kind)).toEqual([]); expect(w.cards).toEqual([]) })
@@ -112,9 +129,10 @@ test('medium: held until the keeper was there, looking is free', async ($, on) =
   w.broken = true; expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('cannot see'); w.broken = false
   w.served = true; expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined); w.served = false; expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
 })
-test('the keeper was refused, or the person skips: still held; "Small" by new answers lets go', async ($, on) => {
+test('the keeper was refused, or the person skips: still held, also beside a small new message; /project answers all anew', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Medium'] }); await w.say('a'); await w.do('Agent', { subagent_type: 'logger-keeper', prompt: 'x', description: 'x' }); expect((await w.do('Bash', { command: 'x' })).deny).toContain('keeper')
-  w.said = ['Skip, go on as before']; await w.say('b'); expect((await w.do('Bash', { command: 'x' })).deny).toContain('keeper'); w.said = ['New answers', 'Game', 'Small']; await w.say('c'); expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)
+  w.said = ['Skip, go on as before']; await w.say('b'); expect((await w.do('Bash', { command: 'x' })).deny).toContain('keeper'); w.said = ['New answers', 'Game', 'Small']; await w.say('c'); expect((await w.do('Bash', { command: 'x' })).deny).toContain('their message "a"')      // the first message still waits for its goal
+  await start($); await w.do('mcp__plus-quiet__command', { name: 'project' }); w.said = ['Game', 'Small']; await w.say('d'); expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)
 })
 test('big: the plan page too', async ($, on) => { const w = world($, on, { said: ['Game', 'Big'], served: true }); await w.say('a'); expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('plan page'); expect((await w.do('Write', { file_path: 'C:/x-plan.json', content: '' })).deny).toBe(undefined) })
 test('a helper is never held', async ($, on) => { const w = world($, on, { said: ['Game', 'Medium'] }); await w.say('a'); expect((await w.do('Bash', { command: 'x', agentId: 'h' })).deny).toBe(undefined) })
@@ -132,7 +150,7 @@ for (const surface of ['desktop', 'terminal', 'mobile'] as const) for (const [na
     const w = world($, on); await $.session.start({ cwd: '/', surface, isInteractive: true } as any); const whole = `hid<answer>${inside}</answer>hid`, said = (out: any[]) => out.filter(c => c.kind === 'text').map(c => c.text).join('').replaceAll(SIGN, '')
     for (const n of inside.length > 999 ? [4096] : [1, 3, 7, 4096]) { const cut: any[] = []; for (let i = 0; i < whole.length; i += n) cut.push(text(0, whole.slice(i, i + n))); expect(said(await w.step([...cut, stop]))).toBe(inside) }
   })
-test('two answers in one end: both, and nothing between them', async ($, on) => { const w = world($, on); expect((await w.step([text(0, 'x<answer>one</answer>hid<answer>two</answer>y'), stop])).filter(c => c.kind === 'text').map(c => c.text).join('').replaceAll(SIGN, '')).toMatch(/^one\s*two$/) })
+test('two answers in one end: both, and nothing between them', async ($, on) => { const w = world($, on); expect((await w.step([text(0, 'x<answer>one</answer>hid<answer>two</answer>y'), stop])).filter((c: any) => c.kind === 'text').map((c: any) => c.text).join('').replaceAll(SIGN, '')).toMatch(/^one\s*two$/) })
 test('no Python: the answer is shown', async ($, on) => { const w = world($, on, { broken: true }); expect((await w.step(ANSWER)).length).toBe(3) })
 test('no marks: back once, then the marks help', async ($, on) => { const w = world($, on); expect(await w.step([text(0, 'hello'), stop])).toEqual([text(0, SIGN), stop]); expect(await w.end()).toContain('<answer>'); expect((await w.step(ANSWER)).length).toBe(3); expect(await w.end()).toBe(undefined) })
 test('three ends without an action: everything is shown', async ($, on) => { const w = world($, on, { goals: [7] }), c = [text(0, 'stuck'), stop]; for (let i = 0; i < 3; i++) { await w.step(c, { index: i }); expect(await w.end()).toBeTruthy() }; expect(await w.step(c, { index: 3 })).toEqual(c); expect(await w.end()).toBe(undefined) })

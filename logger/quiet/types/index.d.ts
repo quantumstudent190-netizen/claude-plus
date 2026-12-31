@@ -1,12 +1,21 @@
+export type Answers = (string | string[])[]
+// One message and what the person clicked for it. It ends when the goal of this message is closed, or when everything is delivered.
+export type Tree = {
+  text: string
+  answers: Answers
+  block: string[]       // what is asked for before anything is changed: keeper, plan
+  since: number         // when the answers came, in seconds as the notebook counts them; no two are the same
+  free: boolean         // all of it was there
+  plan: boolean
+  plain: boolean        // nobody clicked: it holds until somebody does
+}
+
 export type Chat = {
   seen: boolean         // the person has written in this chat before
-  half: (string | string[])[] | null      // the answers of a card that was closed before its end
-  answers: (string | string[])[] | null
+  half: { text: string; answers: Answers } | null      // a card that was closed before its end, and its message
+  answers: Answers | null      // the newest ones
+  trees: Tree[]
   loaded: string[]      // the skills that are in memory since the last tidy-up
-  block: string[]       // what the answers ask for before anything is changed: keeper, plan
-  since: number         // when these answers came, in seconds as the notebook counts them
-  served: boolean       // all of it was there
-  plan: boolean
   afk: boolean          // the person is away
   owes: boolean         // a medium or big job changed something since its end was last checked
   rounds: number        // rounds a search for perfect may have: 5, or 10 after "rounds more"

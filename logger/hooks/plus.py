@@ -1,9 +1,10 @@
 """The small part of the add-on (quiet/hooks/register.ts) that reads the disk. One word says what is wanted, JSON comes in, JSON goes out:
   answers {cwd, answers?}         what the person chose for this project; with answers: keep them
-  skills  {sid, cwd, answers, loaded}  the goal in work; the skills of these answers and of its step that are not in memory: their texts, one line for each other skill, what is held back
+  skills  {sid, cwd, ways, loaded}  ways: the answers of each message whose job still runs. The goal in work; the skills of all these answers and of its step that are not in memory: their texts, one line for each other skill, what each way holds back
   tree    {}                      the questions, in their order
   step    {answers, said?}        one click on the card: the answers so far, the next question
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
+  living  {sid, trees: [{text, since}]}  which messages have a goal of their own that is closed; is a goal written since the first of them still open?
   daily   {cwd}                   the first message of a day: which skills on this PC stand in no branch yet, and which of the tree are gone
   place   {names, branches}       gives skills a place in the tree of this PC (~/.claude/claude-plus/tree.json)
   away    {}                      why the person is not there: no sign of life, or a game; "" = they are there
@@ -132,8 +133,8 @@ def answers(e):
 
 
 def skills(e):
-    way = picked(e["answers"])
-    if way is None: return {"error": "these answers are no way through the questions"}
+    ways = [picked(a) for a in e["ways"]]; way = [o for w in ways for o in w or []]
+    if None in ways: return {"error": "these answers are no way through the questions"}
     F, when, put, gone = skill_list.short(skill_list.files(e.get("cwd", ""))), skill_list.short(skill_list.when(e.get("cwd", ""))), [], []
     goal, keepers = current(e.get("sid")); names = list(dict.fromkeys([*(s for o in way for s in o["skills"]), *keepers]))
     for n in names:
@@ -148,7 +149,7 @@ def skills(e):
         if n not in names and n in when: more.append(line(n))
         d = os.path.join(os.path.dirname(F[n]), "parts"); inside = sorted(k for k, f in F.items() if ":" not in k and k in when and os.path.dirname(os.path.dirname(f)) == d)
         if inside: more += [f"Inside {n}, each a guide of its own, by the command guide NAME:", *map(line, inside)]
-    return {"goal": goal, "put": put, "gone": gone, "more": more, "block": sorted({b for o in way for b in o.get("block", [])})}
+    return {"goal": goal, "put": put, "gone": gone, "more": more, "blocks": [sorted({b for o in w for b in o.get("block", [])}) for w in ways]}
 
 
 def notebook(): return sqlite3.connect("file:" + NOTEBOOK.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=2)
@@ -205,11 +206,23 @@ def served(e):
     finally: c.close()
 
 
+
+def living(e):
+    """a goal belongs to a message when the keeper wrote it after that message and copied its words: the one text stands whole in the other (15 letters at least). ended: every goal of the message is closed; a message without a goal of its own has no end here"""
+    flat, first = lambda t: " ".join((t or "").split()).casefold(), min((t["since"] for t in e["trees"]), default=0); c = notebook()
+    try: G = c.execute("SELECT words, at, done FROM goals WHERE session=? AND at>=?", (e["sid"], first)).fetchall()
+    finally: c.close()
+    ended = []
+    for t in e["trees"]:
+        x = flat(t["text"]); mine = [done for words, at, done in G if at >= t["since"] and (w := flat(words)) and min(len(w), len(x)) >= 15 and (w in x or x in w)]; ended.append(bool(mine) and None not in mine)
+    return {"ended": ended, "open": any(done is None for _, _, done in G)}
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["place"] and len(sys.argv) == 4:      # the command: python plus.py place "SKILL, SKILL" "BRANCH, BRANCH"
         sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8"); cut = lambda t: [x.strip() for x in t.split(",") if x.strip()]; r = place({"cwd": os.environ.get("CLAUDEPLUS_CWD", ""), "names": cut(sys.argv[2]), "branches": cut(sys.argv[3])})
         sys.exit(r["error"]) if "error" in r else print(f"{r['placed']} have their place. Without one: {r['left']}."); sys.exit()
     sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
-    try: r = {"answers": answers, "skills": skills, "served": served, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree(), "step": step}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
+    try: r = {"answers": answers, "skills": skills, "served": served, "living": living, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree(), "step": step}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
     except Exception as x: r = {"error": f"{type(x).__name__}: {x}"}
     print(json.dumps(r, ensure_ascii=False))

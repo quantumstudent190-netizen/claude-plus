@@ -30,10 +30,10 @@ with tempfile.TemporaryDirectory() as d:
     with __import__("concurrent.futures").futures.ThreadPoolExecutor(8) as pool: list(pool.map(lambda i: do("answers", {**P, "answers": [*big[:2], ("Small", "Big")[i % 2], "No"]}), range(16)))      # chats of one project at the same moment: always one whole answer, never a half file
     assert do("answers", P)["answers"][2] in ("Small", "Big") and not [x for x in os.listdir(env["CLAUDEPLUS_PROJECTS"]) if not x.endswith((".json", ".bad"))]
     # skills: each once, never one that is in memory, the blockers of the answers
-    r = do("skills", {**P, "answers": big, "loaded": []}); names = [x["name"] for x in r["put"]] + r["gone"]
-    assert len(names) == len(set(names)) == 10 and r["block"] == ["keeper", "plan"] and all(x["text"].strip() for x in r["put"]), names
-    r2 = do("skills", {**P, "answers": big, "loaded": names[1:]}); assert [x["name"] for x in r2["put"]] + r2["gone"] == names[:1]
-    assert do("skills", {**P, "answers": ["Program or other", "Only questions and texts"], "loaded": []})["block"] == []
+    r = do("skills", {**P, "ways": [big], "loaded": []}); names = [x["name"] for x in r["put"]] + r["gone"]
+    assert len(names) == len(set(names)) == 10 and r["blocks"][0] == ["keeper", "plan"] and all(x["text"].strip() for x in r["put"]), names
+    r2 = do("skills", {**P, "ways": [big], "loaded": names[1:]}); assert [x["name"] for x in r2["put"]] + r2["gone"] == names[:1]
+    assert do("skills", {**P, "ways": [["Program or other", "Only questions and texts"]], "loaded": []})["blocks"] == [[]]
     # several answers to one question: every set of them, in any order of the clicks, on every way through the tree; each ends, no question comes twice
     import itertools; sys.path.insert(0, HERE); import plus as M; T = M.tree(); M.tree = lambda: T; ways = 0; todo = [[]]
     while todo:
@@ -46,14 +46,15 @@ with tempfile.TemporaryDirectory() as d:
     assert ways > 1000, ways
     assert M.step({"answers": [], "said": "a game, please"}) == {"answers": [], "own": "a game, please"} and M.step({"answers": [], "said": ""})["own"] == "" and "error" in M.step({"answers": ["x"]}) and "error" in M.step({"answers": ["Film or music", "Song", "Small", "No"], "said": "No"})
     for no in ([[]], [["Game or 3D", "Game or 3D"]], [["Film or music", 5]], "Small", None, [{}]): assert M.picked(no) is None, no
-    two = [["Website or design", "Program or other"], "Website", "Program that exists", "Medium", "No"]; r = do("skills", {**P, "answers": two, "loaded": []}); both = [x["name"] for x in r["put"]] + r["gone"]
-    assert do("answers", {**P, "answers": two}) == {"answers": two} == do("answers", P) and "design-proof" in both and "ponytail" in both and len(both) == len(set(both)) and r["block"] == ["keeper"], both
+    two = [["Website or design", "Program or other"], "Website", "Program that exists", "Medium", "No"]; r = do("skills", {**P, "ways": [two], "loaded": []}); both = [x["name"] for x in r["put"]] + r["gone"]
+    assert do("answers", {**P, "answers": two}) == {"answers": two} == do("answers", P) and "design-proof" in both and "ponytail" in both and len(both) == len(set(both)) and r["blocks"][0] == ["keeper"], both
+    r = do("skills", {**P, "ways": [big, two, big], "loaded": []}); both = [x["name"] for x in r["put"]] + r["gone"]; assert len(both) == len(set(both)) and set(names) | {"design-proof"} <= set(both) and r["blocks"] == [["keeper", "plan"], ["keeper"], ["keeper", "plan"]]      # three messages: each skill once, each its own blockers
     do("answers", {**P, "answers": big})
     # a stranger's PC: the skills lie in the plugin, a part inside a bigger one; one of their own wins
     home = os.path.join(d, "J Doe"); P2, C2 = os.path.join(home, ".claude-plus"), os.path.join(home, ".claude"); ROOT = os.path.dirname(HERE); shutil.copytree(HERE, P2 + "/hooks", ignore=shutil.ignore_patterns("*.db*", "__pycache__")); shutil.copytree(ROOT + "/packs", P2 + "/packs")
     for n in ("one-piece", "ponytail", "good-habits", "ownership", "ponytail/parts/ponytail-review"): os.makedirs(f := f"{P2}/plugin/skills/{n}"); open(f + ("/GUIDE.md" if "parts" in n else "/SKILL.md"), "w").write(f"---\nname: x\ndescription: about it, ours\n---\nOURS {n}")
     os.makedirs(C2 + "/plugins"); os.makedirs(C2 + "/skills/one-piece"); os.makedirs(C2 + "/skills/baking"); open(C2 + "/skills/baking/SKILL.md", "w").write("---\nname: x\ndescription: bakes the bread\n---\nB"); open(C2 + "/skills/one-piece/SKILL.md", "w").write("---\nname: x\ndescription: about it, theirs\n---\nTHEIRS"); json.dump({"plugins": {"claude-plus@claude-plus": [{"installPath": P2 + "/plugin"}]}}, open(C2 + "/plugins/installed_plugins.json", "w"))
-    r = subprocess.run([sys.executable, P2 + "/hooks/plus.py", "skills"], input=json.dumps({**P, "answers": ["Program or other", "New program", "Small", "No"], "loaded": []}), capture_output=True, text=True, encoding="utf-8", env={**env, "HOME": home, "USERPROFILE": home}); r = json.loads(r.stdout)
+    r = subprocess.run([sys.executable, P2 + "/hooks/plus.py", "skills"], input=json.dumps({**P, "ways": [["Program or other", "New program", "Small", "No"]], "loaded": []}), capture_output=True, text=True, encoding="utf-8", env={**env, "HOME": home, "USERPROFILE": home}); r = json.loads(r.stdout)
     assert not r["gone"] and [x["name"] for x in r["put"]] == ["one-piece", "ponytail", "good-habits", "ownership"] and "THEIRS" in r["put"][0]["text"] and "OURS" in r["put"][1]["text"], r
     assert any(x.startswith("- ponytail-review: ") for x in r["more"]) and "Inside ponytail, each a guide of its own, by the command guide NAME:" in r["more"], r["more"]
     # the first message of a day: once, by one chat, only what has no place; a placed skill comes with its branch
@@ -64,13 +65,22 @@ with tempfile.TemporaryDirectory() as d:
     day = os.path.join(P2, "days"); assert os.listdir(day) == [time.strftime("%Y-%m-%d")]; os.rename(os.path.join(day, os.listdir(day)[0]), os.path.join(day, "2020-01-01")); assert "baking" in at("daily", {})["say"] and len(os.listdir(day)) == 1
     assert "no such branch: Cake" in at("place", {"names": ["baking"], "branches": ["Cake"]})["error"] and "not on this PC: x" in at("place", {"names": ["x"], "branches": ["Small"]})["error"] and "error" in at("place", {"names": [], "branches": []})
     assert at("place", {"names": ["baking"], "branches": ["Small", "Website"]})["left"] == 0; shutil.rmtree(day); assert at("daily", {})["say"] == ""
-    way = lambda size: at("skills", {"answers": ["Program or other", "New program", size, "No"], "loaded": []})["more"]; assert any(x.startswith("- baking: ") for x in way("Small")) and not any("baking" in x for x in way("Big"))
+    way = lambda size: at("skills", {"ways": [["Program or other", "New program", size, "No"]], "loaded": []})["more"]; assert any(x.startswith("- baking: ") for x in way("Small")) and not any("baking" in x for x in way("Big"))
     shutil.rmtree(C2 + "/skills/baking"); shutil.rmtree(day); assert "not on this PC any more: baking" in at("daily", {})["say"]
-    own = C2 + "/claude-plus/tree.json"; open(own, "w").write("[1"); assert "error" not in at("skills", {"answers": ["Program or other", "New program", "Small", "No"], "loaded": []}) and os.path.isfile(own + ".bad")
+    own = C2 + "/claude-plus/tree.json"; open(own, "w").write("[1"); assert "error" not in at("skills", {"ways": [["Program or other", "New program", "Small", "No"]], "loaded": []}) and os.path.isfile(own + ".bad")
     # served: a goal or a step of a goal of this chat, from that moment on; the goals of other chats do not count
     G = "INSERT INTO goals(id, session, at, words, meaning) VALUES(?,?,?,'w','m')"; S = "INSERT INTO state(kind, key, value, at) VALUES('todo',?,'x',?)"; now = time.time(); served = lambda since: do("served", {"sid": "s", "since": since})["served"]
     put(G, (1, "s", now), (2, "other", now + 50)); assert served(now) and served(now - 1) and not served(now + 1)
     put(S, ("goal 2/1-a", now + 90)); assert not served(now + 1); put(S, ("goal 1/1-a", now + 90)); assert served(now + 1)
+    # which goal belongs to which message: the keeper copied its words, and wrote it afterwards
+    one, two_ = "make the card take several answers", "Also   the ORDER of the list is wrong, please"; tree = lambda t, at: {"text": t, "since": at}
+    def L(*goals): put("DELETE FROM goals", ()); put("INSERT INTO goals(id, session, words, at, done) VALUES(?,?,?,?,?)", *[(i + 1, *g) for i, g in enumerate(goals)]); r = do("living", {"sid": "s", "trees": [tree(one, 100.5), tree(two_, 200)]}); return r["ended"], r["open"]
+    assert L() == ([False, False], False)
+    assert L(("s", one, 300, 9), ("s", "the order of the list is wrong", 300, None)) == ([True, False], True)       # each its own, both written after both messages
+    assert L(("s", one, 300, 9), ("s", one + " and more words of another message", 301, None)) == ([False, False], True)      # two goals for one message: both must be closed
+    assert L(("s", one, 100, 9)) == ([False, False], False) and L(("z", one, 300, 9)) == ([False, False], False)      # older than the message; of another chat
+    assert L(("s", "the", 300, 9), ("s", "", 300, 9), ("s", None, 300, 9)) == ([False, False], False)      # too short to mean this message
+    assert do("living", {"sid": "s", "trees": []})["ended"] == []; put("DELETE FROM goals", ())
     # what is open: not a goal that waits, not one a helper has; a circle hides nothing. The goal in work and the keeper's skills for its step
     def book(goals, state):
         put("DELETE FROM goals", ()); put("DELETE FROM state", ()); put("INSERT INTO goals(id, session, at, words, meaning, done) VALUES(?,'s',1,'w','m',?)", *[(g, 5 if x else None) for g, x in goals]); put("INSERT INTO state(kind, key, value, at) VALUES(?,?,?,1)", *state)
@@ -78,8 +88,8 @@ with tempfile.TemporaryDirectory() as d:
     book([(1, None), (2, None), (3, "x"), (4, None)], [T("goal 1/1-a", "x; waits: owner"), T("goal 2/1-a", "x"), ("handed", "4", "h")]); assert O() == [2] and do("open", {"sid": "z"})["goals"] == []
     book([(1, None), (2, None)], [T("goal 1/1-a", "x; waits: goal 2"), T("goal 2/1-a", "x; waits: goal 1")]); assert O() == [2]
     book([(1, None)], [T("goal 1/1-a", "x; waits: goal 9")]); assert O() == [1]
-    book([(1, None)], [T("goal 1/1-a", "x; waits: owner"), T("goal 1/2-b", "bake; skills: quick-3d, none; done when: y")]); r = do("skills", {**P, "sid": "s", "answers": big, "loaded": names})
+    book([(1, None)], [T("goal 1/1-a", "x; waits: owner"), T("goal 1/2-b", "bake; skills: quick-3d, none; done when: y")]); r = do("skills", {**P, "sid": "s", "ways": [big], "loaded": names})
     assert r["goal"] == "Goal in work 1: m Step: 2-b." and [x["name"] for x in r["put"]] + r["gone"] == ["quick-3d"], r
-    book([], []); assert O() == [] and do("skills", {**P, "sid": "s", "answers": big, "loaded": names})["goal"] == ""
-    os.remove(db); assert do("skills", {**P, "sid": "s", "answers": big, "loaded": names})["put"] == []; assert "error" in do("served", {"sid": "s", "since": "x"}); assert "error" in do("nothing", {})
+    book([], []); assert O() == [] and do("skills", {**P, "sid": "s", "ways": [big], "loaded": names})["goal"] == ""
+    os.remove(db); assert do("skills", {**P, "sid": "s", "ways": [big], "loaded": names})["put"] == []; assert "error" in do("served", {"sid": "s", "since": "x"}); assert "error" in do("nothing", {})
 print("ALL OK")

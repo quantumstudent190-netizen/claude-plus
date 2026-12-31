@@ -38,5 +38,7 @@ for w in all_ways:
     size = sum(len(open(F[s], encoding="utf-8", errors="replace").read()) for s in names if s in F) // 4; away |= {s for s in names if s not in F}; big = max(big, size)
     assert size <= MOST, f"{[l for l, _ in w]}: {size} tokens"
     for s in names + [m for _, o in w for m in o.get("more", [])]: reached |= {s} | inside(s)
+every = {s for x in Q.values() for o in x["options"].values() for s in o["skills"] if s in F}; whole = sum(len(open(F[s], encoding="utf-8", errors="replace").read()) for s in every) // 4
+assert whole <= 1.5 * MOST, f"all answers clicked at once: {whole} tokens"; assert all(x.get("several") in (None, True) for x in Q.values())
 assert not set(EVERY) - reached, f"no way through the tree leads to: {sorted(set(EVERY) - reached)}"      # the person, 2026-12-30: every single skill stands in at least one last branch
 print(f"{len(reached)} skills, all reached. {len(all_ways)} ways, the biggest {big} tokens: ALL OK" + (f" (not on this PC, so not weighed: {', '.join(sorted(away))})" if away else ""))

@@ -152,7 +152,9 @@ Type `/diagram` to see all of it as a picture you can open piece by piece.
 
 1. **You write.** A card opens above the chat.
    - Your first message in a chat: what is it about, what kind, how big, will others get it. Three to five clicks at most.
-   - Every later message: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again. Closing the card is the same as Skip.
+   - Every later message: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again. Closed, or you wrote a new message meanwhile: with your next message the card goes on at the same question.
+   - Where it makes sense you can click several answers, a website and a program: the skills of all of them come, each once.
+   - Every message with answers of its own keeps them until its goal is closed, or until everything is delivered. Waiting is no delivery.
    - Closed at the first message: Claude+ takes the answers of the last chat in this folder, or a medium job, and tells Claude to say so.
 2. **The skills come by themselves.** Your answers lead to a fixed list (`packs/tree.json`), and the program puts the whole text of these skills behind your message. Claude is not asked whether it wants them. What is in memory already is not put in twice. After a tidy-up (a long chat is summarized) they come back with the next step. The skills the keeper chose for the step in work come too.
 3. **The blocker.** Small: Claude starts at once. Medium: it can read and look, but change nothing, until the keeper has written the goal. Big: the plan page must stand too.
