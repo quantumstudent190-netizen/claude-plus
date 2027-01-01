@@ -23,7 +23,7 @@ const step = ({ answers = [], said, of, same, first }: any): any => {
 // Everything beneath the add-on, played: the card, the disk, the notebook.
 const world = ($: any, on: any, o: any = {}) => {
   const w: any = { cards: [], said: [], goals: [], jobs: [], served: false, saved: null, ran: [], notes: [], commands: [], tools: [], ...o }
-  on('session.start', (_: any, e: any) => ({ cwd: e.cwd })); on('command.register', (_: any, e: any) => ({ value: { command: e.name } })); on('tool.register', (_: any, e: any) => { w.tools.push(e.name); return { value: { tool: e.name } } })
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd })); on('command.register', (_: any, e: any) => { (w.registered ??= []).push([e.name, e.immediate]); return { value: { command: e.name } } }); on('tool.register', (_: any, e: any) => { w.tools.push(e.name); return { value: { tool: e.name } } })
   on('session.id', () => ({ value: 'chat' })); on('session.cwd', () => ({ value: 'C:/fish' }))
   on('fs.exists', (_: any, e: any) => ({ value: w.off === true && way(e).endsWith('/quiet.off') }))
   on('fs.read', (_: any, e: any) => { if (!way(e).endsWith('C:/a b/x-chat.html')) throw new Error('no file'); return { value: '<b>"page"</b>\n' } })
@@ -227,6 +227,15 @@ test('away: a tidy-up does not take it out of memory, and it comes back once; ba
 test('away and the skills cannot come back: the words come once, not with every step', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small'] }); on('session.append', (_: any, e: any, next: any) => { if (e.door === 'note') w.notes.push(...e.message.content.map((c: any) => c.text)); return next(e) }); await start($); await w.say('a')
   await w.do('mcp__plus-quiet__command', { name: 'afk', args: 'on' }); w.broken = true; await $.session.compact({ trigger: 'auto', messages: MSG } as any); for (let i = 1; i < 21; i++) await w.step([stop], { index: i }); expect(w.notes.filter((t: string) => t.includes('is away')).length).toBe(1)
+})
+test('every command acts at once, also while Claude works; its words for Claude go into the running round', async ($, on) => {
+  const w = world($, on, { list: ['send', 'note', 'keeper', 'afk'], said: ['Game', 'Small'] }); await start($)
+  expect(w.registered.length).toBe(4); expect(w.registered.filter((x: any) => x[1] !== true)).toEqual([])
+  await w.say('work'); w.sent.length = 0      // a round runs now
+  const text = (await $.command.run({ command: 'keeper', args: 'a wish' } as any) as any).text; expect(text).not.toContain('next message')
+  for (let i = 0; i < 200 && !w.sent.length; i++) await new Promise(r => setTimeout(r, 5)); expect(w.sent.length).toBe(1); expect(w.sent[0][0]).toContain('start the keeper')
+  expect((await $.command.run({ command: 'afk', args: 'on' } as any) as any).text).toBeTruthy()
+  w.refuse = true; w.logs.length = 0; await $.command.run({ command: 'keeper', args: 'a wish' } as any); for (let i = 0; i < 200 && !w.logs.length; i++) await new Promise(r => setTimeout(r, 5)); expect(w.logs.join()).toContain('next message')      // not taken: said, not lost quietly
 })
 test('a command without an end says so by its name, and holds nobody', async ($, on) => { const w = world($, on); await start($); w.broken = true; const r: any = await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); expect(r.isError).toBe(true); expect(String(r.result)).toContain('/planpage did not work'); })
 test('the plan page opens a big job', async ($, on) => { const w = world($, on, { said: ['Game', 'Big'], served: true }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined) })

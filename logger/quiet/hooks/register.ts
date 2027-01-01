@@ -116,6 +116,13 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
   return { ...JSON.parse(r.stdout), failed: false }
 }
 
+// Words that a command sends to Claude. Claude works: into the running round, after the tool calls under way; the app takes them only after the command has ended. Else a round of its own, which the app lets start from a command only if it saw a person type it. Gives the reason when they were not taken.
+async function enter($: any, busy: () => boolean, text: string, name: string, more: object, lost: (why: unknown) => Promise<string>, wait: boolean): Promise<unknown> {
+  const later = (ms: number) => { $.clock.after(ms, async () => { try { const r = await $.prompt.submit({ text, ...more, ...(busy() ? { wait: false } : {}) }) as any; if (r?.drop !== undefined) $.ui.log(await lost(r.drop)) } catch (x) { if (ms < 5000) later(ms * 5); else $.ui.log(await lost(x)) } }) }      // not ended yet: again after 0.25, 1.25 and 6.25 seconds, then it says so
+  if (busy()) { later(50); return undefined }
+  try { return (await $.prompt.submit({ text, ...more, consent: await tell($, 'Typed: {0}', `/${name}`) }) as any)?.drop } catch (x) { if (!wait) return x ?? 'dropped'; later(50); return undefined }
+}
+
 // Everything is said and done: the answers of all messages end. A goal written since then that still waits for something: not delivered yet.
 async function delivered($: any) {
   const { trees } = await read($, chat); if (!trees.length) return
@@ -157,7 +164,7 @@ export const register: Register = on => {
     const r = await next(e)
     try {
       const list = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'list'], { timeoutMs: 20000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })).stdout) as Record<string, { hint: string; about: string; en?: string }>
-      for (const [name, c] of Object.entries(list)) try { await $.command.register({ name, description: c.about, ...(c.hint ? { argumentHint: c.hint } : {}), ...(name === 'send' ? { immediate: true as const } : {}) }); mine.add(name) } catch { /* the app has a command of this name */ }
+      for (const [name, c] of Object.entries(list)) try { await $.command.register({ name, description: c.about, ...(c.hint ? { argumentHint: c.hint } : {}), immediate: true }); mine.add(name) } catch { /* the app has a command of this name */ }
       await $.tool.register({ name: 'command', description: `The commands of Claude+: a program does what is done the same way each time. Use them instead of doing it by hand.\n${Object.entries(list).filter(([n]) => n !== 'send').map(([n, c]) => `${n} ${c.hint}: ${c.en ?? c.about}`).join('\n')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(list).filter(n => n !== 'send') }, args: { type: 'string', description: 'as one line, words with spaces in quotes' } }, required: ['name'] } })
     } catch (x) { $.ui.log(`Claude+: ${await tell($, 'no commands in this chat')} (${String((x as Error)?.message ?? x).slice(0, 200)})`) }
     return r
@@ -171,16 +178,15 @@ export const register: Register = on => {
       if (!(e.args ?? '').trim()) return { text: await tell($, 'Right: {0}', '/send ...') }
       begin(); await alive($); await update($, chat, v => ({ ...v, afk: false }))
       const text = e.args, lost = async (why: unknown) => `${await tell($, 'Not sent: {0}', String((why as Error)?.message ?? why).slice(0, 300))}\n\n${text}`
-      // Claude works: into the running round, after the tool calls under way. Else a round of its own. The app takes the first only after this command has ended, the second in it if it saw a person type.
-      let sent: any
-      const later = (wait: number) => { $.clock.after(wait, async () => { try { const r = await $.prompt.submit({ text, asUser: true, ...(busy ? { wait: false } : {}) }) as any; if (r?.drop !== undefined) $.ui.log(await lost(r.drop)) } catch (x) { if (wait < 5000) later(wait * 5); else $.ui.log(await lost(x)) } }) }      // not ended yet: again after 0.25, 1.25 and 6.25 seconds, then it says so
-      if (busy) later(50)
-      else try { sent = await $.prompt.submit({ text, asUser: true, consent: await tell($, 'Typed: {0}', '/send') }) } catch { later(50) }
-      return sent?.drop !== undefined ? { text: await lost(sent.drop), isTextDisplayOnly: true } : {}      // no line of ours: only their message shows
+      const drop = await enter($, () => busy, text, 'send', { asUser: true }, lost, true)
+      return drop !== undefined ? { text: await lost(drop), isTextDisplayOnly: true } : {}      // no line of ours: only their message shows
     }
     const r = await command($, e.command, e.args ?? '')
     // Claude has a part in it: the words start a turn. The app lets only a command the person typed do that; else Claude reads them with the next message.
-    if (r.say) try { const sent = await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: await tell($, 'Typed: {0}', `/${e.command}`) }); if ((sent as any)?.drop !== undefined) throw new Error('dropped') } catch { return { text: [r.text, await tell($, 'Claude goes on with it at your next message.')].filter(Boolean).join('\n'), context: [r.say] } }
+    if (r.say) {
+      const goes = await tell($, 'Claude goes on with it at your next message.')
+      if (await enter($, () => busy, [r.text, r.say].filter(Boolean).join('\n\n'), e.command, {}, async () => goes, false) !== undefined) return { text: [r.text, goes].filter(Boolean).join('\n'), context: [r.say] }
+    }
     return { text: r.text || await tell($, '{0}: Claude has it.', `/${e.command}`) }
   })
   // /send leaves two rows: the line they typed and the message it sent. The second is the same words again: not drawn.

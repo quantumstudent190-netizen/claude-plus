@@ -151,7 +151,7 @@ The log stays on your PC, below about 8 MB, and hides what looks like a key or a
 Type `/diagram` to see all of it as a picture you can open piece by piece.
 
 1. **You write.** A card opens above the chat.
-   - Your first message in a chat, and each one until you have answered once: **Skip** starts at once, without questions. Else: what is it about, what kind, how big, will others get it. Three to five clicks at most.
+   - Your first message in a chat, and each one until you have answered once: **Skip** starts at once, without questions. Else: what is it about, what kind, how big, will others get it. Mostly three to six clicks.
    - Every later message, once you have answered: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again.
    - Closing the card at any question skips it too: no more questions, and nothing is held back. You wrote a new message meanwhile: the card goes on at the same question.
    - Where it makes sense you can click several answers, a website and a program: the skills of all of them come, each once.
@@ -165,6 +165,7 @@ Type `/diagram` to see all of it as a picture you can open piece by piece.
 - **Perfect means perfect.** A goal in which you ask for perfect is refused by the notebook itself until fresh helpers searched for weak points and only small ones are left. After round 5 Claude must decide whether it is good enough; 10 is the end.
 - **Nothing left out.** Plan, status and map pages list everything that is known about the project from 23 places, searchable, and are refused by name while one thing is missing.
 - **You are away:** `/afk`, or say it. Claude decides itself until you write again. Only something crucial opens as a question and waits for you.
+- Every command works at once, also while Claude works; it does not wait for the end of the round.
 - One message without the card: `/send MESSAGE`. Your answers on the card stay as they are.
 - Helpers, planned runs and messages of other chats never see the card.
 
