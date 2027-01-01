@@ -16,7 +16,6 @@
  "Program or other": "プログラムやその他",
  "Roblox": "Roblox",
  "3D on a website": "ウェブサイト上の3D",
- "Blender": "Blender",
  "Simple 3D model": "シンプルな3Dモデル",
  "Website": "ウェブサイト",
  "App window": "アプリの画面",
@@ -686,5 +685,14 @@
  "no commands in this chat": "このチャットではコマンドを使えません",
  "MESSAGE": "メッセージ",
  "Sends your message directly: no question card opens, your answers on it stay as they are": "メッセージをそのまま送ります。質問カードは開かず、カードの答えも変わりません",
- "Not sent: {0}": "送信できませんでした: {0}"
+ "Not sent: {0}": "送信できませんでした: {0}",
+ "3D scene or render": "3Dシーンやレンダー",
+ "3D, no game": "3D（ゲームではない）",
+ "Mod for a game": "ゲームのMod",
+ "Other game": "ほかのゲーム",
+ "PC, server, data or automation": "PC、サーバー、データ、自動化",
+ "Picture or logo": "画像やロゴ",
+ "What kind of 3D?": "どんな3Dですか？",
+ "This change did not go in three times, so it is not tried by itself again ({0}). By hand: setup.py update.": "この更新は3回失敗したため、自動ではもう試しません（{0}）。手動で: setup.py update。",
+ "{0} is read-only. Nothing was changed; make it writable and run this again.": "{0} は読み取り専用です。何も変更していません。書き込めるようにしてから、もう一度実行してください。"
 }

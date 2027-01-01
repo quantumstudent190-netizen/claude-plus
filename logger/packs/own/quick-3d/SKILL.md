@@ -46,5 +46,6 @@ node bonedry/npm/bin/bonedry.mjs eval --strict --deny-warnings --out walk.glb --
 All words: `node bonedry/npm/bin/bonedry.mjs spec`. More to copy from: `bonedry/examples`.
 
 ## Check
+- **Measured against a picture** (from a video of 2026-12): render the model from the picture's side on a plain background, lay both outlines over each other and count the pixels: overlap = both / either, in percent. Paint what is missing red, what is too much blue, and cure the biggest area first. Its maker went 60, 87, 93 percent in three rounds. Only for the shape: colour and material need eyes.
 Read the first line of each answer: it must begin with OK, or be BoneDry's list without an error. Then count with `npx -y hullyeah-3d@0.4.0 inspect light.glb`: triangles (F), size, `WT=ok` means closed. A GLB from Sculta shows `WT=open` until `weld`: its edges are split for sharp shading, that is no hole.
 A newer version: read what changed, try the three examples, then change the number here.

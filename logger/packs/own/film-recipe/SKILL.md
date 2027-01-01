@@ -9,6 +9,17 @@ Which film, which facts, where it goes: **release-video**. Which song: **film-mu
 
 It makes one look: shapes that move, change into each other and go from flat to deep, with a camera that never stands. Reference for ways of working (learn them, copy nothing): https://showreel.design/launch/
 
+## 0. The fast way: the standard for every film
+Where a later section says something else, this one is right.
+1. **Remade, never sped up.** 150 beats a minute (0.4 s a beat). A move takes half the beats it used to (0.4 to 1.6) and lands ON a beat; a change of scene takes 1.6 beats; a scene lasts 7 to 10 beats.
+2. **Fewer words, not faster words.** One or two short lines a scene. Lines stay side by side; one never takes the place of another. The reading time of section 6 still holds and is measured.
+3. **Music only, no sound effects** (section 7 is only for a film that is ordered with sounds). A small push of the camera (1 to 2 %) on chosen beats takes the place of the hits.
+4. **Every film its own new song** in a style no earlier film had; the release film and the feature film never share one. Order it longer than the film (65 s for 44 s). Fit it: `python -X utf8 "${CLAUDE_SKILL_DIR}/scripts/mix.py" SONG.flac - FILM.json OUT.wav LAST 0` with FILM.json = `{"spb": 0.4, "seconds": 43.6, "cues": []}` and LAST = 2 beats before the end. A song with another tempo is refused. Measure the finished film: -14 to -16 LUFS, peak under -1 dB, less than 0.7 s of silence at the end; the packing for the web can add 1 dB, so measure after it.
+5. **Lengths that were liked**: only the new things 26 s (7 scenes), everything 44 s (12 scenes).
+6. **Something moves until the end**: idle movement runs about 1.8 times as fast as in a slow film, the end card gets one last eased move near its end.
+7. **The faults two critics found, look for them first**: a main thing or its label nearer than 60 px to the edge; words nearer than 40 px to a thing; labels under 50 px or lying turned away; a first second in which nothing happens; a riddle in place of a plain line ("Three count twice" became "Three are in two packs").
+8. **Order that worked**: a try-out of the short film first, the person's yes, then the long one in the same way; check programs, one sheet, one fresh critic for each film, cure, draw.
+
 ## 1. Story
 1. One thing to remember, in one line. One trouble everybody knows, seen before it is named; the product acts; the same trouble comes back solved.
 2. **No characters, no places.** Shapes carry the story: a dot, a field, a block, a card, a ring, a plus. The product's own words and screens are the content.

@@ -16,8 +16,8 @@ jobs:
           npm install -g @anthropic-ai/claude-code | Out-Null
           $line = Select-String -Path README.md -Pattern '^\s*(irm \S+install\.ps1 \| iex)\s*$' | Select-Object -First 1; if (-not $line) { throw 'the README has no install line' }
           Invoke-Expression $line.Matches[0].Groups[1].Value
-          $v = (Invoke-RestMethod https://api.github.com/repos/${{ github.repository }}/releases/latest -Headers @{ Authorization = "Bearer ${{ github.token }}" }).tag_name
-          $have = 'v' + (Get-Content "$HOME\.claude-plus\installed.json" -Raw | ConvertFrom-Json).version; if ($have -ne $v) { throw "installed $have, newest release $v" }
+          $v = [regex]::Match((Invoke-RestMethod https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/logger/setup.py), '(?m)^VERSION = "([\d.]+)"').Groups[1].Value
+          $have = (Get-Content "$HOME\.claude-plus\installed.json" -Raw | ConvertFrom-Json).version; if ($have -ne $v) { throw "installed $have, main has $v" }
           python "$HOME\.claude-plus\logger\logger.py" time; if ($LASTEXITCODE) { throw 'the notebook does not start' }; "installed $have from the public line"
       - name: From the newest release to this version, as every user will do it
         shell: powershell
@@ -160,10 +160,10 @@ jobs:
           if ((Get-FileHash "$c\settings.json").Hash -ne (Get-FileHash "$env:RUNNER_TEMP\before.json").Hash) { Get-Content "$c\settings.json"; throw 'settings are not byte for byte the same' }
           if ((Get-Content "$c\commands\account.md") -ne 'mine' -or (Get-Content "$c\hooks\goal_gate.py") -ne 'mine') { throw 'their files were changed' }
           Write-Host 'all theirs, byte for byte'
-      - name: It updates itself to the newest release
+      - name: It updates itself to what is on main
         shell: powershell
         run: |
-          $env:GH_TOKEN = '${{ github.token }}'; $new = (gh release view -R quantumstudent190-netizen/claude-plus --json tagName -q .tagName).TrimStart('v'); $p = "$HOME\.claude-plus"
+          $new = [regex]::Match((Invoke-RestMethod https://raw.githubusercontent.com/quantumstudent190-netizen/claude-plus/main/logger/setup.py), '(?m)^VERSION = "([\d.]+)"').Groups[1].Value; $p = "$HOME\.claude-plus"
           .\install.ps1; $f = "$p\installed.json"; [IO.File]::WriteAllText($f, ((Get-Content $f -Raw) -replace '"version": "[\d.]+"', '"version": "2.9.9"'))
           python "$p\setup.py" update; if ($LASTEXITCODE) { throw 'the update went wrong' }
           if ((Get-Content $f -Raw | ConvertFrom-Json).version -ne $new) { throw "not at $new" }

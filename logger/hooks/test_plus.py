@@ -55,16 +55,24 @@ with tempfile.TemporaryDirectory() as d:
     for n in ("one-piece", "ponytail", "good-habits", "ownership", "ponytail/parts/ponytail-review"): os.makedirs(f := f"{P2}/plugin/skills/{n}"); open(f + ("/GUIDE.md" if "parts" in n else "/SKILL.md"), "w").write(f"---\nname: x\ndescription: about it, ours\n---\nOURS {n}")
     os.makedirs(C2 + "/plugins"); os.makedirs(C2 + "/skills/one-piece"); os.makedirs(C2 + "/skills/baking"); open(C2 + "/skills/baking/SKILL.md", "w").write("---\nname: x\ndescription: bakes the bread\n---\nB"); open(C2 + "/skills/one-piece/SKILL.md", "w").write("---\nname: x\ndescription: about it, theirs\n---\nTHEIRS"); json.dump({"plugins": {"claude-plus@claude-plus": [{"installPath": P2 + "/plugin"}]}}, open(C2 + "/plugins/installed_plugins.json", "w"))
     r = subprocess.run([sys.executable, P2 + "/hooks/plus.py", "skills"], input=json.dumps({**P, "ways": [["Program or other", "New program", "Small", "No"]], "loaded": []}), capture_output=True, text=True, encoding="utf-8", env={**env, "HOME": home, "USERPROFILE": home}); r = json.loads(r.stdout)
-    assert not r["gone"] and [x["name"] for x in r["put"]] == ["one-piece", "ponytail", "good-habits", "ownership"] and "THEIRS" in r["put"][0]["text"] and "OURS" in r["put"][1]["text"], r
+    assert not r["gone"] and [x["name"] for x in r["put"]] == ["ponytail", "one-piece", "good-habits", "ownership"] and "OURS" in r["put"][0]["text"] and "THEIRS" in r["put"][1]["text"], r
     assert any(x.startswith("- ponytail-review: ") for x in r["more"]) and "Inside ponytail, each a guide of its own, by the command guide NAME:" in r["more"], r["more"]
     # the first message of a day: once, by one chat, only what has no place; a placed skill comes with its branch
     at = lambda what, e: json.loads(subprocess.run([sys.executable, P2 + "/hooks/plus.py", what], input=json.dumps({**P, **e}), capture_output=True, text=True, encoding="utf-8", env={**env, "HOME": home, "USERPROFILE": home}).stdout)
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(6) as pool: said = [r["say"] for r in pool.map(lambda _: at("daily", {}), range(6))]
-    assert sorted(map(bool, said)) == [False] * 5 + [True] and "- baking: " in max(said) and "one-piece" not in max(said) and "ponytail-review" not in max(said), said
+    mine = max(said); theirs = mine.index("The person's own"); assert sorted(map(bool, said)) == [False] * 5 + [True] and "- baking: " in mine and "one-piece" not in mine[:theirs] and "ponytail-review" not in mine, said
+    assert "Their skills: baking, one-piece." in mine and "win over Claude+" in mine and "since the last look" not in mine, mine      # the first look: nothing counts as new
     day = os.path.join(P2, "days"); assert os.listdir(day) == [time.strftime("%Y-%m-%d")]; os.rename(os.path.join(day, os.listdir(day)[0]), os.path.join(day, "2020-01-01")); assert "baking" in at("daily", {})["say"] and len(os.listdir(day)) == 1
     assert "no such branch: Cake" in at("place", {"names": ["baking"], "branches": ["Cake"]})["error"] and "not on this PC: x" in at("place", {"names": ["x"], "branches": ["Small"]})["error"] and "error" in at("place", {"names": [], "branches": []})
-    assert at("place", {"names": ["baking"], "branches": ["Small", "Website"]})["left"] == 0; shutil.rmtree(day); assert at("daily", {})["say"] == ""
+    assert at("place", {"names": ["baking"], "branches": ["Small", "Website"]})["left"] == 0; shutil.rmtree(day); quiet = at("daily", {})["say"]; assert quiet.startswith("First message of the day.\nThe person's own") and "place in the questions" not in quiet and "since the last look" not in quiet, quiet
+    os.makedirs(C2 + "/rules"); open(C2 + "/rules/bread.md", "w").write("salt"); open(C2 + "/CLAUDE.md", "w").write("be kind")
+    for i in range(300): os.makedirs(C2 + f"/skills/many-{i:03}"); open(C2 + f"/skills/many-{i:03}/SKILL.md", "w").write("x")      # no head: named, and asks for no place
+    shutil.rmtree(day); lot = at("daily", {})["say"]; assert len(lot) < 1200 and "Their rules (in ~/.claude): CLAUDE.md, rules/bread.md." in lot and "New or changed since the last look: CLAUDE.md, rules/bread.md," in lot and " more" in lot, lot
+    open(C2 + "/CLAUDE.md", "w").write("be very kind"); shutil.rmtree(day); assert "since the last look: CLAUDE.md." in at("daily", {})["say"]
+    open(P2 + "/own-seen.json", "w").write("[oops"); shutil.rmtree(day); assert "own skills" in at("daily", {})["say"]
+    for i in range(300): shutil.rmtree(C2 + f"/skills/many-{i:03}")
+    shutil.rmtree(C2 + "/rules"); os.remove(C2 + "/CLAUDE.md")
     way = lambda size: at("skills", {"ways": [["Program or other", "New program", size, "No"]], "loaded": []})["more"]; assert any(x.startswith("- baking: ") for x in way("Small")) and not any("baking" in x for x in way("Big"))
     shutil.rmtree(C2 + "/skills/baking"); shutil.rmtree(day); assert "not on this PC any more: baking" in at("daily", {})["say"]
     own = C2 + "/claude-plus/tree.json"; open(own, "w").write("[1"); assert "error" not in at("skills", {"ways": [["Program or other", "New program", "Small", "No"]], "loaded": []}) and os.path.isfile(own + ".bad")

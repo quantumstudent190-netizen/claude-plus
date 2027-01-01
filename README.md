@@ -17,7 +17,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. An inde
 - **Mind** (`logger/mind/`): Claude reads far less. Chats are tidied near 467,000 tokens, repeated and very long command output is
   cut before Claude sees it, a helper gets the files it needs with its brief, and after a summary a work pack brings Claude back to its place. [How it works](#mind) and [all commands](logger/mind/GUIDE.md)
 
-- **Skill packs** (`logger/packs/`): 131 skills in 7 packs, shown as 22 lines, on from the start; switch off what you do not need. [Which ones](#skill-packs)
+- **Skill packs** (`logger/packs/`): 132 skills in 7 packs, shown as 23 lines, on from the start; switch off what you do not need. [Which ones](#skill-packs)
 - **Kaggle runner** (`logger/kaggle/`): long work runs on a free Kaggle notebook of your own account, and your PC stays free. [How](#kaggle-runner)
 - **Full log** (`logger/logger/full_log.py`): what every part did, and what did not happen. [How to read it](#full-log)
 
@@ -61,9 +61,9 @@ The commands work in PowerShell and in every shell of Linux and macOS. In the ol
 | Remove the hidden browsers, or the PC watchdog | `python "$HOME/.claude-plus/setup.py" browser off`, `... watchdog off` (updates leave them off) |
 | No card, no hidden words | `claude plugin disable plus-quiet@claude-plus` (the commands go with it) |
 | Switch everything off for a while | `/plugin disable claude-plus@claude-plus` |
-| Take your own rules into Claude+ | nothing: in your first new chat Claude does it (skill `own-rules`). It copies them and changes none of your files. Again later: `/claude-plus:own-rules`. Take it back: delete the lines you do not want in the three files below (keep `rules.md`, even empty), and ask Claude to remove the timers and never-rules it made from your rules |
+| Take your own rules into Claude+ | nothing: in your first new chat Claude does it (skill `own-rules`). It copies them and changes none of your files. Again later: `/claude-plus:own-rules`. Take it back: delete the lines you do not want in the three files below (keep `rules.md`, even empty), and ask Claude to remove the timers and never-rules it made from your rules. Your own skills and rules win: at the first message of a day Claude is told which they are, and what changed (with the quiet add-on on) |
 | Write your own rules by hand | in `~/.claude/claude-plus`: `rules.md` (in every chat), `habits.md` (small wishes), `tools.md` (your tools). No update and no uninstall touches them; `~/.claude-plus/hooks/directives.md` still works. The directives of Claude+ itself (when, what, why) stand in `~/.claude-plus/hooks/claude-plus.md` |
-| Update | nothing: once a day it looks for a new release and installs it with the same installer; then Claude tells you, and you restart Claude Code once. Chats at work go on meanwhile: every file changes in one go (`test_update_live.py`). At once: `python "$HOME/.claude-plus/setup.py" update`. Never by itself: `... autoupdate off` |
+| Update | nothing: once a day it looks at the branch `main` of this repository, which holds tested versions only, and keeps your copy equal to it, by the same installer and with the same backup. A download that is not whole changes nothing; a change that does not go in is tried three times and named in `~/.claude-plus/update.log`. A chat tells you only when the first or second number is new; then restart Claude Code once. Chats at work go on meanwhile: every file changes in one go (`test_update_live.py`). At once: `python "$HOME/.claude-plus/setup.py" update`. Never by itself: `... autoupdate off` |
 | Uninstall | `python "$HOME/.claude-plus/setup.py" uninstall` (your notes and saved accounts stay; add `--all` to delete the notes too) |
 
 Good to know: your hooks and ours both run.
@@ -109,12 +109,12 @@ Claude+ treats Claude itself as the one who wants to get around it: whatever tou
 
 ## Skill packs
 
-All packs are on after an install, so every PC works the same way. Skills that belong together share one line in every chat: 131 skills take 22. The others lie whole inside them as parts (`parts/NAME/GUIDE.md`), and Claude still finds each by its name. A pack you do not need can go: `python "$HOME/.claude-plus/setup.py" pack off roblox`, then restart Claude Code once. An update keeps your choice.
+All packs are on after an install, so every PC works the same way. Skills that belong together share one line in every chat: 132 skills take 23. The others lie whole inside them as parts (`parts/NAME/GUIDE.md`), and Claude still finds each by its name. A pack you do not need can go: `python "$HOME/.claude-plus/setup.py" pack off roblox`, then restart Claude Code once. An update keeps your choice.
 
 | Pack | Skills | For | Made by |
 |---|---|---|---|
 | `design` | 11 | better looking pages and motion | emilkowalski/skills, pbakaus/impeccable, Nutlope/hallmark, heydamir/unslop, anthropics/skills, Claude+ |
-| `code` | 12 | review, tidy up, test web apps, build MCP servers, hand work over, find more skills | DietrichGebert/ponytail, caldoai/skills, anthropics/skills, mattpocock/skills, vercel-labs/skills |
+| `code` | 13 | review, tidy up, test web apps, build MCP servers, hand work over, find more skills | DietrichGebert/ponytail, caldoai/skills, anthropics/skills, mattpocock/skills, vercel-labs/skills, Claude+ |
 | `video` | 22 | videos made in code, watching and sorting videos | heygen-com/hyperframes, latent-spaces/brag, HUANGCHIHHUNGLeo/claude-real-video, Claude+ |
 | `blender` | 35 | models, light, rigs and export | EL4CTEO/blender-skills, mromidev/claude-blender-skills, arjun988/blender-skills, majidmanzarpour/blender-game-skills |
 | `roblox` | 43 | Roblox games, game menus | AshExplained/roblox-skills, TabooHarmony/roblox-brain, gamedev-skills/awesome-gamedev-agent-skills, Claude+ |

@@ -16,7 +16,6 @@
  "Program or other": "프로그램 또는 기타",
  "Roblox": "Roblox",
  "3D on a website": "웹사이트 속 3D",
- "Blender": "Blender",
  "Simple 3D model": "간단한 3D 모델",
  "Website": "웹사이트",
  "App window": "앱 창",
@@ -686,5 +685,14 @@
  "no commands in this chat": "이 채팅에서는 명령을 쓸 수 없습니다",
  "MESSAGE": "메시지",
  "Sends your message directly: no question card opens, your answers on it stay as they are": "메시지를 바로 보냅니다. 질문 카드는 열리지 않고, 카드의 답도 그대로 남습니다",
- "Not sent: {0}": "보내지 못했습니다: {0}"
+ "Not sent: {0}": "보내지 못했습니다: {0}",
+ "3D scene or render": "3D 장면 또는 렌더",
+ "3D, no game": "3D, 게임 아님",
+ "Mod for a game": "게임 모드(mod)",
+ "Other game": "다른 게임",
+ "PC, server, data or automation": "PC, 서버, 데이터 또는 자동화",
+ "Picture or logo": "그림 또는 로고",
+ "What kind of 3D?": "어떤 3D인가요?",
+ "This change did not go in three times, so it is not tried by itself again ({0}). By hand: setup.py update.": "이 변경은 세 번 설치되지 않아 더는 자동으로 시도하지 않습니다({0}). 직접 하려면: setup.py update.",
+ "{0} is read-only. Nothing was changed; make it writable and run this again.": "{0}은(는) 읽기 전용입니다. 아무것도 바꾸지 않았습니다. 쓸 수 있게 한 뒤 다시 실행하세요."
 }

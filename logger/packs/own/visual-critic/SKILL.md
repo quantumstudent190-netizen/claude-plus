@@ -24,6 +24,8 @@ A first version made without being seen is nearly always weak. So the search goe
 4. Check each fault yourself, then cure everything graded important, easy or medium. A fault that comes back: plan that piece again.
 5. Next round, new critic.
 
+- **Measured against a picture** (from a video of 2026-12): render the model from the picture's side on a plain background, lay both outlines over each other and count the pixels: overlap = both / either, in percent. Paint what is missing red, what is too much blue, and cure the biggest area first. Its maker went 60, 87, 93 percent in three rounds. Only for the shape: colour and material need eyes.
+
 ## 2. The critic's orders (copy, fill the < >)
 ```
 You are an independent, harsh critic. You did not make this. Judge what is seen and measured, not what was meant.

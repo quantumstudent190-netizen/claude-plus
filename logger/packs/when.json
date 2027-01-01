@@ -74,6 +74,7 @@
  "ownership": {"at": ["goal"], "when": "a project is built or published: proof of who made it, licences of parts by others, patent and copyright questions"},
  "perfect": {"at": ["message"], "when": "the person asks for repeated rounds of finding weak points in anything until only small ones stay"},
  "photoreal-threejs": {"at": ["goal", "message"], "when": "a Three.js or WebGL 3D scene is to be made or looks fake, flat or plastic: \"more realistic\""},
+ "plan-gaps": {"at": ["goal", "message"], "when": "something big is built and about to be called done, or \"did we forget anything\", \"test it all\""},
  "planmode": {"at": ["goal"], "when": "a goal that changes or makes something, and no approved plan for it exists yet"},
  "playing-guitar-with-pytheory": {"at": ["message"], "when": "a guitar or string player asks for a chord shape, tab, fretboard diagram, tuning or capo"},
  "ponytail": {"at": ["goal", "message"], "when": "code is written, fixed or refactored, or the person says \"simplest\", \"yagni\" or \"bloated\""},

@@ -34,7 +34,8 @@
       "roblox-game-foundations",
       "photoreal-threejs",
       "visual-critic",
-      "roblox"
+      "roblox",
+      "ponytail"
      ],
      "next": "size",
      "more": [
@@ -45,11 +46,53 @@
       "blender-core"
      ]
     },
+    "Other game": {
+     "skills": [
+      "visual-critic",
+      "ponytail"
+     ],
+     "next": "size",
+     "more": [
+      "design-proof",
+      "make-music",
+      "quick-3d",
+      "photoreal-threejs",
+      "blender-core",
+      "webapp-testing"
+     ]
+    },
+    "Mod for a game": {
+     "skills": [
+      "ponytail"
+     ],
+     "next": "size",
+     "more": [
+      "untangle-codebase",
+      "zoom-out",
+      "visual-critic",
+      "quick-3d",
+      "blender-core",
+      "make-music",
+      "design-proof"
+     ]
+    },
+    "3D, no game": {
+     "skills": [],
+     "next": "model"
+    }
+   }
+  },
+  "model": {
+   "ask": "What kind of 3D?",
+   "head": "Kind",
+   "several": true,
+   "options": {
     "3D on a website": {
      "skills": [
       "photoreal-threejs",
       "visual-critic",
-      "design-proof"
+      "design-proof",
+      "ponytail"
      ],
      "next": "size",
      "more": [
@@ -59,11 +102,12 @@
       "blender-core"
      ]
     },
-    "Blender": {
+    "3D scene or render": {
      "skills": [
       "blender-core",
       "photoreal-threejs",
-      "visual-critic"
+      "visual-critic",
+      "ponytail"
      ],
      "next": "size",
      "more": [
@@ -74,7 +118,8 @@
      "skills": [
       "quick-3d",
       "photoreal-threejs",
-      "visual-critic"
+      "visual-critic",
+      "ponytail"
      ],
      "next": "size",
      "more": [
@@ -92,7 +137,8 @@
      "skills": [
       "design-proof",
       "visual-critic",
-      "photoreal-threejs"
+      "photoreal-threejs",
+      "ponytail"
      ],
      "next": "size",
      "more": [
@@ -104,7 +150,8 @@
     "App window": {
      "skills": [
       "design-proof",
-      "visual-critic"
+      "visual-critic",
+      "ponytail"
      ],
      "next": "size",
      "more": [
@@ -120,6 +167,13 @@
      "more": [
       "hyperframes"
      ]
+    },
+    "Picture or logo": {
+     "skills": [
+      "design-proof",
+      "visual-critic"
+     ],
+     "next": "size"
     }
    }
   },
@@ -174,10 +228,11 @@
    "head": "Kind",
    "options": {
     "New program": {
-     "skills": [],
+     "skills": [
+      "ponytail"
+     ],
      "next": "size",
      "more": [
-      "ponytail",
       "mcp-builder",
       "write-a-skill",
       "design-proof",
@@ -185,16 +240,32 @@
      ]
     },
     "Program that exists": {
-     "skills": [],
+     "skills": [
+      "ponytail"
+     ],
      "next": "size",
      "more": [
-      "ponytail",
       "webapp-testing",
       "untangle-codebase",
       "zoom-out",
       "design-proof",
       "mcp-builder",
       "write-a-skill"
+     ]
+    },
+    "PC, server, data or automation": {
+     "skills": [
+      "ponytail"
+     ],
+     "next": "size",
+     "more": [
+      "resume-jobs",
+      "zoom-out",
+      "untangle-codebase",
+      "webapp-testing",
+      "mcp-builder",
+      "write-a-skill",
+      "find-skills"
      ]
     },
     "Only questions and texts": {
@@ -223,7 +294,6 @@
     "Small": {
      "skills": [
       "one-piece",
-      "ponytail",
       "good-habits",
       "ownership"
      ],
@@ -245,13 +315,13 @@
       "tools",
       "laziness",
       "planmode",
-      "second-check"
+      "second-check",
+      "plan-gaps"
      ]
     },
     "Medium": {
      "skills": [
       "one-piece",
-      "ponytail",
       "good-habits",
       "ownership",
       "planmode",
@@ -276,13 +346,13 @@
       "own-rules",
       "robustness",
       "generalize",
-      "tools"
+      "tools",
+      "plan-gaps"
      ]
     },
     "Big": {
      "skills": [
       "one-piece",
-      "ponytail",
       "good-habits",
       "ownership",
       "planmode",
@@ -308,7 +378,8 @@
       "switch",
       "find-skills",
       "video-sort",
-      "own-rules"
+      "own-rules",
+      "plan-gaps"
      ]
     }
    }

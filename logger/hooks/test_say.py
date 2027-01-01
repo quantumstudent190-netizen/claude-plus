@@ -14,7 +14,7 @@ for L in HAVE:
     # the card in this language: every click, several too, gives the English answers of the tree
     say.lang = lambda cwd="", L=L: L
     for k, q in Q.items():
-        way = {"what": [], "game": ["Game or 3D"], "design": ["Website or design"], "film": ["Film or music"], "program": ["Program or other"], "size": ["Film or music", "Song"], "others": ["Film or music", "Song", "Small"]}[k]; s = M.step({"answers": way})["next"]; assert s["ask"] == w[q["ask"]] and s["head"] == w[q["head"]]
+        way = {"what": [], "game": ["Game or 3D"], "model": ["Game or 3D", "3D, no game"], "design": ["Website or design"], "film": ["Film or music"], "program": ["Program or other"], "size": ["Film or music", "Song"], "others": ["Film or music", "Song", "Small"]}[k]; s = M.step({"answers": way})["next"]; assert s["ask"] == w[q["ask"]] and s["head"] == w[q["head"]]
         for n in range(1, len(s["options"]) + 1 if s["several"] else 2):
             for c in itertools.combinations(range(len(s["options"])), n):
                 for p in itertools.permutations(c): got = M.step({"answers": way, "said": ", ".join(s["options"][i] for i in p)}); en = [list(q["options"])[i] for i in c]; assert got["answers"] == [*way, en if n > 1 else en[0]], (L, k, p, got)

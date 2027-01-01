@@ -1,8 +1,14 @@
 # Changes
 
-## Not released yet
+## 3.6.0.1
 
 - New: `/send MESSAGE` sends a message directly. No question card opens and your answers on it stay as they are. Pictures and `@file` do not work in it. While Claude works, it goes in when Claude is done.
+- Films: the fast way is now the standard (skill `film-recipe`): twice as many moves in the same time, fewer words, music only. A new program, `mix.py`, fits a song to a film. Every video gets a song of its own.
+- New: the updater keeps your copy equal to the tested branch `main` instead of waiting for a release. Small things come in by themselves and no chat speaks of them (only a new first or second number is told); a change taken back on `main` leaves your PC too. A download that is not whole changes nothing, and a change that does not go in is tried three times at most, then by hand (`setup.py update`).
+- New: the card knows games of every engine, mods, pictures and logos, and work on the PC, a server, data or automations.
+- New: at the first message of a day Claude is told which skills and rules are your own, so they win over ours.
+- New: skill `plan-gaps`: a finished big thing is tried once, promise by promise, then everything is repaired in one go.
+- Better on a Claude Code you have changed a lot: a protected (read-only) settings file is named before anything is changed, a settings file that is a link stays a link, and Claude also writes down which of your own skills do the same job as one of ours, so that yours are used.
 
 ## 3.6.0
 

@@ -11,7 +11,7 @@
   away    {}                      why the person is not there: no sign of life, or a game; "" = they are there
   open    {sid}                   what is not done yet in this chat: goals and jobs. Only when both are empty Claude may talk
 Nothing is guessed: the lists stand in packs/tree.json."""
-import hashlib, itertools, json, os, re, sqlite3, sys, time
+import glob, hashlib, itertools, json, os, re, sqlite3, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
 import places, say, skill_list
 NOTEBOOK = os.environ.get("LOGGER_DB") or os.path.join(ROOT, "logger", "logger.db")
@@ -45,6 +45,7 @@ def tree():
     for n, labels in placed().items():
         for q in t["questions"].values():
             for l in labels:
+                l = "3D scene or render" if l == "Blender" else l      # its name up to 3.6
                 if l in q["options"] and n not in q["options"][l].get("more", []): q["options"][l].setdefault("more", []).append(n)
     return t
 
@@ -58,8 +59,44 @@ def homeless(cwd):
 def branches(): return [l for k, q in tree()["questions"].items() for l, o in q["options"].items() if k not in ("what", "others")]
 
 
+def some(names, room):
+    """as many names as fit into so many letters, then how many more there are"""
+    out = []
+    for n in names:
+        if len(", ".join([*out, n])) > room: break
+        out.append(n)
+    return ", ".join(out) + (f" and {len(names) - len(out)} more" if len(names) > len(out) else "")
+
+
+def yours():
+    """the person's own skills and rules, by name, with what changed since the last look; "" when they have none. Short: it stands before Claude once a day"""
+    C = os.path.join(os.path.dirname(ROOT), ".claude"); seen = os.path.join(ROOT, "own-seen.json"); now = {}
+    def mark(f):
+        with open(f, "rb") as h: return hashlib.sha256(h.read()).hexdigest()[:16]
+    def add(name, f):
+        try: now[name] = mark(f)
+        except OSError: pass      # one that cannot be read is left out, the others count
+    root = glob.escape(C)
+    for f in glob.glob(os.path.join(root, "skills", "*", "SKILL.md")): add("skill " + os.path.basename(os.path.dirname(f)), f)
+    for f in [os.path.join(C, "CLAUDE.md"), *glob.glob(os.path.join(root, "rules", "**", "*.md"), recursive=True)]:
+        if os.path.isfile(f): add(os.path.relpath(f, C).replace(os.sep, "/"), f)
+    try:
+        with open(seen, encoding="utf-8") as h: was = json.load(h)
+        if not isinstance(was, dict): was = None
+    except (OSError, ValueError): was = None
+    t = f"{seen}.{os.getpid()}"
+    with open(t, "w", encoding="utf-8") as h: json.dump(now, h)
+    patient(lambda: os.replace(t, seen))
+    if not now: return ""
+    skills, rules = sorted(n[6:] for n in now if n.startswith("skill ")), sorted(n for n in now if not n.startswith("skill "))
+    new = sorted(n for n, h in now.items() if was is not None and was.get(n) != h)
+    return "\n".join(["The person's own skills and rules win over Claude+: where one of theirs does the same job as one of ours, use theirs.",
+        *([f"Their skills: {some(skills, 450)}."] if skills else []), *([f"Their rules (in ~/.claude): {some(rules, 200)}."] if rules else []),
+        *([f"New or changed since the last look: {some(new, 200)}. Take it in with the skill own-rules, after what they asked."] if new else [])])
+
+
 def daily(e):
-    """a file for each day, made by exactly one chat: the first one. Nothing new: not a word"""
+    """a file for each day, made by exactly one chat: the first one. It brings the person's own skills and rules, and the skills that are new"""
     d = os.path.join(ROOT, "days"); os.makedirs(d, exist_ok=True); today = time.strftime("%Y-%m-%d")
     try: os.close(os.open(os.path.join(d, today), os.O_CREAT | os.O_EXCL))
     except FileExistsError: return {"say": ""}
@@ -70,7 +107,9 @@ def daily(e):
     F = skill_list.short(skill_list.files(e.get("cwd", ""))); lost = sorted(n for n in placed() if n not in F)
     say = [f"First message of the day: {len(new)} skills on this PC have no place in the questions of the card yet, so they are never brought along. In one go, before the work: give each the branches it helps with, by the command place \"SKILL, SKILL\" \"BRANCH, BRANCH\". For every job: Small, Medium, Big. The branches: {', '.join(branches())}. The skills:", *(f"- {n}: {w}" for n, w in sorted(new.items()))] if new else []
     if lost: say.append("These have a place in the tree but are not on this PC any more: " + ", ".join(lost) + ".")
-    return {"say": "\n".join(say)}
+    try: own = yours()
+    except Exception: own = ""      # never the reason that the rest is lost
+    return {"say": "\n".join([*(["First message of the day."] if own and not new else []), *say, *([own] if own else [])])}
 
 
 def place(e):
@@ -130,6 +169,7 @@ def answers(e):
     try:
         a = json.loads(patient(lambda: open(f, "rb").read()))["answers"]
         if picked(a) is not None: return {"answers": a}
+        if isinstance(a, list) and a[:1] == ["Game or 3D"]: return {"answers": None}      # the game and 3D questions of an older version: asked again, no damage
     except (ValueError, KeyError, TypeError): pass
     os.replace(f, f + ".bad"); return {"answers": None, "error": f"the saved answers of this project could not be read; kept as {f}.bad"}
 

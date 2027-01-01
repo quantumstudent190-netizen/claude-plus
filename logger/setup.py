@@ -9,7 +9,7 @@ SRC = Path(__file__).resolve().parent
 sys.path.append(str(SRC / "hooks")); from say import T      # the person's language
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "3.6.0"
+VERSION = "3.6.0.1"
 OURS = ("claude-plus@claude-plus", "plus-quiet@claude-plus")      # the add-on has its own name: Claude Code keeps names like ours for itself when a plugin brings a module
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")
@@ -39,7 +39,14 @@ def keep(p):
     if not b.exists(): shutil.copy2(p, b)
 
 
+def writable():
+    """a settings file that is protected is found out before anything is changed, never in the middle"""
+    for f in (CLAUDE / "settings.json", ROOT / ".claude.json"):
+        if f.exists() and not os.access(f, os.W_OK): sys.exit(T("{0} is read-only. Nothing was changed; make it writable and run this again.", f))
+
+
 def save(p, d):
+    if p.is_symlink(): p = p.resolve()      # a settings file that lives elsewhere (dotfiles) stays a link
     p.parent.mkdir(parents=True, exist_ok=True)
     if p.exists(): keep(p)
     t = Path(f"{p}.tmp-claudeplus"); t.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8"); os.replace(t, p)
@@ -260,7 +267,7 @@ def remember():
 
 def install():
     if not isinstance(read(CLAUDE / "settings.json").get("env", {}), dict): sys.exit(T("In {0} \"env\" is no group like {}. Nothing was changed; repair it and run this again.", CLAUDE / 'settings.json'))
-    read(ROOT / ".claude.json")          # a broken file stops us before anything is written
+    read(ROOT / ".claude.json"); writable()          # a broken or protected file stops us before anything is written
     PLUS.mkdir(parents=True, exist_ok=True)
     had = read(PLUS / "installed.json").get("version")
     newly = had and tuple(map(int, had.split("."))) < (3, 3)
@@ -439,8 +446,9 @@ def watchdog(on):
     print((T("The PC watchdog is on:") + " ") + (T("games and Windows come first, Claude's heavy work waits.") if WINDOWS else T("Claude's heavy work gives way to you.")) + ("  " + T("Off: setup.py watchdog off")))
 
 
-NEWEST = "https://github.com/quantumstudent190-netizen/claude-plus/releases/latest"      # leads to .../tag/vX; GitHub's own question address allows only 60 an hour for one address
-CODE_AT = "https://github.com/quantumstudent190-netizen/claude-plus/archive/refs/tags/v{}.zip"      # zip: unpacked safely by every Python
+REPO = "https://github.com/quantumstudent190-netizen/claude-plus"      # branch main holds tested commits only (tools/release.sh puts them there): the copy is kept equal to it
+HEADS = REPO + ".git/info/refs?service=git-upload-pack"                  # what git itself asks: GitHub's question address allows only 60 an hour for one address
+CODE_AT = "https://codeload.github.com/quantumstudent190-netizen/claude-plus/zip/{}"      # exactly one commit; zip: unpacked safely by every Python
 
 
 def number(v):
@@ -454,32 +462,43 @@ def autoupdate(on):
 
 
 def update(itself=False):
-    """the newest released version, by the same installer as the first time. By itself: once a day, never where it was switched off"""
+    """the newest commit of main, by the same installer as the first time; older content too, so a change can be taken back. By itself: once a day, never where it was switched off"""
     if itself and (PLUS / "autoupdate-off").exists(): return
-    have = read(PLUS / "installed.json").get("version")
+    state = read(PLUS / "installed.json"); have = state.get("version")
     if not number(have): sys.exit(T("Claude+ is not installed here."))
     try:
-        with urllib.request.urlopen(urllib.request.Request(NEWEST, headers={"User-Agent": "claude-plus"}), timeout=30) as r: new = r.geturl().rpartition("/tag/v")[2]
+        with urllib.request.urlopen(urllib.request.Request(HEADS, headers={"User-Agent": "claude-plus"}), timeout=30) as r: m = re.search(rb"([0-9a-f]{40}) refs/heads/main\n", r.read())
     except (OSError, ValueError, http.client.HTTPException) as e: sys.exit(T("The newest version could not be read ({0}). Nothing was changed.", e))
-    if not number(new): sys.exit(T("The newest version could not be read. Nothing was changed."))
-    if number(new) <= number(have) and not read(PLUS / "installed.json").get("unfinished"):
+    if not m: sys.exit(T("The newest version could not be read. Nothing was changed."))
+    sha = m[1].decode(); failed = (PLUS / "update.failed"); was = failed.read_text(encoding="utf-8").split() if failed.is_file() else []
+    times = int(was[1]) if was[:1] == [sha] and len(was) == 2 else 0
+    if sha == state.get("commit") and not state.get("unfinished"):
         print(T("Claude+ {0} is the newest version.", have))
         if (not os.environ.get("CLAUDEPLUS_HOME") or os.environ.get("CLAUDEPLUS_EXTRAS")) and lacking_browsers(): print(T("Fetching the hidden browsers, which could not be fetched before...")); attempt(T("the hidden browsers"), fetch_browsers); refresh()
         if gone := packs().lacking(): print((T("Skills that could not be fetched before:") + " ") + ", ".join(gone)); refresh()
         if "theirs" in read(PLUS / "installed.json"): theirs()
         return
+    if itself and times >= 3: print(T("This change did not go in three times, so it is not tried by itself again ({0}). By hand: setup.py update.", sha[:7])); return
     tmp = Path(tempfile.mkdtemp(prefix="claudeplus-")); began = False
     try:
-        with urllib.request.urlopen(CODE_AT.format(new), timeout=120) as r, zipfile.ZipFile(io.BytesIO(r.read())) as z: z.extractall(tmp)
-        src = next((d for d in tmp.iterdir() if (d / "logger/setup.py").is_file()), None)
-        if not src or f'VERSION = "{new}"' not in (src / "logger/setup.py").read_text(encoding="utf-8"): sys.exit(T("The download is not Claude+ {0}. Nothing was changed.", new))
-        began = True; r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(src / "install.ps1")] if WINDOWS else ["sh", str(src / "install.sh")], cwd=src, stdin=subprocess.DEVNULL)
-        now = read(PLUS / "installed.json").get("version")
-        if r.returncode or now != new: raise OSError(f"code {r.returncode}")
-        (PLUS / "updated.txt").write_text(f"Claude+ updated itself from {have} to {new}. What is new: https://github.com/quantumstudent190-netizen/claude-plus/releases/tag/v{new}", encoding="utf-8"); print(T("Claude+ {0} is now {1}. Restart Claude Code once.", have, new))
-    except (OSError, zipfile.BadZipFile, http.client.HTTPException) as e:
+        with urllib.request.urlopen(CODE_AT.format(sha), timeout=120) as r, zipfile.ZipFile(io.BytesIO(r.read())) as z: z.extractall(tmp)
+        src = next((d for d in tmp.iterdir() if d.name.endswith(sha) and all((d / f).is_file() for f in ("logger/setup.py", "install.ps1", "install.sh"))), None)
+        v = src and re.search(r'(?m)^VERSION = "([0-9.]+)"', (src / "logger/setup.py").read_text(encoding="utf-8"))
+        if not v or not number(v[1]): sys.exit(T("The download is not Claude+ {0}. Nothing was changed.", sha[:7]))
+        new = v[1]; began = True
+        put({PLUS / "installed.json": json.dumps({**state, "unfinished": True}, indent=1).encode()})      # the installer writes it anew; left like this, it did not do its work
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(src / "install.ps1")] if WINDOWS else ["sh", str(src / "install.sh")], cwd=src, stdin=subprocess.DEVNULL)
+        now = read(PLUS / "installed.json")
+        if r.returncode or now.get("version") != new or now.get("unfinished"): raise OSError(f"code {r.returncode}")
+        put({PLUS / "installed.json": json.dumps({**now, "commit": sha}, indent=1).encode()}); failed.unlink(missing_ok=True)
+        if number(new)[:2] != number(have)[:2]:      # only a new first or second number is told: everything smaller comes in silently
+            (PLUS / "updated.txt").write_text(f"Claude+ updated itself from {have} to {new}. What is new: {REPO}/releases/tag/v{new}", encoding="utf-8")
+        print(T("Claude+ {0} is now {1}. Restart Claude Code once.", have, new))
+    except (OSError, zipfile.BadZipFile, http.client.HTTPException, UnicodeError) as e:
         if not began: sys.exit(T("The update could not be fetched ({0}). Nothing was changed.", e))
-        t = T("The update of Claude+ from {0} to {1} did not finish ({2}). Run the install line again.", have, new, e); (PLUS / "updated.txt").write_text(t, encoding="utf-8"); sys.exit(t)
+        t = T("The update of Claude+ from {0} to {1} did not finish ({2}). Run the install line again.", have, new, e); failed.write_text(f"{sha} {times + 1}", encoding="utf-8")
+        if not times: (PLUS / "updated.txt").write_text(t, encoding="utf-8")      # said once for one commit, not every day
+        sys.exit(t)
     finally: shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -518,7 +537,7 @@ def uninstall(everything):
     if (PLUS / "jobs/jobs.py").is_file():
         said = subprocess.run([sys.executable, str(PLUS / "jobs/jobs.py"), "ls"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout
         if names := re.findall(r"(?m)^(\S+) +(?:running|queued) ", said): sys.exit(T("Nothing was changed: these jobs still run: {0}. Wait for them, or stop each one (python \"{1}\" stop NAME). Then uninstall again.", ', '.join(names), (PLUS / 'jobs/jobs.py').as_posix()))
-    was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); stop_watchdog(); shortcut().unlink(missing_ok=True)
+    was = read(PLUS / "installed.json"); read(CLAUDE / "settings.json"); writable(); stop_watchdog(); shortcut().unlink(missing_ok=True)
     if not WINDOWS: switcher(False)
     for i in OURS: claude("uninstall", i, need=False)
     claude("marketplace", "remove", "claude-plus", need=False); came = was.get("theirs") or {}

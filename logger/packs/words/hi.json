@@ -16,7 +16,6 @@
  "Program or other": "प्रोग्राम या कुछ और",
  "Roblox": "Roblox",
  "3D on a website": "वेबसाइट पर 3D",
- "Blender": "Blender",
  "Simple 3D model": "सरल 3D मॉडल",
  "Website": "वेबसाइट",
  "App window": "ऐप विंडो",
@@ -686,5 +685,14 @@
  "no commands in this chat": "इस चैट में कोई कमांड नहीं",
  "MESSAGE": "संदेश",
  "Sends your message directly: no question card opens, your answers on it stay as they are": "आपका संदेश सीधे भेजता है: कोई प्रश्न कार्ड नहीं खुलता, उस पर आपके जवाब वैसे ही रहते हैं",
- "Not sent: {0}": "नहीं भेजा गया: {0}"
+ "Not sent: {0}": "नहीं भेजा गया: {0}",
+ "3D scene or render": "3D सीन या रेंडर",
+ "3D, no game": "3D, कोई गेम नहीं",
+ "Mod for a game": "किसी गेम का mod",
+ "Other game": "कोई और गेम",
+ "PC, server, data or automation": "PC, सर्वर, डेटा या ऑटोमेशन",
+ "Picture or logo": "तस्वीर या लोगो",
+ "What kind of 3D?": "किस तरह का 3D?",
+ "This change did not go in three times, so it is not tried by itself again ({0}). By hand: setup.py update.": "यह बदलाव तीन बार नहीं लग पाया, इसलिए अब यह अपने आप नहीं आज़माया जाएगा ({0})। हाथ से: setup.py update.",
+ "{0} is read-only. Nothing was changed; make it writable and run this again.": "{0} सिर्फ़ पढ़ने के लिए है। कुछ नहीं बदला गया; इसे लिखने योग्य बनाकर दोबारा चलाएँ।"
 }

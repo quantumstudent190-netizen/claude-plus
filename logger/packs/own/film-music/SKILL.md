@@ -16,6 +16,8 @@ Write one line for each, from the script and the real scenes:
 - **The turn**: the one moment everything leads to, and what is wrong just before it.
 - **How much there is to read.** Much text = fewer notes and no singing under it; the beat goes on.
 
+**Every video gets a song of its own** in a style no earlier film had. The release film and the feature film of one version never share a song.
+
 **First choice for a film: simply a cool, fast song.** Its beat is the speed of the picture: the film moves on that beat, never a slow song under a film that waits for it. A film made with the kit of film-recipe takes the song's tempo as one number: `BPM` in its `src/core.js`. Music and movement share one speed.
 
 ## 2. Pick the family

@@ -11,7 +11,7 @@ WANT = {
  "music": ("Songs and music theory in Python", {"kennethreitz/pytheory-skill": "*"}),
  "web3d": ("3D web pages and quick 3D models", {"MengTo/Skills": ["build-threejs-scroll-worlds"]}),
 }
-OWN = {"design": ["design-proof", "visual-critic"], "video": ["film-music", "epic-edit", "make-music", "release-video", "film-recipe", "film-series", "morph-promo", "video-sort", "visual-critic"], "music": ["make-music", "film-music"], "web3d": ["photoreal-threejs", "quick-3d"], "roblox": ["roblox-game-foundations", "roblox-stylized-world"]}      # ours, in the folder own
+OWN = {"design": ["design-proof", "visual-critic"], "code": ["plan-gaps"], "video": ["film-music", "epic-edit", "make-music", "release-video", "film-recipe", "film-series", "morph-promo", "video-sort", "visual-critic"], "music": ["make-music", "film-music"], "web3d": ["photoreal-threejs", "quick-3d"], "roblox": ["roblox-game-foundations", "roblox-stylized-world"]}      # ours, in the folder own
 PROGRAM = {"video": {"claude-real-video": ["claude-real-video[whisper]==0.10.7", "claude_real_video"]}}      # skill: what pip installs, and how Python starts it; the skill is taken from the same version
 SHORT = ("blender", "roblox", "music")      # big collections with telling names: a short line each
 KIND = [("Apache", "Apache-2.0"), ("Attribution 4.0", "CC-BY-4.0"), ("MIT License", "MIT"), ("Permission is hereby granted", "MIT")]
