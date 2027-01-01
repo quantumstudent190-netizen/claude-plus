@@ -2,6 +2,7 @@
 
 ## 3.6.0.1
 
+- New: cloud sync. `cloud.py push` copies your setup into your own private GitHub repo; a cloud session started with that repo has it from its first message. Sign-ins, keys and chats never come along. See [Cloud sessions](README.md#cloud-sessions).
 - New: `/send MESSAGE` sends a message directly. No question card opens and your answers on it stay as they are. Pictures and `@file` do not work in it. While Claude works, it goes in right after the step under way. It shows once in the chat.
 - Every slash command of Claude+ acts at once, also while Claude works. Before, all but `/send` waited for the end of the round. What a command tells Claude goes into the running round.
 - The question card knows more kinds of work. Other games: Unity or Godot, Unreal, browser or phone, own code. Also new: parts for 3D printing, voice or sounds, four kinds each of website, film and new program, and for a PC, server, data or automation. Answers you gave before still hold.

@@ -107,6 +107,22 @@ Claude+ treats Claude itself as the one who wants to get around it: whatever tou
 | CodeGraph | finds its way in big code | an MCP server from npm |
 | `blender-mcp`, `windows-computer-use-mcp` | Blender, and windows of other programs | MCP servers, run with `uvx NAME` |
 
+## Cloud sessions
+
+Your whole setup in a cloud session of Claude Code: skills, rules, helpers, hooks, memory, goals and the commands of Claude+. The session goes on when your PC is off.
+
+1. On the PC: `python "$HOME/.claude-plus/cloud/cloud.py" push`. It copies your setup into your own **private** GitHub repo `claude-setup` (made the first time; a public repo is refused). Needed: GitHub's program `gh`, signed in.
+2. Start a cloud session and pick the repo `claude-setup`. The setup goes in by itself. Then say which project goes on.
+3. After a change on the PC: `push` again. New sessions then have it.
+
+**What never comes along:** sign-ins, cookies, key files, old chats, and every text that looks like a key or a password (`push` counts them; `setup.json` in the repo names them). Your list of allowed tools and the permission mode stay on the PC too: you choose them anew in the cloud.
+
+**Good to know**
+- What you change in the cloud does not come back to the PC, except what is pushed to the project.
+- A cloud machine pauses after some minutes without work and can be thrown away later. Only what is pushed is safe.
+- Windows programs, Roblox and Blender need your PC. Claude Code can reach it from the cloud: Claude app, Settings, Claude Code, Remote Control, **Let cloud sessions use this computer**. Anthropic is still bringing this to Windows step by step.
+- It has run in real cloud sessions with one setup only. Commands, goals and both browsers in the cloud: not proved yet.
+
 ## Skill packs
 
 All packs are on after an install, so every PC works the same way. Skills that belong together share one line in every chat: 132 skills take 23. The others lie whole inside them as parts (`parts/NAME/GUIDE.md`), and Claude still finds each by its name. A pack you do not need can go: `python "$HOME/.claude-plus/setup.py" pack off roblox`, then restart Claude Code once. An update keeps your choice.
