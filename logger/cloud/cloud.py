@@ -4,7 +4,7 @@ cloud.py out FOLDER      on the PC: only the copy, into FOLDER (a git folder kee
 cloud.py seen            on the PC, every 5 minutes by the watchdog: notes the time at the repo, so that the cloud knows the PC is on;
                          and every 30 minutes a push by itself. Only after your own first push. How it went: ~/.claude/cloud/last.txt
 cloud.py pc              in the cloud: is the PC on?
-cloud.py check           runs every command, hook and tool server of the setup once and says what works on this machine
+cloud.py check           in the cloud: runs every command, hook and tool server of the setup once and says what works there
 cloud.py in FOLDER       in the cloud: puts it into the home folder there, with the paths of that machine
 Only what stands in TAKE goes along, and only text files: sign-ins, cookies, keys, data bases and chats cannot slip in."""
 import hashlib, io, json, os, re, shutil, sqlite3, subprocess, sys, tarfile, time, urllib.request
@@ -185,6 +185,7 @@ def pc():
 
 def check():
     """each piece is taken from the setup itself, so none can be forgotten. Commands that need words or change something are only looked up"""
+    if os.environ.get("CLAUDE_CODE_REMOTE") != "true": sys.exit("This check is for a cloud session: it starts every hook, and on a PC they would act on real chats.")
     bad = []; say = lambda ok, name, why="": (print(("ok      " if ok else "FAILED  ") + name + (": " + why.strip().replace("\n", " ")[-200:] if why and not ok else ""), flush=True), ok or bad.append(name))
     def run(cmd, text="{}", shell=False):
         try: r = subprocess.run(cmd, input=text, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, shell=shell); return r.returncode, r.stdout, r.stderr
@@ -195,7 +196,7 @@ def check():
         code, text, err = run([sys.executable, str(c), "list"]); say(code == 0, "the list of commands", err)
         sys.path.insert(0, str(c.parent)); import commands
         for n, (_, _, least, _, prog, _) in commands.C.items():
-            if least or not prog or n == "account": print(f"only looked up  /{n}"); continue
+            if least or not prog or n in ("account", "backup"): print(f"only looked up  /{n}"); continue
             code, _, err = run([sys.executable, str(c), "run", n, "cloud-check"], ""); say(code == 0, f"/{n}", err)
     f = HOME / ".claude/settings.json"; s = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     for cmd in sorted({h["command"] for g in s.get("hooks", {}).values() for x in g for h in x["hooks"] if h.get("command")}): code, _, err = run(cmd, shell=True); say(code in (0, 2) and "Traceback" not in err, "hook " + " ".join(re.findall(r"[\w.-]+\.(?:py|sh|js)(?: \w+)?", cmd))[-80:], err)
