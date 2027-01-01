@@ -3,18 +3,21 @@ cloud.py push [REPO]     on the PC: copies the setup into your own PRIVATE repo 
 cloud.py out FOLDER      on the PC: only the copy, into FOLDER (a git folder keeps its .git)
 cloud.py in FOLDER       in the cloud: puts it into the home folder there, with the paths of that machine
 Only what stands in TAKE goes along, and only text files: sign-ins, cookies, keys, data bases and chats cannot slip in."""
-import json, os, re, shutil, subprocess, sys
+import hashlib, io, json, os, re, shutil, sqlite3, subprocess, sys, tarfile, urllib.request
 from pathlib import Path
 HOME = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
 # folder under the home folder, and how deep: "**" = everything in it, "*" = only the files right there
-TAKE = [(".claude", n) for n in ("CLAUDE.md", "GUIDE.md", "MEMORY-MAP.md")] + [(f".claude/{d}", "**") for d in ("rules-on-demand", "claude-plus", "agents", "commands", "output-styles", "skills", "hooks", "packs", "plus", "launch-watch")] \
+TAKE = [(".claude", n) for n in ("CLAUDE.md", "GUIDE.md", "MEMORY-MAP.md")] + [(f".claude/{d}", "**") for d in ("rules-on-demand", "claude-plus", "agents", "commands", "output-styles", "skills", "hooks", "packs", "plus", "launch-watch", "tools")] \
      + [(f".claude/{d}", "*") for d in ("logger", "mind", "improve", "jobs", "kaggle", "watchdog")] + [(".claude-plus", "**")]
 TEXT = {".md", ".py", ".json", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".sh", ".txt", ".html", ".css", ".toml", ".yml", ".yaml", ".csv", ".svg", ".glsl", ".lua", ".luau"}
-SKIP = {"node_modules", "__pycache__", ".git", "synced", "out", "backups", "python", "node", "browser", "model", "live", "quiet-live"}
-STATE = re.compile(r"(^|/)(door|live|registry|issues|seen|state|containers-\w+|installed|heavy|cookies?|credentials?|secrets?|tokens?)\.json$|\.(key|pem|log|db)$|(^|/)\.env|private-words|PERMANENT\.md$|(keys|recovery)[\w-]*\.md$", re.I)
+SKIP = {"node_modules", "__pycache__", ".git", "synced", "out", "backups", "python", "node", "browser", "model", "live", "quiet-live", "venv", ".venv", "site-packages", "realbrowser", "gunwale-profiles", "net-history", "brain-lab"}
+STATE = re.compile(r"(^|/)(door|live|registry|issues|seen|state|containers-\w+|installed|heavy|cookies?|credentials?|secrets?|tokens?)\.json$|\.(key|pem|log|db)$|(^|/)\.env|private-words|(^|/)token\.\w+$|PERMANENT\.md$|(keys|recovery)[\w-]*\.md$", re.I)
 SECRET = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----\s*[A-Za-z0-9+/]{20}|\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|xox[abprs]-[\w-]{12,}|AKIA[0-9A-Z]{16}|AIza[\w-]{35}|ya29\.[\w-]{20,}|KGAT_\w{16,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36}|[sr]k_live_\w{16,})"
                     r"""|(?i:\b(?:password|passwd|secret|api_?key|access_?token|auth_?token|cookie)\b["']?\s*[:=]\s*["'][^"'\s{}<>$%]{8,}["'])""")
-LIMIT = 2_000_000
+LIMIT = 12_000_000
+# the reading browser for this machine: the same file as in setup.py (test_cloud.py compares)
+OBSCURA = ("https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-linux.tar.gz", "c96b3997f6a9993b113d3f680d4c0799583dace51bc6329803b34d9ec9c71b25")
+OB = "/root/.claude/tools/obscura/obscura"
 
 
 def files():
@@ -39,8 +42,61 @@ def settings():
 def servers():
     """own tool servers: those with a Python or node program can run anywhere, a Windows program needs the PC"""
     p = HOME / ".claude.json"; all_ = json.loads(p.read_text(encoding="utf-8-sig")).get("mcpServers", {}) if p.exists() else {}
-    there = {n: {k: v for k, v in c.items() if k not in ("headers",)} for n, c in all_.items() if c.get("type", "stdio") != "stdio" or re.search(r"(^|[\\/])(python3?|node|npx|uvx)(\.exe)?$", str(c.get("command", "")), re.I)}
+    for c in all_.values():
+        if re.search(r"(^|[\\/])obscura(\.exe)?$", str(c.get("command", "")), re.I): c["command"] = OB
+    there = {n: {k: v for k, v in c.items() if k not in ("headers",)} for n, c in all_.items() if c.get("type", "stdio") != "stdio" or re.search(r"(^|[\\/])(python3?|node|npx|uvx|obscura)(\.exe)?$", str(c.get("command", "")), re.I)}
     return there, sorted(set(all_) - set(there))
+
+
+def notebook(to):
+    """goals and standing facts of the notebook as text. A row that speaks of a password or holds a key stays here"""
+    rows = {}
+    for d in (".claude", ".claude-plus"):
+        p = HOME / d / "logger/logger.db"
+        if not p.exists(): continue
+        c = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True)
+        for t in ("goals", "state"):
+            try: q = c.execute(f"SELECT * FROM {t}")
+            except sqlite3.OperationalError: continue
+            names = [x[0] for x in q.description]
+            rows[t] = [names] + [list(r) for r in q if not SECRET.search(x := " ".join(map(str, r))) and not re.search(r"(?i)passw|senha|passwort|recovery code", x) and not (t == "state" and r[0] in ("account", "timer"))]
+        c.close(); (to / "notebook.json").write_text(json.dumps({"place": f"{d}/logger/logger.db", "rows": rows}, ensure_ascii=False), encoding="utf-8", newline="\n"); return
+
+
+def open_notebook(frm, was):
+    """into the notebook of this machine, as long as that has no goals of its own"""
+    f = frm / "notebook.json"
+    if not f.exists(): return
+    d = json.loads(f.read_text(encoding="utf-8")); p = HOME / d["place"]; prog = p.parent / "logger.py"
+    if prog.exists(): subprocess.run([sys.executable, str(prog), "goals"], capture_output=True, timeout=60, stdin=subprocess.DEVNULL)      # it makes its own tables
+    if not p.exists(): return
+    c = sqlite3.connect(p, timeout=20)
+    with c:
+        if not c.execute("SELECT count(*) FROM goals").fetchone()[0]:
+            for t, (names, *rows) in d["rows"].items(): c.executemany(f"INSERT OR IGNORE INTO {t} ({','.join(names)}) VALUES ({','.join('?' * len(names))})", [[here(x, was) if isinstance(x, str) else x for x in r] for r in rows])
+    c.close()
+
+
+def tools():
+    """in the cloud, beside the first round: what the tools need on this machine. Each piece alone: one that fails is written down and stops no other"""
+    log = open(HOME / ".claude/cloud-tools.log", "w", encoding="utf-8")
+    def one(name, f):
+        try: f(); print(name, "ok", file=log, flush=True)
+        except Exception as e: print(name, "FAILED", str(e)[:300], file=log, flush=True)
+    def run(*a, **k):
+        r = subprocess.run(a, capture_output=True, text=True, timeout=240, stdin=subprocess.DEVNULL, **k)
+        if r.returncode: raise OSError(r.stderr[-300:])
+    def obscura():
+        data = urllib.request.urlopen(OBSCURA[0], timeout=120).read()
+        if hashlib.sha256(data).hexdigest() != OBSCURA[1]: raise OSError("not the file we checked")
+        with tarfile.open(fileobj=io.BytesIO(data)) as t: t.extractall(Path(OB).parent, filter="data")
+        if not Path(OB).exists(): raise OSError("the download holds no obscura")
+    for p in sorted((HOME / ".claude/tools").glob("*/package-lock.json")): one(p.parent.name, lambda: run("npm", "ci", "--no-fund", "--no-audit", cwd=p.parent))
+    one("obscura", obscura)
+    if (HOME / ".claude-plus/setup.py").exists(): one("browsers of Claude+", lambda: run(sys.executable, str(HOME / ".claude-plus/setup.py"), "browser", "on"))
+    (HOME / ".claude/cloud-tools").write_text("1")      # the servers wait for it
+    for m in ("psutil", "kaggle", "claude-real-video"): one(m, lambda: run(sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", m))
+    log.close()
 
 
 def out(to):
@@ -52,12 +108,12 @@ def out(to):
         if SECRET.search(text): left.append(f"{rel}: looks like a key or password"); return
         f = new / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text, encoding="utf-8", newline="\n"); n += 1; size += len(text)
     for f, rel in files():
-        if f.stat().st_size > LIMIT: left.append(f"{rel}: over 2 MB"); continue
+        if f.stat().st_size > LIMIT: left.append(f"{rel}: over 12 MB"); continue
         try: put(rel, f.read_bytes().decode("utf-8-sig").replace("\r\n", "\n"))
         except UnicodeDecodeError: left.append(f"{rel}: no plain text")
     there, pc = servers(); put(".claude/settings.json", json.dumps(settings(), indent=1, ensure_ascii=False)); put(".claude.json", json.dumps({"mcpServers": there}, indent=1, ensure_ascii=False))
     shutil.rmtree(body, ignore_errors=True); new.rename(body)
-    was = {"home": HOME.as_posix(), "python": Path(sys.executable).as_posix()}; start(to, body, was, there)
+    was = {"home": HOME.as_posix(), "python": Path(sys.executable).as_posix()}; start(to, body, was, there); notebook(to)
     (to / "setup.json").write_text(json.dumps({"home": HOME.as_posix(), "python": Path(sys.executable).as_posix(), "files": n, "left out": left, "servers that need the PC": pc}, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
     shutil.copy2(__file__, to / "cloud.py"); print(f"{n} files, {size / 1e6:.1f} MB. Left out: {len(left)}. Need the PC: {', '.join(pc) or 'none'}"); return left
 
@@ -70,11 +126,12 @@ def start(to, body, was, there):
         if not h.exists() or "modules" not in json.loads(h.read_text(encoding="utf-8")): continue
         d = to / "addons" / p.parent.parent.name; mods.append(d.name)
         for f in p.parent.parent.rglob("*"):
-            if f.is_file(): t = d / f.relative_to(p.parent.parent); t.parent.mkdir(parents=True, exist_ok=True); t.write_text(here(f.read_text(encoding="utf-8"), was, "/root", "python3"), encoding="utf-8", newline="\n")
+            if f.is_file(): t = d / f.relative_to(p.parent.parent); t.parent.mkdir(parents=True, exist_ok=True); t.write_text(here(f.read_text(encoding="utf-8"), was, "/root", f"/home/user/{to.name}/wait"), encoding="utf-8", newline="\n")
+    (to / "wait").write_text("#!/bin/sh\n# an add-on can be quicker than the files it needs\ni=0; while [ ! -e /root/.claude/cloud-ready ] && [ $i -lt 150 ]; do sleep 0.1; i=$((i+1)); done; exec python3 \"$@\"\n", encoding="utf-8", newline="\n")
     def put(name, d): f = to / name; f.parent.mkdir(exist_ok=True); f.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
     put(".claude/settings.json", {**({"env": {"CLAUDE_CODE_PLUGIN_DIRS": ":".join(f"/home/user/{to.name}/addons/{m}" for m in mods)}} if mods else {}),
         "hooks": {"SessionStart": [{"hooks": [{"type": "command", "timeout": 120, "command": '[ "$CLAUDE_CODE_REMOTE" != true ] || python3 "$CLAUDE_PROJECT_DIR/cloud.py" in "$CLAUDE_PROJECT_DIR"'}]}]}})
-    wait = "i=0; while [ ! -e /root/.claude/cloud-ready ] && [ $i -lt 90 ]; do sleep 1; i=$((i+1)); done; exec \"$@\""      # a server starts before its files are there
+    wait = "i=0; while [ ! -e /root/.claude/cloud-tools ] && [ $i -lt 90 ]; do sleep 1; i=$((i+1)); done; exec \"$@\""      # a server starts before its files are there
     put(".mcp.json", {"mcpServers": {n: {**c, "command": "sh", "args": ["-c", wait, "sh", *[here(str(x), was, "/root", "python3") for x in [c["command"], *c.get("args", [])]]]} if "command" in c else c for n, c in there.items()}})
 
 
@@ -89,7 +146,7 @@ def push(name="claude-setup"):
     if see.stdout.strip() != "true": sys.exit(f"{repo} is not private. Nothing was sent.")
     if not (d / ".git").exists(): d.parent.mkdir(parents=True, exist_ok=True); r = sh("gh", "repo", "clone", repo, str(d)); r.returncode and sys.exit(r.stderr)
     out(d); g = lambda *a: sh("git", "-C", str(d), "-c", "user.name=claude-plus", "-c", "user.email=claude-plus@users.noreply.github.com", "-c", "core.autocrlf=false", *a)
-    g("add", "-A"); new = g("commit", "-qm", "The setup of my PC").returncode == 0
+    g("add", "-A"); g("add", "--chmod=+x", "wait"); new = g("commit", "-qm", "The setup of my PC").returncode == 0
     if (r := g("push", "-q", "origin", "HEAD:main")).returncode: sys.exit(r.stderr)
     print(f"{repo} (private) is up to date." + ("" if new else " Nothing had changed."))
 
@@ -110,7 +167,8 @@ def in_(frm):
             old = json.loads(t.read_text(encoding="utf-8")) if t.exists() else {}; text = json.dumps(join(old, json.loads(text)), indent=1, ensure_ascii=False)
         t.parent.mkdir(parents=True, exist_ok=True); tmp = t.with_name(t.name + ".new"); tmp.write_text(text, encoding="utf-8", newline="\n"); os.replace(tmp, t); n += 1
         if t.suffix == ".sh": t.chmod(0o755)
-    (HOME / ".claude/cloud-ready").write_text("1")
+    open_notebook(frm, was); first = not (HOME / ".claude/cloud-ready").exists(); (HOME / ".claude/cloud-ready").write_text("1")
+    if first and os.environ.get("CLAUDE_CODE_REMOTE") == "true": subprocess.Popen([sys.executable, str(frm / "cloud.py"), "tools"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not shutil.which("python") and os.name != "nt": (Path("/usr/local/bin/python")).symlink_to(sys.executable)
     print(f"{n} files are in place under {HOME}"); return n
 
@@ -124,5 +182,5 @@ def join(a, b):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if not a or a[0] not in ("push", "out", "in") or len(a) != 2 and not (a[0] == "push" and len(a) == 1): sys.exit(__doc__)
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); {"push": push, "out": out, "in": in_}[a[0]](*a[1:])
+    if not a or a[0] not in ("push", "out", "in", "tools") or len(a) != (1 if a[0] == "tools" else 2) and not (a[0] == "push" and len(a) == 1): sys.exit(__doc__)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); {"push": push, "out": out, "in": in_, "tools": tools}[a[0]](*a[1:])

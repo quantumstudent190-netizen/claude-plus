@@ -11,6 +11,10 @@ with tempfile.TemporaryDirectory() as t:
     w(".claude.json", json.dumps({"oauthAccount": {"emailAddress": "ann@example.com"}, "mcpServers": {"own": {"command": "python", "args": [f"{b}\\.claude\\s.py"]}, "win": {"command": "cmd.exe"}, "net": {"type": "http", "url": "https://x", "headers": {"Authorization": "Bearer z"}}}}))
     for f in (".claude/.credentials.json", ".claude/PERMANENT.md", ".claude/logger/logger.db", ".claude/mind/recall.key", ".claude/claude-switch/accounts/A/Cookies.json", ".claude/projects/p/chat.jsonl", ".claude/projects/p/memory/my-recovery-codes.md", ".claude/hooks/cookies.json", ".ssh/id.txt"): w(f, "NEVER")
     w(f".claude/projects/{__import__('re').sub(r'\W', '-', h)}/memory/MEMORY.md", "m")
+    import sqlite3; db = sqlite3.connect(pc / ".claude/logger/logger.db") if (pc / ".claude/logger/logger.db").unlink() is None else 0
+    db.execute("CREATE TABLE goals (id INTEGER PRIMARY KEY, words TEXT)"); db.execute("CREATE TABLE state (kind TEXT, key TEXT, value TEXT)")
+    db.executemany("INSERT INTO goals VALUES (?,?)", [(1, f"fix {h}/x"), (2, "my password is hunter2"), (3, KEY)]); db.execute("INSERT INTO state VALUES ('account','a','ann')"); db.commit(); db.close()
+    w(".claude/logger/logger.py", "import sqlite3, pathlib\nc = sqlite3.connect(pathlib.Path(__file__).with_name('logger.db')); c.execute('CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY, words TEXT)'); c.execute('CREATE TABLE IF NOT EXISTS state (kind TEXT, key TEXT, value TEXT)'); c.commit()")
     r = run(pc, "out", box); assert r.returncode == 0, r.stderr; got = {f.relative_to(box / "home").as_posix(): f.read_text(encoding="utf-8") for f in (box / "home").rglob("*") if f.is_file()}
     assert not [f for f, x in got.items() if "NEVER" in x or KEY in x or "ann@" in x or "Bearer" in x or "node_modules" in f], sorted(got)
     d = json.loads((box / "setup.json").read_text(encoding="utf-8")); assert d["servers that need the PC"] == ["win"] and len(d["left out"]) == 1 and "skills/k" in d["left out"][0]
@@ -18,9 +22,12 @@ with tempfile.TemporaryDirectory() as t:
     full = t / "full"; full.mkdir(); (full / "mine.txt").write_text("x"); assert run(pc, "out", full).returncode and (full / "mine.txt").exists()
     cl.mkdir(); (cl / ".claude").mkdir(); (cl / ".claude/settings.json").write_text(json.dumps({"model": "cloud", "hooks": {"Stop": [{"hooks": []}]}}))
     for _ in 1, 2: r = run(cl, "in", box); assert r.returncode == 0, r.stderr
+    db = sqlite3.connect(cl / ".claude/logger/logger.db"); assert db.execute("SELECT * FROM goals").fetchall() == [(1, f"fix {cl.as_posix()}/x")] and not db.execute("SELECT * FROM state").fetchall(); db.close()
     c = cl.as_posix(); assert (cl / ".claude/CLAUDE.md").read_text(encoding="utf-8") == f"Read {c}/.claude/a.md, {c}/.claude/b.md; grüße"
     s = json.loads((cl / ".claude/settings.json").read_text(encoding="utf-8")); assert s["permissions"] == {"deny": ["WebFetch"]} and s["model"] == "cloud" and len(s["hooks"]["Stop"]) == 2, s
     assert s["hooks"]["Stop"][1]["hooks"][0]["command"] == f'"{Path(sys.executable).as_posix()}" "{c}/.claude/hooks/a.py"', s
     m = json.loads((cl / ".claude.json").read_text(encoding="utf-8"))["mcpServers"]; assert m["own"]["args"] == [f"{c}/.claude/s.py"] and "headers" not in m["net"] and "win" not in m
     assert (cl / ".claude/projects" / __import__("re").sub(r"\W", "-", c) / "memory/MEMORY.md").exists()
+p = HERE.parent.parent / "setup.py"
+if p.exists(): src = HERE.read_text(encoding="utf-8"); import re; u, h = re.search(r'OBSCURA = \("([^"]+)", "([0-9a-f]{64})"\)', src).groups(); assert f'"linux-x64": (("{u}", "{h}")' in p.read_text(encoding="utf-8"), "the browser of setup.py is another one"
 print("ALL OK")
