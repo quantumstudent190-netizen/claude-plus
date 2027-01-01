@@ -145,6 +145,11 @@ with tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.versio
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pstatus')); import status
     root = Path(('\\\\?\\' if os.name == 'nt' else '') + os.path.abspath(Path(tmp) / 'deep')); write(root / ('a' * 100) / ('b' * 100) / ('c' * 90 + '.py'), '"""PLANTdeep"""'); write(root / 'a.py', 'x = 1')
     far = scan.scan(os.path.join(tmp, 'deep')); ok('a very long path is seen and read', [f['about'] for f in far['files'] if 'ccc' in f['path']] == ['PLANTdeep'] and '?' not in far['root'], far)
+    g = Path(tmp) / 'kept out'; [(g / d).mkdir(parents=True) for d in ('src/data é', 'data é', 'src/made/deep')]
+    subprocess.run(['git', 'init', '-q', str(g)], check=True); (g / '.gitignore').write_text('/data é/\nmade/\n*.log\n', encoding='utf-8')
+    for p in ('data é/1', 'data é/2', 'src/data é/keep.md', 'src/made/deep/x', 'src/a.log', 'new.md'): (g / p).write_text('x', encoding='utf-8')
+    inv = scan.scan(str(g)); seen = {x['path'] for x in inv['files']}
+    ok('whole folders Git ignores are counted, not walked; all else is listed', inv['skipped'] == {'.git': inv['skipped'].get('.git'), 'data é': 2, 'src/made': 1} and seen == {'.gitignore', 'src/data é/keep.md', 'src/a.log', 'new.md'}, (inv['skipped'], seen))
     write(Path(tmp) / 'usage.json', json.dumps({'A': {'hourly': {'percent': 5, 'resets_at': None, 'seen': '2026-01-01T00:00:00'}}, 'B': {'weekly': {'percent': 7, 'resets_at': '2099-01-01T00:00', 'seen': '2026-01-01T00:00:00'}}}))
     use = status.usage(Path(tmp) / 'usage.json', datetime.datetime.now()); ok('one meter without a reset time hides no account', [(u['name'], u['percent'], u['resets']) for u in use] == [('A, 5 hours', 5, 'not known'), ('B, week', 7, '2099-01-01 00:00')], use)
     ok('a key in the words of a goal is hidden', KEY not in json.dumps(status.hidden([{'words': f'use {KEY} now', 'n': 3, 't': (KEY, None)}])))

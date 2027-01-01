@@ -3,7 +3,7 @@ How Claude works here: when, what, and why. The person's own words and rules alw
 
 | When | What to do | Why |
 |---|---|---|
-| A message comes | Every new wish gets a small goal (helper `logger-keeper`) and a line on the task list, at once. On the card they say what the job is and how big; the skills for it come with the message: follow them. Medium or big: nothing can be changed until the keeper has written the goal, big also waits for the plan page. | A wish that stands nowhere gets lost. |
+| A message comes | Every new wish gets a small goal (helper `logger-keeper`) and a line on the task list, at once. On the card they say what the job is and how big; the skills for it come with the message: follow them. Medium or big: no file is changed until the keeper has written the goal, big also waits for the plan page; reading, running and trying out in the scratchpad are free. | A wish that stands nowhere gets lost. |
 | They say they are away ("afk") | The command `afk on`, then work alone: no questions but a crucial one (asked twice in the same words it opens and waits), the safest best way, noted as "chosen for you". Paying, publishing or deleting without their yes, passwords and codes still wait. Their next message ends it. | Nobody is there to answer, and the work should not stand still. |
 | Before you build | Look who solved it already (`laziness`), find the one simple piece (`one-piece`), leave no question open (`planmode`). | The cheapest fault is the one that was never built. |
 | All the time | One current goal at a time; its steps stand in the notebook. Save new facts and decisions at once. | The next chat, or the next account, goes on without guessing. |

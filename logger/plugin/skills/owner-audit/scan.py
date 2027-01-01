@@ -1,6 +1,6 @@
 """Lists every file of a project and every sign of something it can do. Reads only, never writes in the project.
 python scan.py PROJECT OUT.json   then   python scan.py show OUT.json [WORD]"""
-import ast, json, os, re, sys, warnings
+import ast, json, os, re, subprocess, sys, warnings
 
 JUNK = {'.git', 'node_modules', '__pycache__', '.codegraph', '.venv', 'venv', '.pytest_cache', '.mypy_cache', '.next',
         '.gradle', '.idea', '.vs', 'target', '.cache', '.svelte-kit', '.wrangler', '.tox'}
@@ -12,12 +12,31 @@ MOMENTS = {'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit'
 WORD = re.compile(r'^[a-z][\w-]{1,40}$', re.I)
 
 
+def ignored(root):
+    """whole folders the project itself keeps out of Git: builds, downloads, data. Counted like JUNK, never walked through: one of them held half a million files"""
+    try:
+        r = subprocess.run(['git', '-C', root.removeprefix('\\\\?\\'), 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'], capture_output=True, timeout=60, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    return {p[:-1] for p in r.stdout.decode('utf-8', 'replace').split('\0') if p.endswith('/')} if not r.returncode else set()
+
+
+def count(folder):
+    n = 0
+    for _, _, f in os.walk(folder):
+        n += len(f)
+        if n >= 10000:
+            return '10000+'
+    return n
+
+
 def files(root):
-    out, skipped, closed = [], {}, []
+    out, skipped, closed, kept_out = [], {}, [], ignored(root)
     for d, dirs, names in os.walk(root, onerror=lambda e: closed.append((os.path.relpath(e.filename, root).replace('\\', '/') + '/', e))):
-        for j in [x for x in dirs if x in JUNK]:
-            skipped[os.path.relpath(os.path.join(d, j), root).replace('\\', '/')] = sum(len(f) for _, _, f in os.walk(os.path.join(d, j)))
-        dirs[:] = sorted(x for x in dirs if x not in JUNK and not os.path.islink(os.path.join(d, x)))
+        away = {x for x in dirs if x in JUNK or os.path.relpath(os.path.join(d, x), root).replace('\\', '/') in kept_out}
+        for j in sorted(away):
+            skipped[os.path.relpath(os.path.join(d, j), root).replace('\\', '/')] = count(os.path.join(d, j))
+        dirs[:] = sorted(x for x in dirs if x not in away and not os.path.islink(os.path.join(d, x)))
         out += [os.path.relpath(os.path.join(d, n), root).replace('\\', '/') for n in sorted(names)]
     return out, skipped, closed
 

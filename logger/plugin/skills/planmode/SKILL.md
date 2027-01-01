@@ -30,8 +30,13 @@ List every use, input, output, edge (empty, zero, huge, strange letters, twice a
 ## 3. Ways
 At least two ways, one of them the simplest that could work. An unsafe way is no way: change it until it is safe. Take the safest one that does all of it. Hard decision: a second mind (the agent `advisor`, or another strong model), and say in one line what it added.
 
+**Right by construction** (the heart of the plan). Ask of each piece: can it be built so that the fault cannot happen at all?
+- One rule that covers every case, made from the source of truth by a program. A list or function written by hand, where one case can be missed, is no plan: find the rule, or a check that names every missing case.
+- A new idea, a new structure or a finished part before a small tweak. When only tweaks come to mind, go back to step 1: what would it look like if it were built today from nothing?
+- For each piece one line: **why it cannot go wrong** (the rule, the proof, the run that showed it). No such line = not planned yet.
+
 ## 4. No open assumption
-Write down everything you believe about the world outside your own code: how a program answers, a limit, a format, a price, a right, a version. Each one gets a proof **now**: run it, or read its document or source. What only the person can know becomes a question. **Ready = the list is empty.**
+Write down everything you believe about the world outside your own code: how a program answers, a limit, a format, a price, a right, a version. Each one gets a proof **now**: run it in the scratch folder (running is free before the plan stands), or read its document or source. What only the person can know becomes a question. **Ready = the list is empty.**
 
 ## 5. Questions
 Ask only what changes the plan and has no clear best answer: best option first, all in one go. The person is away: take the best option, mark it "chosen for you", go on. Money, publishing that is not part of an approved plan, deleting and passwords always wait.
@@ -53,7 +58,7 @@ It tells you how to show the page in the chat. No show_widget here: send the fil
 They click through it and tell you in the chat what should change; ask for their yes with AskUserQuestion. Change the plan, show it again, until they approve it. They said "do it alone": go on, and leave the page for them.
 
 ## 8. Goals
-After the yes the keeper writes the goals and steps: small, in order, one is current, and it picks the skills for each step. Load those of the current step before you build it. Every later wish goes through the keeper too. The next goal starts when the keeper has checked and closed the current one, its skills included. Then build. Their yes to the plan is the yes to every step in it, a release too: never ask again at the end, do it and tell. Only money, passwords, codes, sign-ins and deleting what is theirs wait for them. Only a new wish of the person changes the plan (through the keeper), never your own change of mind.
+After the yes the keeper writes the goals and steps: small, in order, one is current, and it picks the skills for each step. Load those of the current step before you build it. Every later wish goes through the keeper too. The next goal starts when the keeper has checked and closed the current one, its skills included. Then build. Their yes to the plan is the yes to every step in it, a release too: never ask again at the end, do it and tell. Only money, passwords, codes, sign-ins and deleting what is theirs wait for them. Only a new wish of the person changes the plan (through the keeper), never your own change of mind. Something turns out otherwise while you build: do not tweak around it. Stop, prove what is true, plan that piece again, let the keeper change its steps, then go on.
 
 ## 9. After the build
 Second check (skill second-check), clean up, status report.

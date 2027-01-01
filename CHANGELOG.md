@@ -4,6 +4,9 @@
 
 - New: `/send MESSAGE` sends a message directly. No question card opens and your answers on it stay as they are. Pictures and `@file` do not work in it. While Claude works, it goes in right after the step under way. It shows once in the chat.
 - New: the question card can always be skipped. Its first question has a Skip button, and closing the card at any later question skips the rest: no more questions, nothing held back.
+- The blocker for medium and big jobs holds only file changes now. Before, it refused every command, so a plan could not prove its facts by a run. A command that runs out of time says so by its own name.
+- Plan, status and map pages: folders that Git ignores are counted, not walked through. In a project with half a million such files the plan page never came.
+- Skill `planmode`: a plan is right by construction. One rule for all cases instead of hand-made lists, every step proved before it is built, and a surprise while building means: stop and plan that piece again.
 - Skill `design-proof`: five more places for ready parts and styles, with their licences.
 - Films: the fast way is now the standard (skill `film-recipe`): twice as many moves in the same time, fewer words, music only. A new program, `mix.py`, fits a song to a film. Every video gets a song of its own.
 - New: the updater keeps your copy equal to the tested branch `main` instead of waiting for a release. Small things come in by themselves and no chat speaks of them (only a new first or second number is told); a change taken back on `main` leaves your PC too. A download that is not whole changes nothing, and a change that does not go in is tried three times at most, then by hand (`setup.py update`).

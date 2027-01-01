@@ -11,7 +11,7 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 // 1. After a message of the person a card asks what the job is. Its first question has Skip, and closing it at any question skips it too: the message goes straight in. Every message with answers of its own keeps them (a tree)
 //    until its goal is closed or everything is delivered. A card that a newer message closed goes on at the same question.
 // 2. The skills of all these answers are put into memory, once until the next tidy-up. Claude is not asked.
-// 3. The answers name what must be there before anything is changed (the keeper's goal, a plan). Until then changes are refused.
+// 3. The answers name what must be there before files are changed (the keeper's goal, a plan). Until then Edit and Write are refused; reading, running and trying out stay free, for a plan needs its facts proved by a run.
 // 5. The person is away: a permission question is answered with No, so nothing stalls. It is never answered with Yes: that stays with the person.
 // 4. Only words between <answer> and </answer> are shown, and only when everything is done: no goal of this chat open, nothing it started still running.
 //    What only the person can decide goes through the question card, at any time.
@@ -20,7 +20,9 @@ const NEW: Chat = { seen: false, answers: null, half: [], trees: [], loaded: [],
 const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, half: [], trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-3' })
 const PERSON = ['composer', 'bridge']
 const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // no whole answer at the first message
-// Free before the keeper was there: looking, asking, the keeper itself, the task list. Everything else can change something.
+// Waits for the goal and the plan: the tools that change files. What a command changes no program can tell for sure, so the words of the refusal say that it waits too. The scratchpad is for trying out.
+const HOLD = /^(Edit|Write|NotebookEdit)$/, TRY = /[\\/]scratchpad[\\/]/
+// Looking, asking, the task list: no work that needs the command finish at its end.
 // What the app gives back as the answer when a new message closed the card, and when the person did.
 const LATER = /^\[User did not answer/, SHUTS = /^\[User dismissed/
 const FREE = /^(Read|Grep|Glob|LS|ToolSearch|Skill|AskUserQuestion|SendMessage|TodoWrite|Task(Create|Update|List|Get|Stop)|WebFetch|WebSearch|mcp__ccd_turn__update_plan|mcp__logger__\w+|mcp__plus-quiet__\w+)$/
@@ -107,7 +109,8 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
     if (r.failed) return { ...r, failed: false, say: 'The status page could not be made: say so in one line of the answer, between the answer marks.' }
     return { ...r, say: `${r.say}\nThen the answer, between the answer marks, in a few short sentences.` }
   }
-  const r = await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'run', name, await $.session.id()], { stdin: args, timeoutMs: 590000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })
+  let r: any
+  try { r = await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'run', name, await $.session.id()], { stdin: args, timeoutMs: 590000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } }) } catch (x) { return { text: `${await tell($, '{0} did not work.', `/${name}`)} (${String((x as Error)?.message ?? x).slice(0, 300)})`, say: '', failed: true } }      // no end after 590 seconds, or no Python
   if (r.exitCode !== 0) return { text: (r.stderr || r.stdout || await tell($, '{0} did not work.', `/${name}`)).trim().slice(-2000), say: '', failed: true }
   if (name === 'planpage') await update($, chat, v => ({ ...v, trees: v.trees.map(t => ({ ...t, plan: true })) }))
   return { ...JSON.parse(r.stdout), failed: false }
@@ -124,22 +127,21 @@ async function delivered($: any) {
 
 // What stands in the way of a change, or nothing.
 async function gate($: any, e: any): Promise<string | undefined> {
-  if (e.agentId !== undefined || FREE.test(e.tool)) return undefined
+  if (e.agentId !== undefined) return undefined
   const c = await read($, chat), i = e as any
   const round = e.tool === 'Agent' && /^round (\d+)\b/i.exec(String(i.description ?? ''))      // a search for perfect (skill perfect) starts its helpers as "round N"
   if (round && +round[1]! === 1 && c.rounds !== 5) await update($, chat, v => ({ ...v, rounds: 5 }))
   else if (round && +round[1]! > c.rounds) return c.rounds === 10 ? '10 rounds are over. That is the end: cure what is important, name the rest in the answer.' : '5 rounds are over. Decide now, honestly. Only small points were left: good enough, stop here. Something important still turned up: the command rounds more, then go on, at most to round 10.'
+  const file = String(i.file_path ?? i.notebook_path ?? ''); if (!HOLD.test(e.tool) || TRY.test(file) || /-plan\.json$/.test(file)) return undefined
   const held = c.trees.filter(t => t.block.length && !t.free)
   if (!held.length) return undefined
-  if (e.tool === 'Agent' && /(^|:)logger-keeper$/.test(String(i.subagent_type))) return undefined      // installed as a plugin its name is longer
-  if ((e.tool === 'Write' || e.tool === 'Edit') && /-plan\.json$/.test(String(i.file_path))) return undefined
   for (const t of held) {
     const whose = c.trees.length > 1 ? ` It is about their message "${t.text.slice(0, 80)}".` : ''
     let r: any
     try { r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'served'], { stdin: JSON.stringify({ sid: await $.session.id(), since: t.since }), timeoutMs: 20000 })).stdout) } catch (x) { r = { error: String((x as Error)?.message ?? x) } }
     if (r.error) return `Claude+ cannot see whether the keeper was here (${String(r.error).slice(0, 200)}). Nothing is changed until it can. Tell the person.`
-    if (t.block.includes('keeper') && !r.served) return `The person chose a medium or big job: first the keeper writes its goal. Start the agent logger-keeper with their words, copied. Reading is free. It is a small job after all: the person types /project and answers anew.${whose}`
-    if (t.block.includes('plan') && !t.plan) return `The person chose a big job: first the plan page. Write NAME-plan.json (skill planmode), then the command planpage. Reading is free.${whose}`
+    if (t.block.includes('keeper') && !r.served) return `The person chose a medium or big job: first the keeper writes its goal. Start the agent logger-keeper with their words, copied. Reading, running and trying out in the scratchpad folder are free; a change to files by a command waits too. It is a small job after all: the person types /project and answers anew.${whose}`
+    if (t.block.includes('plan') && !t.plan) return `The person chose a big job: first the plan page. Write NAME-plan.json (skill planmode), then the command planpage. Reading, running and trying out in the scratchpad folder are free: prove every fact of the plan that way; a change to files by a command waits too.${whose}`
     await update($, chat, v => ({ ...v, trees: v.trees.map(x => (x.since === t.since ? { ...x, free: true } : x)) }))
   }
   return undefined
@@ -240,7 +242,7 @@ export const register: Register = on => {
       if (r.gone.length) notes.push(`Not on this PC: the skills ${r.gone.join(', ')}.`)
       if (fresh.length || !c.loaded.length) notes.push(...pointers(r.more))
       const trees: Tree[] = fresh.map((t, i) => { const block = t.plain && c.answers ? [] : r.blocks[old.length + i]; return { ...t, block, since: r.now + i / 1000, free: !block.length, plan: false } })
-      for (const t of trees) if (!t.plain || t.block.length) notes.push(`${t.plain ? 'It holds' : 'The person chose'}${old.length + trees.length > 1 ? ` for the message "${t.text.slice(0, 80)}"` : ''}: ${t.answers.flat().join(', ')}.${t.block.length ? ` Before anything is changed: ${t.block.includes('keeper') ? 'the logger-keeper writes the goal of this message, its words copied' : ''}${t.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
+      for (const t of trees) if (!t.plain || t.block.length) notes.push(`${t.plain ? 'It holds' : 'The person chose'}${old.length + trees.length > 1 ? ` for the message "${t.text.slice(0, 80)}"` : ''}: ${t.answers.flat().join(', ')}.${t.block.length ? ` Before any file is changed: ${t.block.includes('keeper') ? 'the logger-keeper writes the goal of this message, its words copied' : ''}${t.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
       const kept = new Set(old.map(t => t.since))
       await update($, chat, v => ({ ...v, seen: true, tidied: false, half, answers: clicked.length ? clicked[clicked.length - 1]!.answers : v.answers, trees: [...v.trees.filter(t => kept.has(t.since)), ...trees], loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
       return [...r.put.map((p: any) => p.text), ...notes] as string[]

@@ -52,8 +52,8 @@ def whole():
             box("A tidy-up came", "The old chat was shortened", [box("All of them come back with the next step")], "way", True)])], flow=True),
         box("The blocker", "Nothing is changed too early.", [ask("How big did you say?", "", [
             box("Small", "", [box("Free at once")], "way", True),
-            box("Medium", "", [ask("Has the keeper written the goal?", "", [box("Yes", "", [box("Free")], "way", True), box("No", "", [box("Reading only", kind="stop")], "way", True)])], "way", True),
-            box("Big", "", [ask("Goal and plan page there?", "", [box("Both", "", [box("Free")], "way", True), box("One is missing", "", [box("Reading only", kind="stop")], "way", True)])], "way", True)])], flow=True),
+            box("Medium", "", [ask("Has the keeper written the goal?", "", [box("Yes", "", [box("Free")], "way", True), box("No", "", [box("Files wait; reading and trying out are free", kind="stop")], "way", True)])], "way", True),
+            box("Big", "", [ask("Goal and plan page there?", "", [box("Both", "", [box("Free")], "way", True), box("One is missing", "", [box("Files wait; reading and trying out are free", kind="stop")], "way", True)])], "way", True)])], flow=True),
         box("The work", "Claude works. You see its steps folded, its words stay hidden.", [
             box("Commands", "Done the same way each time, by a program", menu), box("Helpers", "Other models that do a part", agents()),
             box("Guards", "They stop damage", here("folder_guard.py", "logger_guard.py", "own_guard.py", "never.py")),

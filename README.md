@@ -7,7 +7,7 @@ Made by [Lemwright](https://lemwright.pages.dev), the team behind Dylem. An inde
 
 - **Logger** (`logger/`): a shared notebook for every Claude Code session on one PC: goals in your own words,
   to-dos, notes, timers, live state, and long jobs that go on when Claude restarts.
-- **The question card** (`logger/quiet/`): after your message you click what the job is: a game, a website, a program, how big. Claude+ puts the right skills into Claude's memory by itself. For a medium or big job nothing can be changed until the goal is written. [How it works](#how-a-message-goes)
+- **The question card** (`logger/quiet/`): after your message you click what the job is: a game, a website, a program, how big. Claude+ puts the right skills into Claude's memory by itself. For a medium or big job no file is edited until the goal is written. [How it works](#how-a-message-goes)
 - **Commands**: what is done the same way each time is a command, for you (`/pstatus`, `/find`, `/jobs`) and for Claude. [All of them](#commands)
 - **Account switcher** (`switcher/`): shows the usage of each Claude account and changes the account with one click, in about 5 seconds (longer while the PC is very busy). At 100% it goes by itself to a saved account that has room, never while a chat is still answering; a tick box turns that off.
   When the limit of the account in use resets, every chat that was not finished goes on 2 minutes later, in the app where you can see it; after a switch too. [How it works](switcher/README.md)
@@ -157,7 +157,7 @@ Type `/diagram` to see all of it as a picture you can open piece by piece.
    - Where it makes sense you can click several answers, a website and a program: the skills of all of them come, each once.
    - Every message with answers of its own keeps them until its goal is closed, or until everything is delivered. Waiting is no delivery.
 2. **The skills come by themselves.** Your answers lead to a fixed list (`packs/tree.json`), and the program puts the whole text of these skills behind your message. Claude is not asked whether it wants them. What is in memory already is not put in twice. After a tidy-up (a long chat is summarized) they come back with the next step. The skills the keeper chose for the step in work come too.
-3. **The blocker.** Small: Claude starts at once. Medium: it can read and look, but change nothing, until the keeper has written the goal. Big: the plan page must stand too.
+3. **The blocker.** Small: Claude starts at once. Medium: it can read, run things and try out in its scratch folder, but Edit and Write are refused until the keeper has written the goal. Big: the plan page must stand too. What a command changes cannot be told for sure by a program: Claude is told that it waits as well.
 4. **The work.** Its steps are folded by the app as always. Claude's words in between are not shown.
 5. **The end.** An answer is shown only when no goal of the chat is open and nothing it started still runs. After a medium or big job the command `finish` checks that and makes the status page. What only you can decide comes as a question card, at any time.
 

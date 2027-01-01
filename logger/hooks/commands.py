@@ -49,6 +49,7 @@ def program(name, args, env):
     if p == ["status"]: page = os.path.join(here, (args[0] if args else "chat") + "-status.html"); data = page[:-5] + "-data.json"; argv = [skill("pstatus", "status.py"), page, data if os.path.isfile(data) else "-"]; page = page[:-5] + "-chat.html"
     elif p == ["plan"]:
         f = os.path.join(here, args[0]); page = f[:-5] + ".html" if f.endswith(".json") else sys.exit(T("The plan file ends in .json. Example: /planpage shop-plan.json"))
+        if not os.path.isfile(f): sys.exit(T("There is no file {0}", f))      # before the collecting, which takes a minute
         argv = [skill("owner-audit", "build.py"), "plan", f, page, f[:-5] + "-facts.json"]; page = page[:-5] + "-chat.html"
         if not os.path.isfile(argv[-1]): subprocess.run([sys.executable, skill("owner-audit", "collect.py"), here, argv[-1]], check=True, capture_output=True)
     elif p == ["diagram"]: page = os.path.join(here, "claude-plus-diagram-chat.html"); argv = [os.path.join(HERE, "diagram.py"), page]
