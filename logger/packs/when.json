@@ -54,6 +54,7 @@
  "frontend-design": {"at": ["goal", "message"], "when": "new UI needs a visual direction and fonts chosen so it does not look like a default template"},
  "game-ui-ux": {"at": ["goal", "message"], "when": "HUD or menu layout rules in any game engine: breaks on ultrawide or phone, gamepad focus"},
  "generalize": {"at": ["goal"], "when": "a project or big task starts, or something works for only one language, file type or platform"},
+ "godlike": {"at": ["message"], "when": "the person says \"godlike\" or \"/godlike\" about a medium or big job"},
  "good-habits": {"at": ["goal", "message"], "when": "a job is ending, or the person states a habit to keep: \"remember to\", \"always\", \"from now on\""},
  "hallmark": {"at": ["goal", "message"], "when": "a brand new website or page is to be designed, or the person names this design method for a redo"},
  "handoff": {"at": ["message"], "when": "the chat is to be passed to another agent or a later session: \"summarize for next time\""},
