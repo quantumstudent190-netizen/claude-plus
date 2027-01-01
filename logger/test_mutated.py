@@ -84,7 +84,7 @@ def refused(pc, why):
     assert r.returncode and why in r.said and "Traceback" not in r.said and snap(pc.home) == before and not os.path.exists(os.path.join(pc.plus, "installed.json")), r.said
 
 
-with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+with tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.version_info >= (3, 10) else {}) as base:
     # a file we cannot read or may not write: a clear word, and nothing at all is changed
     refused(Pc(base, "comments", settings='{\n  // mine\n  "model": "opus"\n}'), "not valid JSON")
     refused(Pc(base, "broken", config='{"mcpServers": {'), "not valid JSON")
