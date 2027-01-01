@@ -676,7 +676,7 @@
  "{0} chats could not be put into the list of the other account": "no se pudieron poner {0} chats en la lista de la otra cuenta",
  "{0} did not answer: {1}": "{0} no respondió: {1}",
  "{0} did not work.": "{0} no funcionó.",
- "{0} files made by programs or kept by git: counted, not listed": "{0} archivos creados por programas o guardados por git: contados, no listados",
+ "{0} files in a folder that is counted only, not listed": "{0} archivos en una carpeta que solo se cuenta, no se lista",
  "{0} is the whole home folder, not one project": "{0} es toda la carpeta personal, no un solo proyecto",
  "{0} line {1}": "{0} línea {1}",
  "{0} lines could not be read": "no se pudieron leer {0} líneas",

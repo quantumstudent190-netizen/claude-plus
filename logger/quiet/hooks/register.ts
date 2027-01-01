@@ -20,11 +20,11 @@ const NEW: Chat = { seen: false, answers: null, half: [], trees: [], loaded: [],
 const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, half: [], trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-3' })
 const PERSON = ['composer', 'bridge']
 const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // no whole answer at the first message
-// Waits for the goal and the plan: the tools that change files. What a command changes no program can tell for sure, so the words of the refusal say that it waits too. The scratchpad is for trying out.
-const HOLD = /^(Edit|Write|NotebookEdit)$/, TRY = /[\\/]scratchpad[\\/]/
-// Looking, asking, the task list: no work that needs the command finish at its end.
+// Waits for the goal and the plan: the tools that change files, and helpers that build (those that run are never stopped; those in LOOKS write goals, look or run things). What a command changes no program can tell for sure, so the words of the refusal say that it waits too. The scratchpad is for trying out.
+const HOLD = /^(Edit|Write|NotebookEdit)$/, TRY = /[\\/]scratchpad[\\/]/, LOOKS = /(^|:)(logger-keeper|helper|advisor|Explore|Plan|web-fetch|claude-code-guide)$/
 // What the app gives back as the answer when a new message closed the card, and when the person did.
 const LATER = /^\[User did not answer/, SHUTS = /^\[User dismissed/
+// Looking, asking, the task list: no work that needs the command finish at its end.
 const FREE = /^(Read|Grep|Glob|LS|ToolSearch|Skill|AskUserQuestion|SendMessage|TodoWrite|Task(Create|Update|List|Get|Stop)|WebFetch|WebSearch|mcp__ccd_turn__update_plan|mcp__logger__\w+|mcp__plus-quiet__\w+)$/
 
 // Claude's own question while the person is away: Claude decides. Truly theirs to decide: asked once more, the same question opens and waits.
@@ -132,7 +132,7 @@ async function gate($: any, e: any): Promise<string | undefined> {
   const round = e.tool === 'Agent' && /^round (\d+)\b/i.exec(String(i.description ?? ''))      // a search for perfect (skill perfect) starts its helpers as "round N"
   if (round && +round[1]! === 1 && c.rounds !== 5) await update($, chat, v => ({ ...v, rounds: 5 }))
   else if (round && +round[1]! > c.rounds) return c.rounds === 10 ? '10 rounds are over. That is the end: cure what is important, name the rest in the answer.' : '5 rounds are over. Decide now, honestly. Only small points were left: good enough, stop here. Something important still turned up: the command rounds more, then go on, at most to round 10.'
-  const file = String(i.file_path ?? i.notebook_path ?? ''); if (!HOLD.test(e.tool) || TRY.test(file) || /-plan\.json$/.test(file)) return undefined
+  const file = String(i.file_path ?? i.notebook_path ?? ''); if (e.tool === 'Agent' ? LOOKS.test(String(i.subagent_type)) : !HOLD.test(e.tool) || TRY.test(file) || /-plan\.json$/.test(file)) return undefined
   const held = c.trees.filter(t => t.block.length && !t.free)
   if (!held.length) return undefined
   for (const t of held) {
@@ -141,7 +141,7 @@ async function gate($: any, e: any): Promise<string | undefined> {
     try { r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'served'], { stdin: JSON.stringify({ sid: await $.session.id(), since: t.since }), timeoutMs: 20000 })).stdout) } catch (x) { r = { error: String((x as Error)?.message ?? x) } }
     if (r.error) return `Claude+ cannot see whether the keeper was here (${String(r.error).slice(0, 200)}). Nothing is changed until it can. Tell the person.`
     if (t.block.includes('keeper') && !r.served) return `The person chose a medium or big job: first the keeper writes its goal. Start the agent logger-keeper with their words, copied. Reading, running and trying out in the scratchpad folder are free; a change to files by a command waits too. It is a small job after all: the person types /project and answers anew.${whose}`
-    if (t.block.includes('plan') && !t.plan) return `The person chose a big job: first the plan page. Write NAME-plan.json (skill planmode), then the command planpage. Reading, running and trying out in the scratchpad folder are free: prove every fact of the plan that way; a change to files by a command waits too.${whose}`
+    if (t.block.includes('plan') && !t.plan) return `The person chose a big job: first the plan page. Write NAME-plan.json (skill planmode), then the command planpage. Reading, running and trying out in the scratchpad folder are free: prove every fact of the plan that way; a change to files by a command waits too. The page cannot be made: tell the person why; they type /project and answer anew.${whose}`
     await update($, chat, v => ({ ...v, trees: v.trees.map(x => (x.since === t.since ? { ...x, free: true } : x)) }))
   }
   return undefined

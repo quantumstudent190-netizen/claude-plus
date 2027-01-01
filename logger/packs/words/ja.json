@@ -676,7 +676,7 @@
  "{0} chats could not be put into the list of the other account": "{0}件のチャットを、もう一方のアカウントの一覧に入れられませんでした",
  "{0} did not answer: {1}": "{0} が応答しませんでした：{1}",
  "{0} did not work.": "{0} はうまくいきませんでした。",
- "{0} files made by programs or kept by git: counted, not listed": "プログラムが作った、またはgitに保管されたファイル{0}件：数えるだけで一覧にはしません",
+ "{0} files in a folder that is counted only, not listed": "一覧にせず数えるだけのフォルダーにファイル{0}件",
  "{0} is the whole home folder, not one project": "{0} はホームフォルダー全体で、1つのプロジェクトではありません",
  "{0} line {1}": "{0} の{1}行目",
  "{0} lines could not be read": "{0}行を読めませんでした",

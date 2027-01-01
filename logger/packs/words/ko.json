@@ -676,7 +676,7 @@
  "{0} chats could not be put into the list of the other account": "채팅 {0}개를 다른 계정의 목록에 넣지 못했습니다",
  "{0} did not answer: {1}": "{0}이(가) 응답하지 않았습니다: {1}",
  "{0} did not work.": "{0}이(가) 작동하지 않았습니다.",
- "{0} files made by programs or kept by git: counted, not listed": "프로그램이 만들었거나 git이 보관하는 파일 {0}개: 세기만 하고 목록에는 없습니다",
+ "{0} files in a folder that is counted only, not listed": "세기만 하고 목록에 넣지 않는 폴더의 파일 {0}개",
  "{0} is the whole home folder, not one project": "{0}은(는) 홈 폴더 전체이며 하나의 프로젝트가 아닙니다",
  "{0} line {1}": "{0} {1}번째 줄",
  "{0} lines could not be read": "{0}개 줄을 읽지 못했습니다",

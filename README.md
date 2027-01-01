@@ -157,7 +157,7 @@ Type `/diagram` to see all of it as a picture you can open piece by piece.
    - Where it makes sense you can click several answers, a website and a program: the skills of all of them come, each once.
    - Every message with answers of its own keeps them until its goal is closed, or until everything is delivered. Waiting is no delivery.
 2. **The skills come by themselves.** Your answers lead to a fixed list (`packs/tree.json`), and the program puts the whole text of these skills behind your message. Claude is not asked whether it wants them. What is in memory already is not put in twice. After a tidy-up (a long chat is summarized) they come back with the next step. The skills the keeper chose for the step in work come too.
-3. **The blocker.** Small: Claude starts at once. Medium: it can read, run things and try out in its scratch folder, but Edit and Write are refused until the keeper has written the goal. Big: the plan page must stand too. What a command changes cannot be told for sure by a program: Claude is told that it waits as well.
+3. **The blocker.** Small: Claude starts at once. Medium: it can read, run things and try out in its scratch folder, but Edit, Write and helpers that build are refused until the keeper has written the goal. Big: the plan page must stand too. What a command changes cannot be told for sure by a program: Claude is told that it waits as well.
 4. **The work.** Its steps are folded by the app as always. Claude's words in between are not shown.
 5. **The end.** An answer is shown only when no goal of the chat is open and nothing it started still runs. After a medium or big job the command `finish` checks that and makes the status page. What only you can decide comes as a question card, at any time.
 

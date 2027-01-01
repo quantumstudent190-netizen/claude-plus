@@ -150,6 +150,7 @@ test('medium: held until the keeper was there, looking is free', async ($, on) =
   for (const t of ['Read', 'Grep', 'Glob', 'Bash', 'PowerShell', 'SomethingNew']) expect((await w.do(t, { file_path: 'x', pattern: 'x', command: 'x' })).deny).toBe(undefined)
   for (const f of ['C:\\t\\scratchpad\\a.py', '/tmp/s/scratchpad/a.py', 'C:/fish/shop-plan.json']) expect((await w.do('Write', { file_path: f, content: '' })).deny).toBe(undefined); for (const f of ['C:/fish/scratchpad.py', 'scratchpad', 'C:/fish/plan.json']) expect((await w.do('Write', { file_path: f, content: '' })).deny).toContain('keeper')
   expect((await w.do('Agent', { subagent_type: 'logger-keeper', prompt: 'x', description: 'x' })).deny).toBe(undefined); expect((await w.do('Agent', { subagent_type: 'claude-plus:logger-keeper', prompt: 'x', description: 'x' })).deny).toBe(undefined); 
+  for (const t of ['worker', 'general-purpose', 'art', undefined, 'my-helper']) expect((await w.do('Agent', { subagent_type: t, prompt: 'x', description: 'x' })).deny).toContain('keeper'); for (const t of ['Explore', 'claude-plus:helper', 'advisor']) expect((await w.do('Agent', { subagent_type: t, prompt: 'x', description: 'x' })).deny).toBe(undefined)
   w.broken = true; expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('cannot see'); w.broken = false
   w.served = true; expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined); w.served = false; expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
 })

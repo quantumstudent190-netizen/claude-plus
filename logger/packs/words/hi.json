@@ -676,7 +676,7 @@
  "{0} chats could not be put into the list of the other account": "{0} चैट दूसरे खाते की सूची में नहीं डाली जा सकीं",
  "{0} did not answer: {1}": "{0} ने जवाब नहीं दिया: {1}",
  "{0} did not work.": "{0} काम नहीं किया।",
- "{0} files made by programs or kept by git: counted, not listed": "प्रोग्रामों की बनाई या git में रखी {0} फ़ाइलें: गिनी गईं, सूची में नहीं",
+ "{0} files in a folder that is counted only, not listed": "{0} फ़ाइलें ऐसे फ़ोल्डर में जो सिर्फ़ गिना जाता है, सूची में नहीं",
  "{0} is the whole home folder, not one project": "{0} पूरा होम फ़ोल्डर है, कोई एक प्रोजेक्ट नहीं",
  "{0} line {1}": "{0} पंक्ति {1}",
  "{0} lines could not be read": "{0} पंक्तियाँ पढ़ी नहीं जा सकीं",

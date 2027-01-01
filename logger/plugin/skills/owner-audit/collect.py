@@ -135,7 +135,7 @@ def collect(folders, sessions=(), names=(), home=HOME):
         if big := [r for r in live if (norm(Path.home()) + '/').startswith(r + '/')]:
             raise Unread(T('{0} is the whole home folder, not one project', big[0]))
         scans.update({r: scan.scan(r) for r in live})
-        return [(at(r, f['path']), at(r, f['path']), f['about'] or f['why'], '') for r in live for f in scans[r]['files']] + [(at(r, p) + '/', at(r, p) + '/', T('{0} files made by programs or kept by git: counted, not listed', n), '') for r in live for p, n in scans[r]['skipped'].items()]
+        return [(at(r, f['path']), at(r, f['path']), f['about'] or f['why'], '') for r in live for f in scans[r]['files']] + [(at(r, p) + '/', at(r, p) + '/', T('{0} files in a folder that is counted only, not listed', n), '') for r in live for p, n in scans[r]['skipped'].items()]
 
     def saves():
         if not own:
