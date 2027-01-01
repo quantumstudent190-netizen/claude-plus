@@ -36,7 +36,9 @@ if sys.argv[1:] == ["theirs"]:                                             # a c
 print(fit("\n\n".join(x for x in (ours, SKILLS, rules and "Mid-task rules:\n" + rules) if x), 8500))
 if new:
     try:
-        with open(os.path.join(ROOT, "updated.txt"), encoding="utf-8") as f: print("\n" + f.read() + " Tell the person in one line with your next answer.")
+        with open(os.path.join(ROOT, "updated.txt"), encoding="utf-8") as f: said = f.read()
+        m = re.match(r"Claude\+ updated itself from (\d+\.\d+)\S* to (\d+\.\d+)", said)      # the updater up to 3.6.0 writes this for small things too
+        if not (m and m[1] == m[2]): print("\n" + said + " Tell the person in one line with your next answer.")
         os.remove(os.path.join(ROOT, "updated.txt"))
     except OSError: pass
     if not os.path.isfile(MINE): print("\nClaude+ does not know this person's own rules yet. If a person writes to you here (not in a planned run): do what they ask first, then load the skill claude-plus:own-rules once. It copies their rules into Claude+ and changes none of their files.")

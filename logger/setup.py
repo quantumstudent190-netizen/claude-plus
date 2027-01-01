@@ -373,6 +373,7 @@ def theirs():
 
 
 def renew():
+    was = read(CLAUDE / "settings.json").get("enabledPlugins"); off = {i for i in OURS if isinstance(was, dict) and was.get(i) is False}      # switched off by the person: stays off
     for i in OURS:
         for wait in (2, 5, None):                                            # one failed moment (no memory, a held file) never leaves Claude+ taken out
             claude("uninstall", i, need=False)
@@ -380,6 +381,7 @@ def renew():
             except SystemExit:
                 if wait is None: raise
                 time.sleep(wait)
+        if i in off: claude("disable", i)
 
 
 def shortcut(what="watchdog"):

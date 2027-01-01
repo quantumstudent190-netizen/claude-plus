@@ -33,7 +33,10 @@ def reader(k0):
 def starter():
     global ran
     while not end.is_set():
-        r = subprocess.run([sys.executable, str(s.PLUS / "logger/logger.py"), "time"], capture_output=True, text=True, env={**os.environ, "LOGGER_DB": str(T / "x.db")}); ran += 1
+        for again in range(3):
+            r = subprocess.run([sys.executable, str(s.PLUS / "logger/logger.py"), "time"], capture_output=True, text=True, env={**os.environ, "LOGGER_DB": str(T / "x.db")}); ran += 1
+            if "Permission denied" not in r.stderr: break      # the same blink of Windows
+            time.sleep(0.05)
         if r.returncode: bad.append("logger.py: " + r.stderr[-300:])
 L = [threading.Thread(target=reader, args=(i,)) for i in range(4)] + [threading.Thread(target=starter) for _ in range(2)]
 for t in L: t.start()

@@ -8,6 +8,7 @@
 - New: the card knows games of every engine, mods, pictures and logos, and work on the PC, a server, data or automations.
 - New: at the first message of a day Claude is told which skills and rules are your own, so they win over ours.
 - New: skill `plan-gaps`: a finished big thing is tried once, promise by promise, then everything is repaired in one go.
+- An add-on of Claude+ that you switched off stays off after an update.
 - Better on a Claude Code you have changed a lot: a protected (read-only) settings file is named before anything is changed, a settings file that is a link stays a link, and Claude also writes down which of your own skills do the same job as one of ours, so that yours are used.
 
 ## 3.6.0

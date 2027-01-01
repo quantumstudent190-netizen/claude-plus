@@ -43,7 +43,7 @@ class T(unittest.TestCase):
         s.ps("install.ps1"); s.ps("install.ps1"); s.out("--all"); s.assertFalse(s.p.exists()); s.assertFalse((s.c / "settings.json").exists())
 
     def test_hooks_work_and_updates_keep_changes(s):
-        s.ps("install.ps1"); hooks = json.loads((s.p / "plugin/hooks/hooks.json").read_text())["hooks"]
+        s.ps("install.ps1"); (s.p / "autoupdate-off").write_text(""); hooks = json.loads((s.p / "plugin/hooks/hooks.json").read_text())["hooks"]
         for ev, groups in hooks.items():                                                        # every command really starts, from a home with a space
             for h in (h for g in groups for h in g["hooks"]):
                 e = {"hook_event_name": ev, "session_id": "t", "transcript_path": str(s.home / "none.jsonl"), "tool_name": "Read", "tool_input": {}, "tool_response": {}, "prompt": "hi", "cwd": str(s.home), "source": "compact"}

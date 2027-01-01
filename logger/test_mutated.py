@@ -20,6 +20,7 @@ elif a[0] == "install":
 elif a[0] == "uninstall":
     if not p["plugins"].pop(a[1], None): sys.exit(1)
     s.get("enabledPlugins", {}).pop(a[1], None)
+elif a[0] == "disable": s["enabledPlugins"][a[1]] = False
 else: sys.exit(0)
 if s != data(S): put(S, s)
 if p != data(P): put(P, p)
@@ -118,7 +119,9 @@ with tempfile.TemporaryDirectory(**{"ignore_cleanup_errors": True} if sys.versio
                 assert x.returncode == 0 and "Traceback" not in x.stdout + x.stderr, (h["command"], x.returncode, x.stderr[-800:]); ran += 1
         assert ran >= (5 if bash else 0), (ran, list(hooks))
         # once more over it, then away again: the home is as it was, byte for byte; only the copies of the settings stay
+        d = json.loads(bytes_of(own).decode("utf-8-sig")); d["enabledPlugins"]["plus-quiet@claude-plus"] = False; write(own, json.dumps(d))
         r = pc.setup("install"); assert r.returncode == 0, r.said
+        on = json.loads(bytes_of(own).decode("utf-8-sig"))["enabledPlugins"]; assert on["plus-quiet@claude-plus"] is False and on["claude-plus@claude-plus"] is True, on      # switched off stays off
         r = pc.setup("uninstall", "--all"); assert r.returncode == 0 and "Traceback" not in r.said, r.said
         after = snap(pc.home); left = {n for n in set(after) - set(before) if ".bak-claudeplus" not in n}
         assert {n for n in left if not n.startswith(".claude/claude-switch/")} == set(), left      # there: the marks our hooks left while they ran, shared with the account switcher
