@@ -135,15 +135,6 @@ def pause_jobs(on, snap):
     if acted: snapshot("  ")
 
 
-def signal():
-    """cloud sessions learn that this PC is on; only for somebody who uses the cloud sync"""
-    import subprocess
-    c = Path(__file__).resolve().parent.parent / "cloud" / "cloud.py"
-    if not c.exists() or not any((Path.home() / ".claude/cloud").glob("*/setup.json")): return
-    try: subprocess.Popen([sys.executable, str(c), "seen"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0 if containers.POSIX else 0x08000000)
-    except OSError: pass
-
-
 def run():
     me = HOME / "watchdog.pid"
     try:
@@ -154,7 +145,7 @@ def run():
     if not containers.MAC: psutil.Process().cpu_affinity([] if not containers.POSIX else list(range(containers.N)))                   # started from inside a container: out of it
     if not containers.POSIX: psutil.Process().nice(psutil.HIGH_PRIORITY_CLASS)   # it must still run when everything else is stuck
     seen, births, load, last, boxes = {(pid, s[2]) for pid, s in containers.snapshot().items()}, defaultdict(deque), deque(maxlen=15), 0, containers.Containers(log)
-    told, beat = "", 0; log("watchdog started")
+    told = ""; log("watchdog started")
     while True:
         try:
             snap = containers.snapshot()
@@ -171,7 +162,6 @@ def run():
         try:
             if me.read_text() not in ("", str(os.getpid())): log("another watchdog has taken over"); return      # two started in the same moment: the last one stays
         except OSError: pass
-        if time.time() - beat >= 300: beat = time.time(); signal()
         front, end = containers.in_front(), time.time() + (5 if containers.POSIX else 2)
         while time.time() < end and containers.in_front() == front: time.sleep(.2)   # you clicked another window: give it its place at once
 

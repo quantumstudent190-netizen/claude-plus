@@ -107,28 +107,6 @@ Claude+ treats Claude itself as the one who wants to get around it: whatever tou
 | CodeGraph | finds its way in big code | an MCP server from npm |
 | `blender-mcp`, `windows-computer-use-mcp` | Blender, and windows of other programs | MCP servers, run with `uvx NAME` |
 
-## Cloud sessions
-
-Your whole setup in a cloud session of Claude Code: skills, rules, helpers, hooks, memory, goals and the commands of Claude+. The session goes on when your PC is off.
-
-1. On the PC: `python "$HOME/.claude-plus/cloud/cloud.py" push`. It copies your setup into your own **private** GitHub repo `claude-setup` (made the first time; a public repo is refused). Needed: Git, and GitHub's program `gh`, signed in (`gh auth login`). One of them is missing: it says which, sends nothing, and the rest of Claude+ works as before.
-2. Start a cloud session and pick the repo `claude-setup`. The setup goes in by itself. Then say which project goes on.
-3. From then on the PC sends its changes by itself, every 30 minutes while it is on and the watchdog runs. `~/.claude/cloud/last.txt` says how the last time went. Before your own first push nothing is ever sent.
-
-**In a session without that repo:** type `/cloud`. For that, save the small add-on to your claude.ai account once: tell Claude on the PC "save the plugin in `~/.claude-plus/cloud/plugin` to my account".
-
-**Is the PC on?** With each message the cloud session is told: on, off since when, or not known. The PC leaves a sign at the private repo every 5 minutes.
-
-**What never comes along:** sign-ins, cookies, key files, old chats, and every text that looks like a key or a password (`push` counts them; a list in the repo names them). Your list of allowed tools and the permission mode stay on the PC too: you choose them anew in the cloud.
-
-**Good to know**
-- A session keeps the copy it started with. A new one gets the newest.
-- Accounts are not switched in the cloud: a session there belongs to the account that started it. The switcher works on the PC.
-- What you change in the cloud does not come back to the PC, except what is pushed to the project.
-- A cloud machine pauses after some minutes without work and can be thrown away later. Only what is pushed is safe.
-- Windows programs, Roblox and Blender need your PC. Claude Code can reach it from the cloud: Claude app, Settings, Claude Code, Remote Control, **Let cloud sessions use this computer**. Anthropic is still bringing this to Windows step by step.
-- Tried in a real cloud session with one setup: skills, rules, helpers, memory and the notebook arrive by themselves. Not tried there yet: `/cloud` in an empty session, goals, hooks and both browsers. `cloud.py check` tells what works.
-
 ## Skill packs
 
 All packs are on after an install, so every PC works the same way. Skills that belong together share one line in every chat: 132 skills take 23. The others lie whole inside them as parts (`parts/NAME/GUIDE.md`), and Claude still finds each by its name. A pack you do not need can go: `python "$HOME/.claude-plus/setup.py" pack off roblox`, then restart Claude Code once. An update keeps your choice.
