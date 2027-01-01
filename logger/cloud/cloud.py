@@ -64,7 +64,7 @@ def notebook(to):
             except sqlite3.OperationalError: continue
             names = [x[0] for x in q.description]
             rows[t] = [names] + [list(r) for r in q if not SECRET.search(x := " ".join(map(str, r))) and not re.search(r"(?i)passw|senha|passwort|recovery code", x) and not (t == "state" and r[0] in ("account", "timer"))]
-        c.close(); (to / "notebook.json").write_text(json.dumps({"place": f"{d}/logger/logger.db", "rows": rows}, ensure_ascii=False), encoding="utf-8", newline="\n"); return
+        c.close(); (to / "notebook.json").write_bytes((json.dumps({"place": f"{d}/logger/logger.db", "rows": rows}, ensure_ascii=False)).encode("utf-8")); return
 
 
 def open_notebook(frm, was):
@@ -110,7 +110,7 @@ def out(to):
     def put(rel, text):
         nonlocal n, size
         if SECRET.search(text): left.append(f"{rel}: looks like a key or password"); return
-        f = new / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text, encoding="utf-8", newline="\n"); n += 1; size += len(text)
+        f = new / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(text.encode("utf-8")); n += 1; size += len(text)
     for f, rel in files():
         if f.stat().st_size > LIMIT: left.append(f"{rel}: over 12 MB"); continue
         try: put(rel, f.read_bytes().decode("utf-8-sig").replace("\r\n", "\n"))
@@ -118,7 +118,7 @@ def out(to):
     there, pc = servers(); put(".claude/settings.json", json.dumps(settings(), indent=1, ensure_ascii=False)); put(".claude.json", json.dumps({"mcpServers": there}, indent=1, ensure_ascii=False))
     shutil.rmtree(body, ignore_errors=True); new.rename(body)
     was = {"home": HOME.as_posix(), "python": Path(sys.executable).as_posix()}; start(to, body, was, there); notebook(to)
-    (to / "setup.json").write_text(json.dumps({"home": HOME.as_posix(), "python": Path(sys.executable).as_posix(), "files": n, "left out": left, "servers that need the PC": pc}, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
+    (to / "setup.json").write_bytes((json.dumps({"home": HOME.as_posix(), "python": Path(sys.executable).as_posix(), "files": n, "left out": left, "servers that need the PC": pc}, indent=1, ensure_ascii=False)).encode("utf-8"))
     shutil.copy2(__file__, to / "cloud.py"); print(f"{n} files, {size / 1e6:.1f} MB. Left out: {len(left)}. Need the PC: {', '.join(pc) or 'none'}"); return left
 
 
@@ -130,9 +130,9 @@ def start(to, body, was, there):
         if not h.exists() or "modules" not in json.loads(h.read_text(encoding="utf-8")): continue
         d = to / "addons" / p.parent.parent.name; mods.append(d.name)
         for f in p.parent.parent.rglob("*"):
-            if f.is_file(): t = d / f.relative_to(p.parent.parent); t.parent.mkdir(parents=True, exist_ok=True); t.write_text(here(f.read_text(encoding="utf-8"), was, "/root", f"/home/user/{to.name}/wait"), encoding="utf-8", newline="\n")
-    (to / "wait").write_text("#!/bin/sh\n# an add-on can be quicker than the files it needs\ni=0; while [ ! -e /root/.claude/cloud-ready ] && [ $i -lt 150 ]; do sleep 0.1; i=$((i+1)); done; exec python3 \"$@\"\n", encoding="utf-8", newline="\n")
-    def put(name, d): f = to / name; f.parent.mkdir(exist_ok=True); f.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
+            if f.is_file(): t = d / f.relative_to(p.parent.parent); t.parent.mkdir(parents=True, exist_ok=True); t.write_bytes((here(f.read_text(encoding="utf-8"), was, "/root", f"/home/user/{to.name}/wait")).encode("utf-8"))
+    (to / "wait").write_bytes(("#!/bin/sh\n# an add-on can be quicker than the files it needs\ni=0; while [ ! -e /root/.claude/cloud-ready ] && [ $i -lt 150 ]; do sleep 0.1; i=$((i+1)); done; exec python3 \"$@\"\n").encode("utf-8"))
+    def put(name, d): f = to / name; f.parent.mkdir(exist_ok=True); f.write_bytes((json.dumps(d, indent=1, ensure_ascii=False)).encode("utf-8"))
     put(".claude/settings.json", {**({"env": {"CLAUDE_CODE_PLUGIN_DIRS": ":".join(f"/home/user/{to.name}/addons/{m}" for m in mods)}} if mods else {}),
         "hooks": {"SessionStart": [{"hooks": [{"type": "command", "timeout": 120, "command": '[ "$CLAUDE_CODE_REMOTE" != true ] || python3 "$CLAUDE_PROJECT_DIR/cloud.py" in "$CLAUDE_PROJECT_DIR"'}]}],
                   "UserPromptSubmit": [{"hooks": [{"type": "command", "timeout": 20, "command": '[ "$CLAUDE_CODE_REMOTE" != true ] || python3 "$CLAUDE_PROJECT_DIR/cloud.py" pc'}]}]}})
@@ -230,7 +230,7 @@ def push_(name):
         see = sh("gh", "repo", "view", repo, "--json", "isPrivate", "-q", ".isPrivate")
     if see.stdout.strip() != "true": sys.exit(f"{repo} is not private. Nothing was sent.")
     if not (d / ".git").exists(): d.parent.mkdir(parents=True, exist_ok=True); r = sh("gh", "repo", "clone", repo, str(d)); r.returncode and sys.exit(r.stderr)
-    out(d); f = d / "setup.json"; f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), "repo": repo}, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n"); seen(); g = lambda *a: sh("git", "-C", str(d), "-c", "user.name=claude-plus", "-c", "user.email=claude-plus@users.noreply.github.com", "-c", "core.autocrlf=false", *a)
+    out(d); f = d / "setup.json"; f.write_bytes((json.dumps({**json.loads(f.read_text(encoding="utf-8")), "repo": repo}, indent=1, ensure_ascii=False)).encode("utf-8")); seen(); g = lambda *a: sh("git", "-C", str(d), "-c", "user.name=claude-plus", "-c", "user.email=claude-plus@users.noreply.github.com", "-c", "core.autocrlf=false", *a)
     g("add", "-A"); g("add", "--chmod=+x", "wait"); new = g("commit", "-qm", "The setup of my PC").returncode == 0
     if (r := g("push", "-q", "origin", "HEAD:main")).returncode: sys.exit("GitHub did not take it. Your last copy there stays as it was. " + r.stderr.strip()[-300:])
     print(f"{repo} (private) is up to date." + ("" if new else " Nothing had changed."))
@@ -253,7 +253,7 @@ def in_(frm):
             if rel == ".claude/settings.json" and os.environ.get("CLAUDE_CODE_REMOTE") == "true" and Path(os.environ.get("CLAUDE_PROJECT_DIR") or "/").resolve() != frm.resolve():      # an empty session: the repo's own hooks do not count there
                 new = join(new, {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "timeout": 20, "command": f'python3 "{frm.resolve().as_posix()}/cloud.py" pc'}]}]}})
             text = json.dumps(join(old, new), indent=1, ensure_ascii=False)
-        t.parent.mkdir(parents=True, exist_ok=True); tmp = t.with_name(t.name + ".new"); tmp.write_text(text, encoding="utf-8", newline="\n"); os.replace(tmp, t); n += 1
+        t.parent.mkdir(parents=True, exist_ok=True); tmp = t.with_name(t.name + ".new"); tmp.write_bytes(text.encode("utf-8")); os.replace(tmp, t); n += 1
         if t.suffix == ".sh": t.chmod(0o755)
     open_notebook(frm, was); first = not (HOME / ".claude/cloud-ready").exists(); (HOME / ".claude/cloud-ready").write_text("1")
     if first and os.environ.get("CLAUDE_CODE_REMOTE") == "true": subprocess.Popen([sys.executable, str(frm / "cloud.py"), "tools"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
