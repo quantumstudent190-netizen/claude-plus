@@ -68,11 +68,19 @@ test('first message: the questions without Skip, later ones with it', async ($, 
 })
 for (const [where, said] of [['by its button', [SKIP]], ['closed at once', ['']], ['closed at the first question', ['Game', '']].slice(0, 2), ['closed at the second question', ['Game', 'Small', 'New answers', 'Game', '']]] as [string, string[]][]) test(`the card is skipped ${where}: no more questions, nothing held back, nothing comes back`, async ($, on) => {
   const w = world($, on, { said: [...said] }); let c: string[] = []; for (let i = said.includes('New answers') ? 2 : 1; i; i--) c = await w.say('a')
-  expect(w.said).toEqual([]); const cards = w.cards.length; expect(c.join()).not.toContain('Before anything is changed'); if (!said.includes('New answers')) { expect(skills(c)).toEqual([]); expect(c.join()).toContain('skipped the card') }
+  expect(w.said).toEqual([]); const cards = w.cards.length; expect(c.join()).not.toContain('Before anything is changed'); expect(c.join()).not.toContain('No whole answer'); if (!said.includes('New answers')) { expect(skills(c)).toEqual([]); expect(c.join()).toContain('skipped the card') }
   expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined); w.said.push(SKIP); await w.say('b'); expect(w.cards.length).toBe(cards + 1); expect(w.cards[cards].question).toBe(said.includes('New answers') ? 'Is this still the same job?' : FIRST)
 })
 test('the card is closed later: the same as Skip', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); expect(await w.say('b')).toEqual([]) })
 test('own words on the card reach Claude', async ($, on) => { const w = world($, on, { said: ['a boat'] }); expect((await w.say('a')).join()).toContain('a boat') })
+test('after /project or a delivery, skipped: as before, and not a word about a missing answer', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'], served: true }); await start($); await w.say('a'); w.closed = ['a']; w.said = ['New answers', '']; expect((await w.say('b')).join()).not.toContain('No whole answer'); expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)
+  await w.do('mcp__plus-quiet__command', { name: 'project' }); w.said = [SKIP]; expect((await w.say('c')).join()).not.toContain('No whole answer'); expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)
+})
+test('one message skipped, the next card closed by a newer one: that one still waits and holds', async ($, on) => {
+  const w = world($, on, { said: ['Game', GONE, '', GONE] }); await w.say('a'); await w.say('b'); w.said = [GONE]; const c = await w.say('c')
+  expect(c.join()).not.toContain('skipped the card'); expect((await w.do('Bash', { command: 'x' })).deny).toContain('keeper')
+})
 test('a card closed by a newer message goes on where it stopped; closed by the person it is gone', async ($, on) => {
   const w = world($, on, { said: ['Game', GONE] }), asks = () => w.cards.map((c: any) => c.question)
   await w.say('a'); expect(asks()).toEqual(['What is it?', 'How big?']); w.said.push(GONE); await w.say('b'); expect(asks().slice(2)).toEqual(['How big? (your message "a")'])

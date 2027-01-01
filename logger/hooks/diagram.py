@@ -44,7 +44,7 @@ def whole():
     menu = [box(Raw("/" + n), [c[1], Raw(f"/{n} {c[0]}")] if c[0] else c[1]) for n, c in commands.C.items()] + [box(Raw("/" + n), a) for n, (_, a) in commands.INSIDE.items()]
     return [
         box("You write a message", "Only your own messages start this way. Notices and other chats pass by.", kind="start"),
-        box("The question card", "What is this job? Your answers decide the skills.", [ask("Is it your first message here?", "", [
+        box("The question card", "What is this job? Your answers decide the skills.", [ask("No answers in this chat yet?", "", [
             box("Yes", "", [ask("Questions first, or start at once?", "", [box("Skip, start at once", "", [box("No skills come along, nothing is held back: Claude starts")], "way", True), box("Questions", "", [tree()], "way", True)])], "way", True),
             box("No", "", [ask("Is this still the same job?", "", [box("Skip, go on as before", "", [box("Everything stays as it was")], "way", True), box("New answers", "", [box("The questions again, for this message"), box("The answers of the messages before it stay, until their goal is closed or all is delivered")], "way", True), box("You close the card: the same as Skip", "", [box("No skills come along, nothing is held back: Claude starts")], "way", True), box("A new message came before you were done", "", [box("It goes on at the same question, with your next message")], "way", True)])], "way", True)])], flow=True),
         box("Skills into memory", "The program puts them in. Claude is not asked.", [ask("Is the skill still in memory?", "", [

@@ -151,8 +151,8 @@ The log stays on your PC, below about 8 MB, and hides what looks like a key or a
 Type `/diagram` to see all of it as a picture you can open piece by piece.
 
 1. **You write.** A card opens above the chat.
-   - Your first message in a chat: **Skip** starts at once, without questions. Else: what is it about, what kind, how big, will others get it. Three to five clicks at most.
-   - Every later message: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again.
+   - Your first message in a chat, and each one until you have answered once: **Skip** starts at once, without questions. Else: what is it about, what kind, how big, will others get it. Three to five clicks at most.
+   - Every later message, once you have answered: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again.
    - Closing the card at any question skips it too: no more questions, and nothing is held back. You wrote a new message meanwhile: the card goes on at the same question.
    - Where it makes sense you can click several answers, a website and a program: the skills of all of them come, each once.
    - Every message with answers of its own keeps them until its goal is closed, or until everything is delivered. Waiting is no delivery.

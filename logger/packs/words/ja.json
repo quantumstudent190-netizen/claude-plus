@@ -209,7 +209,7 @@
  "Installing Python 3.12 (winget)...": "Python 3.12をインストールしています（winget）...",
  "Interfaces": "接点（インターフェース）",
  "Is a goal of this chat open?": "このチャットに未完了の目標はありますか？",
- "Is it your first message here?": "ここで最初のメッセージですか？",
+ "No answers in this chat yet?": "このチャットにはまだ答えがありませんか？",
  "Is the skill still in memory?": "スキルはまだ記憶にありますか？",
  "Issues and change requests": "課題と変更の依頼",
  "It goes on at the same question, with your next message": "次のメッセージで、同じ質問から続きます",

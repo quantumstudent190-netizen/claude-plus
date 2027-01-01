@@ -209,7 +209,7 @@
  "Installing Python 3.12 (winget)...": "Python 3.12 설치 중(winget)...",
  "Interfaces": "인터페이스",
  "Is a goal of this chat open?": "이 채팅에 끝나지 않은 목표가 있나요?",
- "Is it your first message here?": "여기에서 첫 메시지인가요?",
+ "No answers in this chat yet?": "이 채팅에 아직 답이 없나요?",
  "Is the skill still in memory?": "스킬이 아직 기억에 있나요?",
  "Issues and change requests": "이슈와 변경 요청",
  "It goes on at the same question, with your next message": "다음 메시지를 보내면 같은 질문에서 이어집니다",

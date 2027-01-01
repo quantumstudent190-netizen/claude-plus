@@ -198,7 +198,7 @@ export const register: Register = on => {
     const back = [...e.text.matchAll(/<task-id>([\w-]+)<\/task-id>/g)].map(m => m[1]!)
     if (e.origin.kind === 'task-notification' && back.length) await update($, chat, v => ({ ...v, running: v.running.filter(x => !back.includes(x)) }))
     if (!PERSON.includes(e.origin.kind) || e.command) return next(e)
-    begin(); await alive($)
+    begin(); busy = true; await alive($)      // the card and the skills belong to the round already
     const plus = async (what: string, input: unknown) => {
       const r = await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, what], { stdin: JSON.stringify({ sid: await $.session.id(), ...(input as object) }), timeoutMs: 20000 })
       const said = JSON.parse(r.stdout); if (said.error && !('answers' in said)) throw new Error(said.error); return said
@@ -223,15 +223,16 @@ export const register: Register = on => {
         let s = await plus('step', { cwd, of, answers: t.answers ?? [] }).catch(() => plus('step', { cwd, of }))
         while (s.next) { s = await plus('step', { cwd, of, answers: s.answers, said: await ask(s.next.ask, s.next.head, s.next.options, s.next.several) }); if ('own' in s) break }
         if (!('own' in s)) { known = s.answers; fresh.push({ text: t.text, answers: s.answers, plain: false }); await plus('answers', { cwd, answers: s.answers }); continue }
-        if (s.own) { notes.push(`On the card the person wrote in their own words: ${s.own}`); continue }
+        if (s.own) { notes.push(`On the card the person wrote in their own words: ${s.own}`); skipped = true; continue }
         todo[0] = { text: t.text, answers: s.answers }; if (later) half = todo; else skipped = true
         break
       }
+      if (half.length) skipped = false      // one of them still waits for its answers
       const clicked = fresh.filter(t => !t.plain); if (clicked.length || skipped) old = old.filter(t => !t.plain || (!clicked.length && !t.block.length))      // what held only until the card was answered
       if (!old.length && !fresh.length && skipped && !c.answers) notes.push('The person skipped the card: no skills came along and nothing is held back. Judge yourself how big the job is, and start at once.')
       else if (!old.length && !fresh.length) {
         const answers: Answers = c.answers ?? (await plus('answers', { cwd })).answers ?? PLAIN; fresh.push({ text: e.text.slice(0, 4000), answers, plain: true })
-        notes.push(`No whole answer on the card, so this holds: ${answers.flat().join(', ')}. Say it in one line; /project changes it.`)
+        if (!skipped) notes.push(`No whole answer on the card, so this holds: ${answers.flat().join(', ')}. Say it in one line; /project changes it.`)
       }
       try { const d = (await plus('daily', { cwd })).say; if (d) notes.push(d) } catch { /* tomorrow again */ }
       const r = await plus('skills', { cwd, ways: [...old, ...fresh].map(t => t.answers), loaded: c.loaded })
@@ -247,7 +248,7 @@ export const register: Register = on => {
     line = work.catch(() => {})
     let extra: string[]
     try { extra = await work } catch (x) { extra = [`Claude+ could not put the skills in (${String((x as Error)?.message ?? x).slice(0, 300)}). Tell the person in one line and go on.`] }
-    return next({ ...e, context: [...(e.context ?? []), ...extra] })
+    const r = await next({ ...e, context: [...(e.context ?? []), ...extra] }); if (r.drop !== undefined && e.turnId === undefined) busy = false; return r
   })
 
   on('tool.call', async ($, e, next) => {
