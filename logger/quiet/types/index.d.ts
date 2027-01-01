@@ -1,5 +1,5 @@
 export type Answers = (string | string[])[]
-// One message and what the person clicked for it. It ends when the goal of this message is closed, or when everything is delivered.
+// One way through the card. What was clicked is an entry of the notebook (kind choice) and stays until the logger-keeper removes it; the same answers are one entry.
 export type Tree = {
   text: string
   answers: Answers
@@ -7,7 +7,8 @@ export type Tree = {
   since: number         // when the answers came, in seconds as the notebook counts them; no two are the same
   free: boolean         // all of it was there
   plan: boolean
-  plain: boolean        // nobody clicked: it holds until somebody does
+  plain: boolean        // nobody clicked: it holds until somebody does, and has no entry
+  key?: string          // of its notebook entry
 }
 
 // answers: the clicks so far; null: not even "the same job?" was answered

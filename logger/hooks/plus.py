@@ -5,7 +5,7 @@
   step    {answers, said?, of?, same?, first?}  one click on the card: the answers so far, the next question in the person's language (of: the message it is about; same: is it still the same job? first: questions, or skip them?)
   say     {text, with?}           a text of the add-on in the person's language
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
-  living  {sid, trees: [{text, since}]}  which messages have a goal of their own that is closed; is a goal written since the first of them still open?
+  choices {sid, add?, plan?}      the ways chosen in this chat, one entry each in the notebook (kind choice). add: new ones, the same answers make one entry; plan: the plan page is made. Only the keeper removes one
   daily   {cwd}                   the first message of a day: which skills on this PC stand in no branch yet, and which of the tree are gone
   place   {names, branches}       gives skills a place in the tree of this PC (~/.claude/claude-plus/tree.json)
   away    {}                      why the person is not there: no sign of life, or a game; "" = they are there
@@ -253,15 +253,24 @@ def served(e):
 
 
 
-def living(e):
-    """a goal belongs to a message when the keeper wrote it after that message and copied its words: the one text stands whole in the other (15 letters at least). ended: every goal of the message is closed; a message without a goal of its own has no end here"""
-    flat, first = lambda t: " ".join((t or "").split()).casefold(), min((t["since"] for t in e["trees"]), default=0); c = notebook()
-    try: G = c.execute("SELECT words, at, done FROM goals WHERE session=? AND at>=?", (e["sid"], first)).fetchall()
-    finally: c.close()
-    ended = []
-    for t in e["trees"]:
-        x = flat(t["text"]); mine = [done for words, at, done in G if at >= t["since"] and (w := flat(words)) and min(len(w), len(x)) >= 15 and (w in x or x in w)]; ended.append(bool(mine) and None not in mine)
-    return {"ended": ended, "open": any(done is None for _, _, done in G)}
+def choices(e):
+    """one notebook entry per way chosen in a chat, key "CHAT/NUMBER". It stays until the logger-keeper removes it (logger.py state-del choice KEY); nothing here does.
+    add: the same answers as an entry: that one, with both messages' words, waiting anew; else a new one. keys: of what was added, in its order. lift: nothing is held back any more"""
+    sys.path.append(os.path.join(ROOT, "logger")); import logger as L
+    same = lambda a: json.dumps([sorted(x) if isinstance(x, list) else x for x in a], ensure_ascii=False)
+    rows = lambda: {r["key"]: json.loads(r["value"]) for r in L.state_get("choice") if r["key"].startswith(e["sid"] + "/")}
+    have, keys, n = rows(), [], int(time.time() * 1000)
+    for t in e.get("add", []):
+        k = next((k for k, v in have.items() if same(v["answers"]) == same(t["answers"])), None); words = t["text"][:200]
+        if k: old = have[k]["text"]; words = old if words in old else f"{old} | {words}"
+        else: n += 1; k = f"{e['sid']}/{n}"
+        have[k] = {"answers": t["answers"], "text": words, "block": t["block"], "since": t["since"], "plan": False}; keys.append(k)
+    touched = set(keys)
+    for k, v in have.items():
+        if e.get("plan") and not v["plan"]: v["plan"] = True; touched.add(k)
+        if k not in keys and k in e.get("lift", []) and v["block"]: v["block"] = []; touched.add(k)
+    for k in touched: L.state_set("choice", k, json.dumps(have[k], ensure_ascii=False), e["sid"])
+    return {"trees": [{**v, "key": k} for k, v in rows().items()], "keys": keys}
 
 
 if __name__ == "__main__":
@@ -269,6 +278,6 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8"); cut = lambda t: [x.strip() for x in t.split(",") if x.strip()]; r = place({"cwd": os.environ.get("CLAUDEPLUS_CWD", ""), "names": cut(sys.argv[2]), "branches": cut(sys.argv[3])})
         sys.exit(r["error"]) if "error" in r else print(say.T("{0} have their place. Without one: {1}.", r['placed'], r['left'])); sys.exit()
     sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
-    try: r = {"answers": answers, "skills": skills, "served": served, "living": living, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree(), "step": step, "say": lambda e: {"text": say.sayer(e.get("cwd", ""))(e["text"], *([e["with"]] if "with" in e else []))}}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
+    try: r = {"answers": answers, "skills": skills, "served": served, "choices": choices, "away": lambda e: {"why": places.away(said_so=bool(e.get("afk")))}, "daily": daily, "place": place, "open": open_, "tree": lambda e: tree(), "step": step, "say": lambda e: {"text": say.sayer(e.get("cwd", ""))(e["text"], *([e["with"]] if "with" in e else []))}}[sys.argv[1]](json.load(sys.stdin)); r["now"] = time.time()
     except Exception as x: r = {"error": f"{type(x).__name__}: {x}"}
     print(json.dumps(r, ensure_ascii=False))

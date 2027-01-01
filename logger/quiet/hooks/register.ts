@@ -8,8 +8,8 @@ const PYTHON = 'python'
 const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 
 // Claude+ does four things here, each by one rule:
-// 1. After a message of the person a card asks what the job is. Its first question has Skip, and closing it at any question skips it too: the message goes straight in. Every message with answers of its own keeps them (a tree)
-//    until its goal is closed or everything is delivered. A card that a newer message closed goes on at the same question.
+// 1. After a message of the person a card asks what the job is. Its first question has Skip, and closing it at any question skips it too: the message goes straight in. Every message with answers of its own keeps them (a tree).
+//    A chosen way is an entry of the notebook and stays on for its chat until the keeper removes it: no message, closed goal or delivery ends it. A card that a newer message closed goes on at the same question.
 // 2. The skills of all these answers are put into memory, once until the next tidy-up. Claude is not asked.
 // 3. The answers name what must be there before files are changed (the keeper's goal, a plan). Until then Edit and Write are refused; reading, running and trying out stay free, for a plan needs its facts proved by a run.
 // 5. The person is away: a permission question is answered with No, so nothing stalls. It is never answered with Yes: that stays with the person.
@@ -114,7 +114,7 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
   let r: any
   try { r = await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'run', name, await $.session.id()], { stdin: args, timeoutMs: 590000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } }) } catch (x) { return { text: `${await tell($, '{0} did not work.', `/${name}`)} (${String((x as Error)?.message ?? x).slice(0, 300)})`, say: '', failed: true } }      // no end after 590 seconds, or no Python
   if (r.exitCode !== 0) return { text: (r.stderr || r.stdout || await tell($, '{0} did not work.', `/${name}`)).trim().slice(-2000), say: '', failed: true }
-  if (name === 'planpage') await update($, chat, v => ({ ...v, trees: v.trees.map(t => ({ ...t, plan: true })) }))
+  if (name === 'planpage') { await update($, chat, v => ({ ...v, trees: v.trees.map(t => ({ ...t, plan: true })) })); await sync($, { plan: true }) }
   return { ...JSON.parse(r.stdout), failed: false }
 }
 
@@ -125,13 +125,23 @@ async function enter($: any, busy: () => boolean, text: string, name: string, mo
   try { return (await $.prompt.submit({ text, ...more, consent: await tell($, 'Typed: {0}', `/${name}`) }) as any)?.drop } catch (x) { if (!wait) return x ?? 'dropped'; later(50); return undefined }
 }
 
-// Everything is said and done: the answers of all messages end. A goal written since then that still waits for something: not delivered yet.
-async function delivered($: any) {
-  const { trees } = await read($, chat); if (!trees.length) return
-  try {
-    const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'living'], { stdin: JSON.stringify({ sid: await $.session.id(), trees }), timeoutMs: 20000 })).stdout)
-    if (r.open === false) await update($, chat, v => ({ ...v, trees: v.trees.filter(t => !trees.some((x: Tree) => x.since === t.since)) }))
-  } catch { /* they stay */ }
+// The notebook holds what was chosen. A way whose entry the keeper removed is dropped here, and only then. One that was not written yet is written, one this chat does not know yet (it was opened again) comes back.
+// A way nobody clicked (plain) has no entry. The notebook cannot be reached: everything stays.
+async function sync($: any, more: { plan?: boolean; lift?: string[] } = {}) {
+  const add = (await read($, chat)).trees.filter(t => !t.plain && !t.key)
+  let r: { trees: Tree[]; keys: string[] }
+  try { r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'choices'], { stdin: JSON.stringify({ sid: await $.session.id(), ...more, add }), timeoutMs: 20000 })).stdout); if (!r.trees) return } catch { return }
+  await update($, chat, v => {
+    const out = new Map<string, Tree>(), plain: Tree[] = []
+    for (const t of v.trees) {
+      if (t.plain) { plain.push(t); continue }
+      const key = t.key ?? r.keys[add.findIndex(x => x.since === t.since)], e = r.trees.find(x => x.key === key)
+      if (e) out.set(e.key!, { ...e, plain: false, free: !e.block.length || (t.since === e.since && t.free), plan: e.plan || (t.since === e.since && t.plan) })
+      else if (key === undefined) out.set(`new ${t.since}`, t)
+    }
+    for (const e of r.trees) if (!out.has(e.key!)) out.set(e.key!, { ...e, plain: false, free: !e.block.length })
+    return { ...v, trees: [...plain, ...out.values()].sort((a, b) => a.since - b.since) }
+  })
 }
 
 // What stands in the way of a change, or nothing.
@@ -142,10 +152,12 @@ async function gate($: any, e: any): Promise<string | undefined> {
   if (round && +round[1]! === 1 && c.rounds !== 5) await update($, chat, v => ({ ...v, rounds: 5 }))
   else if (round && +round[1]! > c.rounds) return c.rounds === 10 ? '10 rounds are over. That is the end: cure what is important, name the rest in the answer.' : '5 rounds are over. Decide now, honestly. Only small points were left: good enough, stop here. Something important still turned up: the command rounds more, then go on, at most to round 10.'
   const file = String(i.file_path ?? i.notebook_path ?? ''); if (e.tool === 'Agent' ? LOOKS.test(String(i.subagent_type)) : !HOLD.test(e.tool) || TRY.test(file) || /-plan\.json$/.test(file)) return undefined
-  const held = c.trees.filter(t => t.block.length && !t.free)
-  if (!held.length) return undefined
+  const waiting = (v: Chat) => v.trees.filter(t => t.block.length && !t.free)
+  if (!waiting(c).length) return undefined
+  await sync($)      // the keeper may just have removed one
+  const now = await read($, chat), held = waiting(now)
   for (const t of held) {
-    const whose = c.trees.length > 1 ? ` It is about their message "${t.text.slice(0, 80)}".` : ''
+    const whose = now.trees.length > 1 ? ` It is about their message "${t.text.slice(0, 80)}".` : ''
     let r: any
     try { r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'served'], { stdin: JSON.stringify({ sid: await $.session.id(), since: t.since }), timeoutMs: 20000 })).stdout) } catch (x) { r = { error: String((x as Error)?.message ?? x) } }
     if (r.error) return `Claude+ cannot see whether the keeper was here (${String(r.error).slice(0, 200)}). Nothing is changed until it can. Tell the person.`
@@ -215,12 +227,12 @@ export const register: Register = on => {
     }
     const work = line.then(async () => {
       const notes: string[] = [], cwd = await $.session.cwd(), typed = projects; let c = NEW
+      await sync($)
       await update($, chat, v => (c = { ...v, afk: false }))      // their message: they are back. Taken from the write itself, so it is never an old copy
       let later = false, skipped = false      // a newer message closed the card; the person skipped it
       const ask = async (question: string, header: string, options: string[], several = false) => { asked.add(question); try { const a: string = await $.ui.ask(question, { header, options, ...(several ? { multiSelect: true as const } : {}) }); later = LATER.test(a); return later || SHUTS.test(a) ? '' : a } catch { return '' } }
       const fresh: { text: string; answers: Answers; plain: boolean }[] = [], me: Half = { text: e.text.slice(0, 4000), answers: null }
-      let old = c.seen ? c.trees : [], half: Half[] = [], known = c.seen ? c.answers : null
-      if (old.length) try { const { ended } = await plus('living', { trees: old }); old = old.filter((_, i) => !ended[i]) } catch { /* they stay */ }
+      let old = c.trees.filter(t => !t.plain || c.seen), half: Half[] = [], known = c.seen ? c.answers : null      // not seen: /project, the questions come anew. What was chosen stays
       // Every message has its own card, oldest first. A newer message closed one: it and all behind it wait for the next message. The person skipped or closed it: all of it is skipped.
       for (const todo = [...c.half, me]; todo.length; todo.shift()) {
         const t = todo[0]!, of = t === me ? '' : t.text.slice(0, 60)
@@ -251,8 +263,9 @@ export const register: Register = on => {
       if (fresh.length || !c.loaded.length) notes.push(...pointers(r.more))
       const trees: Tree[] = fresh.map((t, i) => { const block = t.plain && c.answers ? [] : r.blocks[old.length + i]; return { ...t, block, since: r.now + i / 1000, free: !block.length, plan: false } })
       for (const t of trees) if (!t.plain || t.block.length) notes.push(`${t.plain ? 'It holds' : 'The person chose'}${old.length + trees.length > 1 ? ` for the message "${t.text.slice(0, 80)}"` : ''}: ${t.answers.flat().join(', ')}.${t.block.length ? ` Before any file is changed: ${t.block.includes('keeper') ? 'the logger-keeper writes the goal of this message, its words copied' : ''}${t.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
-      const kept = new Set(old.map(t => t.since))
-      await update($, chat, v => ({ ...v, seen: typed === projects, tidied: false, half, answers: clicked.length ? clicked[clicked.length - 1]!.answers : v.answers, trees: [...v.trees.filter(t => kept.has(t.since)), ...trees], loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
+      const kept = new Set(old.map(t => t.since)), anew = !c.seen && !!c.answers && (clicked.length || skipped)      // answered anew after /project (an opened-again chat has no answers here): the earlier ones hold nothing back any more
+      await update($, chat, v => ({ ...v, seen: typed === projects, tidied: false, half, answers: clicked.length ? clicked[clicked.length - 1]!.answers : v.answers, trees: [...v.trees.filter(t => kept.has(t.since)).map(t => (anew ? { ...t, block: [], free: true } : t)), ...trees], loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
+      await sync($, { lift: anew ? old.flatMap(t => t.key ?? []) : [] })
       return [...r.put.map((p: any) => p.text), ...notes] as string[]
     })
     line = work.catch(() => {})
@@ -301,6 +314,7 @@ export const register: Register = on => {
     if (main && e.index === 0 && !told) { spoke = false; hidden = early = '' }
     if (main && resting) { resting = false; await rest($, '0') }
     if (main) try {
+      if ((await read($, chat)).tidied) await sync($)
       const c = await read($, chat)
       if (remind) { remind = false; if (c.afk) await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: AWAY }] } }).catch(() => {}) }      // once, whatever happens to the skills
       if (c.tidied && c.trees.length) {
@@ -360,7 +374,6 @@ export const register: Register = on => {
     if (!r.block && alive.length) { resting = true; await rest($, '1') }      // hooks/wake.py looks for signs of life of what runs, only while Claude rests
     if (!r.block && spoke && !alive.length && !(e.session_crons ?? []).length) await $.process.run([PYTHON, `${PLUS}hooks/wakemark.py`, 'off'], { env: { CLAUDE_CODE_SESSION_ID: await $.session.id() }, timeoutMs: 20000 }).catch(() => {})      // all is said and done: nobody needs to wake this chat
     if (r.block) return r
-    if (spoke && !alive.length && !(await undone($))) await delivered($)
     if (spoke || told || !words || (alive.length && words === 'waiting')) { spoke = told = false; hidden = early = ''; pushes = 0; return r }      // the round is over: the next one is held again, whoever starts it
     if (++pushes > 2) { told = true; return { ...r, block: 'Say now in plain words what stands in the way: this time all of it is shown.' } }
     if (early) return { ...r, block: `Nothing is shown before everything is done (${early}). Go on with the next step. The keeper closes what is finished; the command finish makes the status page. What runs and nobody needs any more: end it. You wait for it: end with the one word waiting, and say your words again when it is back. Only the person can decide something: ask with AskUserQuestion.` }

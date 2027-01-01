@@ -2,6 +2,7 @@
 
 ## 3.6.0.1
 
+- What you click on the question card now stays on for its chat until the keeper ends it, choice by choice. A new message or a finished answer no longer ends it.
 - New skill `godlike` for medium and big jobs: say "godlike", and every part of your wish gets a finish line set as high as it goes, so the work does not stop at good enough. Reports stay honest.
 - Pictures, textures and icons are made by a strong model and must match the look of the game or app.
 - New: `/send MESSAGE` sends a message directly. No question card opens and your answers on it stay as they are. Pictures and `@file` do not work in it. While Claude works, it goes in right after the step under way. It shows once in the chat.

@@ -94,19 +94,19 @@ with tempfile.TemporaryDirectory() as d:
     way = lambda size: at("skills", {"ways": [["Program or other", "New program", size, "No"]], "loaded": []})["more"]; assert any(x.startswith("- baking: ") for x in way("Small")) and not any("baking" in x for x in way("Big"))
     shutil.rmtree(C2 + "/skills/baking"); shutil.rmtree(day); assert "not on this PC any more: baking" in at("daily", {})["say"]
     own = C2 + "/claude-plus/tree.json"; open(own, "w").write("[1"); assert "error" not in at("skills", {"ways": [["Program or other", "New program", "Small", "No"]], "loaded": []}) and os.path.isfile(own + ".bad")
+    # choices: written by the add-on, listed and removed by the keeper's commands, gone for the add-on then; a chat sees only its own
+    way = {"answers": [["Website or design", "Program or other"]], "text": "build it", "block": ["keeper"], "since": 5.5}; C = lambda sid, **k: do("choices", {"sid": sid, **k})
+    L_ = lambda *a: json.loads(subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE), "logger", "logger.py"), *a], capture_output=True, text=True, encoding="utf-8", env=env, check=True).stdout)
+    k = C("ch1", add=[way])["keys"][0]; C("ch10", add=[way]); two = C("ch1", add=[{**way, "answers": [["Program or other", "Website or design"]], "text": "and this", "since": 6.5}])
+    assert two["keys"] == [k] and len(two["trees"]) == 1 and two["trees"][0]["text"] == "build it | and this" and two["trees"][0]["since"] == 6.5, two
+    other = C("ch1", add=[{**way, "answers": ["x"]}]); assert len(other["trees"]) == 2 and other["keys"][0] != k and C("ch1", plan=True, lift=[k])["trees"][0]["plan"]
+    assert sorted(len(t["block"]) for t in C("ch1")["trees"]) == [0, 1] and sorted(r["session"] for r in L_("states", "choice", "--query", "ch1/")) == ["ch1", "ch1"]
+    assert L_("state-del", "choice", k) == {"removed": 1} and [t["key"] for t in C("ch1")["trees"]] == other["keys"] and len(C("ch10")["trees"]) == 1
     # served: a goal or a step of a goal of this chat, from that moment on; the goals of other chats do not count
     G = "INSERT INTO goals(id, session, at, words, meaning) VALUES(?,?,?,'w','m')"; S = "INSERT INTO state(kind, key, value, at) VALUES('todo',?,'x',?)"; now = time.time(); served = lambda since: do("served", {"sid": "s", "since": since})["served"]
     put(G, (1, "s", now), (2, "other", now + 50)); assert served(now) and served(now - 1) and not served(now + 1)
     put(S, ("goal 2/1-a", now + 90)); assert not served(now + 1); put(S, ("goal 1/1-a", now + 90)); assert served(now + 1)
-    # which goal belongs to which message: the keeper copied its words, and wrote it afterwards
-    one, two_ = "make the card take several answers", "Also   the ORDER of the list is wrong, please"; tree = lambda t, at: {"text": t, "since": at}
-    def L(*goals): put("DELETE FROM goals", ()); put("INSERT INTO goals(id, session, words, at, done) VALUES(?,?,?,?,?)", *[(i + 1, *g) for i, g in enumerate(goals)]); r = do("living", {"sid": "s", "trees": [tree(one, 100.5), tree(two_, 200)]}); return r["ended"], r["open"]
-    assert L() == ([False, False], False)
-    assert L(("s", one, 300, 9), ("s", "the order of the list is wrong", 300, None)) == ([True, False], True)       # each its own, both written after both messages
-    assert L(("s", one, 300, 9), ("s", one + " and more words of another message", 301, None)) == ([False, False], True)      # two goals for one message: both must be closed
-    assert L(("s", one, 100, 9)) == ([False, False], False) and L(("z", one, 300, 9)) == ([False, False], False)      # older than the message; of another chat
-    assert L(("s", "the", 300, 9), ("s", "", 300, 9), ("s", None, 300, 9)) == ([False, False], False)      # too short to mean this message
-    assert do("living", {"sid": "s", "trees": []})["ended"] == []; put("DELETE FROM goals", ())
+    put("DELETE FROM goals", ())
     # what is open: not a goal that waits, not one a helper has; a circle hides nothing. The goal in work and the keeper's skills for its step
     def book(goals, state):
         put("DELETE FROM goals", ()); put("DELETE FROM state", ()); put("INSERT INTO goals(id, session, at, words, meaning, done) VALUES(?,'s',1,'w','m',?)", *[(g, 5 if x else None) for g, x in goals]); put("INSERT INTO state(kind, key, value, at) VALUES(?,?,?,1)", *state)

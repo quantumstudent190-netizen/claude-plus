@@ -23,6 +23,16 @@ const step = ({ answers = [], said, of, same, first }: any): any => {
 // Everything beneath the add-on, played: the card, the disk, the notebook.
 const world = ($: any, on: any, o: any = {}) => {
   const w: any = { cards: [], said: [], goals: [], jobs: [], served: false, saved: null, ran: [], notes: [], commands: [], tools: [], ...o }
+  // the notebook's choices, as plus.py keeps them (the real one: test_plus.py); w.keeper(word): the keeper removes those that name it
+  w.entries = new Map<string, any>(); let numbers = 0
+  w.keeper = (word: string) => { for (const [k, v] of w.entries) if (v.text.includes(word)) w.entries.delete(k) }
+  const choices = (i: any) => {
+    const keys: string[] = []
+    for (const t of i.add) { const same = (a: any) => JSON.stringify(a.map((x: any) => (Array.isArray(x) ? [...x].sort() : x))), old = [...w.entries].find(([, v]) => same(v.answers) === same(t.answers)), k = old?.[0] ?? `chat/${++numbers}`
+      w.entries.set(k, { answers: t.answers, text: old ? `${old[1].text} | ${t.text}` : t.text, block: t.block, since: t.since, plan: false }); keys.push(k) }
+    for (const [k, v] of w.entries) { if (i.plan) v.plan = true; if (!keys.includes(k) && i.lift?.includes(k)) v.block = [] }
+    return { trees: [...w.entries].map(([key, v]) => ({ ...v, key })), keys }
+  }
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd })); on('command.register', (_: any, e: any) => { (w.registered ??= []).push([e.name, e.immediate]); return { value: { command: e.name } } }); on('tool.register', (_: any, e: any) => { w.tools.push(e.name); return { value: { tool: e.name } } })
   on('session.id', () => ({ value: 'chat' })); on('session.cwd', () => ({ value: 'C:/fish' }))
   on('fs.exists', (_: any, e: any) => ({ value: w.off === true && way(e).endsWith('/quiet.off') }))
@@ -37,7 +47,7 @@ const world = ($: any, on: any, o: any = {}) => {
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
     const r = what === 'away' ? { why: w.front ? '' : JSON.parse(e.init?.stdin ?? e.stdin).afk ? 'said' : w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'step' ? step(i) : what === 'say' ? { text: i.text.replace('{0}', i.with) } : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
-      : what === 'living' ? { ended: i.trees.map((t: any) => (w.closed ?? []).includes(t.text)), open: !!w.waits }
+      : what === 'choices' ? (w.unwritten ? { error: 'locked' } : choices(i))
       : { put: [...new Set<string>(i.ways.flatMap((a: any) => WAY[a.join()][0]))].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], blocks: i.ways.map((a: any) => WAY[a.join()][1]) }
     return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: (w.clock = (w.clock ?? 1767261600.5) + 1) }), stderr: '' } }
   })
@@ -48,7 +58,7 @@ const world = ($: any, on: any, o: any = {}) => {
   })
   w.logs = []; on('ui.log', (_: any, e: any) => { w.logs.push(e.text ?? String(e)); return { value: undefined } }); on('clock.after', async (_: any, e: any) => { await new Promise(r => setTimeout(r, e.ms)); return { value: undefined } })
   w.sent = []; on('prompt.submit', (_: any, e: any) => { w.sent.push([e.text, e.origin]); return w.refuse ? { drop: 'limit' } : { text: e.text, context: e.context } })
-  on('classic.PermissionRequest', () => ({})); on('classic.Stop', () => ({})); on('session.compact', () => (w.veto ? { skip: 'no' } : { messages: MSG }))
+  on('classic.PermissionRequest', () => ({})); on('classic.Stop', () => ({})); on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId ?? 'chat' })); on('session.compact', () => (w.veto ? { skip: 'no' } : { messages: MSG }))
   on('turn.step', async function* (_: any, e: any) { yield* w.chunks ?? [stop]; return { turnId: e.turnId, index: e.index, answer: 'a', toolUses: [], stopReason: 'end_turn', usage: null } })
   w.say = async (t: string, kind = 'composer') => ((await $.prompt.submit({ text: t, wait: false, origin: { kind } })).context ?? []) as string[]
   w.step = async (chunks: any[], more: any = {}) => { w.chunks = chunks; const out: any[] = []; for await (const c of $.turn.step({ turnId: 't', index: 0, model: 'haiku', messageCount: 1, ...more })) out.push(c); return out }
@@ -74,7 +84,7 @@ for (const [where, said] of [['by its button', [SKIP]], ['closed at once', ['']]
 test('the card is closed later: the same as Skip', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); expect(await w.say('b')).toEqual([]) })
 test('own words on the card reach Claude', async ($, on) => { const w = world($, on, { said: ['a boat'] }); expect((await w.say('a')).join()).toContain('a boat') })
 test('after /project or a delivery, skipped: as before, and not a word about a missing answer', async ($, on) => {
-  const w = world($, on, { said: ['Game', 'Medium'], served: true }); await start($); await w.say('a'); w.closed = ['a']; w.said = ['New answers', '']; expect((await w.say('b')).join()).not.toContain('No whole answer'); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
+  const w = world($, on, { said: ['Game', 'Medium'], served: true }); await start($); await w.say('a'); w.keeper('a'); w.said = ['New answers', '']; expect((await w.say('b')).join()).not.toContain('No whole answer'); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
   await w.do('mcp__plus-quiet__command', { name: 'project' }); w.said = [SKIP]; expect((await w.say('c')).join()).not.toContain('No whole answer'); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
 })
 test('one message skipped, the next card closed by a newer one: that one still waits and holds', async ($, on) => {
@@ -100,14 +110,30 @@ test('three messages, each closes the card before it: none is forgotten', async 
   expect(w.cards.map((c: any) => c.question).slice(2)).toEqual(['How big? (your message "one")', 'How big? (your message "one")', 'Is this still the same job? (your message "two")', 'Is this still the same job? (your message "two")', 'What is it? (your message "two")', 'Is this still the same job? (your message "three")', 'Is this still the same job?'])
   expect(w.said).toEqual([]); expect(all[2]!.join()).toContain('Game, Small'); expect(all[3]!.join()).toContain('for the message "two": Talk')
 })
-test('two messages, two answers: skills once, each ends with its goal, the rest with the delivery', async ($, on) => {
-  const w = world($, on, { said: ['Game', 'Small', 'New answers', 'Game, Talk', 'Small', 'New answers', 'Talk'] }), back = async () => { w.put = []; await $.session.compact({ trigger: 'auto', messages: MSG } as any); w.said.push('Skip, go on as before'); return skills(await w.say('again')) }
-  expect(skills(await w.say('one'))).toEqual(['games']); expect(skills(await w.say('two'))).toEqual(['manners']); expect(skills(await w.say('three'))).toEqual([])
-  expect(await back()).toEqual(['games', 'manners']); w.closed = ['one', 'two']; expect(await back()).toEqual(['manners'])      // only "three" is left
-  w.goals = [7]; await w.step(ANSWER); await w.end(); w.goals = []; expect(await back()).toEqual(['manners'])      // work is open: no delivery
-  w.waits = true; await w.step(ANSWER); await w.end(); expect(await back()).toEqual(['manners'])      // a goal waits for the person: no delivery
-  w.waits = false; await w.step([text(0, 'waiting'), stop]); await w.end([{ id: 'b' }]); expect(await back()).toEqual(['manners'])      // waiting is none
-  await w.say('<task-id>b</task-id>', 'task-notification'); await w.step(ANSWER); await w.end(); w.said.push('New answers', 'Game', 'Small'); await $.session.compact({ trigger: 'auto', messages: MSG } as any); expect(skills(await w.say('next job'))).toEqual(['games'])      // delivered: only the new one
+test('chosen ways stack and stay on through messages, closed goals and deliveries: only the keeper ends them, one by one', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small', 'New answers', 'Game, Talk', 'Small', 'New answers', 'Talk'] }), back = async () => { await $.session.compact({ trigger: 'auto', messages: MSG } as any); w.said.push('Skip, go on as before'); return skills(await w.say('again')) }
+  expect(skills(await w.say('one'))).toEqual(['games']); expect(skills(await w.say('two'))).toEqual(['manners']); expect(skills(await w.say('three'))).toEqual([]); expect(w.entries.size).toBe(3)
+  w.goals = [7]; await w.step(ANSWER); await w.end(); w.goals = []; await w.step(ANSWER); expect(await w.end()).toBe(undefined); expect(await back()).toEqual(['games', 'manners']); expect(w.entries.size).toBe(3)      // delivered: all still on
+  w.keeper('one'); w.keeper('two'); expect(await back()).toEqual(['manners'])      // only "three" is left
+  w.keeper('three'); expect(await back()).toEqual(['manners']); expect(w.entries.size).toBe(0)      // all ended: "go on as before" holds the last answers, and no entry comes back
+})
+test('the same answers twice are one entry, and it waits anew; the keeper ending it frees the change at once', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium', 'New answers', 'Game', 'Medium'], served: true }), edit = async () => (await w.do('Edit', { file_path: 'x' })).deny
+  await w.say('first'); expect(await edit()).toBe(undefined); w.served = false; await w.say('second'); expect(w.entries.size).toBe(1); expect([...w.entries.values()][0].text).toBe('first | second'); expect(await edit()).toContain('keeper')
+  w.keeper('second'); expect(await edit()).toBe(undefined)
+})
+test('the notebook cannot be written or read: nothing is dropped, and it is written later', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'], unwritten: true }); await w.say('a'); expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('keeper'); expect(w.entries.size).toBe(0)
+  w.unwritten = false; expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('keeper'); expect(w.entries.size).toBe(1)
+  w.unwritten = true; w.entries.clear(); expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('keeper')      // not readable: it stays
+})
+test('/project ends no choice: the new answers lift what the earlier ones held back', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'] }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'project' }); w.said = ['Game', 'Small']; await w.say('b')
+  expect(w.entries.size).toBe(2); expect([...w.entries.values()].map((v: any) => v.block)).toEqual([[], []]); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
+})
+test('a chat opened again with an empty memory gets its choices back from the notebook', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'] }); await start($); await w.say('a'); await $.session.end({ reason: 'clear' } as any); expect(w.entries.size).toBe(1); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
+  w.said = [SKIP]; await w.say('b'); expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('keeper')
 })
 
 test('several answers to one question', async ($, on) => {
