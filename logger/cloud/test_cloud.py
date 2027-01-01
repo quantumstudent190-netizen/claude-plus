@@ -28,6 +28,8 @@ with tempfile.TemporaryDirectory() as t:
     assert s["hooks"]["Stop"][1]["hooks"][0]["command"] == f'"{Path(sys.executable).as_posix()}" "{c}/.claude/hooks/a.py"', s
     m = json.loads((cl / ".claude.json").read_text(encoding="utf-8"))["mcpServers"]; assert m["own"]["args"] == [f"{c}/.claude/s.py"] and "headers" not in m["net"] and "win" not in m
     assert (cl / ".claude/projects" / __import__("re").sub(r"\W", "-", c) / "memory/MEMORY.md").exists()
+sys.path.insert(0, str(HERE.parent)); import cloud, calendar, time; at = calendar.timegm((2027, 1, 1, 23, 55, 0))
+for text, mins, want in (("x PC seen 2027-01-01T23:55Z", 0, "ON"), ("PC seen 2027-01-01T23:55Z", 12, "ON"), ("PC seen 2027-01-01T23:55Z", 13, "OFF"), ("PC seen 2027-01-01T23:55Z", -3, "ON"), ("", 0, "not known"), (None, 0, "not known")): assert f"PC: {want}" in cloud.state(text, at + mins * 60), (text, mins)
 p = HERE.parent.parent / "setup.py"
 if p.exists(): src = HERE.read_text(encoding="utf-8"); import re; u, h = re.search(r'OBSCURA = \("([^"]+)", "([0-9a-f]{64})"\)', src).groups(); assert f'"linux-x64": (("{u}", "{h}")' in p.read_text(encoding="utf-8"), "the browser of setup.py is another one"
 print("ALL OK")

@@ -13,6 +13,7 @@ Run `cloud.py push` (folder `cloud` of Claude+: `~/.claude-plus/cloud` or `~/.cl
 1. **Newest copy.** Is there a tool that runs commands on the person's computer? Run `cloud.py push` there with it. The PC is off or not connected: go on with the last copy and say from which day it is.
 2. **Fetch it.** Is the repo `claude-setup` in this session already (`/home/user/claude-setup`)? Else add it with the tool that adds a repository to a session, or `git clone` it. Refused: ask the person to start the session with the repo `claude-setup` chosen; then all of this happens by itself.
 3. **Put it in.** `python3 cloud.py in .` in that folder. Then read `~/.claude/CLAUDE.md`: these are the person's rules, they hold from now on. The person types `/reload-plugins` once, for the commands and the question card.
+   With every message a line says whether the PC is on; at any time: `python3 cloud.py pc`.
 4. **Ask one question:** which project goes on, or something fresh? Add or clone its repo, read its memory in `~/.claude/projects` and its last commits, and begin.
 
 ## While you work here

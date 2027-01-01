@@ -1,9 +1,11 @@
 """The whole Claude setup of this PC, for a cloud session.
 cloud.py push [REPO]     on the PC: copies the setup into your own PRIVATE repo on GitHub (claude-setup), made if it is not there
 cloud.py out FOLDER      on the PC: only the copy, into FOLDER (a git folder keeps its .git)
+cloud.py seen            on the PC, every 5 minutes by the watchdog: notes the time at the repo, so that the cloud knows the PC is on
+cloud.py pc              in the cloud: is the PC on?
 cloud.py in FOLDER       in the cloud: puts it into the home folder there, with the paths of that machine
 Only what stands in TAKE goes along, and only text files: sign-ins, cookies, keys, data bases and chats cannot slip in."""
-import hashlib, io, json, os, re, shutil, sqlite3, subprocess, sys, tarfile, urllib.request
+import hashlib, io, json, os, re, shutil, sqlite3, subprocess, sys, tarfile, time, urllib.request
 from pathlib import Path
 HOME = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
 # folder under the home folder, and how deep: "**" = everything in it, "*" = only the files right there
@@ -130,22 +132,51 @@ def start(to, body, was, there):
     (to / "wait").write_text("#!/bin/sh\n# an add-on can be quicker than the files it needs\ni=0; while [ ! -e /root/.claude/cloud-ready ] && [ $i -lt 150 ]; do sleep 0.1; i=$((i+1)); done; exec python3 \"$@\"\n", encoding="utf-8", newline="\n")
     def put(name, d): f = to / name; f.parent.mkdir(exist_ok=True); f.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
     put(".claude/settings.json", {**({"env": {"CLAUDE_CODE_PLUGIN_DIRS": ":".join(f"/home/user/{to.name}/addons/{m}" for m in mods)}} if mods else {}),
-        "hooks": {"SessionStart": [{"hooks": [{"type": "command", "timeout": 120, "command": '[ "$CLAUDE_CODE_REMOTE" != true ] || python3 "$CLAUDE_PROJECT_DIR/cloud.py" in "$CLAUDE_PROJECT_DIR"'}]}]}})
+        "hooks": {"SessionStart": [{"hooks": [{"type": "command", "timeout": 120, "command": '[ "$CLAUDE_CODE_REMOTE" != true ] || python3 "$CLAUDE_PROJECT_DIR/cloud.py" in "$CLAUDE_PROJECT_DIR"'}]}],
+                  "UserPromptSubmit": [{"hooks": [{"type": "command", "timeout": 20, "command": '[ "$CLAUDE_CODE_REMOTE" != true ] || python3 "$CLAUDE_PROJECT_DIR/cloud.py" pc'}]}]}})
     wait = "i=0; while [ ! -e /root/.claude/cloud-tools ] && [ $i -lt 90 ]; do sleep 1; i=$((i+1)); done; exec \"$@\""      # a server starts before its files are there
     put(".mcp.json", {"mcpServers": {n: {**c, "command": "sh", "args": ["-c", wait, "sh", *[here(str(x), was, "/root", "python3") for x in [c["command"], *c.get("args", [])]]]} if "command" in c else c for n, c in there.items()}})
 
 
+ABOUT = "My Claude setup, for cloud sessions."
+
+
+def sh(*a, **k): return subprocess.run(a, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=300, creationflags=0x08000000 if os.name == "nt" else 0, **k)
+
+
+def seen():
+    """the time goes into the description of the private repo: nothing is committed, and the cloud may read it"""
+    for f in (HOME / ".claude/cloud").glob("*/setup.json"):
+        repo = json.loads(f.read_text(encoding="utf-8")).get("repo")
+        if repo: r = sh("gh", "api", "-X", "PATCH", f"repos/{repo}", "-f", f"description={ABOUT} PC seen {time.strftime('%Y-%m-%dT%H:%M', time.gmtime())}Z", "--silent"); r.returncode and print(r.stderr.strip()[:200], file=sys.stderr)
+
+
+def state(text, now):
+    """on, off or not known, from the time in the description"""
+    m = re.search(r"PC seen (\d{4}-\d\d-\d\dT\d\d:\d\d)Z", text or "")
+    if not m: return "The person's PC: not known. Try the tool that reaches their computer; no such tool or no answer = it cannot be used now."
+    import calendar
+    mins = int((now - calendar.timegm(time.strptime(m[1], "%Y-%m-%dT%H:%M"))) // 60)
+    if mins <= 12: return f"The person's PC: ON (signal {max(mins, 0)} min ago). For work on it use the tool that reaches their computer; that tool not there or refused = the Claude app is closed or the bridge is switched off."
+    return f"The person's PC: OFF or without internet (last signal {mins} min ago, {m[1].replace('T', ' ')} UTC). Do not plan on it: do what goes here, and say what waits for the PC."
+
+
+def pc():
+    try: r = sh("gh", "api", "repos/" + json.loads(Path(__file__).with_name("setup.json").read_text(encoding="utf-8"))["repo"], "-q", ".description"); text = r.stdout if r.returncode == 0 else ""
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError): text = ""
+    print(state(text, time.time()))
+
+
 def push(name="claude-setup"):
-    def sh(*a, **k): return subprocess.run(a, capture_output=True, text=True, encoding="utf-8", errors="replace", **k)
     if not shutil.which("gh") or sh("gh", "auth", "status").returncode: sys.exit("GitHub's program gh is not there or not signed in. Get it from cli.github.com, then type: gh auth login")
     repo = name if "/" in name else sh("gh", "api", "user", "-q", ".login").stdout.strip() + "/" + name; d = HOME / ".claude/cloud" / repo.split("/")[1]
     see = sh("gh", "repo", "view", repo, "--json", "isPrivate", "-q", ".isPrivate")
     if see.returncode: 
-        if (r := sh("gh", "repo", "create", repo, "--private", "--description", "My Claude setup, for cloud sessions")).returncode: sys.exit(r.stderr)
+        if (r := sh("gh", "repo", "create", repo, "--private", "--description", ABOUT)).returncode: sys.exit(r.stderr)
         see = sh("gh", "repo", "view", repo, "--json", "isPrivate", "-q", ".isPrivate")
     if see.stdout.strip() != "true": sys.exit(f"{repo} is not private. Nothing was sent.")
     if not (d / ".git").exists(): d.parent.mkdir(parents=True, exist_ok=True); r = sh("gh", "repo", "clone", repo, str(d)); r.returncode and sys.exit(r.stderr)
-    out(d); g = lambda *a: sh("git", "-C", str(d), "-c", "user.name=claude-plus", "-c", "user.email=claude-plus@users.noreply.github.com", "-c", "core.autocrlf=false", *a)
+    out(d); f = d / "setup.json"; f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), "repo": repo}, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n"); seen(); g = lambda *a: sh("git", "-C", str(d), "-c", "user.name=claude-plus", "-c", "user.email=claude-plus@users.noreply.github.com", "-c", "core.autocrlf=false", *a)
     g("add", "-A"); g("add", "--chmod=+x", "wait"); new = g("commit", "-qm", "The setup of my PC").returncode == 0
     if (r := g("push", "-q", "origin", "HEAD:main")).returncode: sys.exit(r.stderr)
     print(f"{repo} (private) is up to date." + ("" if new else " Nothing had changed."))
@@ -164,7 +195,10 @@ def in_(frm):
         rel = f.relative_to(frm / "home").as_posix(); text = here(f.read_text(encoding="utf-8"), was)
         rel = re.sub(r"^\.claude/projects/[^/]+/memory/", lambda m: m[0].replace(re.sub(r"\W", "-", was["home"]), re.sub(r"\W", "-", HOME.as_posix())), rel); t = HOME / rel
         if rel in (".claude/settings.json", ".claude.json"):      # what the cloud wrote there itself stays
-            old = json.loads(t.read_text(encoding="utf-8")) if t.exists() else {}; text = json.dumps(join(old, json.loads(text)), indent=1, ensure_ascii=False)
+            old = json.loads(t.read_text(encoding="utf-8")) if t.exists() else {}; new = json.loads(text)
+            if rel == ".claude/settings.json" and os.environ.get("CLAUDE_CODE_REMOTE") == "true" and Path(os.environ.get("CLAUDE_PROJECT_DIR") or "/").resolve() != frm.resolve():      # an empty session: the repo's own hooks do not count there
+                new = join(new, {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "timeout": 20, "command": f'python3 "{frm.resolve().as_posix()}/cloud.py" pc'}]}]}})
+            text = json.dumps(join(old, new), indent=1, ensure_ascii=False)
         t.parent.mkdir(parents=True, exist_ok=True); tmp = t.with_name(t.name + ".new"); tmp.write_text(text, encoding="utf-8", newline="\n"); os.replace(tmp, t); n += 1
         if t.suffix == ".sh": t.chmod(0o755)
     open_notebook(frm, was); first = not (HOME / ".claude/cloud-ready").exists(); (HOME / ".claude/cloud-ready").write_text("1")
@@ -182,5 +216,5 @@ def join(a, b):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if not a or a[0] not in ("push", "out", "in", "tools") or len(a) != (1 if a[0] == "tools" else 2) and not (a[0] == "push" and len(a) == 1): sys.exit(__doc__)
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); {"push": push, "out": out, "in": in_, "tools": tools}[a[0]](*a[1:])
+    if not a or a[0] not in ("push", "out", "in", "tools", "seen", "pc") or len(a) != (1 if a[0] in ("tools", "seen", "pc") else 2) and not (a[0] == "push" and len(a) == 1): sys.exit(__doc__)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); {"push": push, "out": out, "in": in_, "tools": tools, "seen": seen, "pc": pc}[a[0]](*a[1:])
