@@ -1,0 +1,128 @@
+"""The whole Claude setup of this PC, for a cloud session.
+cloud.py push [REPO]     on the PC: copies the setup into your own PRIVATE repo on GitHub (claude-setup), made if it is not there
+cloud.py out FOLDER      on the PC: only the copy, into FOLDER (a git folder keeps its .git)
+cloud.py in FOLDER       in the cloud: puts it into the home folder there, with the paths of that machine
+Only what stands in TAKE goes along, and only text files: sign-ins, cookies, keys, data bases and chats cannot slip in."""
+import json, os, re, shutil, subprocess, sys
+from pathlib import Path
+HOME = Path(os.environ.get("CLAUDEPLUS_HOME") or Path.home())
+# folder under the home folder, and how deep: "**" = everything in it, "*" = only the files right there
+TAKE = [(".claude", n) for n in ("CLAUDE.md", "GUIDE.md", "MEMORY-MAP.md")] + [(f".claude/{d}", "**") for d in ("rules-on-demand", "claude-plus", "agents", "commands", "output-styles", "skills", "hooks", "packs", "plus", "launch-watch")] \
+     + [(f".claude/{d}", "*") for d in ("logger", "mind", "improve", "jobs", "kaggle", "watchdog")] + [(".claude-plus", "**")]
+TEXT = {".md", ".py", ".json", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".sh", ".txt", ".html", ".css", ".toml", ".yml", ".yaml", ".csv", ".svg", ".glsl", ".lua", ".luau"}
+SKIP = {"node_modules", "__pycache__", ".git", "synced", "out", "backups", "python", "node", "browser", "model", "live", "quiet-live"}
+STATE = re.compile(r"(^|/)(door|live|registry|issues|seen|state|containers-\w+|installed|heavy|cookies?|credentials?|secrets?|tokens?)\.json$|\.(key|pem|log|db)$|(^|/)\.env|private-words|PERMANENT\.md$|(keys|recovery)[\w-]*\.md$", re.I)
+SECRET = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----\s*[A-Za-z0-9+/]{20}|\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|xox[abprs]-[\w-]{12,}|AKIA[0-9A-Z]{16}|AIza[\w-]{35}|ya29\.[\w-]{20,}|KGAT_\w{16,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36}|[sr]k_live_\w{16,})"
+                    r"""|(?i:\b(?:password|passwd|secret|api_?key|access_?token|auth_?token|cookie)\b["']?\s*[:=]\s*["'][^"'\s{}<>$%]{8,}["'])""")
+LIMIT = 2_000_000
+
+
+def files():
+    """every file that goes along: (path, its place under the home folder)"""
+    for folder, how in TAKE:
+        top = HOME / folder
+        found = [top / how] if "*" not in how else top.rglob("*") if how == "**" else top.glob("*")
+        for f in found:
+            rel = f.relative_to(HOME).as_posix()
+            if f.is_file() and not f.is_symlink() and f.suffix.lower() in TEXT and not SKIP & set(rel.split("/")[1:-1]) and not STATE.search(rel): yield f, rel
+    for f in (HOME / ".claude/projects").glob("*/memory/*.md"):
+        if not STATE.search(f.name): yield f, f.relative_to(HOME).as_posix()
+
+
+def settings():
+    """the person's settings without what belongs to this PC: allowed tools and the permission mode are chosen anew in the cloud"""
+    s = json.loads((HOME / ".claude/settings.json").read_text(encoding="utf-8-sig")) if (HOME / ".claude/settings.json").exists() else {}
+    p = s.get("permissions", {}); s["permissions"] = {k: p[k] for k in ("deny", "ask") if k in p}
+    return s
+
+
+def servers():
+    """own tool servers: those with a Python or node program can run anywhere, a Windows program needs the PC"""
+    p = HOME / ".claude.json"; all_ = json.loads(p.read_text(encoding="utf-8-sig")).get("mcpServers", {}) if p.exists() else {}
+    there = {n: {k: v for k, v in c.items() if k not in ("headers",)} for n, c in all_.items() if c.get("type", "stdio") != "stdio" or re.search(r"(^|[\\/])(python3?|node|npx|uvx)(\.exe)?$", str(c.get("command", "")), re.I)}
+    return there, sorted(set(all_) - set(there))
+
+
+def out(to):
+    to = Path(to); body = to / "home"
+    if to.exists() and any(to.iterdir()) and not (to / "setup.json").exists() and {p.name for p in to.iterdir()} - {".git", "README.md"}: sys.exit(f"{to} holds other things. Nothing was written.")
+    new = to / "home.new"; shutil.rmtree(new, ignore_errors=True); n = size = 0; left = []
+    def put(rel, text):
+        nonlocal n, size
+        if SECRET.search(text): left.append(f"{rel}: looks like a key or password"); return
+        f = new / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text, encoding="utf-8", newline="\n"); n += 1; size += len(text)
+    for f, rel in files():
+        if f.stat().st_size > LIMIT: left.append(f"{rel}: over 2 MB"); continue
+        try: put(rel, f.read_bytes().decode("utf-8-sig").replace("\r\n", "\n"))
+        except UnicodeDecodeError: left.append(f"{rel}: no plain text")
+    there, pc = servers(); put(".claude/settings.json", json.dumps(settings(), indent=1, ensure_ascii=False)); put(".claude.json", json.dumps({"mcpServers": there}, indent=1, ensure_ascii=False))
+    shutil.rmtree(body, ignore_errors=True); new.rename(body)
+    was = {"home": HOME.as_posix(), "python": Path(sys.executable).as_posix()}; start(to, body, was, there)
+    (to / "setup.json").write_text(json.dumps({"home": HOME.as_posix(), "python": Path(sys.executable).as_posix(), "files": n, "left out": left, "servers that need the PC": pc}, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
+    shutil.copy2(__file__, to / "cloud.py"); print(f"{n} files, {size / 1e6:.1f} MB. Left out: {len(left)}. Need the PC: {', '.join(pc) or 'none'}"); return left
+
+
+def start(to, body, was, there):
+    """the repo itself: whoever picks it for a cloud session gets the whole setup without typing anything. The home folder there is always /root"""
+    shutil.rmtree(to / "addons", ignore_errors=True); mods = []
+    for p in sorted(body.rglob(".claude-plugin/plugin.json")):
+        h = p.parent.parent / "hooks/hooks.json"
+        if not h.exists() or "modules" not in json.loads(h.read_text(encoding="utf-8")): continue
+        d = to / "addons" / p.parent.parent.name; mods.append(d.name)
+        for f in p.parent.parent.rglob("*"):
+            if f.is_file(): t = d / f.relative_to(p.parent.parent); t.parent.mkdir(parents=True, exist_ok=True); t.write_text(here(f.read_text(encoding="utf-8"), was, "/root", "python3"), encoding="utf-8", newline="\n")
+    def put(name, d): f = to / name; f.parent.mkdir(exist_ok=True); f.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
+    put(".claude/settings.json", {**({"env": {"CLAUDE_CODE_PLUGIN_DIRS": ":".join(f"/home/user/{to.name}/addons/{m}" for m in mods)}} if mods else {}),
+        "hooks": {"SessionStart": [{"hooks": [{"type": "command", "timeout": 120, "command": '[ "$CLAUDE_CODE_REMOTE" != true ] || python3 "$CLAUDE_PROJECT_DIR/cloud.py" in "$CLAUDE_PROJECT_DIR"'}]}]}})
+    wait = "i=0; while [ ! -e /root/.claude/cloud-ready ] && [ $i -lt 90 ]; do sleep 1; i=$((i+1)); done; exec \"$@\""      # a server starts before its files are there
+    put(".mcp.json", {"mcpServers": {n: {**c, "command": "sh", "args": ["-c", wait, "sh", *[here(str(x), was, "/root", "python3") for x in [c["command"], *c.get("args", [])]]]} if "command" in c else c for n, c in there.items()}})
+
+
+def push(name="claude-setup"):
+    def sh(*a, **k): return subprocess.run(a, capture_output=True, text=True, encoding="utf-8", errors="replace", **k)
+    if not shutil.which("gh") or sh("gh", "auth", "status").returncode: sys.exit("GitHub's program gh is not there or not signed in. Get it from cli.github.com, then type: gh auth login")
+    repo = name if "/" in name else sh("gh", "api", "user", "-q", ".login").stdout.strip() + "/" + name; d = HOME / ".claude/cloud" / repo.split("/")[1]
+    see = sh("gh", "repo", "view", repo, "--json", "isPrivate", "-q", ".isPrivate")
+    if see.returncode: 
+        if (r := sh("gh", "repo", "create", repo, "--private", "--description", "My Claude setup, for cloud sessions")).returncode: sys.exit(r.stderr)
+        see = sh("gh", "repo", "view", repo, "--json", "isPrivate", "-q", ".isPrivate")
+    if see.stdout.strip() != "true": sys.exit(f"{repo} is not private. Nothing was sent.")
+    if not (d / ".git").exists(): d.parent.mkdir(parents=True, exist_ok=True); r = sh("gh", "repo", "clone", repo, str(d)); r.returncode and sys.exit(r.stderr)
+    out(d); g = lambda *a: sh("git", "-C", str(d), "-c", "user.name=claude-plus", "-c", "user.email=claude-plus@users.noreply.github.com", "-c", "core.autocrlf=false", *a)
+    g("add", "-A"); new = g("commit", "-qm", "The setup of my PC").returncode == 0
+    if (r := g("push", "-q", "origin", "HEAD:main")).returncode: sys.exit(r.stderr)
+    print(f"{repo} (private) is up to date." + ("" if new else " Nothing had changed."))
+
+
+def here(text, was, home=None, python=None):
+    """the paths of the PC become the paths of this machine, in every way of writing them"""
+    text = re.sub(r'(?i)' + re.escape(was["python"]).replace("/", r"(?:/|\\\\|\\)"), lambda m: python or Path(sys.executable).as_posix(), text)
+    return re.sub(r"(?i)" + re.escape(was["home"]).replace("/", r"(?:/|\\\\|\\)") + r"((?:(?:/|\\\\|\\)[\w.+-]+)*)", lambda m: (home or HOME.as_posix()) + re.sub(r"\\+", "/", m[1]), text)
+
+
+def in_(frm):
+    frm = Path(frm); was = json.loads((frm / "setup.json").read_text(encoding="utf-8")); n = 0
+    for f in sorted((frm / "home").rglob("*")):
+        if not f.is_file(): continue
+        rel = f.relative_to(frm / "home").as_posix(); text = here(f.read_text(encoding="utf-8"), was)
+        rel = re.sub(r"^\.claude/projects/[^/]+/memory/", lambda m: m[0].replace(re.sub(r"\W", "-", was["home"]), re.sub(r"\W", "-", HOME.as_posix())), rel); t = HOME / rel
+        if rel in (".claude/settings.json", ".claude.json"):      # what the cloud wrote there itself stays
+            old = json.loads(t.read_text(encoding="utf-8")) if t.exists() else {}; text = json.dumps(join(old, json.loads(text)), indent=1, ensure_ascii=False)
+        t.parent.mkdir(parents=True, exist_ok=True); tmp = t.with_name(t.name + ".new"); tmp.write_text(text, encoding="utf-8", newline="\n"); os.replace(tmp, t); n += 1
+        if t.suffix == ".sh": t.chmod(0o755)
+    (HOME / ".claude/cloud-ready").write_text("1")
+    if not shutil.which("python") and os.name != "nt": (Path("/usr/local/bin/python")).symlink_to(sys.executable)
+    print(f"{n} files are in place under {HOME}"); return n
+
+
+def join(a, b):
+    """b into a: groups are joined, lists get what is missing, a single value of a stays"""
+    if isinstance(a, dict) and isinstance(b, dict): return {**a, **{k: join(a[k], v) if k in a else v for k, v in b.items()}}
+    if isinstance(a, list) and isinstance(b, list): return a + [x for x in b if x not in a]
+    return a
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a or a[0] not in ("push", "out", "in") or len(a) != 2 and not (a[0] == "push" and len(a) == 1): sys.exit(__doc__)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); {"push": push, "out": out, "in": in_}[a[0]](*a[1:])
