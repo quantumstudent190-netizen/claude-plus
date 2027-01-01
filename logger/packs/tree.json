@@ -435,11 +435,10 @@
      ]
     },
     "Add-on or AI tool": {
-     "skills": [
-      "write-a-skill"
-     ],
+     "skills": [],
      "next": "size",
      "more": [
+      "write-a-skill",
       "mcp-builder"
      ]
     }
@@ -452,10 +451,11 @@
    "extra": true,
    "options": {
     "This PC": {
-     "skills": [
+     "skills": [],
+     "next": "size",
+     "more": [
       "resume-jobs"
-     ],
-     "next": "size"
+     ]
     },
     "Server or cloud": {
      "skills": [

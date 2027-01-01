@@ -124,13 +124,13 @@ def place(e):
 
 
 def walk(answers):
-    """the way of these answers through the tree: the options behind them, and the question that comes next ("" = the end). Several answers to one question: each of their ways is followed, a question both lead to comes once, after them. A question marked "extra" came later: answers without it, from before, go past it. None: these are no answers of this tree"""
+    """the way of these answers through the tree: the options behind them, and the question that comes next ("" = the end). Several answers to one question: each of their ways is followed, a question both lead to comes once. A question marked "extra" came later: answers without it, from before, go past it. None: these are no answers of this tree"""
     t = tree(); todo, seen, out = [t["start"]], {t["start"]}, []
     for a in answers:
         labels = a if isinstance(a, list) else [a]; fits = lambda q: all(isinstance(l, str) and l in q["options"] for l in labels); q = t["questions"].get(todo.pop(0)) if todo else None
         while q and q.get("extra") and not fits(q):      # all its answers lead to the same question (test_tree.py)
             n = next(iter(q["options"].values()))["next"]
-            if n not in seen: seen.add(n); todo.append(n)
+            if n in todo or n not in seen: seen.add(n); todo = [n, *(x for x in todo if x != n)]      # it stood in this place before
             q = t["questions"].get(todo.pop(0)) if todo else None
         if q is None or not labels or len(labels) > 1 and not q.get("several") or len(set(map(str, labels))) < len(labels) or not fits(q): return None
         for l in labels:

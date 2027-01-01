@@ -48,6 +48,19 @@ with tempfile.TemporaryDirectory() as d:
     assert ways > 100, ways
     old = lambda *a: M.picked(list(a)) is not None      # answers from before the extra questions still hold; any other gap does not
     assert old("Website or design", "Website", "Medium", "No") and old("Game or 3D", "Other game", "Big", "Yes") and old("Film or music", "Film", "Small", "No") and old(["Game or 3D", "Website or design"], ["Roblox", "Other game"], "Website", "Small", "No") and old("Game or 3D", "Other game", "Unreal Engine", "Big", "Yes")
+    # every way of the tree without its extra questions, one for each order in which the questions can come: the new tree takes it, with the same questions behind it
+    before = json.loads(json.dumps(T)); extra = {k: next(iter(x["options"].values()))["next"] for k, x in T["questions"].items() if x.get("extra")}
+    for x in before["questions"].values():
+        for o in x["options"].values(): o["next"] = extra.get(o.get("next"), o.get("next"))
+    todo, been, held = [[]], set(), 0; uniq = lambda out: tuple(dict.fromkeys(o.get("next") for o in out))
+    while todo:
+        a = todo.pop(); M.tree = lambda: before; out, n = M.walk(a); M.tree = lambda: T
+        if not n: assert M.picked(a) is not None, a; held += 1; continue
+        labels = [l for x in a for l in (x if isinstance(x, list) else [x])]; place = (len(a), uniq(out), uniq([T["questions"][k]["options"][l] for l in labels for k in T["questions"] if l in T["questions"][k]["options"]]))
+        if place in been: continue
+        been.add(place); x = before["questions"][n]; L = list(x["options"])
+        todo += [[*a, list(c) if len(c) > 1 else c[0]] for k in range(1, len(L) + 1 if x.get("several") else 2) for c in itertools.combinations(L, k)]
+    assert held > 100 and old("Game or 3D", ["Other game", "3D, no game"], "Big", "Simple 3D model", "No"), held
     assert not old("Website or design", "Website", "No") and not old("Website or design", "Website") and not old("Website or design", "Medium", "No") and not old("Website or design", "Website", "x", "Medium", "No") and not old("Website or design", "Website", ["Small", "Big"], "No")
     assert M.step({"answers": [], "said": "a game, please"}) == {"answers": [], "own": "a game, please"} and M.step({"answers": [], "said": ""})["own"] == "" and "error" in M.step({"answers": ["x"]}) and "error" in M.step({"answers": ["Film or music", "Song", "Small", "No"], "said": "No"})
     for no in ([[]], [["Game or 3D", "Game or 3D"]], [["Film or music", 5]], "Small", None, [{}]): assert M.picked(no) is None, no
