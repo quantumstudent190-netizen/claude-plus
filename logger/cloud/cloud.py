@@ -52,6 +52,11 @@ def servers():
     return there, sorted(set(all_) - set(there))
 
 
+def identities():
+    """the browser names that the tool servers ask for: their files hold sign-ins and stay on the PC, so the cloud makes empty ones"""
+    return sorted({a[i + 1] for c in servers()[0].values() if c.get("command") == OB for a in [c.get("args", [])] for i in range(len(a) - 1) if a[i] == "--identity"})
+
+
 def notebook(to):
     """goals and standing facts of the notebook as text. A row that speaks of a password or holds a key stays here"""
     rows = {}
@@ -97,6 +102,8 @@ def tools():
         if not Path(OB).exists(): raise OSError("the download holds no obscura")
     for p in sorted((HOME / ".claude/tools").glob("*/package-lock.json")): one(p.parent.name, lambda: run("npm", "ci", "--no-fund", "--no-audit", cwd=p.parent))
     one("obscura", obscura)
+    for n in identities():
+        if not (HOME / ".config/obscura/identities" / n / "identity.json").exists(): one(f"browser name {n}", lambda: run(OB, "identity", "add", n))
     if (HOME / ".claude-plus/setup.py").exists(): one("browsers of Claude+", lambda: run(sys.executable, str(HOME / ".claude-plus/setup.py"), "browser", "on"))
     (HOME / ".claude/cloud-tools").write_text("1")      # the servers wait for it
     for m in ("psutil", "kaggle", "claude-real-video"): one(m, lambda: run(sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", m))

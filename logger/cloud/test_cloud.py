@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory() as t:
 sys.path.insert(0, str(HERE.parent)); import cloud, calendar, time; at = calendar.timegm((2027, 1, 1, 23, 55, 0))
 for text, mins, want in (("x PC seen 2027-01-01T23:55Z", 0, "ON"), ("PC seen 2027-01-01T23:55Z", 12, "ON"), ("PC seen 2027-01-01T23:55Z", 13, "OFF"), ("PC seen 2027-01-01T23:55Z", -3, "ON"), ("", 0, "not known"), (None, 0, "not known")): assert f"PC: {want}" in cloud.state(text, at + mins * 60), (text, mins)
 from unittest import mock
+with mock.patch.object(cloud, "servers", lambda: ({"o": {"command": cloud.OB, "args": ["--identity", "me", "mcp"]}, "p": {"command": "node", "args": ["--identity", "no"]}, "q": {"command": cloud.OB, "args": ["mcp", "--identity"]}, "n": {"url": "x"}}, [])): assert cloud.identities() == ["me"], cloud.identities()
 with mock.patch.dict(os.environ): os.environ.pop("CLAUDE_CODE_REMOTE", None); r = run(Path(tempfile.gettempdir()), "check"); assert r.returncode and "for a cloud session" in r.stderr
 with tempfile.TemporaryDirectory() as t:      # people without git, without gh, without a sign-in, without internet: a clear sentence, nothing sent, and nothing at all by itself before the first push
     cloud.HOME = Path(t); last = cloud.HOME / ".claude/cloud/last.txt"; cloud.auto(); assert not last.exists()
