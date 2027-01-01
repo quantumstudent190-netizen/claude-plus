@@ -51,7 +51,7 @@
       "visual-critic",
       "ponytail"
      ],
-     "next": "size",
+     "next": "engine",
      "more": [
       "design-proof",
       "make-music",
@@ -125,6 +125,17 @@
      "more": [
       "blender-core"
      ]
+    },
+    "Part for 3D printing": {
+     "skills": [
+      "quick-3d",
+      "visual-critic",
+      "ponytail"
+     ],
+     "next": "size",
+     "more": [
+      "blender-core"
+     ]
     }
    }
   },
@@ -140,7 +151,7 @@
       "photoreal-threejs",
       "ponytail"
      ],
-     "next": "size",
+     "next": "site",
      "more": [
       "webapp-testing",
       "quick-3d",
@@ -186,7 +197,7 @@
       "film-recipe",
       "visual-critic"
      ],
-     "next": "size",
+     "next": "filmkind",
      "more": [
       "hyperframes",
       "agent-wrapped",
@@ -210,7 +221,7 @@
       "visual-critic",
       "make-music"
      ],
-     "next": "size",
+     "next": "filmkind",
      "more": [
       "hyperframes",
       "agent-wrapped",
@@ -219,6 +230,15 @@
       "quick-3d",
       "design-proof",
       "blender-core"
+     ]
+    },
+    "Voice or sounds": {
+     "skills": [
+      "hyperframes"
+     ],
+     "next": "size",
+     "more": [
+      "make-music"
      ]
     }
    }
@@ -231,7 +251,7 @@
      "skills": [
       "ponytail"
      ],
-     "next": "size",
+     "next": "new",
      "more": [
       "mcp-builder",
       "write-a-skill",
@@ -257,7 +277,7 @@
      "skills": [
       "ponytail"
      ],
-     "next": "size",
+     "next": "machine",
      "more": [
       "resume-jobs",
       "zoom-out",
@@ -283,6 +303,179 @@
       "switch",
       "resume-jobs",
       "perfect"
+     ]
+    }
+   }
+  },
+  "engine": {
+   "ask": "Made with what?",
+   "head": "Kind",
+   "several": true,
+   "extra": true,
+   "options": {
+    "Unity or Godot": {
+     "skills": [],
+     "next": "size"
+    },
+    "Unreal Engine": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "blender-core"
+     ]
+    },
+    "Browser or phone game": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "webapp-testing"
+     ]
+    },
+    "Own code or other": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "untangle-codebase"
+     ]
+    }
+   }
+  },
+  "site": {
+   "ask": "What kind of website?",
+   "head": "Kind",
+   "several": true,
+   "extra": true,
+   "options": {
+    "Page that shows something": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "make-music"
+     ]
+    },
+    "Shop or payments": {
+     "skills": [
+      "robustness"
+     ],
+     "next": "size"
+    },
+    "Web app with sign-in": {
+     "skills": [
+      "robustness"
+     ],
+     "next": "size",
+     "more": [
+      "webapp-testing"
+     ]
+    },
+    "Website that exists": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "untangle-codebase"
+     ]
+    }
+   }
+  },
+  "filmkind": {
+   "ask": "What kind of film?",
+   "head": "Kind",
+   "several": true,
+   "extra": true,
+   "options": {
+    "Launch or promo film": {
+     "skills": [],
+     "next": "size"
+    },
+    "Cut own clips": {
+     "skills": [
+      "claude-real-video"
+     ],
+     "next": "size"
+    },
+    "Explainer or animation": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "hyperframes"
+     ]
+    },
+    "Short for social media": {
+     "skills": [],
+     "next": "size"
+    }
+   }
+  },
+  "new": {
+   "ask": "What kind of program?",
+   "head": "Kind",
+   "several": true,
+   "extra": true,
+   "options": {
+    "App for PC or phone": {
+     "skills": [],
+     "next": "size",
+     "more": [
+      "design-proof"
+     ]
+    },
+    "Command or script": {
+     "skills": [
+      "robustness"
+     ],
+     "next": "size"
+    },
+    "Server, web service or bot": {
+     "skills": [
+      "robustness"
+     ],
+     "next": "size",
+     "more": [
+      "webapp-testing"
+     ]
+    },
+    "Add-on or AI tool": {
+     "skills": [
+      "write-a-skill"
+     ],
+     "next": "size",
+     "more": [
+      "mcp-builder"
+     ]
+    }
+   }
+  },
+  "machine": {
+   "ask": "What exactly?",
+   "head": "Kind",
+   "several": true,
+   "extra": true,
+   "options": {
+    "This PC": {
+     "skills": [
+      "resume-jobs"
+     ],
+     "next": "size"
+    },
+    "Server or cloud": {
+     "skills": [
+      "robustness"
+     ],
+     "next": "size"
+    },
+    "Files, data or tables": {
+     "skills": [
+      "robustness"
+     ],
+     "next": "size"
+    },
+    "Automation": {
+     "skills": [
+      "robustness"
+     ],
+     "next": "size",
+     "more": [
+      "find-skills"
      ]
     }
    }

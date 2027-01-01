@@ -35,15 +35,20 @@ with tempfile.TemporaryDirectory() as d:
     r2 = do("skills", {**P, "ways": [big], "loaded": names[1:]}); assert [x["name"] for x in r2["put"]] + r2["gone"] == names[:1]
     assert do("skills", {**P, "ways": [["Program or other", "Only questions and texts"]], "loaded": []})["blocks"] == [[]]
     # several answers to one question: every set of them, in any order of the clicks, on every way through the tree; each ends, no question comes twice
-    import itertools; sys.path.insert(0, HERE); import plus as M; T = M.tree(); M.tree = lambda: T; W = M.say.sayer(); M.say.sayer = lambda cwd: W; ways = 0; todo = [[]]
+    import itertools; sys.path.insert(0, HERE); import plus as M; T = M.tree(); M.tree = lambda: T; W = M.say.sayer(); M.say.sayer = lambda cwd: W; ways = 0; todo = [[]]; been = set()
     while todo:
-        a = todo.pop(); r = M.step({"answers": a}); assert "error" not in r, r
+        a = todo.pop(); at_ = (len(a), *dict.fromkeys(o.get("next") for o in M.walk(a)[0]))      # what comes next hangs on nothing but this, so each such place is tried once: all ways would be millions
+        if at_ in been: continue
+        been.add(at_); r = M.step({"answers": a}); assert "error" not in r, r
         if "next" not in r: assert M.picked(a) is not None; ways += 1; continue
         assert M.picked(a) is None; L = r["next"]["options"]
         for n in range(1, len(L) + 1 if r["next"]["several"] else 2):
             for c in itertools.combinations(L, n):
                 got = {json.dumps(M.step({"answers": a, "said": ", ".join(p)})["answers"]) for p in itertools.permutations(c)}; assert len(got) == 1, (a, c); todo.append(json.loads(got.pop()))
-    assert ways > 1000, ways
+    assert ways > 100, ways
+    old = lambda *a: M.picked(list(a)) is not None      # answers from before the extra questions still hold; any other gap does not
+    assert old("Website or design", "Website", "Medium", "No") and old("Game or 3D", "Other game", "Big", "Yes") and old("Film or music", "Film", "Small", "No") and old(["Game or 3D", "Website or design"], ["Roblox", "Other game"], "Website", "Small", "No") and old("Game or 3D", "Other game", "Unreal Engine", "Big", "Yes")
+    assert not old("Website or design", "Website", "No") and not old("Website or design", "Website") and not old("Website or design", "Medium", "No") and not old("Website or design", "Website", "x", "Medium", "No") and not old("Website or design", "Website", ["Small", "Big"], "No")
     assert M.step({"answers": [], "said": "a game, please"}) == {"answers": [], "own": "a game, please"} and M.step({"answers": [], "said": ""})["own"] == "" and "error" in M.step({"answers": ["x"]}) and "error" in M.step({"answers": ["Film or music", "Song", "Small", "No"], "said": "No"})
     for no in ([[]], [["Game or 3D", "Game or 3D"]], [["Film or music", 5]], "Small", None, [{}]): assert M.picked(no) is None, no
     two = [["Website or design", "Program or other"], "Website", "Program that exists", "Medium", "No"]; r = do("skills", {**P, "ways": [two], "loaded": []}); both = [x["name"] for x in r["put"]] + r["gone"]
