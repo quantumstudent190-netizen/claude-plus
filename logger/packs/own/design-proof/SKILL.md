@@ -46,7 +46,7 @@ One builder per piece. Builders disagree, so mixing them makes mud.
 | Poster, banner, store picture | Claude Design canvas | read it at the size it is shown |
 | Critique only | impeccable `critique` | part 5 here |
 
-**Ready moving parts** (free, in code; seen in three videos of December 2026, licenses read at their source on 2026-12-27). Look here before you write an effect by hand. Take one or two for a page, never one of each: that is mud too. Every one gets the still version for people who switch motion off, and part 5 measures it.
+**Ready moving parts** (free, in code; seen in three videos of December 2026, licenses read at their source on 2026-12-27, the last five on 2027-01-01). Look here before you write an effect by hand. Take one or two for a page, never one of each: that is mud too. Every one gets the still version for people who switch motion off, and part 5 measures it.
 | Need | Library | License |
 |---|---|---|
 | Move things in React, springs | Motion (motion.dev) | MIT |
@@ -56,6 +56,11 @@ One builder per piece. Builders disagree, so mixing them makes mud.
 | Finished animated React parts | Magic UI (magicui.design), beUI (`starc007/ui-components`, React Native too) | MIT; beUI also sells a Pro part |
 | Screens for AI agents: tool calls, approvals, chat | affectUI (`flohoeller/affectui`), OrbUI (`designeraashish/orbui`) | the free parts MIT, the rest is paid |
 | Backgrounds, text effects, galleries | Originkit (originkit.dev) | its plugin is MIT; the code of a part needs a free key: the person makes it |
+| Small React parts that react to a hand: charts, sliders, boards, with sounds | Bencho (bencho.dev, `cabralorenzo/bencho`): copy one folder | MIT; not its name, its goat mark and the photos |
+| Sliders in the running page to tune motion, colour and distance by hand | DialKit (dialkit.dev, `joshpuckett/dialkit`): only while you build, never in the finished page | MIT |
+| A skill for one narrow screen problem | `npx ui-skills list`, then `get NAME` (ui-skills.com, `ibelick/ui-skills`): read it first, it is a text by others | the list is MIT, each skill has its own |
+| The style of a known site as a DESIGN.md: colours, letters, distances | styles.refero.design: for direction, never to copy a brand | no licence found: look only |
+| Moving backgrounds, chrome, glass, particles | Vanta Supply (vanta.supply) | part free with an account (the person makes it), part paid; licence not found |
 
 Paid only: HorizonX (horizonx.so). Not taken.
 

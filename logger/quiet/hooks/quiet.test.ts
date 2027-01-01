@@ -9,10 +9,12 @@ const TREE = { start: 'what', questions: {
   size: { ask: 'How big?', head: 'Size', options: { Small: { skills: [] }, Medium: { skills: ['planmode'], block: ['keeper'] }, Big: { skills: ['planmode', 'tools'], block: ['keeper', 'plan'] } } } } }
 const WAY: any = { 'Game,Small': [['games'], []], 'Game,Medium': [['games', 'planmode'], ['keeper']], 'Game,Big': [['games', 'planmode', 'tools'], ['keeper', 'plan']], Talk: [['manners'], []], 'Game,Talk,Small': [['games', 'manners'], []], 'Program or other,Program that exists,Medium,No': [['planmode'], ['keeper']] }
 
+const FIRST = 'Questions first, or start at once?', SKIP = 'Skip, start at once'
 // plus.py step, played for this small tree; the real one is tried on every way in test_plus.py
-const step = ({ answers = [], said, of, same }: any): any => {
+const step = ({ answers = [], said, of, same, first }: any): any => {
   const about = of ? ` (your message "${of}")` : ''
   if (same) return { answers, next: { ask: 'Is this still the same job?' + about, head: 'Job', options: ['Skip, go on as before', 'New answers'], several: false } }
+  if (first) return { answers, next: { ask: FIRST + about, head: 'Job', options: [SKIP, 'Questions'], several: false } }
   let q: any = answers.length ? ([answers[0]].flat().includes('Game') && answers.length === 1 ? 'size' : '') : 'what'
   if (said !== undefined) { const l = said.split(', '); if (!l.every((x: string) => (TREE.questions as any)[q].options[x])) return { answers, own: said }; return step({ of, answers: [...answers, l.length > 1 ? l : l[0]] }) }
   const x = (TREE.questions as any)[q]; return x ? { answers, next: { ask: x.ask + about, head: x.head, options: Object.keys(x.options), several: !!x.several } } : { answers }
@@ -40,6 +42,7 @@ const world = ($: any, on: any, o: any = {}) => {
     return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: (w.clock = (w.clock ?? 1767261600.5) + 1) }), stderr: '' } }
   })
   on('tool.call', (_: any, e: any) => {
+    if (e.tool === 'AskUserQuestion' && e.questions[0].question.startsWith(FIRST) && w.said[0] && ![SKIP, GONE].includes(w.said[0])) return { result: { questions: e.questions, answers: { [e.questions[0].question]: 'Questions' } } }      // a test that plays answers of the tree wants the questions
     if (e.tool === 'AskUserQuestion') { w.cards.push(e.questions[0]); const a = w.said.shift(); return a ? { result: { questions: e.questions, answers: { [e.questions[0].question]: a } } } : { deny: 'closed' } }
     w.ran.push(e.tool); return { result: e.tool === 'Bash' && e.run_in_background ? { backgroundTaskId: 'b1', stdout: '' } : {} }
   })
@@ -63,15 +66,18 @@ test('first message: the questions without Skip, later ones with it', async ($, 
   expect(skills(await w.say('b'))).toEqual([]); expect(w.cards.length).toBe(3); expect(w.cards[2].options[0].label).toBe('Skip, go on as before')
   expect(skills(await w.say('c'))).toEqual(['manners']); expect(w.cards.length).toBe(5)
 })
-test('the card is closed at the first message: the plain way, and it is said', async ($, on) => { const w = world($, on); const c = await w.say('a'); expect(skills(c)).toEqual(['planmode']); expect(c.join()).toContain('No whole answer') })
+for (const [where, said] of [['by its button', [SKIP]], ['closed at once', ['']], ['closed at the first question', ['Game', '']].slice(0, 2), ['closed at the second question', ['Game', 'Small', 'New answers', 'Game', '']]] as [string, string[]][]) test(`the card is skipped ${where}: no more questions, nothing held back, nothing comes back`, async ($, on) => {
+  const w = world($, on, { said: [...said] }); let c: string[] = []; for (let i = said.includes('New answers') ? 2 : 1; i; i--) c = await w.say('a')
+  expect(w.said).toEqual([]); const cards = w.cards.length; expect(c.join()).not.toContain('Before anything is changed'); if (!said.includes('New answers')) { expect(skills(c)).toEqual([]); expect(c.join()).toContain('skipped the card') }
+  expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined); w.said.push(SKIP); await w.say('b'); expect(w.cards.length).toBe(cards + 1); expect(w.cards[cards].question).toBe(said.includes('New answers') ? 'Is this still the same job?' : FIRST)
+})
 test('the card is closed later: the same as Skip', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); expect(await w.say('b')).toEqual([]) })
 test('own words on the card reach Claude', async ($, on) => { const w = world($, on, { said: ['a boat'] }); expect((await w.say('a')).join()).toContain('a boat') })
-test('a card closed half way goes on where it stopped, with the next message', async ($, on) => {
-  const w = world($, on, { said: ['Game', ''] }), asks = () => w.cards.map((c: any) => c.question)
-  expect(skills(await w.say('a'))).toEqual(['planmode']); expect(asks()).toEqual(['What is it?', 'How big?'])      // closed at the second question: it does not hang, the plain answers hold meanwhile
-  w.said.push(''); await w.say('b'); expect(asks().slice(2)).toEqual(['How big? (your message "a")'])      // closed once more
-  w.said.push('Small', 'Skip, go on as before'); expect(skills(await w.say('c'))).toEqual(['games']); expect(asks().slice(3)).toEqual(['How big? (your message "a")', 'Is this still the same job?']); expect(w.saved).toEqual(['Game', 'Small'])
-  expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)      // the plain answers of the closed card hold nobody any more
+test('a card closed by a newer message goes on where it stopped; closed by the person it is gone', async ($, on) => {
+  const w = world($, on, { said: ['Game', GONE] }), asks = () => w.cards.map((c: any) => c.question)
+  await w.say('a'); expect(asks()).toEqual(['What is it?', 'How big?']); w.said.push(GONE); await w.say('b'); expect(asks().slice(2)).toEqual(['How big? (your message "a")'])
+  w.said.push(''); await w.say('c'); expect(asks().slice(3)).toEqual(['How big? (your message "a")']); expect((await w.do('Bash', { command: 'x' })).deny).toBe(undefined)
+  w.said.push(SKIP); await w.say('d'); expect(asks().slice(4)).toEqual([FIRST])
 })
 
 const GONE = '[User did not answer this question — they sent a message instead. Treat that message as their response; do not re-ask.]'      // the app's own words, seen on 2026-12-30
@@ -85,10 +91,6 @@ test('three messages, each closes the card before it: none is forgotten', async 
   for (const t of ['one', 'two', 'three', 'four']) all.push(await w.say(t))
   expect(w.cards.map((c: any) => c.question).slice(2)).toEqual(['How big? (your message "one")', 'How big? (your message "one")', 'Is this still the same job? (your message "two")', 'Is this still the same job? (your message "two")', 'What is it? (your message "two")', 'Is this still the same job? (your message "three")', 'Is this still the same job?'])
   expect(w.said).toEqual([]); expect(all[2]!.join()).toContain('Game, Small'); expect(all[3]!.join()).toContain('for the message "two": Talk')
-})
-test('the person closes a card that came back: who waited behind it still waits', async ($, on) => {
-  const w = world($, on, { said: ['Game', GONE, '', 'Small', 'New answers', 'Talk', 'Skip, go on as before'], served: true }); w.said.splice(2, 0, GONE); for (const t of ['one', 'two', 'three']) await w.say(t)
-  expect((await w.say('four')).join()).toContain('for the message "two": Talk'); expect(w.said).toEqual([]); expect(w.cards.length).toBe(8)
 })
 test('two messages, two answers: skills once, each ends with its goal, the rest with the delivery', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small', 'New answers', 'Game, Talk', 'Small', 'New answers', 'Talk'] }), back = async () => { w.put = []; await $.session.compact({ trigger: 'auto', messages: MSG } as any); w.said.push('Skip, go on as before'); return skills(await w.say('again')) }
@@ -246,9 +248,21 @@ for (const text of ['go on', 'a "b c"\n\n/x @y', '\u{1F41F} $(x) <b> \u0627\u064
   w.said.push('Skip, go on as before'); await w.say('next'); expect(w.cards.length).toBe(cards + 1)      // the next normal message finds the card where it was
 })
 for (const middle of [false, true]) test(`a half-clicked card waits at the same question, ${middle ? 'also after /send' : 'without /send'}`, async ($, on) => {
-  const w = world($, on, { list: ['send'], said: ['Game'] }); await start($); await w.say('make a game'); const open = w.cards.length, at = w.cards[open - 1]
+  const w = world($, on, { list: ['send'], said: ['Game', GONE] }); await start($); await w.say('make a game'); const open = w.cards.length, at = w.cards[open - 1]
   if (middle) { await $.command.run({ command: 'send', args: 'by the way' } as any); for (let i = 0; i < 200 && w.sent.length < 2; i++) await new Promise(r => setTimeout(r, 5)); expect(w.sent.map((x: any) => x[0])).toEqual(['make a game', 'by the way']); expect(w.cards.length).toBe(open) }
   w.said.push('Small'); await w.say('and now'); expect(w.cards[open].question).toContain(at.question.split(':').pop().trim())      // it goes on where it was, not from the start
+})
+for (const surface of ['desktop', 'mobile', 'terminal', 'vscode']) test(`/send shows once on ${surface}: only its own second row is left out`, async ($, on) => {
+  world($, on); const row = async (origin: any) => JSON.stringify(await $.ui.render({ surface, component: 'UserMessage', requestId: 'm1', props: { text: 'hi', origin, isExpanded: false } } as any))
+  expect(await row({ kind: 'plugin', name: 'plus-quiet', asUser: true })).not.toContain('"engine"')
+  for (const o of [{ kind: 'composer' }, { kind: 'bridge' }, { kind: 'plugin', name: 'plus-quiet' }, { kind: 'plugin', name: 'other', asUser: true }, { kind: 'peer' }]) expect(await row(o)).toContain('"engine"')      // the app's own drawing
+})
+test('/send: into the running round at once, after its end as a round of its own', async ($, on) => {
+  const w = world($, on, { list: ['send'] }), go = async (args: string) => { const n = w.sent.length; await $.command.run({ command: 'send', args } as any); for (let i = 0; i < 200 && w.sent.length === n; i++) await new Promise(r => setTimeout(r, 5)); return w.sent.slice(n).map((x: any) => x[0]) }      // which way it took is seen in the app only: the test bench shows both alike
+  on('turn.complete', (_: any, e: any) => ({ text: e.answer ?? '' })); await start($); expect(await go('one')).toEqual(['one'])
+  await w.step([stop]); expect(await go('two')).toEqual(['two']); const end = (more: any = {}) => $.turn.complete({ turnId: 't', reason: 'answer', answer: 'a', durationMs: 1, ...more } as any)
+  await end({ agentId: 'h1' }); expect(await go('three')).toEqual(['three']); await end(); expect(await go('four')).toEqual(['four'])
+  await w.step([stop]); w.refuse = true; w.logs.length = 0; await go('keep this'); await new Promise(r => setTimeout(r, 50)); expect(w.logs.join()).toContain('keep this')
 })
 test('/send: nothing to send, a refusal, and Claude itself', async ($, on) => {
   const w = world($, on, { list: ['send', 'note'] }); await start($)

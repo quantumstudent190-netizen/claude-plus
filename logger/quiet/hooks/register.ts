@@ -8,8 +8,8 @@ const PYTHON = 'python'
 const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 
 // Claude+ does four things here, each by one rule:
-// 1. After a message of the person a card asks what the job is. Later messages can skip it. Every message with answers of its own keeps them (a tree)
-//    until its goal is closed or everything is delivered. A card that was closed goes on at the same question with the next message.
+// 1. After a message of the person a card asks what the job is. Its first question has Skip, and closing it at any question skips it too: the message goes straight in. Every message with answers of its own keeps them (a tree)
+//    until its goal is closed or everything is delivered. A card that a newer message closed goes on at the same question.
 // 2. The skills of all these answers are put into memory, once until the next tidy-up. Claude is not asked.
 // 3. The answers name what must be there before anything is changed (the keeper's goal, a plan). Until then changes are refused.
 // 5. The person is away: a permission question is answered with No, so nothing stalls. It is never answered with Yes: that stays with the person.
@@ -19,7 +19,7 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 const NEW: Chat = { seen: false, answers: null, half: [], trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false }
 const chat = atom({ plugin: 'plus-quiet', key: 'chat' } as const, { seen: false, answers: null, half: [], trees: [], loaded: [], afk: false, owes: false, rounds: 5, running: [], tidied: false } as Chat, { shape: 'chat-3' })
 const PERSON = ['composer', 'bridge']
-const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // the card was closed at the first message
+const PLAIN = ['Program or other', 'Program that exists', 'Medium', 'No']      // no whole answer at the first message
 // Free before the keeper was there: looking, asking, the keeper itself, the task list. Everything else can change something.
 // What the app gives back as the answer when a new message closed the card, and when the person did.
 const LATER = /^\[User did not answer/, SHUTS = /^\[User dismissed/
@@ -155,11 +155,13 @@ export const register: Register = on => {
     const r = await next(e)
     try {
       const list = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'list'], { timeoutMs: 20000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })).stdout) as Record<string, { hint: string; about: string; en?: string }>
-      for (const [name, c] of Object.entries(list)) try { await $.command.register({ name, description: c.about, ...(c.hint ? { argumentHint: c.hint } : {}) }); mine.add(name) } catch { /* the app has a command of this name */ }
+      for (const [name, c] of Object.entries(list)) try { await $.command.register({ name, description: c.about, ...(c.hint ? { argumentHint: c.hint } : {}), ...(name === 'send' ? { immediate: true as const } : {}) }); mine.add(name) } catch { /* the app has a command of this name */ }
       await $.tool.register({ name: 'command', description: `The commands of Claude+: a program does what is done the same way each time. Use them instead of doing it by hand.\n${Object.entries(list).filter(([n]) => n !== 'send').map(([n, c]) => `${n} ${c.hint}: ${c.en ?? c.about}`).join('\n')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(list).filter(n => n !== 'send') }, args: { type: 'string', description: 'as one line, words with spaces in quotes' } }, required: ['name'] } })
     } catch (x) { $.ui.log(`Claude+: ${await tell($, 'no commands in this chat')} (${String((x as Error)?.message ?? x).slice(0, 200)})`) }
     return r
   })
+  let busy = false      // Claude works on a round
+  on('turn.complete', async ($, e, next) => { if (e.agentId === undefined) busy = false; return next(e) })
   const begin = () => { spoke = told = false; hidden = early = ''; pushes = 0 }      // a message of the person: a new round
   on('command.run', async ($, e, next) => {
     if (!mine.has(e.command)) return next(e)
@@ -167,17 +169,22 @@ export const register: Register = on => {
       if (!(e.args ?? '').trim()) return { text: await tell($, 'Right: {0}', '/send ...') }
       begin(); await alive($); await update($, chat, v => ({ ...v, afk: false }))
       const text = e.args, lost = async (why: unknown) => `${await tell($, 'Not sent: {0}', String((why as Error)?.message ?? why).slice(0, 300))}\n\n${text}`
+      // Claude works: into the running round, after the tool calls under way. Else a round of its own. The app takes the first only after this command has ended, the second in it if it saw a person type.
       let sent: any
-      try { sent = await $.prompt.submit({ text, asUser: true, consent: await tell($, 'Typed: {0}', '/send') }) } catch {      // the app did not see a person type it here: then it goes in right after this command has ended
-        const later = (wait: number) => { $.clock.after(wait, async () => { try { const r = await $.prompt.submit({ text, asUser: true }) as any; if (r?.drop !== undefined) $.ui.log(await lost(r.drop)) } catch (x) { if (wait < 5000) later(wait * 5); else $.ui.log(await lost(x)) } }) }
-        later(50)      // not ended yet: again after 0.25, 1.25 and 6.25 seconds, then it says so
-      }
+      const later = (wait: number) => { $.clock.after(wait, async () => { try { const r = await $.prompt.submit({ text, asUser: true, ...(busy ? { wait: false } : {}) }) as any; if (r?.drop !== undefined) $.ui.log(await lost(r.drop)) } catch (x) { if (wait < 5000) later(wait * 5); else $.ui.log(await lost(x)) } }) }      // not ended yet: again after 0.25, 1.25 and 6.25 seconds, then it says so
+      if (busy) later(50)
+      else try { sent = await $.prompt.submit({ text, asUser: true, consent: await tell($, 'Typed: {0}', '/send') }) } catch { later(50) }
       return sent?.drop !== undefined ? { text: await lost(sent.drop), isTextDisplayOnly: true } : {}      // no line of ours: only their message shows
     }
     const r = await command($, e.command, e.args ?? '')
     // Claude has a part in it: the words start a turn. The app lets only a command the person typed do that; else Claude reads them with the next message.
     if (r.say) try { const sent = await $.prompt.submit({ text: [r.text, r.say].filter(Boolean).join('\n\n'), consent: await tell($, 'Typed: {0}', `/${e.command}`) }); if ((sent as any)?.drop !== undefined) throw new Error('dropped') } catch { return { text: [r.text, await tell($, 'Claude goes on with it at your next message.')].filter(Boolean).join('\n'), context: [r.say] } }
     return { text: r.text || await tell($, '{0}: Claude has it.', `/${e.command}`) }
+  })
+  // /send leaves two rows: the line they typed and the message it sent. The second is the same words again: not drawn.
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    const o = e.props.origin as any
+    return o.kind === 'plugin' && o.name === 'plus-quiet' && o.asUser === true ? h($.ui.resolve(e).Box, {}) : next(e)
   })
   on('tool.call', { tool: 'mcp__plus-quiet__command' }, async ($, e) => {
     const i = e as any
@@ -199,27 +206,30 @@ export const register: Register = on => {
     const work = line.then(async () => {
       const notes: string[] = [], cwd = await $.session.cwd(); let c = NEW
       await update($, chat, v => (c = { ...v, afk: false }))      // their message: they are back. Taken from the write itself, so it is never an old copy
-      let later = false      // a newer message closed the card
+      let later = false, skipped = false      // a newer message closed the card; the person skipped it
       const ask = async (question: string, header: string, options: string[], several = false) => { asked.add(question); try { const a: string = await $.ui.ask(question, { header, options, ...(several ? { multiSelect: true as const } : {}) }); later = LATER.test(a); return later || SHUTS.test(a) ? '' : a } catch { return '' } }
       const fresh: { text: string; answers: Answers; plain: boolean }[] = [], me: Half = { text: e.text.slice(0, 4000), answers: null }
       let old = c.seen ? c.trees : [], half: Half[] = [], known = c.seen ? c.answers : null
       if (old.length) try { const { ended } = await plus('living', { trees: old }); old = old.filter((_, i) => !ended[i]) } catch { /* they stay */ }
-      // Every message has its own card, oldest first. A newer message closed one: it and all behind it wait for the next message. The person closed it: it waits with those that waited already, the new message goes on as before.
+      // Every message has its own card, oldest first. A newer message closed one: it and all behind it wait for the next message. The person skipped or closed it: all of it is skipped.
       for (const todo = [...c.half, me]; todo.length; todo.shift()) {
         const t = todo[0]!, of = t === me ? '' : t.text.slice(0, 60)
-        if (!t.answers && known) {
-          const { next: q } = await plus('step', { cwd, of, same: true }), said = await ask(q.ask, q.head, q.options)
+        if (!t.answers) {
+          const { next: q } = await plus('step', { cwd, of, [known ? 'same' : 'first']: true }), said = await ask(q.ask, q.head, q.options)
           if (later) { half = todo; break }
-          if (said !== q.options[1]) { if (!old.length && !fresh.length) fresh.push({ text: t.text, answers: known, plain: true }); continue }      // after a delivery, "go on as before"
+          if (said && !q.options.includes(said)) notes.push(`On the card the person wrote in their own words: ${said}`)
+          if (said !== q.options[1]) { skipped = true; if (known && !old.length && !fresh.length) fresh.push({ text: t.text, answers: known, plain: true }); continue }      // after a delivery, "go on as before"
         }
         let s = await plus('step', { cwd, of, answers: t.answers ?? [] }).catch(() => plus('step', { cwd, of }))
         while (s.next) { s = await plus('step', { cwd, of, answers: s.answers, said: await ask(s.next.ask, s.next.head, s.next.options, s.next.several) }); if ('own' in s) break }
         if (!('own' in s)) { known = s.answers; fresh.push({ text: t.text, answers: s.answers, plain: false }); await plus('answers', { cwd, answers: s.answers }); continue }
         if (s.own) { notes.push(`On the card the person wrote in their own words: ${s.own}`); continue }
-        todo[0] = { text: t.text, answers: s.answers }; half = later ? todo : todo.filter((x, i) => !i || x !== me); break
+        todo[0] = { text: t.text, answers: s.answers }; if (later) half = todo; else skipped = true
+        break
       }
-      const clicked = fresh.filter(t => !t.plain); if (clicked.length) old = old.filter(t => !t.plain)
-      if (!old.length && !fresh.length) {
+      const clicked = fresh.filter(t => !t.plain); if (clicked.length || skipped) old = old.filter(t => !t.plain || (!clicked.length && !t.block.length))      // what held only until the card was answered
+      if (!old.length && !fresh.length && skipped && !c.answers) notes.push('The person skipped the card: no skills came along and nothing is held back. Judge yourself how big the job is, and start at once.')
+      else if (!old.length && !fresh.length) {
         const answers: Answers = c.answers ?? (await plus('answers', { cwd })).answers ?? PLAIN; fresh.push({ text: e.text.slice(0, 4000), answers, plain: true })
         notes.push(`No whole answer on the card, so this holds: ${answers.flat().join(', ')}. Say it in one line; /project changes it.`)
       }
@@ -231,7 +241,7 @@ export const register: Register = on => {
       const trees: Tree[] = fresh.map((t, i) => { const block = t.plain && c.answers ? [] : r.blocks[old.length + i]; return { ...t, block, since: r.now + i / 1000, free: !block.length, plan: false } })
       for (const t of trees) if (!t.plain || t.block.length) notes.push(`${t.plain ? 'It holds' : 'The person chose'}${old.length + trees.length > 1 ? ` for the message "${t.text.slice(0, 80)}"` : ''}: ${t.answers.flat().join(', ')}.${t.block.length ? ` Before anything is changed: ${t.block.includes('keeper') ? 'the logger-keeper writes the goal of this message, its words copied' : ''}${t.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
       const kept = new Set(old.map(t => t.since))
-      await update($, chat, v => ({ ...v, seen: true, tidied: false, half, answers: fresh.length ? fresh[fresh.length - 1]!.answers : v.answers, trees: [...v.trees.filter(t => kept.has(t.since)), ...trees], loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
+      await update($, chat, v => ({ ...v, seen: true, tidied: false, half, answers: clicked.length ? clicked[clicked.length - 1]!.answers : v.answers, trees: [...v.trees.filter(t => kept.has(t.since)), ...trees], loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
       return [...r.put.map((p: any) => p.text), ...notes] as string[]
     })
     line = work.catch(() => {})
@@ -275,7 +285,7 @@ export const register: Register = on => {
   on('session.end', async ($, e, next) => { if (e.reason === 'clear') await update($, chat, () => NEW); return next(e) })
 
   on('turn.step', async function* ($, e, next) {
-    const main = e.agentId === undefined
+    const main = e.agentId === undefined; if (main) busy = true
     if (main && e.index === 0 && !told) { spoke = false; hidden = early = '' }
     if (main && resting) { resting = false; await rest($, '0') }
     if (main) try {

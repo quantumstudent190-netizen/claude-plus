@@ -6,7 +6,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); WORDS = os.path.join(os.path.
 # every way people write the languages the Claude app has (its own list, version 20.12062)
 NAMES = {"de": "german deutsch", "es": "spanish español espanol castellano", "fr": "french français francais", "hi": "hindi हिन्दी हिंदी", "id": "indonesian indonesia bahasa", "it": "italian italiano", "ja": "japanese 日本語 nihongo", "ko": "korean 한국어 hangugeo", "pt": "portuguese português portugues brazilian", "en": "english"}
 # what the add-on says beside the questions and the commands
-SAYS = ("Is this still the same job?", "Skip, go on as before", "New answers", '(your message "{0}")', "You are away: Claude works alone.", "You are back.", "This chat: {0}. Your next message brings the questions again.", "Not asked yet: your next message brings the questions.")
+SAYS = ("Is this still the same job?", "Skip, go on as before", "New answers", '(your message "{0}")', "You are away: Claude works alone.", "You are back.", "This chat: {0}. Your next message brings the questions again.", "Not asked yet: your next message brings the questions.",
+        "Questions first, or start at once?", "Skip, start at once", "Questions", "(close the card = skip)")
+FIRST, CLOSE = SAYS[8:11], SAYS[11]
 
 
 def code(said):

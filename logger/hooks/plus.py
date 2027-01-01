@@ -2,7 +2,7 @@
   answers {cwd, answers?}         what the person chose for this project; with answers: keep them
   skills  {sid, cwd, ways, loaded}  ways: the answers of each message whose job still runs. The goal in work; the skills of all these answers and of its step that are not in memory: their texts, one line for each other skill, what each way holds back
   tree    {}                      the questions, in their order
-  step    {answers, said?, of?, same?}  one click on the card: the answers so far, the next question in the person's language (of: the message it is about; same: is it still the same job?)
+  step    {answers, said?, of?, same?, first?}  one click on the card: the answers so far, the next question in the person's language (of: the message it is about; same: is it still the same job? first: questions, or skip them?)
   say     {text, with?}           a text of the add-on in the person's language
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
   living  {sid, trees: [{text, since}]}  which messages have a goal of their own that is closed; is a goal written since the first of them still open?
@@ -145,14 +145,14 @@ def step(e):
     done = e.get("answers", []); w = walk(done)
     if w is None: return {"error": "these answers are no way through the questions"}
     t, T = tree()["questions"], say.sayer(e.get("cwd", "")); of = " " + T('(your message "{0}")', e["of"]) if e.get("of") else ""
-    if e.get("same"): L = say.SAYS[1:3]; return {"answers": done, "next": {"ask": T(say.SAYS[0]) + of, "head": T("Job"), "options": [T(l) for l in L], "several": False}}
+    if e.get("same") or e.get("first"): Q, *L = say.SAYS[:3] if e.get("same") else say.FIRST; return {"answers": done, "next": {"ask": T(Q) + of, "head": T("Job"), "options": [T(l) for l in L], "several": False}}
     if "said" in e:
         if not w[1]: return {"error": "no question is open"}
         q = t[w[1]]; L = list(q["options"]); hit = [c for n in range(1, len(L) + 1 if q.get("several") else 2) for c in itertools.combinations(L, n) if any(e["said"] in (", ".join(p), ", ".join(map(T, p))) for p in itertools.permutations(c))]
         if len(hit) != 1: return {"answers": done, "own": e["said"]}      # their own words
         done = [*done, list(hit[0]) if len(hit[0]) > 1 else hit[0][0]]; w = walk(done)
     if not w[1]: return {"answers": done}
-    q = t[w[1]]; return {"answers": done, "next": {"ask": T(q["ask"]) + of, "head": T(q["head"]), "options": [T(l) for l in q["options"]], "several": bool(q.get("several"))}}
+    q = t[w[1]]; return {"answers": done, "next": {"ask": T(q["ask"]) + of + " " + T(say.CLOSE), "head": T(q["head"]), "options": [T(l) for l in q["options"]], "several": bool(q.get("several"))}}
 
 
 def answers(e):

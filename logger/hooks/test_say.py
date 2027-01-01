@@ -14,11 +14,11 @@ for L in HAVE:
     # the card in this language: every click, several too, gives the English answers of the tree
     say.lang = lambda cwd="", L=L: L
     for k, q in Q.items():
-        way = {"what": [], "game": ["Game or 3D"], "model": ["Game or 3D", "3D, no game"], "design": ["Website or design"], "film": ["Film or music"], "program": ["Program or other"], "size": ["Film or music", "Song"], "others": ["Film or music", "Song", "Small"]}[k]; s = M.step({"answers": way})["next"]; assert s["ask"] == w[q["ask"]] and s["head"] == w[q["head"]]
+        way = {"what": [], "game": ["Game or 3D"], "model": ["Game or 3D", "3D, no game"], "design": ["Website or design"], "film": ["Film or music"], "program": ["Program or other"], "size": ["Film or music", "Song"], "others": ["Film or music", "Song", "Small"]}[k]; s = M.step({"answers": way})["next"]; assert s["ask"] == w[q["ask"]] + " " + w[say.CLOSE] and s["head"] == w[q["head"]]
         for n in range(1, len(s["options"]) + 1 if s["several"] else 2):
             for c in itertools.combinations(range(len(s["options"])), n):
                 for p in itertools.permutations(c): got = M.step({"answers": way, "said": ", ".join(s["options"][i] for i in p)}); en = [list(q["options"])[i] for i in c]; assert got["answers"] == [*way, en if n > 1 else en[0]], (L, k, p, got)
-    s = M.step({"same": True, "of": "my {0} words"})["next"]; assert len(set(s["options"])) == 2 and "my {0} words" in s["ask"], s
+    for which in ("same", "first"): s = M.step({which: True, "of": "my {0} words"})["next"]; assert len(set(s["options"])) == 2 and "my {0} words" in s["ask"], s
 assert C.listed("no JSON") == "no JSON" and C.listed("[]") == C.listed("{}") == C.T("nothing yet") and C.listed('[{"id": 5, "own": "x", "steps": {"1-a": "y"}, "files": null}]') == f'-\n  {C.T("Number")}: 5\n  own: x\n  {C.T("Steps")}:\n    1-a: y'      # what the notebook hands over, as a person reads it
 import importlib; importlib.reload(say); M.say = say
 for said, want in (("pt-BR", "pt"), ("PORTUGUESE", "pt"), ("Brazilian Portuguese", "pt"), ("Português (Brasil)", "pt"), ("es-419", "es"), ("ja_JP", "ja"), ("日本語", "ja"), ("한국어", "ko"), ("हिन्दी", "hi"), ("en-US", "en"), ("Polish", ""), ("العربية", ""), ("zh-TW", ""), ("", ""), (None, ""), (5, "")): assert say.code(said) == want, (said, say.code(said))

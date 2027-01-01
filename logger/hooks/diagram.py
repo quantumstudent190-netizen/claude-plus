@@ -45,8 +45,8 @@ def whole():
     return [
         box("You write a message", "Only your own messages start this way. Notices and other chats pass by.", kind="start"),
         box("The question card", "What is this job? Your answers decide the skills.", [ask("Is it your first message here?", "", [
-            box("Yes", "", [tree()], "way", True),
-            box("No", "", [ask("Is this still the same job?", "", [box("Skip, go on as before", "", [box("Everything stays as it was")], "way", True), box("New answers", "", [box("The questions again, for this message"), box("The answers of the messages before it stay, until their goal is closed or all is delivered")], "way", True), box("Card closed, or a new message came", "", [box("It goes on at the same question, with your next message")], "way", True)])], "way", True)])], flow=True),
+            box("Yes", "", [ask("Questions first, or start at once?", "", [box("Skip, start at once", "", [box("No skills come along, nothing is held back: Claude starts")], "way", True), box("Questions", "", [tree()], "way", True)])], "way", True),
+            box("No", "", [ask("Is this still the same job?", "", [box("Skip, go on as before", "", [box("Everything stays as it was")], "way", True), box("New answers", "", [box("The questions again, for this message"), box("The answers of the messages before it stay, until their goal is closed or all is delivered")], "way", True), box("You close the card, at any question", "", [box("The same as Skip")], "way", True), box("You write a new message meanwhile", "", [box("It goes on at the same question, for the message before")], "way", True)])], "way", True)])], flow=True),
         box("Skills into memory", "The program puts them in. Claude is not asked.", [ask("Is the skill still in memory?", "", [
             box("Yes", "", [box("It is not put in again")], "way", True), box("No", "", [box("Its whole text goes in, right after your message")], "way", True),
             box("A tidy-up came", "The old chat was shortened", [box("All of them come back with the next step")], "way", True)])], flow=True),

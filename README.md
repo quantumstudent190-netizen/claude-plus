@@ -151,11 +151,11 @@ The log stays on your PC, below about 8 MB, and hides what looks like a key or a
 Type `/diagram` to see all of it as a picture you can open piece by piece.
 
 1. **You write.** A card opens above the chat.
-   - Your first message in a chat: what is it about, what kind, how big, will others get it. Three to five clicks at most.
-   - Every later message: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again. Closed, or you wrote a new message meanwhile: with your next message the card goes on at the same question.
+   - Your first message in a chat: **Skip** starts at once, without questions. Else: what is it about, what kind, how big, will others get it. Three to five clicks at most.
+   - Every later message: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again.
+   - Closing the card at any question skips it too: no more questions, and nothing is held back. You wrote a new message meanwhile: the card goes on at the same question.
    - Where it makes sense you can click several answers, a website and a program: the skills of all of them come, each once.
    - Every message with answers of its own keeps them until its goal is closed, or until everything is delivered. Waiting is no delivery.
-   - Closed at the first message: Claude+ takes the answers of the last chat in this folder, or a medium job, and tells Claude to say so.
 2. **The skills come by themselves.** Your answers lead to a fixed list (`packs/tree.json`), and the program puts the whole text of these skills behind your message. Claude is not asked whether it wants them. What is in memory already is not put in twice. After a tidy-up (a long chat is summarized) they come back with the next step. The skills the keeper chose for the step in work come too.
 3. **The blocker.** Small: Claude starts at once. Medium: it can read and look, but change nothing, until the keeper has written the goal. Big: the plan page must stand too.
 4. **The work.** Its steps are folded by the app as always. Claude's words in between are not shown.
@@ -198,7 +198,7 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/problems` | What went wrong inside Claude+ |
 | `/song NAME SONGS.json` | Makes the songs that stand in the file |
 | `/video FOLDER LINK ...` | Reads videos: spoken words, shown words, caption |
-| `/send MESSAGE` | Sends your message directly: no question card opens, your answers on it stay as they are. For you only, Claude cannot use it. Pictures and `@file` do not work in it: send those as a normal message. While Claude works, it goes in when Claude is done |
+| `/send MESSAGE` | Sends your message directly: no question card opens, your answers on it stay as they are. For you only, Claude cannot use it. Pictures and `@file` do not work in it: send those as a normal message. While Claude works, it goes in right after the step under way |
 | `/finish` | The end of a job: checks that all is done, makes the status page, opens the way for the answer |
 | `/rounds more` | A search for perfect may go on after round 5, up to 10 |
 | `/project` | What this chat is about: see or change your answers |

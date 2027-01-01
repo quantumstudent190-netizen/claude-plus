@@ -2,7 +2,9 @@
 
 ## 3.6.0.1
 
-- New: `/send MESSAGE` sends a message directly. No question card opens and your answers on it stay as they are. Pictures and `@file` do not work in it. While Claude works, it goes in when Claude is done.
+- New: `/send MESSAGE` sends a message directly. No question card opens and your answers on it stay as they are. Pictures and `@file` do not work in it. While Claude works, it goes in right after the step under way. It shows once in the chat.
+- New: the question card can always be skipped. Its first question has a Skip button, and closing the card at any later question skips the rest: no more questions, nothing held back.
+- Skill `design-proof`: five more places for ready parts and styles, with their licences.
 - Films: the fast way is now the standard (skill `film-recipe`): twice as many moves in the same time, fewer words, music only. A new program, `mix.py`, fits a song to a film. Every video gets a song of its own.
 - New: the updater keeps your copy equal to the tested branch `main` instead of waiting for a release. Small things come in by themselves and no chat speaks of them (only a new first or second number is told); a change taken back on `main` leaves your PC too. A download that is not whole changes nothing, and a change that does not go in is tried three times at most, then by hand (`setup.py update`).
 - New: the card knows games of every engine, mods, pictures and logos, and work on the PC, a server, data or automations.
