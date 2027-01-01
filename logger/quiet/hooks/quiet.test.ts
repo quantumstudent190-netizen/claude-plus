@@ -234,8 +234,11 @@ test('every command acts at once, also while Claude works; its words for Claude 
   await w.say('work'); w.sent.length = 0      // a round runs now
   const text = (await $.command.run({ command: 'keeper', args: 'a wish' } as any) as any).text; expect(text).not.toContain('next message')
   for (let i = 0; i < 200 && !w.sent.length; i++) await new Promise(r => setTimeout(r, 5)); expect(w.sent.length).toBe(1); expect(w.sent[0][0]).toContain('start the keeper')
-  expect((await $.command.run({ command: 'afk', args: 'on' } as any) as any).text).toBeTruthy()
-  w.refuse = true; w.logs.length = 0; await $.command.run({ command: 'keeper', args: 'a wish' } as any); for (let i = 0; i < 200 && !w.logs.length; i++) await new Promise(r => setTimeout(r, 5)); expect(w.logs.join()).toContain('next message')      // not taken: said, not lost quietly
+  expect((await $.command.run({ command: 'afk', args: 'on' } as any) as any).text).toBeTruthy(); for (let i = 0; i < 200 && w.sent.length < 2; i++) await new Promise(r => setTimeout(r, 5))
+  w.refuse = true; w.logs.length = 0; await $.command.run({ command: 'keeper', args: 'a wish' } as any); for (let i = 0; i < 200 && !w.logs.length; i++) await new Promise(r => setTimeout(r, 5)); expect(w.logs.join()).toContain('next message')      // not taken: said, and kept
+  w.logs.length = 0; await $.command.run({ command: 'afk', args: 'on' } as any); for (let i = 0; i < 200 && !w.logs.length; i++) await new Promise(r => setTimeout(r, 5)); expect(w.logs.join()).toContain('/afk did not work')      // their next message ends it: nothing is kept
+  await w.say('refused too'); w.refuse = false; const next = await w.say('next'), has = (c: string[], x: string) => c.filter(y => y.includes(x)).length
+  expect([has(next, 'start the keeper'), has(next, 'You are away')]).toEqual([1, 0]); expect(has(await w.say('after'), 'start the keeper')).toBe(0)      // once, with the first message that gets through
 })
 test('a command without an end says so by its name, and holds nobody', async ($, on) => { const w = world($, on); await start($); w.broken = true; const r: any = await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); expect(r.isError).toBe(true); expect(String(r.result)).toContain('/planpage did not work'); })
 test('the plan page opens a big job', async ($, on) => { const w = world($, on, { said: ['Game', 'Big'], served: true }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined) })
