@@ -7,7 +7,7 @@ description: Brings the person's whole Claude setup (skills, rules, helpers, hoo
 `CLAUDE_CODE_REMOTE=true` in the shell = this is a cloud session. Else this is the PC.
 
 ## On the PC
-Run `cloud.py push` (folder `cloud` of Claude+: `~/.claude-plus/cloud` or `~/.claude/cloud`). It copies the setup into the person's own private GitHub repo `claude-setup`. Say what it printed: what was left out, and which tools need the PC.
+Run `cloud.py push` (folder `cloud` of Claude+: `~/.claude-plus/cloud` or `~/.claude/cloud`). It copies the setup into the person's own private GitHub repo `claude-setup`. Say what it printed: what was left out, and which tools need the PC. Git or `gh` missing or not signed in: pass on its sentence, nothing was sent; installing and signing in is for the person. After the first push it goes by itself every 30 minutes.
 
 ## In the cloud
 1. **Newest copy.** Is there a tool that runs commands on the person's computer? Run `cloud.py push` there with it. The PC is off or not connected: go on with the last copy and say from which day it is.

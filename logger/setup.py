@@ -9,7 +9,7 @@ SRC = Path(__file__).resolve().parent
 sys.path.append(str(SRC / "hooks")); from say import T      # the person's language
 CODE = ("logger", "hooks", "jobs", "watchdog", "mind", "browser", "improve", "kaggle", "packs", "cloud")
 YOURS = {"hooks/directives.md"}                       # files you write in: never replaced
-VERSION = "3.6.0.1"
+VERSION = "3.7.0"
 OURS = ("claude-plus@claude-plus", "plus-quiet@claude-plus")      # the add-on has its own name: Claude Code keeps names like ours for itself when a plugin brings a module
 WINDOWS = os.name == "nt"; EXE = ".exe" if WINDOWS else ""
 HERE_ = ("windows" if WINDOWS else "macos" if sys.platform == "darwin" else "linux") + ("-arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "-x64")

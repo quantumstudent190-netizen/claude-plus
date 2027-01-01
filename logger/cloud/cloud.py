@@ -1,8 +1,10 @@
 """The whole Claude setup of this PC, for a cloud session.
 cloud.py push [REPO]     on the PC: copies the setup into your own PRIVATE repo on GitHub (claude-setup), made if it is not there
 cloud.py out FOLDER      on the PC: only the copy, into FOLDER (a git folder keeps its .git)
-cloud.py seen            on the PC, every 5 minutes by the watchdog: notes the time at the repo, so that the cloud knows the PC is on
+cloud.py seen            on the PC, every 5 minutes by the watchdog: notes the time at the repo, so that the cloud knows the PC is on;
+                         and every 30 minutes a push by itself. Only after your own first push. How it went: ~/.claude/cloud/last.txt
 cloud.py pc              in the cloud: is the PC on?
+cloud.py check           runs every command, hook and tool server of the setup once and says what works on this machine
 cloud.py in FOLDER       in the cloud: puts it into the home folder there, with the paths of that machine
 Only what stands in TAKE goes along, and only text files: sign-ins, cookies, keys, data bases and chats cannot slip in."""
 import hashlib, io, json, os, re, shutil, sqlite3, subprocess, sys, tarfile, time, urllib.request
@@ -151,6 +153,20 @@ def seen():
         if repo: r = sh("gh", "api", "-X", "PATCH", f"repos/{repo}", "-f", f"description={ABOUT} PC seen {time.strftime('%Y-%m-%dT%H:%M', time.gmtime())}Z", "--silent"); r.returncode and print(r.stderr.strip()[:200], file=sys.stderr)
 
 
+def auto():
+    """by itself, never in the way: nothing happens before the person's own first push, and a failure is only written down"""
+    d = HOME / ".claude/cloud"; last = d / "last.txt"
+    if not any(d.glob("*/setup.json")): return
+    def note(t): last.write_text(time.strftime("%Y-%m-%d %H:%M ") + t.strip()[:400] + "\n", encoding="utf-8")
+    try:
+        seen()
+        if last.exists() and 0 <= time.time() - last.stat().st_mtime < 1800: return
+        for f in d.glob("*/setup.json"):
+            if repo := json.loads(f.read_text(encoding="utf-8")).get("repo"): push(repo); note("up to date: " + repo)
+    except SystemExit as e: note(f"NOT sent: {e}")
+    except (OSError, ValueError, subprocess.SubprocessError) as e: note(f"NOT sent: {type(e).__name__}: {e}")
+
+
 def state(text, now):
     """on, off or not known, from the time in the description"""
     m = re.search(r"PC seen (\d{4}-\d\d-\d\dT\d\d:\d\d)Z", text or "")
@@ -167,7 +183,44 @@ def pc():
     print(state(text, time.time()))
 
 
+def check():
+    """each piece is taken from the setup itself, so none can be forgotten. Commands that need words or change something are only looked up"""
+    bad = []; say = lambda ok, name, why="": (print(("ok      " if ok else "FAILED  ") + name + (": " + why.strip().replace("\n", " ")[-200:] if why and not ok else ""), flush=True), ok or bad.append(name))
+    def run(cmd, text="{}", shell=False):
+        try: r = subprocess.run(cmd, input=text, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, shell=shell); return r.returncode, r.stdout, r.stderr
+        except (OSError, subprocess.SubprocessError) as e: return 99, "", str(e)
+    for d in (".claude", ".claude-plus"):
+        c = HOME / d / "hooks/commands.py"
+        if not c.exists(): continue
+        code, text, err = run([sys.executable, str(c), "list"]); say(code == 0, "the list of commands", err)
+        sys.path.insert(0, str(c.parent)); import commands
+        for n, (_, _, least, _, prog, _) in commands.C.items():
+            if least or not prog or n == "account": print(f"only looked up  /{n}"); continue
+            code, _, err = run([sys.executable, str(c), "run", n, "cloud-check"], ""); say(code == 0, f"/{n}", err)
+    f = HOME / ".claude/settings.json"; s = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    for cmd in sorted({h["command"] for g in s.get("hooks", {}).values() for x in g for h in x["hooks"] if h.get("command")}): code, _, err = run(cmd, shell=True); say(code in (0, 2) and "Traceback" not in err, "hook " + " ".join(re.findall(r"[\w.-]+\.(?:py|sh|js)(?: \w+)?", cmd))[-80:], err)
+    f = HOME / ".claude.json"; hello = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "check", "version": "1"}}}) + "\n"
+    for n, c in (json.loads(f.read_text(encoding="utf-8")).get("mcpServers", {}) if f.exists() else {}).items():
+        if "command" not in c: continue
+        try:
+            p = subprocess.Popen([c["command"], *c.get("args", [])], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={**os.environ, **c.get("env", {})}, text=True, encoding="utf-8")
+            import threading; t = threading.Timer(60, p.kill); t.start(); p.stdin.write(hello); p.stdin.flush(); line = p.stdout.readline(); t.cancel(); p.kill(); say('"result"' in line, "server " + n, line or "no answer")
+        except OSError as e: say(False, "server " + n, str(e))
+    print("needs the PC: " + ", ".join(json.loads(Path(__file__).with_name("setup.json").read_text(encoding="utf-8")).get("servers that need the PC", [])) if Path(__file__).with_name("setup.json").exists() else ""); print("ALL OK" if not bad else f"{len(bad)} FAILED"); return bad
+
+
 def push(name="claude-setup"):
+    """one push at a time: a second one would take the files away from under the first"""
+    lock = HOME / ".claude/cloud/push.lock"; lock.parent.mkdir(parents=True, exist_ok=True)
+    if lock.exists() and time.time() - lock.stat().st_mtime > 1800: lock.unlink(missing_ok=True)      # left behind by a push that was cut off
+    try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError: sys.exit("Another push is running. Nothing was sent; try again in a minute.")
+    try: push_(name)
+    finally: lock.unlink(missing_ok=True)
+
+
+def push_(name):
+    if not shutil.which("git"): sys.exit("Git is not on this computer. The cloud sync needs it: get it from git-scm.com. All else of Claude+ works without it.")
     if not shutil.which("gh") or sh("gh", "auth", "status").returncode: sys.exit("GitHub's program gh is not there or not signed in. Get it from cli.github.com, then type: gh auth login")
     repo = name if "/" in name else sh("gh", "api", "user", "-q", ".login").stdout.strip() + "/" + name; d = HOME / ".claude/cloud" / repo.split("/")[1]
     see = sh("gh", "repo", "view", repo, "--json", "isPrivate", "-q", ".isPrivate")
@@ -178,7 +231,7 @@ def push(name="claude-setup"):
     if not (d / ".git").exists(): d.parent.mkdir(parents=True, exist_ok=True); r = sh("gh", "repo", "clone", repo, str(d)); r.returncode and sys.exit(r.stderr)
     out(d); f = d / "setup.json"; f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), "repo": repo}, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n"); seen(); g = lambda *a: sh("git", "-C", str(d), "-c", "user.name=claude-plus", "-c", "user.email=claude-plus@users.noreply.github.com", "-c", "core.autocrlf=false", *a)
     g("add", "-A"); g("add", "--chmod=+x", "wait"); new = g("commit", "-qm", "The setup of my PC").returncode == 0
-    if (r := g("push", "-q", "origin", "HEAD:main")).returncode: sys.exit(r.stderr)
+    if (r := g("push", "-q", "origin", "HEAD:main")).returncode: sys.exit("GitHub did not take it. Your last copy there stays as it was. " + r.stderr.strip()[-300:])
     print(f"{repo} (private) is up to date." + ("" if new else " Nothing had changed."))
 
 
@@ -216,5 +269,5 @@ def join(a, b):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if not a or a[0] not in ("push", "out", "in", "tools", "seen", "pc") or len(a) != (1 if a[0] in ("tools", "seen", "pc") else 2) and not (a[0] == "push" and len(a) == 1): sys.exit(__doc__)
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); {"push": push, "out": out, "in": in_, "tools": tools, "seen": seen, "pc": pc}[a[0]](*a[1:])
+    if not a or a[0] not in ("push", "out", "in", "tools", "seen", "pc", "check") or len(a) != (1 if a[0] in ("tools", "seen", "pc", "check") else 2) and not (a[0] == "push" and len(a) == 1): sys.exit(__doc__)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace"); {"push": push, "out": out, "in": in_, "tools": tools, "seen": auto, "pc": pc, "check": check}[a[0]](*a[1:])

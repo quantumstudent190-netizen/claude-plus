@@ -34,6 +34,7 @@ Look here before you do it by hand, write a script, or say "I cannot". The perso
 | Something from before a summary | `P/mind/mind.py window N WORD` |
 | A command over 2 minutes | `P/jobs/jobs.py run NAME --goal N -- COMMAND`; it goes on when Claude restarts (not when the PC was off) and waits its turn behind the heavy jobs of other chats. `--gpu` = needs the graphics card, `--now` = a server or a job that only waits, `--after JOB` = a chain |
 | Heavy work that needs no Windows and not this PC | `P/kaggle/kaggle_run.py push NAME REPO "COMMAND"`: a free computer of Kaggle; with a graphics card: `--gpu-or-cpu`, no card after 5 minutes = it runs without |
+| The work should go on in the cloud with this whole setup, or the PC will be off | `P/cloud/cloud.py push`: copies the setup into the person's own private GitHub repo `claude-setup`, afterwards by itself every 30 minutes while the PC is on; needs Git and GitHub's `gh`, and says so when one is missing. In the cloud `cloud.py pc` tells whether the PC is on, `cloud.py check` what works there |
 | Read a web page | browser **Obscura**: `browser_navigate`, `browser_markdown`; light and hidden |
 | Click, type, fill a form, a page behind a sign-in | browser **gunwale**: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type` |
 | Sign-ins from their own browser are needed | they load the add-on in `~/.claude-plus/browser/obscura-sync` themselves; never ask for a password |
