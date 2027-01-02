@@ -201,6 +201,10 @@ test('the door is shut again after the round and by a new message; a wrong reaso
   await talk(w, 'question'); await w.step(ANSWER); expect(await w.end()).toBe(undefined); expect(await w.step(ANSWER)).toEqual(HELD); await w.end()
   await talk(w, 'question'); await w.say('new'); expect(await w.step(ANSWER)).toEqual(HELD)
 })
+test('words in the very step that calls talk are not shown: the result says so, and the next step shows them', async ($, on) => {
+  const w = world($, on); await start($); expect(await w.step([text(0, 'my answer'), tool(1, 'mcp__plus-quiet__command'), input(1, '{}'), stop])).not.toContainEqual(text(0, 'my answer'))
+  expect((await talk(w, 'question')).result).toContain('Nothing you wrote before this was shown: write it now.'); expect(await w.step(ANSWER, { index: 1 })).toEqual(ANSWER); expect(await w.end()).toBe(undefined)
+})
 test('the person opens it by /talk', async ($, on) => { const w = world($, on); await start($); await $.command.run({ command: 'talk', args: 'question' } as any); expect(await w.step(ANSWER)).toEqual(ANSWER) })
 test('words before a step that ends without words bring no reminder', async ($, on) => { const w = world($, on); await w.step([text(0, 'let me look'), tool(1, 'Read'), input(1, '{}'), stop]); await w.step([stop], { index: 1 }); expect(await w.end()).toBe(undefined) })
 test('switched off, and helpers: all of it is shown', async ($, on) => { const w = world($, on, { off: true }), c = [{ kind: 'thinking', index: 0, text: 'hm' }, text(1, 'look'), stop]; expect(await w.step(c)).toEqual(c); w.off = false; expect(await w.step(c, { agentId: 'h' })).toEqual(c) })

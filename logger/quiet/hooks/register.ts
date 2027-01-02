@@ -126,8 +126,9 @@ async function gate($: any, e: any): Promise<string | undefined> {
     let r: any
     try { r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'served'], { stdin: JSON.stringify({ sid: await $.session.id(), since: t.since }), timeoutMs: 20000 })).stdout) } catch (x) { r = { error: String((x as Error)?.message ?? x) } }
     if (r.error) return `Claude+ cannot see whether the keeper was here (${String(r.error).slice(0, 200)}). Nothing is changed until it can. Tell the person.`
-    if (t.block.includes('keeper') && !r.served) return `The person chose a medium or big job: first the keeper writes its goal. Start the agent logger-keeper with their words, copied. Reading, running and trying out in the scratchpad folder are free; a change to files by a command waits too. It is a small job after all: the person clicks Clear last tree on the card of their next message.${whose}`
-    if (t.block.includes('plan') && !t.plan) return `The person chose a big job: first the plan page. Write NAME-plan.json (skill planmode), then the command planpage. Reading, running and trying out in the scratchpad folder are free: prove every fact of the plan that way; a change to files by a command waits too. The page cannot be made: tell the person why; they click Clear last tree on the card of their next message.${whose}`
+    const out = t.plain ? 'the person answers or skips the card of their next message' : 'the person clicks Clear last tree on the card of their next message'      // nobody clicked: there is nothing to clear
+    if (t.block.includes('keeper') && !r.served) return `The person chose a medium or big job: first the keeper writes its goal. Start the agent logger-keeper with their words, copied. Reading, running and trying out in the scratchpad folder are free; a change to files by a command waits too. It is a small job after all: ${out}.${whose}`
+    if (t.block.includes('plan') && !t.plan) return `The person chose a big job: first the plan page. Write NAME-plan.json (skill planmode), then the command planpage. Reading, running and trying out in the scratchpad folder are free: prove every fact of the plan that way; a change to files by a command waits too. The page cannot be made: tell the person why; ${out}.${whose}`
     await update($, chat, v => ({ ...v, trees: v.trees.map(x => (x.since === t.since ? { ...x, free: true } : x)) }))
   }
   return undefined
@@ -178,7 +179,8 @@ export const register: Register = on => {
     if (i.name === 'send') return { deny: 'Only the person sends messages.' }
     if (e.agentId !== undefined && !HELPERS.includes(String(i.name))) return { deny: `A helper has only these commands: ${HELPERS.join(', ')}.` }
     const r = await command($, String(i.name), String(i.args ?? ''))
-    return r.failed ? { result: r.text, isError: true } as any : { result: [r.text, r.say].filter(Boolean).join('\n\n') || 'Done.' }
+    const opened = ['talk', 'finish'].includes(String(i.name)) ? 'The door is open. Nothing you wrote before this was shown: write it now.' : ''      // words of the very step that opened it are lost: said, so that they come again
+    return r.failed ? { result: r.text, isError: true } as any : { result: [r.text, r.say, opened].filter(Boolean).join('\n\n') || 'Done.' }
   })
 
   on('prompt.submit', async ($, e, next) => {
