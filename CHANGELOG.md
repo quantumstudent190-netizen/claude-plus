@@ -2,6 +2,7 @@
 
 ## 3.6.0.1
 
+- At every helper start Claude now hears which helper size your usage limits allow (none, Haiku, Sonnet, Opus), counted over all your accounts, so the work lasts to the next 5-hour reset. A bigger one is held once; the same call again goes through.
 - Every message now names the skills still on in the chat, also when you skip the card. Before, they were sent once and then never mentioned again until a tidy-up.
 - What you click on the question card now stays on for its chat. A new message or a finished answer no longer ends it; **Clear last tree** on the card takes the newest choice away.
 - Once a plan page is made, follow-up messages in that chat are not held back again.

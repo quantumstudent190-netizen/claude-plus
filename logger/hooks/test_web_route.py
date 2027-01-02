@@ -1,7 +1,7 @@
 """python test_web_route.py    pages go to the hidden browser when there is one; the second try always goes through; nothing else is touched"""
-import json, shutil, subprocess, sys, tempfile, uuid
+import json, os, shutil, subprocess, sys, tempfile, uuid
 from pathlib import Path
-T = Path(tempfile.mkdtemp()); (T / "hooks").mkdir(); shutil.copy(Path(__file__).with_name("web_route.py"), T / "hooks"); S = str(uuid.uuid4())
+T = Path(tempfile.mkdtemp()); (T / "hooks").mkdir(); [shutil.copy(Path(__file__).with_name(n), T / "hooks") for n in ("web_route.py", "helper_advice.py", "usage_view.py")]; os.environ.update(HOME=str(T), USERPROFILE=str(T)); S = str(uuid.uuid4())
 def no(tool, sid=S, **i): r = subprocess.run([sys.executable, str(T / "hooks/web_route.py")], input=json.dumps({"session_id": sid, "tool_name": tool, "tool_input": i}), capture_output=True, text=True); assert not r.returncode and not r.stderr, r; return "deny" in r.stdout
 assert not no("WebFetch", url="https://a.b")                                  # no browser: nothing changes
 (T / "browser/obscura").mkdir(parents=True); (T / "browser/obscura/obscura.exe").write_text(""); assert not no("WebFetch", url="https://a.b"); (T / "browser/on").write_text("")
