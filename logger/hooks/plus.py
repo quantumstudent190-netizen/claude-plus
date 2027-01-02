@@ -5,7 +5,7 @@
   step    {answers, said?, of?, same?, first?}  one click on the card: the answers so far, the next question in the person's language (of: the message it is about; same: is it still the same job? first: questions, or skip them?)
   say     {text, with?}           a text of the add-on in the person's language
   served  {sid, since}            has the keeper written a goal, or a step of one, for this chat after that moment?
-  choices {sid, add?, plan?}      the ways chosen in this chat, one entry each in the notebook (kind choice). add: new ones, the same answers make one entry; plan: the plan page is made. Only the keeper removes one
+  choices {sid, add?, plan?, lift?}  the ways chosen in this chat, one entry each in the notebook (kind choice). add: new ones, the same answers make one entry; plan: the plan page is made; lift: these hold nothing back. Only the keeper removes one
   daily   {cwd}                   the first message of a day: which skills on this PC stand in no branch yet, and which of the tree are gone
   place   {names, branches}       gives skills a place in the tree of this PC (~/.claude/claude-plus/tree.json)
   away    {}                      why the person is not there: no sign of life, or a game; "" = they are there

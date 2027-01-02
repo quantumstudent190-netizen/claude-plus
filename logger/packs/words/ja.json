@@ -356,7 +356,7 @@
  "The account was not changed: {0}": "アカウントは切り替わりませんでした：{0}",
  "The answer": "答え",
  "The answer is shown": "答えが表示されます",
- "The answers of the messages before it stay, until their goal is closed or all is delivered": "前のメッセージの答えは、その目標が閉じるか、すべて届くまで残ります",
+ "The answers of the messages before it stay, until the keeper ends them": "前のメッセージの答えは、keeper が終了させるまで残ります",
  "The blocker": "ブロッカー",
  "The download is not Claude+ {0}. Nothing was changed.": "ダウンロードしたものは Claude+ {0} ではありません。何も変えていません。",
  "The final report": "最終報告",

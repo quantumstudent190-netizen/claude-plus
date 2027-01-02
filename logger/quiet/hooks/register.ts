@@ -100,7 +100,7 @@ async function command($: any, name: string, args: string): Promise<{ text: stri
     await update($, chat, v => ({ ...v, afk: now }))
     return now ? { text: await tell($, 'You are away: Claude works alone.'), say: AWAY, failed: false } : { text: await tell($, 'You are back.'), say: '', failed: false }
   }
-  if (name === 'project') { projects++; const c = await read($, chat); return { text: c.answers ? await tell($, 'This chat: {0}. Your next message brings the questions again.', c.answers.flat().join(', ')) : await tell($, 'Not asked yet: your next message brings the questions.'), say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false })), {}) } }
+  if (name === 'project') { projects++; const c = await read($, chat); return { text: c.answers ? await tell($, 'This chat: {0}. Your next message brings the questions again.', c.answers.flat().join(', ')) : await tell($, 'Not asked yet: your next message brings the questions.'), say: '', failed: false, ...(await update($, chat, v => ({ ...v, seen: false, anew: true })), {}) } }
   if (name === 'rounds') {
     if (args.trim() !== 'more') return { text: await tell($, 'Right: {0}', '/rounds more'), say: '', failed: true }
     await update($, chat, v => ({ ...v, rounds: 10 })); return { text: await tell($, 'Up to round 10, then it is the end.'), say: '', failed: false }
@@ -263,8 +263,8 @@ export const register: Register = on => {
       if (fresh.length || !c.loaded.length) notes.push(...pointers(r.more))
       const trees: Tree[] = fresh.map((t, i) => { const block = t.plain && c.answers ? [] : r.blocks[old.length + i]; return { ...t, block, since: r.now + i / 1000, free: !block.length, plan: false } })
       for (const t of trees) if (!t.plain || t.block.length) notes.push(`${t.plain ? 'It holds' : 'The person chose'}${old.length + trees.length > 1 ? ` for the message "${t.text.slice(0, 80)}"` : ''}: ${t.answers.flat().join(', ')}.${t.block.length ? ` Before any file is changed: ${t.block.includes('keeper') ? 'the logger-keeper writes the goal of this message, its words copied' : ''}${t.block.includes('plan') ? ', then the plan page (command planpage)' : ''}. Until then changes are refused.` : ''}`)
-      const kept = new Set(old.map(t => t.since)), anew = !c.seen && !!c.answers && (clicked.length || skipped)      // answered anew after /project (an opened-again chat has no answers here): the earlier ones hold nothing back any more
-      await update($, chat, v => ({ ...v, seen: typed === projects, tidied: false, half, answers: clicked.length ? clicked[clicked.length - 1]!.answers : v.answers, trees: [...v.trees.filter(t => kept.has(t.since)).map(t => (anew ? { ...t, block: [], free: true } : t)), ...trees], loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
+      const kept = new Set(old.map(t => t.since)), anew = !!c.anew && (clicked.length > 0 || skipped)      // answered anew after /project: the earlier ones hold nothing back any more
+      await update($, chat, v => ({ ...v, seen: typed === projects, anew: typed !== projects || (!!v.anew && !(clicked.length || skipped)), tidied: false, half, answers: clicked.length ? clicked[clicked.length - 1]!.answers : v.answers, trees: [...v.trees.filter(t => kept.has(t.since)).map(t => (anew ? { ...t, block: [], free: true } : t)), ...trees], loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }))
       await sync($, { lift: anew ? old.flatMap(t => t.key ?? []) : [] })
       return [...r.put.map((p: any) => p.text), ...notes] as string[]
     })

@@ -356,7 +356,7 @@
  "The account was not changed: {0}": "L'account non è stato cambiato: {0}",
  "The answer": "La risposta",
  "The answer is shown": "La risposta viene mostrata",
- "The answers of the messages before it stay, until their goal is closed or all is delivered": "Le risposte dei messaggi precedenti restano, finché il loro obiettivo non è chiuso o non è tutto consegnato",
+ "The answers of the messages before it stay, until the keeper ends them": "Le risposte dei messaggi precedenti restano, finché il keeper non le chiude",
  "The blocker": "Il blocco",
  "The download is not Claude+ {0}. Nothing was changed.": "Il download non è Claude+ {0}. Non è stato cambiato nulla.",
  "The final report": "Il rapporto finale",

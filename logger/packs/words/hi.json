@@ -356,7 +356,7 @@
  "The account was not changed: {0}": "खाता नहीं बदला गया: {0}",
  "The answer": "जवाब",
  "The answer is shown": "जवाब दिखाया जाता है",
- "The answers of the messages before it stay, until their goal is closed or all is delivered": "पिछले संदेशों के जवाब तब तक रहते हैं, जब तक उनका लक्ष्य बंद न हो या सब पहुँचा न दिया जाए",
+ "The answers of the messages before it stay, until the keeper ends them": "पिछले संदेशों के जवाब तब तक रहते हैं, जब तक keeper उन्हें खत्म न करे",
  "The blocker": "रोकने वाला",
  "The download is not Claude+ {0}. Nothing was changed.": "डाउनलोड Claude+ {0} नहीं है। कुछ नहीं बदला गया।",
  "The final report": "आख़िरी रिपोर्ट",

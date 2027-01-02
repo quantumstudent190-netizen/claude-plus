@@ -356,7 +356,7 @@
  "The account was not changed: {0}": "Akun tidak diganti: {0}",
  "The answer": "Jawabannya",
  "The answer is shown": "Jawaban ditampilkan",
- "The answers of the messages before it stay, until their goal is closed or all is delivered": "Jawaban dari pesan-pesan sebelumnya tetap berlaku sampai tujuannya ditutup atau semuanya sudah diserahkan",
+ "The answers of the messages before it stay, until the keeper ends them": "Jawaban dari pesan-pesan sebelumnya tetap berlaku sampai keeper mengakhirinya",
  "The blocker": "Pemblokir",
  "The download is not Claude+ {0}. Nothing was changed.": "Unduhan itu bukan Claude+ {0}. Tidak ada yang diubah.",
  "The final report": "Laporan akhir",

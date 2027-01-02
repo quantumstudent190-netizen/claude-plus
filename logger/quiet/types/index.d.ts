@@ -25,6 +25,7 @@ export type Chat = {
   rounds: number        // rounds a search for perfect may have: 5, or 10 after "rounds more"
   running: string[]     // the numbers of what was started in the background and is not back
   tidied: boolean       // a tidy-up happened, the skills are to come back
+  anew?: boolean        // /project was typed and the card not yet answered since
 }
 
 declare module 'claude-code' {

@@ -356,7 +356,7 @@
  "The account was not changed: {0}": "계정을 바꾸지 않았습니다: {0}",
  "The answer": "답변",
  "The answer is shown": "답변이 표시됩니다",
- "The answers of the messages before it stay, until their goal is closed or all is delivered": "이전 메시지의 답은 그 목표가 끝나거나 모두 전달될 때까지 남습니다",
+ "The answers of the messages before it stay, until the keeper ends them": "이전 메시지의 답은 keeper가 끝낼 때까지 남습니다",
  "The blocker": "막는 것",
  "The download is not Claude+ {0}. Nothing was changed.": "내려받은 파일이 Claude+ {0}이(가) 아닙니다. 아무것도 바꾸지 않았습니다.",
  "The final report": "마지막 보고",

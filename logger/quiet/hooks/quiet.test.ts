@@ -131,6 +131,14 @@ test('/project ends no choice: the new answers lift what the earlier ones held b
   const w = world($, on, { said: ['Game', 'Medium'] }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'project' }); w.said = ['Game', 'Small']; await w.say('b')
   expect(w.entries.size).toBe(2); expect([...w.entries.values()].map((v: any) => v.block)).toEqual([[], []]); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
 })
+test('after /clear, a skipped card holds again, and /project is still the way out', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'] }), edit = async () => (await w.do('Edit', { file_path: 'x' })).deny; await start($); await w.say('a'); await $.session.end({ reason: 'clear' } as any)
+  w.said = [SKIP]; await w.say('b'); expect(await edit()).toContain('keeper'); await w.do('mcp__plus-quiet__command', { name: 'project' }); w.said = ['Game', 'Small']; await w.say('c'); expect(await edit()).toBe(undefined); expect(w.entries.size).toBe(2)
+})
+test('/project, then the card closed by a newer message: the later answer still lifts', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Medium'] }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'project' }); w.said = ['Game', GONE]; await w.say('b'); w.said = ['Small', SKIP, SKIP]; await w.say('c')
+  expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined); expect(w.entries.size).toBe(2)
+})
 test('a chat opened again with an empty memory gets its choices back from the notebook', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Medium'] }); await start($); await w.say('a'); await $.session.end({ reason: 'clear' } as any); expect(w.entries.size).toBe(1); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
   w.said = [SKIP]; await w.say('b'); expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('keeper')
