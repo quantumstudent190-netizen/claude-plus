@@ -331,3 +331,8 @@ test('/send: nothing to send, a refusal, and Claude itself', async ($, on) => {
   w.refuse = true; await $.command.run({ command: 'send', args: 'keep me' } as any); for (let i = 0; i < 200 && !w.logs.length; i++) await new Promise(r => setTimeout(r, 5))
   expect(w.logs.join()).toContain('limit'); expect(w.logs.join()).toContain('keep me'); expect(w.cards).toEqual([])
 })
+test('/send and slash commands name the skills still on too', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small'], list: ['send'] }); on('session.append', (_: any, e: any, next: any) => { if (e.door === 'note') w.notes.push(e.message.content.map((c: any) => c.text).join()); return next(e) })
+  await start($); await w.say('a'); await $.command.run({ command: 'send', args: 'x' } as any); expect(w.notes.join()).toContain('the skills games')
+  const r = await $.prompt.submit({ text: '/x', command: 'x', wait: false, origin: { kind: 'composer' } } as any); expect((r.context ?? []).join()).toContain('the skills games')
+})

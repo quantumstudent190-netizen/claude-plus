@@ -108,6 +108,18 @@ async function enter($: any, busy: () => boolean, text: string, name: string, mo
   try { return (await $.prompt.submit({ text, ...more, consent: await tell($, 'Typed: {0}', `/${name}`) }) as any)?.drop } catch (x) { if (!wait) return x ?? 'dropped'; later(50); return undefined }
 }
 
+// The skills still on, named with every message of the person.
+const STILL = (names: string[]) => `Still on in this chat: the skills ${names.join(', ')}. Keep following them; the command guide NAME shows a skill's text again.`
+// For a message that gets no card (/send, a slash command): the line, or nothing.
+async function still($: any): Promise<string[]> {
+  try {
+    const c = await read($, chat); if (!c.trees.length) return []
+    const r = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, 'skills'], { stdin: JSON.stringify({ sid: await $.session.id(), cwd: await $.session.cwd(), ways: c.trees.map((t: Tree) => t.answers), loaded: c.loaded }), timeoutMs: 20000 })).stdout)
+    return r.still?.length ? [STILL(r.still)] : []
+  } catch { return [] }
+}
+const note = async ($: any) => { for (const text of await still($)) await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } }).catch(() => {}) }
+
 // The same answers, in whatever order several were clicked.
 const same = (a: Answers) => JSON.stringify(a.map(x => (Array.isArray(x) ? [...x].sort() : x)))
 
@@ -160,12 +172,14 @@ export const register: Register = on => {
       if (!(e.args ?? '').trim()) return { text: await tell($, 'Right: {0}', '/send ...') }
       begin(); await alive($); await update($, chat, v => ({ ...v, afk: false }))
       const text = e.args, lost = async (why: unknown) => `${await tell($, 'Not sent: {0}', String((why as Error)?.message ?? why).slice(0, 300))}\n\n${text}`
+      await note($)
       const drop = await enter($, () => busy, text, 'send', { asUser: true }, lost, true)
       return drop !== undefined ? { text: await lost(drop), isTextDisplayOnly: true } : {}      // no line of ours: only their message shows
     }
     const r = await command($, e.command, e.args ?? '')
     // Claude has a part in it: the words start a turn. The app lets only a command the person typed do that; else Claude reads them with the next message.
     if (r.say) {
+      await note($)
       const goes = await tell($, 'Claude goes on with it at your next message.'), words = [r.text, r.say].filter(Boolean).join('\n\n')
       if (await enter($, () => busy, words, e.command, {}, async () => { if (e.command === 'afk') return tell($, '{0} did not work.', '/afk'); unsent.push(words); return goes }, false) !== undefined) return { text: [r.text, goes].filter(Boolean).join('\n'), context: [r.say] }
     }
@@ -188,7 +202,8 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     const back = [...e.text.matchAll(/<task-id>([\w-]+)<\/task-id>/g)].map(m => m[1]!)
     if (e.origin.kind === 'task-notification' && back.length) await update($, chat, v => ({ ...v, running: v.running.filter(x => !back.includes(x)) }))
-    if (!PERSON.includes(e.origin.kind) || e.command) return next(e)
+    if (!PERSON.includes(e.origin.kind)) return next(e)
+    if (e.command) return next({ ...e, context: [...(e.context ?? []), ...await still($)] })
     begin(); busy = true; await alive($)      // the card and the skills belong to the round already
     const plus = async (what: string, input: unknown) => {
       const r = await $.process.run([PYTHON, `${PLUS}hooks/plus.py`, what], { stdin: JSON.stringify({ sid: await $.session.id(), ...(input as object) }), timeoutMs: 20000 })
@@ -236,7 +251,7 @@ export const register: Register = on => {
       try { const d = (await plus('daily', { cwd })).say; if (d) notes.push(d) } catch { /* tomorrow again */ }
       const r = await plus('skills', { cwd, ways: [...old, ...fresh].map(t => t.answers), loaded: c.loaded })
       if (r.goal) notes.push(r.goal)
-      if (r.still?.length) notes.push(`Still on in this chat: the skills ${r.still.join(', ')}. Keep following them; the command guide NAME shows a skill's text again.`)
+      if (r.still?.length) notes.push(STILL(r.still))
       if (r.gone.length) notes.push(`Not on this PC: the skills ${r.gone.join(', ')}.`)
       if (fresh.length || !c.loaded.length) notes.push(...pointers(r.more))
       const planned = old.some(t => !t.plain && t.plan)      // the plan page of this chat is made and that way is not cleared: follow-ups wait for nothing
