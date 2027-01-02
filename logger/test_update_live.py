@@ -56,7 +56,7 @@ if s.WINDOWS:
 go(a); before, real, n = state(), Path.write_bytes, 0
 def full(p, data):
     global n
-    n += str(p).endswith(".tmp-claudeplus") and s.PLUS in p.parents
+    n += ".tmp-claudeplus" in str(p) and s.PLUS in p.parents
     if n == 30: n += 1; raise OSError(28, "No space left on device")
     return real(p, data)
 Path.write_bytes = full
@@ -64,7 +64,7 @@ try: go(b); bad.append("a full disk was not said")
 except SystemExit as e: bad += [] if "Nothing was changed" in str(e) and "No space" in str(e) else [str(e)]
 finally: Path.write_bytes = real
 if state() != before: bad.append("a full disk left half an update")
-left = [f.name for f in s.PLUS.rglob("*tmp-claudeplus*")] + [f.name for f in s.PLUS.glob("*.new")]
+left = [f.name for f in s.PLUS.rglob("*tmp-claudeplus*")] + [f.name for f in s.PLUS.glob("*.new*")]
 shutil.rmtree(T, ignore_errors=True)
 if bad or left or state and read < 1000 or ran < 5: print(len(bad), "faults:", sorted(set(bad))[:12], "left over:", left[:5], read, ran); sys.exit(1)
 print(f"ok: 12 updates while {read} files were read and {ran} programs started, none half, none gone")

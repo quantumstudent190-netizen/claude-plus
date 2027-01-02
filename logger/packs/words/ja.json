@@ -680,6 +680,7 @@
  "none": "なし",
  "not checked, no online copy is linked": "未確認、オンラインのコピーはつながっていません",
  "on|off": "on|off",
+ "report|question|blocked": "report|question|blocked",
  "open goals": "開いている目標",
  "queued for {0}": "{0} への順番待ち",
  "removed {0}": "{0} を削除しました",
