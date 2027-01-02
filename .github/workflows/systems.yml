@@ -58,6 +58,7 @@ jobs:
           claude plugin list | grep plus-quiet; claude plugin test logger/quiet; grep -q "\"$P/\"" $P/quiet-addon/hooks/register.ts
           test -f $P/browser/on && find $P/browser/obscura $P/browser/moli -maxdepth 3 -type f -perm -u+x
           $PY $P/logger/logger.py write "hello" "from $(uname -s)" && $PY $P/logger/logger.py list "$(date +%F)" | grep hello
+          : > $P/autoupdate-off   # else the message below starts the daily update beside the second install
           echo '{"session_id":"t","prompt":"hello","hook_event_name":"UserPromptSubmit"}' | $PY $P/run.py hooks/prompt_memory.py; echo '{}' | $PY $P/hooks/plus.py tree | grep -q '"start"'; echo | $PY $P/hooks/commands.py run goals
           $PY $P/watchdog/watchdog.py status | tail -4
           cp logger/browser/gunwale/test_browser.py logger/browser/gunwale/test_again.py $P/browser/gunwale/; (cd $P/browser/gunwale && $PY test_browser.py && $PY test_again.py) || { echo "TROUBLE browser"; touch /tmp/trouble; }

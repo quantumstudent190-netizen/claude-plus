@@ -94,14 +94,6 @@ with tempfile.TemporaryDirectory() as d:
     way = lambda size: at("skills", {"ways": [["Program or other", "New program", size, "No"]], "loaded": []})["more"]; assert any(x.startswith("- baking: ") for x in way("Small")) and not any("baking" in x for x in way("Big"))
     shutil.rmtree(C2 + "/skills/baking"); shutil.rmtree(day); assert "not on this PC any more: baking" in at("daily", {})["say"]
     own = C2 + "/claude-plus/tree.json"; open(own, "w").write("[1"); assert "error" not in at("skills", {"ways": [["Program or other", "New program", "Small", "No"]], "loaded": []}) and os.path.isfile(own + ".bad")
-    # choices: written by the add-on, listed and removed by the keeper's commands, gone for the add-on then; a chat sees only its own
-    way = {"answers": [["Website or design", "Program or other"]], "text": "build it", "block": ["keeper"], "since": 5.5}; C = lambda sid, **k: do("choices", {"sid": sid, **k})
-    L_ = lambda *a: json.loads(subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE), "logger", "logger.py"), *a], capture_output=True, text=True, encoding="utf-8", env=env, check=True).stdout)
-    k = C("ch1", add=[way])["keys"][0]; C("ch10", add=[way]); two = C("ch1", add=[{**way, "answers": [["Program or other", "Website or design"]], "text": "and this", "since": 6.5}])
-    assert two["keys"] == [k] and len(two["trees"]) == 1 and two["trees"][0]["text"] == "build it | and this" and two["trees"][0]["since"] == 6.5, two
-    other = C("ch1", add=[{**way, "answers": ["x"]}]); assert len(other["trees"]) == 2 and other["keys"][0] != k and C("ch1", plan=True, lift=[k])["trees"][0]["plan"]
-    assert sorted(len(t["block"]) for t in C("ch1")["trees"]) == [0, 1] and sorted(r["session"] for r in L_("states", "choice", "--query", "ch1/")) == ["ch1", "ch1"]
-    assert L_("state-del", "choice", k) == {"removed": 1} and [t["key"] for t in C("ch1")["trees"]] == other["keys"] and len(C("ch10")["trees"]) == 1
     # served: a goal or a step of a goal of this chat, from that moment on; the goals of other chats do not count
     G = "INSERT INTO goals(id, session, at, words, meaning) VALUES(?,?,?,'w','m')"; S = "INSERT INTO state(kind, key, value, at) VALUES('todo',?,'x',?)"; now = time.time(); served = lambda since: do("served", {"sid": "s", "since": since})["served"]
     put(G, (1, "s", now), (2, "other", now + 50)); assert served(now) and served(now - 1) and not served(now + 1)

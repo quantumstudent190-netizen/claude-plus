@@ -1,5 +1,5 @@
 """Only the logger-keeper subagent may create, change, delete or set what depends on: PLANS, TODOS (and their waits),
-GOALS and the FINAL GOAL, plus folder acquire/release (owner 2026-12-19), and ending a CHOICE of the question card. Every other agent may only save and read
+GOALS and the FINAL GOAL, plus folder acquire/release (owner 2026-12-19). Every other agent may only save and read
 notes, facts, heartbeats and timers. A helper reports only to main Claude."""
 import ast, bisect, json, os, re, subprocess, sys
 DOES = {"execute", "executescript", "executemany", "run", "Popen", "call", "check_call", "check_output", "system", "popen", "exec", "eval"}
@@ -81,7 +81,7 @@ def really(cmd):
     return "\n".join(out + lines[at:])
 
 
-K = r"(todo|plan|final|goalmeaning|choice)"   # the keeper-only containers
+K = r"(todo|plan|final|goalmeaning)"   # the keeper-only containers
 said = sys.stdin.read()
 if len(said) > 6000 and sys.argv[1:] != ["--judge"]:                      # a long call is judged by a program of its own, which can be stopped: no call is ever so long that nobody judged it
     try: r = subprocess.run([sys.executable, "-X", "utf8", __file__, "--judge"], input=said, capture_output=True, text=True, encoding="utf-8", timeout=8, creationflags=0x08000000 if os.name == "nt" else 0); r.check_returncode(); print(r.stdout, end="")
@@ -106,4 +106,4 @@ bad = t in ("mcp__logger__goal_set", "mcp__logger__goal_done") or \
       (t in ("Edit", "Write", "NotebookEdit") and str(ti.get("file_path", "")).replace("\\", "/").lower().endswith("logger/logger.db"))
 if bad:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": "Plans, todos (and their waits), goals, the final goal, choices of the question card and folder acquire/release go through the logger-keeper subagent only (owner 2026-12-19): Agent(subagent_type='claude-plus:logger-keeper', run_in_background=true) with the plan or the result + proof. Notes, facts and all other logger use stay yours."}}))
+        "permissionDecisionReason": "Plans, todos (and their waits), goals, the final goal and folder acquire/release go through the logger-keeper subagent only (owner 2026-12-19): Agent(subagent_type='claude-plus:logger-keeper', run_in_background=true) with the plan or the result + proof. Notes, facts and all other logger use stay yours."}}))

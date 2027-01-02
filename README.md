@@ -155,11 +155,11 @@ Type `/diagram` to see all of it as a picture you can open piece by piece.
    - Every later message, once you have answered: "Is this still the same job?" **Skip** goes on as before, **New answers** asks again.
    - Closing the card at any question skips it too: no more questions, and nothing is held back. You wrote a new message meanwhile: the card goes on at the same question.
    - Where it makes sense you can click several answers, a website and a program: the skills of all of them come, each once.
-   - What you click stays on for that chat until the keeper has seen its work done and ends it. A new message, a closed goal or a finished answer does not end it. The same answers count once, different ones add up.
+   - What you click stays on for that chat. A new message, a closed goal or a finished answer does not end it, and nobody else does. Only you can: as long as there is a choice, the first question has **Clear last tree**, which takes the newest one away and then asks again. The same answers count once, different ones add up. A chat whose plan page is made holds no follow-up back.
 2. **The skills come by themselves.** Your answers lead to a fixed list (`packs/tree.json`), and the program puts the whole text of these skills behind your message. Claude is not asked whether it wants them. What is in memory already is not put in twice. After a tidy-up (a long chat is summarized) they come back with the next step. The skills the keeper chose for the step in work come too.
 3. **The blocker.** Small: Claude starts at once. Medium: it can read, run things and try out in its scratch folder, but Edit, Write and helpers that build are refused until the keeper has written the goal. Big: the plan page must stand too. What a command changes cannot be told for sure by a program: Claude is told that it waits as well.
-4. **The work.** Its steps are folded by the app as always. Claude's words in between are not shown.
-5. **The end.** An answer is shown only when no goal of the chat is open and nothing it started still runs. After a medium or big job the command `finish` checks that and makes the status page. What only you can decide comes as a question card, at any time.
+4. **The work.** Its steps are folded by the app as always. Claude's words are shown only while its talk door is open.
+5. **Talking.** Claude opens the door with the command `talk` and a reason: a final report, an answer to your question, or it cannot go on without you. It shuts when Claude goes on working. Words written while it is shut are not shown; Claude is reminded once. Before a final report, `finish` checks that all is done and makes the status page. What only you can decide comes as a question card, at any time.
 
 - **One goal after the other.** Goals are small, at most 6 open steps. The keeper closes one when its steps are proved. A goal that waits for you, or for a later open goal, holds nothing up.
 - **Perfect means perfect.** A goal in which you ask for perfect is refused by the notebook itself until fresh helpers searched for weak points and only small ones are left. After round 5 Claude must decide whether it is good enough; 10 is the end.
@@ -200,7 +200,8 @@ You type them with a slash. Claude calls the same program as a tool, so both get
 | `/song NAME SONGS.json` | Makes the songs that stand in the file |
 | `/video FOLDER LINK ...` | Reads videos: spoken words, shown words, caption |
 | `/send MESSAGE` | Sends your message directly: no question card opens, your answers on it stay as they are. For you only, Claude cannot use it. Pictures and `@file` do not work in it: send those as a normal message. While Claude works, it goes in right after the step under way |
-| `/finish` | The end of a job: checks that all is done, makes the status page, opens the way for the answer |
+| `/finish` | The end of a job: checks that all is done, makes the status page, opens the talk door |
+| `/talk report\|question\|blocked` | Claude calls it before it talks: only then are its words shown |
 | `/rounds more` | A search for perfect may go on after round 5, up to 10 |
 | `/project` | What this chat is about: see or change your answers |
 | `/afk on or off` | You are away: Claude works alone and asks only what is crucial. No key, mouse, controller or message for 10 minutes, or an open game, counts as away too: then permission questions get a No, and Claude decides its own questions itself. Claude's window in front and a key or the mouse just used: you are there, whatever else is open |
@@ -244,17 +245,17 @@ Two places outside Claude have no exact sign, so they wait a fixed time: the acc
 
 ## The quiet chat
 
-The chat holds your messages and the true final report, nothing else. While Claude works its words and thoughts are not shown; the lines for its steps stay as the app draws them.
+The chat holds your messages, Claude's answers to them and the true final report. Claude's words are shown only while its talk door is open; its thoughts are not shown; the lines for its steps stay as the app draws them.
 
-| Claude is... | You see |
+| Claude... | You see |
 |---|---|
-| working, or waiting for something that runs | no words |
-| stopping although a goal is open and nothing runs | no words; it is sent back to work |
-| done | the status page (medium and big jobs) and the answer |
-| in need of a decision that only you can take | a question card |
+| asks nothing of you and answers nothing | no words |
+| opened the door: your question, its final report, or it cannot go on without you | the words |
+| wrote with the door shut | no words; it is reminded once how to open it |
+| needs a decision that only you can take | a question card |
 
 In the status page: turn the mouse wheel to zoom, click a box to open it.
-Three ends in a row without any action between them show everything, so a chat never falls silent for good. If the notebook cannot be read, answers are shown. Helpers and planned runs are never held back.
+The door has no other condition: Claude is trusted to say why honestly. Helpers are never held back.
 Chats that were open during the update talk as before until Claude is restarted. You want the talk back: put an empty file named `quiet.off` into `~/.claude-plus`.
 
 ### Resting on something that hangs

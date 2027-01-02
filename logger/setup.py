@@ -82,7 +82,7 @@ def put(files):
         try:
             for p, new in files.items():
                 if p.is_file() and p.read_bytes() == new: continue
-                p.parent.mkdir(parents=True, exist_ok=True); t = Path(f"{p}.tmp-claudeplus"); ready.append((t, p)); t.write_bytes(new)
+                p.parent.mkdir(parents=True, exist_ok=True); t = Path(f"{p}.tmp-claudeplus{os.getpid()}"); ready.append((t, p)); t.write_bytes(new)
                 if p.exists() and not WINDOWS: shutil.copymode(p, t)
             for t, p in ready: CHANGED[0].setdefault(p, p.read_bytes() if p.is_file() else None); swap(t, p)
         except OSError as e:                                       # one file is held or the disk is full: never half of one version and half of another
@@ -228,12 +228,12 @@ def plugin():
     try:
         with whole(): return plugin_()
     finally:
-        for d in ("plugin.new", "quiet-addon.new"): shutil.rmtree(PLUS / d, ignore_errors=True)
+        for d in ("plugin.new", "quiet-addon.new"): shutil.rmtree(PLUS / f"{d}{os.getpid()}", ignore_errors=True)
 
 
 def plugin_():
     """the plugin that switches everything on, written for this PC"""
-    out, quiet = PLUS / "plugin.new", PLUS / "quiet-addon.new"                # made ready here, then put in place file by file: running chats read the old ones until then
+    out, quiet = PLUS / f"plugin.new{os.getpid()}", PLUS / f"quiet-addon.new{os.getpid()}"      # a folder of each run's own: the daily update may run beside an install            # made ready here, then put in place file by file: running chats read the old ones until then
     shutil.rmtree(out, ignore_errors=True); shutil.rmtree(quiet, ignore_errors=True)
     shutil.copytree(SRC / "plugin", out); shutil.copytree(SRC / "quiet" if SRC != PLUS.resolve() else PLUS / "quiet-addon", quiet, ignore=shutil.ignore_patterns("*.test.ts"))      # run from the installed copy, the source is this folder
     f = quiet / "hooks/register.ts"; f.write_text(f.read_text(encoding="utf-8").replace("'~/.claude-plus/'", json.dumps(PLUS.as_posix() + "/")).replace("PYTHON = 'python'", "PYTHON = " + json.dumps(Path(sys.executable).as_posix())), encoding="utf-8")

@@ -15,7 +15,7 @@ Claude forgets. Its context gets summarized, sessions end, you switch accounts. 
 
 | Hook | What it does |
 |---|---|
-| `quiet/hooks/register.ts` | the add-on: the question card, the skills for your answers, the blocker for medium and big jobs, the commands, and only answers are shown: [how a message goes](../README.md#how-a-message-goes) |
+| `quiet/hooks/register.ts` | the add-on: the question card, the skills for your answers, the blocker for medium and big jobs, the commands, and words are shown only through the talk door: [how a message goes](../README.md#how-a-message-goes) |
 | `plus.py`, `commands.py`, `diagram.py` | what the add-on asks the disk; the one table of all commands; the diagram of Claude+ |
 | `prompt_memory.py` | with your message Claude sees: a changed account, due timers, your own rules (`hooks/card.txt`, optional), the usage of each account. Once a day it saves a checked copy of the notebook |
 | `logger_guard.py` | only the keeper writes goals and plans; a helper starts no helpers and writes no notes |

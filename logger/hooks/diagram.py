@@ -46,7 +46,7 @@ def whole():
         box("You write a message", "Only your own messages start this way. Notices and other chats pass by.", kind="start"),
         box("The question card", "What is this job? Your answers decide the skills.", [ask("No answers in this chat yet?", "", [
             box("Yes", "", [ask("Questions first, or start at once?", "", [box("Skip, start at once", "", [box("No skills come along, nothing is held back: Claude starts")], "way", True), box("Questions", "", [tree()], "way", True)])], "way", True),
-            box("No", "", [ask("Is this still the same job?", "", [box("Skip, go on as before", "", [box("Everything stays as it was")], "way", True), box("New answers", "", [box("The questions again, for this message"), box("The answers of the messages before it stay, until the keeper ends them")], "way", True), box("You close the card: the same as Skip", "", [box("No skills come along, nothing is held back: Claude starts")], "way", True), box("A new message came before you were done", "", [box("It goes on at the same question, with your next message")], "way", True)])], "way", True)])], flow=True),
+            box("No", "", [ask("Is this still the same job?", "", [box("Skip, go on as before", "", [box("Everything stays as it was")], "way", True), box("New answers", "", [box("The questions again, for this message"), box("The answers of the messages before it stay")], "way", True), box("Clear last tree", "", [box("Your newest choice goes: its skills and what it held back. Then the same question again")], "way", True), box("You close the card: the same as Skip", "", [box("No skills come along, nothing is held back: Claude starts")], "way", True), box("A new message came before you were done", "", [box("It goes on at the same question, with your next message")], "way", True)])], "way", True)])], flow=True),
         box("Skills into memory", "The program puts them in. Claude is not asked.", [ask("Is the skill still in memory?", "", [
             box("Yes", "", [box("It is not put in again")], "way", True), box("No", "", [box("Its whole text goes in, right after your message")], "way", True),
             box("A tidy-up came", "The old chat was shortened", [box("All of them come back with the next step")], "way", True)])], flow=True),
@@ -58,9 +58,9 @@ def whole():
             box("Commands", "Done the same way each time, by a program", menu), box("Helpers", "Other models that do a part", agents()),
             box("Guards", "They stop damage", here("folder_guard.py", "logger_guard.py", "own_guard.py", "never.py")),
             box("Around it", "They run by themselves", here("prompt_memory.py", "after_compact.py", "wake.py", "helper_end.py", "web_route.py", "log_calls.py"))]),
-        box("The answer", "Claude may only talk at the very end.", [ask("Is a goal of this chat open?", "Goals that wait for you do not count", [
-            box("Yes", "", [box("Words stay hidden, the work goes on", kind="stop")], "way", True),
-            box("No", "", [ask("Does something still run?", "", [box("Yes", "", [box("Claude waits in silence", kind="stop")], "way", True), box("No", "", [box("The answer is shown")], "way", True)])], "way", True),
+        box("The answer", "Claude talks only through the talk door.", [ask("Is the talk door open?", "The command talk: a report, your question, or only you can help", [
+            box("Open", "", [box("The words are shown, until Claude goes on working")], "way", True),
+            box("Shut", "", [box("The words are not shown; one reminder says how to open it", kind="stop")], "way", True),
             box("Only you can decide", "", [box("A question card, at any time")], "way", True)])], flow=True),
         box("The final report", "Your answer and the status page.", kind="end")]
 

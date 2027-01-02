@@ -1,5 +1,5 @@
 export type Answers = (string | string[])[]
-// One way through the card. What was clicked is an entry of the notebook (kind choice) and stays until the logger-keeper removes it; the same answers are one entry.
+// One way through the card. What was clicked stays on for its chat until the person clears it on the card; the same answers are one.
 export type Tree = {
   text: string
   answers: Answers
@@ -7,8 +7,7 @@ export type Tree = {
   since: number         // when the answers came, in seconds as the notebook counts them; no two are the same
   free: boolean         // all of it was there
   plan: boolean
-  plain: boolean        // nobody clicked: it holds until somebody does, and has no entry
-  key?: string          // of its notebook entry
+  plain: boolean        // nobody clicked: it holds until somebody does, and 
 }
 
 // answers: the clicks so far; null: not even "the same job?" was answered
@@ -21,11 +20,10 @@ export type Chat = {
   trees: Tree[]
   loaded: string[]      // the skills that are in memory since the last tidy-up
   afk: boolean          // the person is away
-  owes: boolean         // a medium or big job changed something since its end was last checked
   rounds: number        // rounds a search for perfect may have: 5, or 10 after "rounds more"
   running: string[]     // the numbers of what was started in the background and is not back
   tidied: boolean       // a tidy-up happened, the skills are to come back
-  anew?: boolean        // /project was typed and the card not yet answered since
+  door?: boolean        // the talk door is open: Claude's words are shown
 }
 
 declare module 'claude-code' {
