@@ -32,6 +32,7 @@ const world = ($: any, on: any, o: any = {}) => {
     if (w.broken) throw new Error('no python')
     if (String(e.argv[1]).endsWith('wakemark.py')) { w.notes.push('no wake'); return { value: { exitCode: 0, stdout: '', stderr: '' } } }
     const what = e.argv[2]
+    if (what === 'list' && w.list === 'no') return { value: { exitCode: 1, stdout: '', stderr: 'slow' } }
     if (what === 'list') return { value: { exitCode: 0, stdout: JSON.stringify(w.list ? Object.fromEntries(w.list.map((n: string) => [n, { hint: '', about: 'x' }])) : { note: { hint: 'T', about: 'writes' }, keeper: { hint: 'W', about: 'goal' }, planpage: { hint: 'F', about: 'plan' }, talk: { hint: 'R', about: 'door' }, afk: { hint: '', about: 'away' }, finish: { hint: '', about: 'end' }, rounds: { hint: 'more', about: 'r' } }), stderr: '' } }
     if (what === 'run') { w.commands.push([e.argv[3], e.init?.stdin ?? e.stdin]); if (w.page === 'broken' && e.argv[3] === 'pstatus') return { value: { exitCode: 1, stdout: '', stderr: 'no page' } }; return { value: e.argv[3] === 'note' && !(e.init?.stdin ?? e.stdin) ? { exitCode: 1, stdout: '', stderr: 'Right: /note T' } : { exitCode: 0, stdout: JSON.stringify({ text: 'out', say: e.argv[3] === 'keeper' ? 'start the keeper' : '' }), stderr: '' } } }
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
@@ -50,7 +51,8 @@ const world = ($: any, on: any, o: any = {}) => {
   on('classic.PermissionRequest', () => ({})); on('classic.Stop', () => ({})); on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId ?? 'chat' })); on('session.compact', () => (w.veto ? { skip: 'no' } : { messages: MSG }))
   on('turn.step', async function* (_: any, e: any) { yield* w.chunks ?? [stop]; return { turnId: e.turnId, index: e.index, answer: 'a', toolUses: [], stopReason: 'end_turn', usage: null } })
   w.say = async (t: string, kind = 'composer') => ((await $.prompt.submit({ text: t, wait: false, origin: { kind } })).context ?? []) as string[]
-  w.step = async (chunks: any[], more: any = {}) => { w.chunks = chunks; const out: any[] = []; for await (const c of $.turn.step({ turnId: 't', index: 0, model: 'haiku', messageCount: 1, ...more })) out.push(c); return out }
+  w.step = async (chunks: any[], more: any = {}) => { if (!w.started) { w.started = true; await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true }) }      // the add-on hides only once its command tool is there
+    w.chunks = chunks; const out: any[] = []; for await (const c of $.turn.step({ turnId: 't', index: 0, model: 'haiku', messageCount: 1, ...more })) out.push(c); return out }
   w.end = async (tasks: any[] = []) => (await $.classic.Stop({ hook_event_name: 'Stop', session_id: 'chat', transcript_path: 'x', cwd: 'x', stop_hook_active: false, background_tasks: tasks })).block
   w.do = async (tool: string, more: any = {}) => $.tool.call({ tool, ...more })
   return w
@@ -206,6 +208,15 @@ test('words in the very step that calls talk are not shown: the result says so, 
   expect((await talk(w, 'question')).result).toContain('Nothing you wrote before this was shown: write it now.'); expect(await w.step(ANSWER, { index: 1 })).toEqual(ANSWER); expect(await w.end()).toBe(undefined)
 })
 test('the person opens it by /talk', async ($, on) => { const w = world($, on); await start($); await $.command.run({ command: 'talk', args: 'question' } as any); expect(await w.step(ANSWER)).toEqual(ANSWER) })
+test('no command tool: nothing is hidden and nothing is reminded', async ($, on) => {
+  const w = world($, on, { list: 'no' }); await start($); expect(w.tools).toEqual([]); expect(await w.step(ANSWER)).toEqual(ANSWER); expect(await w.end()).toBe(undefined)
+})
+test('one reminder, and again after new work', async ($, on) => {
+  const w = world($, on); await start($); await w.step(ANSWER); expect(await w.end()).toContain('talk door'); await w.do('Bash', { command: 'x' }); await w.step(ANSWER, { index: 1 }); expect(await w.end()).toContain('talk door'); await w.step(ANSWER, { index: 2 }); expect(await w.end()).toBe(undefined)
+})
+test('the same answers again do not lift what still waits', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Big', 'New answers', 'Game', 'Big'] }); await start($); await w.say('a'); await w.do('mcp__plus-quiet__command', { name: 'planpage', args: 'x-plan.json' }); await w.say('b'); expect((await w.do('Edit', { file_path: 'x' })).deny).toContain('keeper')
+})
 test('words before a step that ends without words bring no reminder', async ($, on) => { const w = world($, on); await w.step([text(0, 'let me look'), tool(1, 'Read'), input(1, '{}'), stop]); await w.step([stop], { index: 1 }); expect(await w.end()).toBe(undefined) })
 test('switched off, and helpers: all of it is shown', async ($, on) => { const w = world($, on, { off: true }), c = [{ kind: 'thinking', index: 0, text: 'hm' }, text(1, 'look'), stop]; expect(await w.step(c)).toEqual(c); w.off = false; expect(await w.step(c, { agentId: 'h' })).toEqual(c) })
 test('words between two calls leave nothing', async ($, on) => { const w = world($, on), c = [text(0, 'a'), tool(1, 'Bash'), input(1, '{}'), text(2, 'b'), tool(3, 'Read'), input(3, '{}'), stop]; expect(await w.step(c)).toEqual(c.filter(x => x.kind !== 'text')) })

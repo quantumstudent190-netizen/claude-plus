@@ -135,7 +135,8 @@ async function gate($: any, e: any): Promise<string | undefined> {
 }
 
 export const register: Register = on => {
-  let spoke = false, hidden = '', reminded = false, resting = false      // of the round that runs now; hidden: the words of the last step, kept back
+  let spoke = false, hidden = '', reminded = false, resting = false, ready = false      // ready: the tool that opens the door is there, else nothing is hidden
+  // of the round that runs now; hidden: the words of the last step, kept back
   const mine = new Set<string>()      // the commands that are ours in this chat
   const asked = new Set<string>()      // questions that may open: the card of Claude+, and what Claude asks a second time
   let line: Promise<unknown> = Promise.resolve()    // one message after the other, so no skill is put in twice
@@ -146,6 +147,7 @@ export const register: Register = on => {
       const list = JSON.parse((await $.process.run([PYTHON, `${PLUS}hooks/commands.py`, 'list'], { timeoutMs: 20000, env: { CLAUDEPLUS_CWD: await $.session.cwd() } })).stdout) as Record<string, { hint: string; about: string; en?: string }>
       for (const [name, c] of Object.entries(list)) try { await $.command.register({ name, description: c.about, ...(c.hint ? { argumentHint: c.hint } : {}), immediate: true }); mine.add(name) } catch { /* the app has a command of this name */ }
       await $.tool.register({ name: 'command', description: `The commands of Claude+: a program does what is done the same way each time. Use them instead of doing it by hand.\n${Object.entries(list).filter(([n]) => n !== 'send').map(([n, c]) => `${n} ${c.hint}: ${c.en ?? c.about}`).join('\n')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(list).filter(n => n !== 'send') }, args: { type: 'string', description: 'as one line, words with spaces in quotes' } }, required: ['name'] } })
+      ready = true
     } catch (x) { $.ui.log(`Claude+: ${await tell($, 'no commands in this chat')} (${String((x as Error)?.message ?? x).slice(0, 200)})`) }
     return r
   })
@@ -244,7 +246,7 @@ export const register: Register = on => {
         let all = v.trees.filter(t => kept.has(t.since))
         for (let t of trees) {      // the same answers once: one way, with both messages' words, waiting anew; different ones stack
           const was = t.plain ? undefined : all.find(x => !x.plain && same(x.answers) === same(t.answers))
-          if (was) { all = all.filter(x => x !== was); t = { ...t, text: was.text.includes(t.text.slice(0, 200)) ? was.text : `${was.text} | ${t.text.slice(0, 200)}`, plan: was.plan } }
+          if (was) { all = all.filter(x => x !== was); t = { ...t, text: was.text.includes(t.text.slice(0, 200)) ? was.text : `${was.text} | ${t.text.slice(0, 200)}`, plan: was.plan, ...(was.free ? {} : { block: was.block, free: false }) } }      // a way that still waits goes on waiting
           all.push(t)
         }
         return { ...v, seen: typed === projects, tidied: false, half, answers: clicked.length ? clicked[clicked.length - 1]!.answers : cleared ? known : v.answers, trees: all, loaded: [...new Set([...v.loaded, ...r.put.map((p: any) => p.name)])] }
@@ -265,7 +267,7 @@ export const register: Register = on => {
       q.forEach((x: string) => asked.delete(x))      // opened: next time it counts as new
     }
     if (/^(Read|Grep|Glob)$/.test(e.tool) && OURS.test(String((e as any).file_path ?? (e as any).path ?? '').replace(/\\/g, '/'))) return { deny: 'Nobody needs to open the files of Claude+. The command guide SKILL gives the text of a skill, guide SKILL FILE a file beside it.' }
-    if (e.agentId === undefined && !FREE.test(e.tool)) await update($, chat, v => (v.door ? { ...v, door: false } : v))      // the work goes on
+    if (e.agentId === undefined && !FREE.test(e.tool)) { reminded = false; await update($, chat, v => (v.door ? { ...v, door: false } : v)) }      // the work goes on: new words later get their reminder again
     const deny = await gate($, e)
     if (deny) return { deny }
     const ran = await next(e) as any
@@ -306,7 +308,7 @@ export const register: Register = on => {
       }
     } catch { /* they come with the next message */ }
     // Only the main chat is quiet, and only while the door is shut. Switched off (or the switch cannot be looked at): everything is shown.
-    const quiet = main && !(await $.fs.exists(`${PLUS}quiet.off`).catch(() => true)), door = quiet && !!(await read($, chat)).door
+    const quiet = main && ready && !(await $.fs.exists(`${PLUS}quiet.off`).catch(() => true)), door = quiet && !!(await read($, chat)).door
     const call = new Map<number, any[]>()      // the pieces of a show_widget call, held until they are whole
     const stream = next(e)
     async function* page(index: number) {
@@ -346,7 +348,7 @@ export const register: Register = on => {
     if (!r.block && alive.length) { resting = true; await rest($, '1') }      // hooks/wake.py looks for signs of life of what runs, only while Claude rests
     if (!r.block && spoke && !alive.length && !(e.session_crons ?? []).length && !(await undone($))) await $.process.run([PYTHON, `${PLUS}hooks/wakemark.py`, 'off'], { env: { CLAUDE_CODE_SESSION_ID: await $.session.id() }, timeoutMs: 20000 }).catch(() => {})      // all is said and done: nobody needs to wake this chat
     if (r.block) return r
-    if (words && !reminded && !(await $.fs.exists(`${PLUS}quiet.off`).catch(() => true))) { reminded = true; return { ...r, block: KNOCK } }
+    if (words && ready && !reminded && !(await $.fs.exists(`${PLUS}quiet.off`).catch(() => true))) { reminded = true; return { ...r, block: KNOCK } }
     spoke = reminded = false; hidden = ''; await update($, chat, v => (v.door ? { ...v, door: false } : v))      // the round is over: the door is shut for the next one, whoever starts it
     return r
   })
