@@ -10,7 +10,7 @@ const PAGE = /^\s*page:\s*(\S.*?)\s*$/
 // Claude+ does four things here, each by one rule:
 // 1. After a message of the person a card asks what the job is. Its first question has Skip, and closing it at any question skips it too: the message goes straight in. Every message with answers of its own keeps them (a tree).
 //    A chosen way stays on for its chat: no message, closed goal, delivery, keeper or code ends it. Only the person does: the card's first question offers Clear last tree, which takes the newest one away. The same answers count once, different ones stack. A card that a newer message closed goes on at the same question.
-// 2. The skills of all these answers are put into memory, once until the next tidy-up. Claude is not asked.
+// 2. The skills of all these answers are put into memory, once until the next tidy-up; every later message names them again. Claude is not asked.
 // 3. The answers name what must be there before files are changed (the keeper's goal, a plan). Until then Edit and Write are refused; reading, running and trying out stay free, for a plan needs its facts proved by a run.
 // 5. The person is away: a permission question is answered with No, so nothing stalls. It is never answered with Yes: that stays with the person.
 // 4. Claude's words are shown only while the talk door is open: the command talk REASON (report, question, blocked) opens it, the next action that does work shuts it. Nothing else is asked: Claude is trusted.
@@ -236,6 +236,7 @@ export const register: Register = on => {
       try { const d = (await plus('daily', { cwd })).say; if (d) notes.push(d) } catch { /* tomorrow again */ }
       const r = await plus('skills', { cwd, ways: [...old, ...fresh].map(t => t.answers), loaded: c.loaded })
       if (r.goal) notes.push(r.goal)
+      if (r.still?.length) notes.push(`Still on in this chat: the skills ${r.still.join(', ')}. Keep following them; the command guide NAME shows a skill's text again.`)
       if (r.gone.length) notes.push(`Not on this PC: the skills ${r.gone.join(', ')}.`)
       if (fresh.length || !c.loaded.length) notes.push(...pointers(r.more))
       const planned = old.some(t => !t.plain && t.plan)      // the plan page of this chat is made and that way is not cleared: follow-ups wait for nothing

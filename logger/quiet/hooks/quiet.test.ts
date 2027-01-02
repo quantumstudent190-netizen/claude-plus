@@ -38,7 +38,7 @@ const world = ($: any, on: any, o: any = {}) => {
     const i = JSON.parse(e.init?.stdin ?? e.stdin)
     const r = what === 'away' ? { why: w.front ? '' : JSON.parse(e.init?.stdin ?? e.stdin).afk ? 'said' : w.away ?? '' } : what === 'daily' ? { say: w.day ?? '' } : what === 'step' ? step(i) : what === 'say' ? { text: i.text.replace('{0}', i.with) } : what === 'open' ? { goals: w.goals, jobs: w.jobs } : what === 'served' ? { served: w.served }
       : what === 'answers' ? (i.answers ? { answers: (w.saved = i.answers) } : { answers: w.saved })
-      : { put: [...new Set<string>(i.ways.flatMap((a: any) => WAY[a.join()][0]))].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), gone: [], more: [], blocks: i.ways.map((a: any) => WAY[a.join()][1]) }
+      : { put: [...new Set<string>(i.ways.flatMap((a: any) => WAY[a.join()][0]))].filter((n: string) => !i.loaded.includes(n)).map((n: string) => ({ name: n, text: 'TEXT ' + n })), still: [...new Set<string>(i.ways.flatMap((a: any) => WAY[a.join()][0]))].filter((n: string) => i.loaded.includes(n)), gone: [], more: [], blocks: i.ways.map((a: any) => WAY[a.join()][1]) }
     return { value: { exitCode: 0, stdout: JSON.stringify({ ...r, now: (w.clock = (w.clock ?? 1767261600.5) + 1) }), stderr: '' } }
   })
   on('tool.call', (_: any, e: any) => {
@@ -72,7 +72,7 @@ for (const [where, said] of [['by its button', [SKIP]], ['closed at once', ['']]
   expect(w.said).toEqual([]); const cards = w.cards.length; expect(c.join()).not.toContain('Before any file is changed'); expect(c.join()).not.toContain('No whole answer'); if (!said.includes('New answers')) { expect(skills(c)).toEqual([]); expect(c.join()).toContain('skipped the card') }
   expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined); w.said.push(SKIP); await w.say('b'); expect(w.cards.length).toBe(cards + 1); expect(w.cards[cards].question).toBe(said.includes('New answers') ? 'Is this still the same job?' : FIRST)
 })
-test('the card is closed later: the same as Skip', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); expect(await w.say('b')).toEqual([]) })
+test('the card is closed later: the same as Skip', async ($, on) => { const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); expect((await w.say('b')).map(x => x.split('.')[0])).toEqual(['Still on in this chat: the skills games']) })
 test('own words on the card reach Claude', async ($, on) => { const w = world($, on, { said: ['a boat'] }); expect((await w.say('a')).join()).toContain('a boat') })
 test('after /project or a delivery, skipped: as before, and not a word about a missing answer', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Medium'], served: true }); await start($); await w.say('a'); w.said = ['New answers', '']; expect((await w.say('b')).join()).not.toContain('No whole answer'); expect((await w.do('Edit', { file_path: 'x' })).deny).toBe(undefined)
@@ -154,6 +154,12 @@ test('two messages at once: each skill once', async ($, on) => { const w = world
 test('after a tidy-up they come back with the next message, after a refused one not', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small'] }); await w.say('a'); w.veto = true; await $.session.compact({ trigger: 'auto', messages: MSG } as any); expect(skills(await w.say('b'))).toEqual([])
   w.veto = false; await $.session.compact({ trigger: 'auto', messages: MSG } as any); expect(skills(await w.say('c'))).toEqual(['games']); expect(skills(await w.say('d'))).toEqual([])
+})
+const still = (c: string[]) => c.find(x => x.startsWith('Still on in this chat'))?.split('. ')[0]?.split('the skills ')[1]
+test('every later message names the skills still on, also after Skip; cleared ones drop out; after a tidy-up the full text instead', async ($, on) => {
+  const w = world($, on, { said: ['Game', 'Small', 'Skip, go on as before', 'New answers', 'Talk', 'Clear last tree', 'Skip, go on as before'] })
+  expect(still(await w.say('a'))).toBe(undefined); expect(still(await w.say('b'))).toBe('games'); expect(still(await w.say('c'))).toBe('games'); expect(still(await w.say('d'))).toBe('games')
+  await $.session.compact({ trigger: 'auto', messages: MSG } as any); w.said = ['Skip, go on as before']; const e = await w.say('e'); expect([skills(e), still(e)]).toEqual([['games'], undefined])
 })
 test('50 messages: each skill once; two tidy-ups in a row: once more, not twice', async ($, on) => {
   const w = world($, on, { said: ['Game', 'Small'] }), all: string[] = []; for (let i = 0; i < 50; i++) all.push(...await w.say('m' + i)); expect(skills(all)).toEqual(['games'])

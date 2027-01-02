@@ -182,8 +182,9 @@ def skills(e):
     if None in ways: return {"error": "these answers are no way through the questions"}
     F, when, put, gone = skill_list.short(skill_list.files(e.get("cwd", ""))), skill_list.short(skill_list.when(e.get("cwd", ""))), [], []
     goal, keepers = current(e.get("sid")); names = list(dict.fromkeys([*(s for o in way for s in o["skills"]), *keepers]))
+    still = []      # in this chat already: their names go along with every message
     for n in names:
-        if n in e.get("loaded", []): continue
+        if n in e.get("loaded", []): still.append(n); continue
         try:
             with open(F[n], encoding="utf-8", errors="replace") as h: t = h.read()
             put.append({"name": n, "text": f"SKILL {n}, put in by Claude+ for this job: follow it. A file it names: the command guide {n} FILE. Its programs run from {os.path.dirname(F[n])}\n".replace("\\", "/") + (t.split("---", 2)[-1].strip() if t.startswith("---") else t)})
@@ -194,7 +195,7 @@ def skills(e):
         if n not in names and n in when: more.append(line(n))
         d = os.path.join(os.path.dirname(F[n]), "parts"); inside = sorted(k for k, f in F.items() if ":" not in k and k in when and os.path.dirname(os.path.dirname(f)) == d)
         if inside: more += [f"Inside {n}, each a guide of its own, by the command guide NAME:", *map(line, inside)]
-    return {"goal": goal, "put": put, "gone": gone, "more": more, "blocks": [sorted({b for o in w for b in o.get("block", [])}) for w in ways]}
+    return {"goal": goal, "put": put, "still": still, "gone": gone, "more": more, "blocks": [sorted({b for o in w for b in o.get("block", [])}) for w in ways]}
 
 
 def notebook(): return sqlite3.connect("file:" + NOTEBOOK.replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro", uri=True, timeout=2)
