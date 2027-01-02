@@ -11,7 +11,7 @@ An ordinary finish line ("make it better") is met by the first small gain, and t
 Cut the wish into as many pieces as it has. Each piece is one thing that can be worked on and tried alone.
 
 ## 2. Raise each finish line to the extreme
-Rewrite each piece in your own words as the most complete state anyone could imagine. No "better", no "most", no "where possible".
+Rewrite each piece in your own words as the most complete state anyone could imagine. No "better", no "most", no "where possible". A finish line with room in it is not extreme yet: "under a minute", "the main folders", "the files that matter" become "instantly", "everything", "every file that ever was". The objective stands first, the measure second; the measure never lowers the objective.
 
 | The person says | The objective you write |
 |---|---|
