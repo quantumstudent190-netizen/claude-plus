@@ -16,6 +16,12 @@ assert H.advise({"a": acc(0, w=99, wr=-1)}, now)[0] == 2                        
 assert H.advise({"a": acc(0, w=100)}, now)[0] == 0
 assert H.advise({}, now) is None and H.advise(None, now) is None and H.advise({"a": {}}, now) is None
 
+assert H.advise({"a": acc(0, w=98), "b": acc(0, w=98)}, now)[0] == 0                # weeks almost full
+assert H.advise({"a": acc(90, hr=0.25)}, now)[0] == 2                                  # near reset, little room
+for bad in (None, {"hourly": {"percent": "x"}}, {"hourly": {"percent": 0, "resets_at": "2027-01-01T20:00:00Z"}}, {"hourly": {"percent": 0, "seen": "2026-01-01T00:00"}}):
+    assert H.advise({"bad": bad, "a": acc(0)}, now)[0] == 2, bad
+assert H.model("zz-none", None) == 2 and H.model("helper", "claude-opus-5-6") == 3
+
 with tempfile.TemporaryDirectory() as home:
     env = {**os.environ, "HOME": home, "USERPROFILE": home}
     def run(kind, sid):
