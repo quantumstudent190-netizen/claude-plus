@@ -33,7 +33,7 @@ def advise(usage, now):
     rate = room / hours      # percent of one 5-hour window that may be spent each hour; 20 = one full account over 5 hours
     size = min((rate >= 10) + (rate >= 18) + (rate >= 35), (room >= 5) + (room >= 10) + (room >= 25))      # a reset that is near never makes an almost empty pool big
     words = (f"Suggested by the usage limits: {SIZES[size]}" + (f", {MANY[size]}" if size else "") + ". This looks only at the usage limits, NOT at your task; if the task needs a stronger model, that is your call. "
-             f"Accounts counted: {', '.join(f'{a} {read[a][chr(104) + 'ourly'][0]:g}% used' for a in use) or 'none'}" + (f"; left out, week full: {', '.join(out)}" if out else "")
+             f"Accounts counted: {', '.join(f'{a} {read[a]["hourly"][0]:g}% used' for a in use) or 'none'}" + (f"; left out, week full: {', '.join(out)}" if out else "")
              + f". {room:g}% of room must last {hours:.1f} h ({rate:.0f}% an hour).")
     return size, words
 
